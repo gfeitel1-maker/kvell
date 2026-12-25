@@ -138,9 +138,9 @@ public without sharing class KvellPersonJobs {
         return row.Length__c == null ? 0 : row.Length__c.intValue();
     }
 
-    /** The most stretches one load can tell of when this job takes them; 0 when it was never worked out. */
+    /** The most stretches one load can tell of when this job takes them; where the record doesn't say, more than so many characters ever can. */
     public static Integer stretchesOf(Kvell_Person_Job__c row) {
-        return row.Stretches__c == null ? 0 : row.Stretches__c.intValue();
+        return row.Stretches__c == null ? lengthOf(row) / 2 : row.Stretches__c.intValue();
     }
 
     /** How many times a change marked when this job takes them, so a browser's answer to an earlier mark is known for one. */
