@@ -462,7 +462,7 @@ private class KvellAccessSavesTest {
         Assert.areEqual(lines + 1, [SELECT COUNT() FROM Kvell_Change__c], 'Blake\'s own line and no other');
     }
 
-    // DATA-81: the others' cards and lines take two queries at most and two saves, whoever they are, and what a department says of itself stays there.
+    // DATA-81: the others' cards and lines are saved with it, and what a department says of itself stays there. That they are locked and saved all at once is held by salesforce/metadata.test.js.
     @IsTest
     static void detailsReachEveryJobInOneSaveAndSayNothingOfWhere() {
         moveOver();

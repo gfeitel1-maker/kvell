@@ -1414,6 +1414,22 @@ describe('Salesforce files', () => {
         // An Undo puts back one job's alone, and says so before its own line marks anything.
         inOrder(method(door, 'undo'), 'undoTogether(', 'staysAtOthers(', ' = log(');
         expect(door.match(/\bdetailsToEveryJob\(/g)).toHaveLength(2);
+        // However many the other jobs, they are locked by one query and saved by two statements: none of the three is inside a loop.
+        const loops = [...details.matchAll(/\bfor \(/g)].map((m) => {
+            let at = details.indexOf('(', m.index);
+            const past = (open, close) => {
+                for (let depth = 0; ; at++) {
+                    if (details[at] === open) depth++;
+                    if (details[at] === close && --depth === 0) return ++at;
+                }
+            };
+            past('(', ')');
+            while (/\s/.test(details[at])) at++;
+            return details.slice(at, details[at] === '{' ? past('{', '}') : details.indexOf(';', at) + 1);
+        });
+        expect(loops.length).toBeGreaterThan(0);
+        for (const loop of loops) expect(loop).not.toMatch(/\[\s*SELECT\b|\b(lockedAll|log)\(|\b(insert|update|upsert) (as \w+ )?\w+;|\bDatabase\.\w+\(/);
+        for (const once of [/\blockedAll\(/g, /\bupdate as user\b/g, /\binsert as user\b/g]) expect(details.match(once)).toHaveLength(1);
         // LEAVE-82: the day's limit is the person's, so who is joined is asked however many teachers have the address.
         const mail = apex('KvellRequestEmail');
         const taken = mail.slice(mail.indexOf('class AsTeacher'));
