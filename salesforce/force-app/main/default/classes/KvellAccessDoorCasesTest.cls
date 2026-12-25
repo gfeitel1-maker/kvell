@@ -42,7 +42,7 @@ private class KvellAccessDoorCasesTest {
         'who is joined kept as text; here it is records' => new List<Integer>{ 292, 293, 294 },
         'one job joined twice, which Salesforce refuses to save' => new List<Integer>{ 295, 296, 297 },
         'what one job tells another\'s department, which Salesforce doesn\'t do yet' => new List<Integer>{ 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410 },
-        'details and an erasure for every job, which Salesforce doesn\'t do yet' => new List<Integer>{ 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440 }
+        'details and an erasure for every job, which Salesforce doesn\'t do yet' => new List<Integer>{ 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448 }
     };
     /** The cases whose earlier calls are refused, every one of them: what a refusal leaves is what they show. */
     private static final Set<Integer> REFUSED_BEFORE = new Set<Integer>{ 23, 24, 185, 186 };
@@ -592,10 +592,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(441, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(449, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(108, listed.size(), 'the 333 others have a method each');
+        Assert.areEqual(116, listed.size(), 'the 333 others have a method each');
     }
 
     @IsTest

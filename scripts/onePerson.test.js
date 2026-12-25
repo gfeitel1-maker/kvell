@@ -243,6 +243,44 @@ describe('DATA-73 what waits while someone is joined', () => {
     });
 });
 
+describe('DATA-81 taken apart after their details went to every job', () => {
+    const at = (base, change) => {
+        const door = holly({ base });
+        change(door);
+        return door;
+    };
+
+    test('each keeps them, their history too, and which are the same is said', () => {
+        const door = at("Holly, Ana's details", (d) => update(d, 't1', 'kids', { Name: 'Zoe Quill', Email__c: 'zoe@example.com' }));
+        expect(apart(door, 't2').said).toBe('Their name and email were changed while they were joined, and are the same on their cards. Change them where they belong to the other person.');
+        expect(door.records.teachers[1]).toMatchObject({ Name: 'Zoe Quill', Email__c: 'zoe@example.com' });
+        expect(update(door, 't2', 'camp', { Name: 'Anna Example', Email__c: 'anna@example.com' }).ok).toBe(true); // and put right at one, it stays there
+        expect(door.records.teachers[0]).toMatchObject({ Name: 'Zoe Quill', Email__c: 'zoe@example.com' });
+    });
+
+    test('an email taken away from both is said too', () => {
+        expect(apart(at("Holly, Ana's details", (d) => update(d, 't1', 'kids', { Email__c: null })), 't1').said).toMatch(/^Their email was changed /);
+    });
+
+    test('of three, only what the one taken out shares with another', () => {
+        const door = at("Holly, Ana's details at three", (d) => {
+            update(d, 't1', 'kids', { Email__c: 'zoe@example.com' });
+        });
+        expect(apart(door, 't3').said).toMatch(/^Their email was changed /);
+        expect(apart(door, 't1').said).toMatch(/^Their email was changed /);
+    });
+
+    test('nothing is said where nothing was changed meanwhile, however alike they are, nor of their role', () => {
+        expect(apart(holly({ base: 'Holly, Ana joined' }), 't1')).toEqual({ ok: true });
+        expect(apart(at('Holly, Ana joined', (d) => update(d, 't1', 'kids', { Role__c: 'Float' })), 't1')).toEqual({ ok: true });
+        const door = holly();
+        update(door, 't1', 'kids', { Email__c: 'a@example.com' });
+        update(door, 't2', 'camp', { Email__c: 'a@example.com' });
+        join(door, 't1', 't2');
+        expect(apart(door, 't1')).toEqual({ ok: true });
+    });
+});
+
 describe('DATA-81 a name, email, mobile or ID number changed goes to every job', () => {
     const DETAILS = "Holly, Ana's details";
     const lines = (door, place) => door.history.filter((e) => e.location === place).map((e) => e.label);
@@ -349,6 +387,49 @@ describe('DATA-82 erasing someone with several jobs', () => {
         expect(said('robin')).toBe(`This person's details can't be erased yet. ${REMOVED_NOTHING}`);
         for (const word of ['camp', 'Summer', 'active', 'job']) expect(said('robin').includes(word)).toBe(false);
         expect(said('dana', ELSEWHERE)).toBe(`This person can't be erased yet. Their department has to make them inactive and clear what is still planned. ${REMOVED_NOTHING}`);
+    });
+
+    // What only camp's job tells of Kids Place, said to someone who opens Kids Place alone.
+    const GENERAL = " Their name or some of their details may still be in text you can't open. Someone who opens it can look.";
+    const event = (Name) => ({ calendarEvents: [{ Id: 'e9', Center__c: 'kids', Name, First_Day__c: '2020-01-10', Last_Day__c: '2020-01-10' }] });
+    const request = (Text__c) => ({ requests: [{ Id: 'q9', Center__c: 'kids', Status__c: 'Set aside', From__c: 'jean@example.com', Text__c }] });
+    const room = (Name) => ({ rooms: [{ Id: 'r1', Name, Center__c: 'kids', Active__c: true }] });
+    const renamed = { id: 'h9', location: 'kids', label: 'Renamed a room', area: 'Setup', action: 'Changed', group: null, records: [{ o: 'Kvell_Room__c', id: 'r1', op: 'update', name: 'A room', before: { Name: 'Maria Jones Hall' }, after: { Name: 'Blue Room' } }], byId: 'hana', by: 'Hana Example', at: '2026-12-10T15:00:00.000Z', undoes: null, from: null };
+    test.each([
+        ['a room with their name there', { Name: 'Maria Jones' }, {}, room('Maria Jones Room')],
+        ['a room once named after them', { Name: 'Maria Jones' }, {}, room('Blue Room'), [renamed]],
+        ['another teacher with their name there', { Name: 'Bo Example' }, {}, {}],
+        ['another teacher with their email there', { Email__c: 'maria@example.com' }, { Email__c: 'maria@example.com' }, {}],
+        ['another teacher with their mobile there', { Mobile__c: '555-555-0177' }, { Mobile__c: '555-555-0177' }, {}],
+        ['their mobile there, written another way', { Mobile__c: '555-555-0177' }, {}, event('Call (555) 555 0177')],
+        ["a request of nobody's with their name there", { Name: 'Maria Jones' }, {}, request('Ask Maria Jones')]
+    ])('HIST-34 %s: found in the department erased from, only that something may be left is said', (_, camp, bo, records, history = []) => {
+        const said = (isJoined) => {
+            const b = clone(table.bases["Holly, Ana's details"]);
+            Object.assign(b.records, { rooms: [] }, records);
+            Object.assign(b.records.teachers[1], camp);
+            Object.assign(b.records.teachers[3], bo);
+            b.state.history = clone(history);
+            if (!isJoined) b.state.joined = [];
+            return erase(memoryDoor(b.records, { me: null, users: b.users, overseers: b.overseers, left: b.left, saved: b.state }), 't1', 'Ana Example').said;
+        };
+        expect(said(false)).toBe("Erased a person's details.");
+        expect(said(true)).toBe(`Erased a person's details.${GENERAL}`);
+    });
+
+    test('HIST-34 what the department erased from held of them itself is still said in full', () => {
+        const door = holly({ base: "Holly, Ana's details", records: { ...room('Ana Example Room'), ...request('Ask Ana Example, (555) 555 0142') } });
+        expect(erase(door, 't1', 'Ana Example').said).toBe("Erased a person's details. Their name is still in the room Ana Example Room. Rename it in Rooms. Messages and history that mention it keep the old name. Some of their details may still be in other text: requests from senders Kvell can't link to them and their mobile written another way.");
+    });
+
+    test('ACCESS-70 someone removed by the name of the job erased is said, whoever asks', () => {
+        for (const more of [{ location: 'kids' }, ELSEWHERE]) {
+            const b = clone(table.bases['Holly, Ana known at camp by another name']);
+            b.users.zed = 'Ana Example';
+            Object.assign(b.state.access.users.at(-1), { Person: 'Ana Example' });
+            const door = memoryDoor(b.records, { me: null, users: b.users, overseers: b.overseers, left: b.left, saved: b.state });
+            expect(erase(door, 't1', 'Ana Example', more, 'robin').said).toMatch(/ Someone with this name was removed from Kvell\. /);
+        }
     });
 
     test('someone else joined stays joined', () => {

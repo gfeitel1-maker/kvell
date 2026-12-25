@@ -25,6 +25,18 @@ pub(crate) const DETAILS: [(&str, &str); 4] = [
     ("Mobile__c", "mobile"),
     (NUMBER, "ID number"),
 ];
+/// Said to whoever takes two people apart, of details changed while they were joined (DATA-81): `words`,
+/// what they are called.
+fn stay_alike(words: &[String]) -> String {
+    let (was, is, it, belongs) = match words {
+        [_] => ("was", "is", "it", "it belongs"),
+        _ => ("were", "are", "them", "they belong"),
+    };
+    format!(
+        "Their {} {was} changed while they were joined, and {is} the same on their cards. Change {it} where {belongs} to the other person.",
+        listed(words)
+    )
+}
 /// What a row holds: whose job it is, the job, who joined it and when, and the ID number it had before.
 const FIELDS: [&str; 5] = ["Person", "Job", "By", "At", "Number"];
 
@@ -375,8 +387,8 @@ impl<H: Host> Door<H> {
     }
 
     /// One job is someone else's than the others from now on. Whichever side's number was changed gets one it
-    /// had, or the next.
-    fn take_apart(&mut self, change: &Value, seen: f64) -> Step<()> {
+    /// had, or the next. Answers what to say of the details they still share, if any.
+    fn take_apart(&mut self, change: &Value, seen: f64) -> Step<Option<String>> {
         if self.job_rows().is_none() {
             return no();
         }
@@ -402,6 +414,7 @@ impl<H: Host> Door<H> {
             None => self.next_number(&HashSet::new())?,
         };
         self.keep_last();
+        let alike = self.still_alike(row, &others);
         let person = row.get_ref("Person");
         let rows = self.all_jobs().filter(|r| {
             !r.get_ref("Job").same(&job) && (others.len() > 1 || !r.get_ref("Person").same(person))
@@ -410,7 +423,45 @@ impl<H: Host> Door<H> {
         // Those still joined, of what this job told them.
         let days = self.days_of(person, self.joined_day(row));
         self.tell_others(&[(person.clone(), days)], &Value::Null);
-        self.give_number(&ids, &number)
+        self.give_number(&ids, &number)?;
+        Ok((!alike.is_empty()).then(|| stay_alike(&alike)))
+    }
+
+    /// DATA-81: which of a name, email and mobile changed while this job was joined with the others and is the
+    /// same at both sides now, by what each is called. Kvell can't know whose it is, so it stays, and whoever takes
+    /// them apart is told.
+    fn still_alike(&self, own: &Value, others: &[&Value]) -> Vec<String> {
+        let at = |r: &Value| r.get_ref("At").as_str().unwrap_or_default().to_string();
+        let mut changed = HashSet::new();
+        for r in others.iter().copied().chain([own]) {
+            let from = at(r).max(at(own));
+            let place = self.place_of_job(r.get_ref("Job"));
+            for e in self.history.iter() {
+                let is_since = e.get("at").as_str().is_some_and(|at| at > from.as_str());
+                if !is_since || !e.get("location").same(&place) {
+                    continue;
+                }
+                let whole = e.whole();
+                let records = whole.get_ref("records").as_array().unwrap_or_default();
+                let theirs = records
+                    .iter()
+                    .filter(|x| x.get_ref("id").same(r.get_ref("Job")));
+                changed.extend(theirs.flat_map(changed_details).map(|(field, _)| field));
+            }
+        }
+        let card = |r: &Value| self.find("teachers", r.get_ref("Job")).unwrap_or_default();
+        let held = |t: &Value, field: &str| number_text(t.get_ref(field));
+        let (own, others) = (card(own), others.iter().map(|r| card(r)));
+        let others: Vec<Value> = others.collect();
+        DETAILS
+            .into_iter()
+            .filter(|(field, _)| {
+                *field != NUMBER
+                    && changed.contains(field)
+                    && others.iter().any(|t| held(t, field) == held(&own, field))
+            })
+            .map(|(_, word)| word.to_string())
+            .collect()
     }
 
     /// Two teachers said to be one person, or one of a person's jobs taken apart from the others:
@@ -430,12 +481,14 @@ impl<H: Host> Door<H> {
             door.atomically(|door| {
                 let seen = crate::time::parse(&change.get("seen").or_else(text("")).to_text());
                 let seen = seen.map(|seen| (seen / 1000.0).floor() * 1000.0);
-                match seen {
+                let said = match seen {
                     Some(seen) if is_apart => door.take_apart(change, seen)?,
-                    Some(seen) if does.is("join") => door.join(change, seen)?,
+                    Some(seen) if does.is("join") => door.join(change, seen).map(|()| None)?,
                     _ => return no(),
-                }
-                Ok(record(vec![("ok", true.into())]))
+                };
+                let mut answer = vec![("ok", true.into())];
+                answer.extend(said.map(|said| ("said", text(&said))));
+                Ok(record(answer))
             })
         })?;
         Ok(if done.get_ref("ok").truthy() {

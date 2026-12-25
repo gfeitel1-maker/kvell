@@ -229,7 +229,7 @@ fn sender_address(from: &Value) -> String {
 }
 
 /// Every name, address and mobile a person has or had, at each of their jobs (DATA-82), each once.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Known {
     names: Vec<String>,
     addresses: Vec<String>,
@@ -242,6 +242,8 @@ struct Left {
     still_in: Vec<Place>,
     kept: Kept,
     names: Vec<(Words, Vec<Words>)>,
+    /// Something more is left there, found only by what another of their jobs held: said, but never what.
+    is_more: bool,
 }
 
 /// HIST-30, HIST-32, HIST-34: what an erasure looks for in other text (memoryDoor's `lookFor`): each of
@@ -1192,6 +1194,7 @@ impl<H: Host> Door<H> {
 
         // What they have or had at any of them is looked for at each, so all of it is read before anything is written.
         let mut known = Known::default();
+        let mut own = None;
         let mut histories = Vec::new();
         for job in &jobs {
             if !ids.is_empty() {
@@ -1209,8 +1212,11 @@ impl<H: Host> Door<H> {
                     }
                 }
             }
+            own.get_or_insert_with(|| known.clone());
             histories.push((self.here.clone(), entries));
         }
+        // What one department held of them is all that is said of it to someone who doesn't open the others.
+        let mut own = own.filter(|_| !elsewhere && !is_told);
         if !ids.is_empty() {
             self.forget_jobs(&id);
         }
@@ -1219,7 +1225,7 @@ impl<H: Host> Door<H> {
         let mut entry_id = None;
         for (job, (place, entries)) in jobs.iter().zip(&histories) {
             self.here = place.clone();
-            lefts.push(self.erase_here(job, &known, entries));
+            lefts.push(self.erase_here(job, &known, own.take().as_ref(), entries));
             let erased = list(vec![obj(entry(
                 "Kvell_Teacher__c",
                 job.get("Id"),
@@ -1244,7 +1250,9 @@ impl<H: Host> Door<H> {
         let mut said = vec![format!("{ERASE_LABEL}.")];
         said.extend(self.said_of(&histories, &lefts, elsewhere, is_told));
         self.take_from_access(&names_everywhere(&lefts));
-        if jobs
+        // Another job's name is told to nobody who doesn't open them all, so nor is whose it is like.
+        let named = if is_told { &jobs[..] } else { &jobs[..1] };
+        if named
             .iter()
             .any(|job| self.is_name_of_someone_removed(&job.get("Name")))
         {
@@ -1346,8 +1354,8 @@ impl<H: Host> Door<H> {
     }
 
     /// What is said of what was left (HIST-34): at the department erased from as of anyone; at another of
-    /// theirs (DATA-82) by its name to someone who opens them all, else that something may be. From
-    /// `elsewhere`, all of it as of one department.
+    /// theirs (DATA-82) by its name to someone who opens them all, else that something may be, as of what
+    /// only another job told of the first. From `elsewhere`, all of it as of one department.
     fn said_of(
         &self,
         places: &[(Value, Vec<HereEntry>)],
@@ -1369,19 +1377,24 @@ impl<H: Host> Door<H> {
                 still_in: lefts.iter().flat_map(|l| l.still_in.clone()).collect(),
                 kept: lefts.iter().fold(Kept::default(), |all, l| all.or(l.kept)),
                 names: vec![],
+                is_more: false,
             };
             said.push(of(&all));
         } else {
+            let mut is_more = false;
             for (i, l) in lefts.iter().enumerate() {
                 let left = of(l);
-                if i == 0 || left.is_empty() {
+                is_more |= l.is_more;
+                if i == 0 {
                     said.push(left);
-                } else if is_told {
+                } else if is_told && !left.is_empty() {
                     said.push(format!("{}: {left}", self.name_of("centers", &places[i].0)));
                 } else {
-                    said.push(LEFT_ELSEWHERE.to_string());
-                    break;
+                    is_more |= !left.is_empty();
                 }
+            }
+            if is_more {
+                said.push(LEFT_ELSEWHERE.to_string());
             }
         }
         said.retain(|s| !s.is_empty());
@@ -1389,8 +1402,15 @@ impl<H: Host> Door<H> {
     }
 
     /// One job's details taken out, everywhere at the location the change is at (HIST-26, HIST-27, HIST-30,
-    /// HIST-32). Everything is worked out first; nothing is written until all of it is.
-    fn erase_here(&mut self, t: &Value, known: &Known, entries: &[HereEntry]) -> Left {
+    /// HIST-32). Everything is worked out first; nothing is written until all of it is. `own` is what this
+    /// job alone held of them, when only what is left of that may be told.
+    fn erase_here(
+        &mut self,
+        t: &Value,
+        known: &Known,
+        own: Option<&Known>,
+        entries: &[HereEntry],
+    ) -> Left {
         let id = t.get("Id");
         let others: Vec<Value> = self
             .kept
@@ -1417,19 +1437,41 @@ impl<H: Host> Door<H> {
             .filter(|p| !p.name.is_empty())
             .collect();
         let look = Self::look_for(t, known, &others, &places, entries);
+        let own_look = own.map(|own| Self::look_for(t, own, &others, &places, entries));
         // HIST-34: what is knowingly left besides what `look_for` tells: a request from a sender not
         // theirs that named them, their mobile written another way.
         let other_form = Cell::new(false);
         let unknown_sender = Cell::new(false);
+        // The same two, by what this job alone held.
+        let own_other_form = Cell::new(false);
+        let own_unknown_sender = Cell::new(false);
         let take = |v: &Value| match v {
             Value::String(s) => {
                 let out = take_out(s, &look);
                 if written_another_way(&out, &look.mobiles) {
                     other_form.set(true);
                 }
+                if let Some(own) = &own_look
+                    && written_another_way(&out, &own.mobiles)
+                {
+                    own_other_form.set(true);
+                }
                 text(&out)
             }
             other => other.clone(),
+        };
+        // A request of nobody's named them in `texts`.
+        let named_by_nobody = |values: &Value, texts: &[&str]| {
+            unknown_sender.set(true);
+            if let Some(own) = &own_look {
+                let take_own = |v: &Value| match v {
+                    Value::String(s) => text(&take_out(s, own)),
+                    other => other.clone(),
+                };
+                if rewrite(values, texts, &take_own).is_some() {
+                    own_unknown_sender.set(true);
+                }
+            }
         };
         let none = |_: &Value| Value::Null;
         // HIST-26: a record is the person's by what it names now; one removed, by what its history last gave it.
@@ -1493,11 +1535,11 @@ impl<H: Host> Door<H> {
                     moved = true;
                 }
                 if let Some(x) = rewrite(&next, texts, &take) {
+                    if !mine && linked_to_nobody(&text(o), &r.get("Id")) {
+                        named_by_nobody(&next, texts);
+                    }
                     next = x;
                     moved = true;
-                    if !mine && linked_to_nobody(&text(o), &r.get("Id")) {
-                        unknown_sender.set(true);
-                    }
                 }
                 if moved {
                     cleaned.push((l, i, next));
@@ -1537,7 +1579,7 @@ impl<H: Host> Door<H> {
                     match rewrite(&v, texts, &take) {
                         Some(out) => {
                             if !owned && linked_to_nobody(&ro, &r.get("id")) {
-                                unknown_sender.set(true);
+                                named_by_nobody(&v, texts);
                             }
                             out
                         }
@@ -1589,14 +1631,27 @@ impl<H: Host> Door<H> {
                 self.rewritten.push(eid);
             }
         }
+        let all = Kept {
+            unknown_sender: unknown_sender.get(),
+            other_form: other_form.get(),
+            ..look.kept
+        };
+        let (still_in, kept) = match own_look {
+            Some(own) => (
+                own.still_in,
+                Kept {
+                    unknown_sender: own_unknown_sender.get(),
+                    other_form: own_other_form.get(),
+                    ..own.kept
+                },
+            ),
+            None => (look.still_in.clone(), all),
+        };
         Left {
             left: look.left,
-            still_in: look.still_in,
-            kept: Kept {
-                unknown_sender: unknown_sender.get(),
-                other_form: other_form.get(),
-                ..look.kept
-            },
+            is_more: kept != all || still_in != look.still_in,
+            still_in,
+            kept,
             names: look.names,
         }
     }

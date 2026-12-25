@@ -597,6 +597,11 @@ const changedDetails = (e) => (e.o === 'Kvell_Teacher__c' && e.op === 'update' ?
 /** Each said whatever the reason, so it tells nobody what is in a department they don't open. */
 const NOT_JOINED = "These two can't be joined here. Nothing was saved.";
 const NOT_APART = "This can't be taken apart here. Nothing was saved.";
+/** Said to whoever takes two people apart, of details changed while they were joined (DATA-81): `words`, what they are called. */
+const stayAlike = (words) =>
+    words.length === 1
+        ? `Their ${words[0]} was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.`
+        : `Their ${listed(words)} were changed while they were joined, and are the same on their cards. Change them where they belong to the other person.`;
 const NUMBER_STAYS = "This ID number can't be changed here.";
 const NUMBER_CHANGED = 'ID number changed';
 const JOB_FIELDS = ['Person', 'Job', 'By', 'At', 'Number'];
@@ -1884,6 +1889,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             return { job, place, entries: history.filter((e) => e.location === place) };
         });
         const known = knownOf(histories.map(({ job, entries }) => [job, entries]));
+        const own = elsewhere || isTold ? null : knownOf([[t, histories[0].entries]]); // all that is said of this department to someone who doesn't open the others
         const before = { history: history.slice(), rewritten: new Set(rewritten) };
         rollbackErase = () => {
             history.length = 0;
@@ -1895,7 +1901,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         keepLast();
         const lefts = histories.map(({ job, place, entries }) => {
             here = place;
-            const left = eraseHere(job, known, entries);
+            const left = eraseHere(job, known, job === t ? own : null, entries);
             const entryId = log(ERASE_LABEL, 'Teachers', 'Removed', ERASE_GROUP, [entry('Kvell_Teacher__c', job.Id, 'erase', FORMER, null, null)], null);
             return { ...left, place, entryId };
         });
@@ -1904,7 +1910,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const said = [`${ERASE_LABEL}.`, ...saidOf(lefts, elsewhere, isTold)];
         if (movedOver) {
             access = accessWithout(namesEverywhere(lefts));
-            if (jobs.some((job) => everyone().some((p) => p.standing === 'removed' && !p.erased && p.name && sameName(p.name, job.Name)))) said.push(SAME_NAME_REMOVED);
+            const named = isTold ? jobs : [t]; // another job's name is told to nobody who doesn't open them all, so nor is whose it is like
+            if (named.some((job) => everyone().some((p) => p.standing === 'removed' && !p.erased && p.name && sameName(p.name, job.Name)))) said.push(SAME_NAME_REMOVED);
         }
         return { ok: true, entryId: lefts[0].entryId, ids: {}, said: said.join(' ') };
     }
@@ -1941,7 +1948,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     /**
      * What is said of what was left (HIST-34): at the department erased from as of anyone; at another of theirs (DATA-82) by its name to
-     * someone who opens them all, else that something may be. From `elsewhere`, all of it as of one department.
+     * someone who opens them all, else that something may be, as of what only another job told of the first (`isMore`). From
+     * `elsewhere`, all of it as of one department.
      */
     function saidOf(lefts, elsewhere, isTold) {
         if (elsewhere) {
@@ -1950,6 +1958,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         const [own, ...others] = lefts.map((l) => ({ place: l.place, said: leftSaid(l, word, false) }));
         const more = others.filter((l) => l.said).map((l) => (isTold ? `${nameOf('Kvell_Center__c', l.place)}: ${l.said}` : LEFT_ELSEWHERE));
+        if (lefts[0].isMore) more.push(LEFT_ELSEWHERE);
         return [own.said, ...new Set(more)].filter(Boolean);
     }
 
@@ -1963,20 +1972,31 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return first.names.filter(({ name }) => rest.every((l) => at(l, name))).map(({ name, shields }) => ({ name, shields: [...shields, ...rest.flatMap((l) => at(l, name).shields)] }));
     }
 
-    /** One job's details taken out, everywhere at the location the change is at. Everything is worked out first; nothing is written until all of it is. */
-    function eraseHere(t, known, entriesHere) {
+    /**
+     * One job's details taken out, everywhere at the location the change is at. Everything is worked out first; nothing is written until
+     * all of it is. `own` is what this job alone held of them, when only what is left of that may be told.
+     */
+    function eraseHere(t, known, own, entriesHere) {
         const id = t.Id;
         const atHere = (list, r) => records.centers.length < 2 || locationOf(list, r) === here;
         const others = records.teachers.filter((o) => o.Id !== id && atHere('teachers', o));
         const places = PLACES.flatMap(([list, , kind]) => records[list].filter((r) => atHere(list, r)).map((r) => ({ kind, name: numberText(r.Name) }))).filter((p) => p.name);
         const look = lookFor(t, { others, places, entries: entriesHere, known });
+        const ownLook = own && lookFor(t, { others, places, entries: entriesHere, known: own });
         // HIST-34: what is knowingly left besides what lookFor tells: a request from a sender not theirs that named them, their mobile written another way.
         const kept = { ...look.kept, unknownSender: false, otherForm: false };
+        const ownKept = ownLook && { ...ownLook.kept, unknownSender: false, otherForm: false };
         const take = (text) => {
             if (typeof text !== 'string') return text;
             const out = takeOut(text, look);
             if (writtenAnotherWay(out, look.mobiles)) kept.otherForm = true;
+            if (ownLook && writtenAnotherWay(out, ownLook.mobiles)) ownKept.otherForm = true;
             return out;
+        };
+        // A request of nobody's named them in `texts`.
+        const namedByNobody = (values, texts) => {
+            kept.unknownSender = true;
+            if (ownLook && rewrite(values, texts, (v) => (typeof v === 'string' ? takeOut(v, ownLook) : v)) !== values) ownKept.unknownSender = true;
         };
         const none = () => null;
         // HIST-26: a record is the person's by what it names now; one removed, by what its history last gave it.
@@ -2007,7 +2027,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 let next = mine ? rewrite(r, OWNED_TEXT[o], none) : r;
                 if (mine && o === 'Kvell_Message__c' && unsent(next)) next = { ...next, Status__c: 'Discarded' };
                 const out = rewrite(next, NAMED_IN[o] ?? [], take);
-                if (out !== next && !mine && linkedToNobody(o, r.Id)) kept.unknownSender = true;
+                if (out !== next && !mine && linkedToNobody(o, r.Id)) namedByNobody(next, NAMED_IN[o]);
                 return out;
             });
         }
@@ -2023,7 +2043,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const values = (v) => {
                     const wiped = rewrite(v, wipe, none);
                     const out = rewrite(wiped, texts, take);
-                    if (out !== wiped && !owned && linkedToNobody(r.o, r.id)) kept.unknownSender = true;
+                    if (out !== wiped && !owned && linkedToNobody(r.o, r.id)) namedByNobody(wiped, texts);
                     return out;
                 };
                 return { ...r, name: self ? FORMER : take(r.name), before: values(r.before), after: values(r.after) };
@@ -2045,7 +2065,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             history[i] = e;
             rewritten.add(e.id);
         });
-        return { names: look.names, left: look.left, stillIn: look.stillIn, kept };
+        const said = ownLook ? { stillIn: ownLook.stillIn, kept: ownKept } : { stillIn: look.stillIn, kept };
+        const isMore = said.stillIn.length < look.stillIn.length || KEPT.some(([key]) => kept[key] && !said.kept[key]); // left, but only another job tells it
+        return { names: look.names, left: look.left, ...said, isMore };
     }
 
     function undo(doneId, location) {
@@ -2251,9 +2273,26 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         madeLast = 0;
         const number = changing.map((r) => r.Number).find((n) => isFree(n, ids)) ?? nextNumber();
         keepLast();
+        const alike = stillAlike(own, others);
         joined = joined.filter((r) => r.Job !== job && (others.length > 1 || r.Person !== own.Person));
         tellOthers(new Map([[own.Person, daysOf(own.Person, joinedDay(own))]]), null); // those still joined, of what this job told them
         giveNumber(ids, number);
+        return alike.length ? stayAlike(alike.map((f) => DETAILS[f])) : null;
+    }
+    /**
+     * DATA-81: which of a name, email and mobile changed while this job was joined with the others and is the same at both sides now. Kvell
+     * can't know whose it is, so it stays, and whoever takes them apart is told.
+     */
+    function stillAlike(own, others) {
+        const changedMeanwhile = new Set();
+        for (const r of [own, ...others]) {
+            const from = r.At > own.At ? r.At : own.At;
+            const place = placeOf(r.Job);
+            const theirs = history.filter((e) => e.at > from && e.location === place).flatMap((e) => e.records.filter((x) => x.id === r.Job));
+            for (const f of theirs.flatMap(changedDetails)) changedMeanwhile.add(f);
+        }
+        const [card, ...cards] = [own, ...others].map((r) => find('Kvell_Teacher__c', r.Job));
+        return Object.keys(DETAILS).filter((f) => f !== NUMBER && changedMeanwhile.has(f) && cards.some((t) => numberText(t[f]) === numberText(card[f])));
     }
 
     // ---------- when a job takes someone, and what their other departments are told (docs/engineering/access-taken.md) ----------
@@ -2666,8 +2705,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                     if (!isApart && change?.do !== 'join') throw refused('');
                     const seen = Date.parse(change.seen ?? '');
                     if (Number.isNaN(seen)) throw refused('');
-                    (isApart ? takeApart : join)(change, Math.floor(seen / 1000) * 1000);
-                    return { ok: true };
+                    const said = (isApart ? takeApart : join)(change, Math.floor(seen / 1000) * 1000);
+                    return { ok: true, ...(said ? { said } : {}) };
                 });
                 return done.ok ? done : no;
             });
