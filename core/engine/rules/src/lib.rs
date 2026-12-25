@@ -23,9 +23,10 @@
 //! - **Usual schedule**: someone's usual places and times, repeating, made of usual blocks (D48;
 //!   `usualBlocks`, `records::Block`, `block_applies_in`, `plan::UsualBlock`). A **shift** is one stretch of
 //!   a day, usual blocks joined where they meet (D174; `plan::shifts`).
-//! - **Need**: how many staff a place needs in each 5-minute slot: a number set on the place
-//!   (`staffNeeded`), or its children by ratio (`early_childhood::ratio_need`). Fewer present than the
-//!   need is **under** (D22).
+//! - **Need**: how many staff a place needs in each 5-minute slot, worked out in one place
+//!   (`plan::need_of`): a number set on the place (`staffNeeded`), its children by ratio
+//!   (`early_childhood::ratio_need`), or what a room's need lines say (R64). Fewer present than the need is
+//!   **under** (D22).
 //! - **Early childhood**: the first set of rules, its own in `early_childhood.rs`: what a ratio may be,
 //!   the need by ratio (nap included) and who counts as a lead.
 //!

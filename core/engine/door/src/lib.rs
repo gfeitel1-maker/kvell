@@ -32,9 +32,11 @@ mod people_and_access;
 mod place;
 mod send;
 mod stand_in_undo;
+mod taken;
 pub mod time;
 mod undo;
 mod validation;
+mod words;
 
 use kvell_rules::TextOrder;
 use kvell_rules::Value;
@@ -132,6 +134,8 @@ pub struct Door<H: Host> {
     /// joined.
     joined: Option<Value>,
     // For the call under way only.
+    /// The records and `joined` as they were before the change under way.
+    was: Option<(Lists, Option<Value>)>,
     words: Value,
     actor: Value,
     here: Value,
@@ -197,6 +201,7 @@ impl<H: Host> Door<H> {
             me,
             users: by_id("users"),
             emails: by_id("emails"),
+            was: None,
             words: Value::Undefined,
             actor: Value::Null,
             here: Value::Null,
@@ -494,14 +499,32 @@ impl<H: Host> Door<H> {
         out
     }
 
-    /// The center's word for something, or Kvell's.
-    fn word(&self, key: &str, fallback: &str) -> String {
+    /// The word the center typed for `key`, trimmed, when it typed one.
+    fn own_word(&self, key: &str) -> Option<String> {
         match self.words.get(key) {
             Value::String(s) if !kvell_rules::value::trim(&s).is_empty() => {
-                kvell_rules::value::trim(&s).to_string()
+                Some(kvell_rules::value::trim(&s).to_string())
             }
-            _ => fallback.to_string(),
+            _ => None,
         }
+    }
+
+    /// The word for something as the screens have it (KIND-3, KIND-13): the center's own, else for a
+    /// plural one made from its own singular, else `fallback`. A department's sheet reaches the door in
+    /// the words a screen sends, which hold the sheet's where it differs from `fallback`.
+    fn word(&self, key: &str, fallback: &str) -> String {
+        self.own_word(key)
+            .or_else(|| {
+                words::singular_of(key)
+                    .and_then(|one| self.own_word(one))
+                    .map(|one| words::plural_of(&one))
+            })
+            .unwrap_or_else(|| fallback.to_string())
+    }
+
+    /// `word`, with "a" or "an" before it.
+    fn a_word(&self, key: &str, fallback: &str) -> String {
+        words::with_a(&self.word(key, fallback))
     }
 
     /// The name an admin goes by (memoryDoor's `users[id]`), when they have one.

@@ -223,10 +223,13 @@ impl<H: Host> Door<H> {
         } else {
             Vec::new()
         };
-        Ok(record(vec![
-            ("now", text(&now)),
-            ("entries", list(entries)),
-        ]))
+        let mut answer = vec![("now", text(&now)), ("entries", list(entries))];
+        // Moved over: when someone here can't be was changed elsewhere since, and nothing more of it.
+        let is_asked = self.access.is_some() && since.truthy() && is_open;
+        if let Some(told) = is_asked.then(|| self.told_since(location, since)).flatten() {
+            answer.push(("told", told));
+        }
+        Ok(record(answer))
     }
 
     /// A file being opened by this admin, part way (FILE-5): its location and the records made so far,

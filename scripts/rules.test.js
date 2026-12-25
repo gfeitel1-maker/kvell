@@ -108,7 +108,7 @@ describe('the rules have one doorway', () => {
     // The doorway's calls (kvellRules.ts says what each copies): a few large ones given the records,
     // and small ones given one record, a center's settings or an answer's fields. A call added here is
     // a call into the rules built as WebAssembly: give a screen's whole question one large call.
-    const LARGE = ['planDay', 'coverFor', 'couldGoIn', 'standInFor', 'nextOpenDay', 'usualDay', 'usualHours', 'usualHoursOf', 'requestChecks', 'dayHours', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere'];
+    const LARGE = ['planDay', 'coverFor', 'couldGoIn', 'standInFor', 'nextOpenDay', 'usualDay', 'usualHours', 'usualHoursOf', 'requestChecks', 'dayHours', 'usualRoomBlocks', 'teachersAsOf', 'problemSubjects', 'programWhere', 'takenFrom'];
     const SMALL = [
         'dayStatus', 'groupCoverOptions', 'groupStandInOptions', 'groupCouldGoIn', 'activeOn', 'hasLeft', 'startsOn', 'choosable', 'onTheList', 'blockAppliesOn', 'isAvailability', 'blocksMeet', 'repeatOf', 'REPEATS',
         'datesOf', 'everyFewWeeks', 'repeatLanding', 'specialDaysOn', 'specialDayDates', 'programDayOccurs', 'programDayDates', 'openWeekdays',
@@ -119,12 +119,13 @@ describe('the rules have one doorway', () => {
     // through it), save the two answered on the doorway's side, from what the rules are given.
     const QUESTIONS = require('./coverCases/questions');
     const COMPOSED = { coverFor: ['coverRefusal', 'coverOptions'], standInFor: ['absentAllDay', 'standInCovers', 'standInPieces', 'standInBlockIds', 'standInOptions'] };
+    const OWN_CASES = ['takenFrom']; // asked of the rules in scripts/taken.test.js, and in no list of the recorded cases'
     const ON_THIS_SIDE = ['compareNames', 'REPEATS', 'hasLeft', 'choosable', 'onTheList', 'startsOn'];
 
     test('the doorway offers its large and small calls, each the rules\' own, and says when they are ready', async () => {
         const doorway = require('../core/screens/lwc/kvellRules/kvellRules');
         expect(Object.keys(doorway).sort()).toEqual([...LARGE, ...SMALL, 'rulesReady', 'onRulesBack'].sort());
-        for (const name of [...LARGE, ...SMALL].filter((n) => !ON_THIS_SIDE.includes(n))) {
+        for (const name of [...LARGE, ...SMALL].filter((n) => !ON_THIS_SIDE.includes(n) && !OWN_CASES.includes(n))) {
             expect([name, (COMPOSED[name] ?? [name]).every((q) => QUESTIONS.includes(q))]).toEqual([name, true]);
         }
         await expect(doorway.rulesReady()).resolves.toBeUndefined();

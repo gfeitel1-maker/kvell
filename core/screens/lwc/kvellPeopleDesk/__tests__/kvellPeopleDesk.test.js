@@ -1,4 +1,5 @@
 import { peopleDesk } from 'c/kvellPeopleDesk';
+import { flushTask } from 'kvell-test/testSupport';
 
 const WORDS = { of: (e) => e.message, isUnknown: (e) => e.lost === true, unknown: 'That may not have saved.' };
 const PAGE = { ok: true, me: 'dana', day: '2026-12-22', parts: [], positions: [], requests: [], people: [] };
@@ -6,7 +7,7 @@ const PAGE = { ok: true, me: 'dana', day: '2026-12-22', parts: [], positions: []
 /** A desk over calls given by the test, everything it showed, and the last of it. */
 function desk(calls) {
     const shown = [];
-    const work = peopleDesk({ page: jest.fn(async () => PAGE), older: jest.fn(), change: jest.fn(async () => ({ ok: true, alone: false, id: null })), finish: jest.fn(async () => ({ ok: true })), find: jest.fn(), erase: jest.fn(async () => ({ ok: true })), ...calls }, (p) => shown.push(p), WORDS);
+    const work = peopleDesk({ page: jest.fn(async () => PAGE), older: jest.fn(), change: jest.fn(async () => ({ ok: true, alone: false, id: null })), finish: jest.fn(async () => ({ ok: true })), find: jest.fn(), jobs: jest.fn(async () => ({ ok: true, now: 'later', jobs: [] })), opensSeveral: () => true, erase: jest.fn(async () => ({ ok: true })), ...calls }, (p) => shown.push(p), WORDS);
     return { work, shown, last: () => shown.at(-1) };
 }
 /** A promise answered when the test says. */
@@ -131,12 +132,15 @@ describe('People and access: the calls, made one way by every part', () => {
         slow.answer({ ok: true, now: 'before', found: 'none' });
         await first;
         expect(find).toHaveBeenLastCalledWith('Ana Example', '41');
-        expect(d.last()).toMatchObject({ finding: false, found: one });
+        expect(d.last()).toMatchObject({ finding: false, found: { ...one, jobs: [] } });
         const change = { erase: 't1', name: 'Ana Example', seen: 'then', elsewhere: true };
         const send = (token) => d.work({ do: 'erase', token, change });
         expect(await send(1)).toMatchObject({ ok: false, message: 'Not yet.' });
         expect(erase).toHaveBeenCalledWith(change);
-        expect(d.last().found).toBe(one);
+        await flushTask();
+        expect(find).toHaveBeenLastCalledWith('Ana Example', '41'); // looked for again
+        expect(find).toHaveBeenCalledTimes(3);
+        expect(d.last()).toMatchObject({ found: one, answer: { message: 'Not yet.' } });
         await send(2);
         expect(d.last()).toMatchObject({ found: null, answer: { kind: 'changed' } });
         await d.work({ do: 'find', name: 'Ana Example', number: null });
@@ -146,5 +150,56 @@ describe('People and access: the calls, made one way by every part', () => {
         find.mockRejectedValueOnce(new Error('Only a super admin.'));
         await d.work({ do: 'find', name: 'Ana Example', number: null });
         expect(d.last()).toMatchObject({ finding: false, found: null, findError: 'Only a super admin.' });
+    });
+
+    test('DATA-82 someone found comes with the jobs the door gives of them, as of when they were found; after a refusal both are read again', async () => {
+        const two = [{ id: 't1', location: 'early' }, { id: 'c1', location: 'camp' }];
+        const find = jest.fn().mockResolvedValueOnce({ ok: true, now: 'first', found: 'one', id: 't1', name: 'Ana Example' }).mockResolvedValue({ ok: true, now: 'second', found: 'one', id: 't1', name: 'Ana Example' });
+        const jobs = jest.fn().mockResolvedValueOnce({ ok: true, now: 'after', jobs: two }).mockResolvedValue({ ok: true, now: 'after', jobs: [] });
+        const erase = jest.fn(async () => ({ ok: false, kind: 'refused', message: 'Not yet.' }));
+        const d = desk({ find, jobs, erase });
+        await d.work({ do: 'find', name: 'Ana Example', number: null });
+        expect(d.last().found).toEqual({ ok: true, now: 'first', found: 'one', id: 't1', name: 'Ana Example', jobs: two });
+        const send = async () => {
+            await d.work({ do: 'erase', token: 1, change: { erase: 't1', name: 'Ana Example', seen: 'first', elsewhere: true, jobs: ['t1', 'c1'] } });
+            await flushTask();
+        };
+        await send();
+        expect(d.last().found).toMatchObject({ now: 'second', jobs: [] });
+        // Someone else has the name by then, or nobody can be looked for: nobody is found.
+        find.mockResolvedValueOnce({ ok: true, now: 'third', found: 'one', id: 't2', name: 'Ana Example' });
+        await send();
+        expect(d.last()).toMatchObject({ found: null, answer: { message: 'Not yet.' } });
+        find.mockRejectedValueOnce(new Error('No answer.'));
+        await send();
+        expect(d.last()).toMatchObject({ found: null, answer: { message: 'Not yet.' } });
+    });
+
+    test('DATA-82 a refusal is said before they are looked for again, and whoever was found stays, still being looked for, until then', async () => {
+        const one = { ok: true, now: 'first', found: 'one', id: 't1', name: 'Ana Example' };
+        const slow = later();
+        const find = jest.fn().mockResolvedValueOnce(one).mockReturnValueOnce(slow.promise);
+        const d = desk({ find, erase: async () => ({ ok: false, kind: 'refused', message: 'Not yet.' }) });
+        await d.work({ do: 'find', name: 'Ana Example', number: null });
+        expect(await d.work({ do: 'erase', token: 1, change: { erase: 't1' } })).toMatchObject({ ok: false, message: 'Not yet.' });
+        expect(d.last()).toMatchObject({ finding: true, found: { now: 'first' }, answer: { token: 1, message: 'Not yet.' } });
+        slow.answer({ ...one, now: 'second' });
+        await flushTask();
+        expect(d.last()).toMatchObject({ finding: false, found: { now: 'second' }, answer: { message: 'Not yet.' } });
+    });
+
+    test('DATA-82 whoever doesn\'t open several departments has no jobs asked for, so Find works though that can\'t be answered', async () => {
+        const jobs = jest.fn(async () => { throw new Error('No answer.'); });
+        const one = { ok: true, now: 'first', found: 'one', id: 't1', name: 'Ana Example' };
+        const d = desk({ find: async () => one, jobs, opensSeveral: () => false });
+        await d.work({ do: 'find', name: 'Ana Example', number: null });
+        expect(d.last()).toMatchObject({ finding: false, found: one, findError: '' });
+        expect(jobs).not.toHaveBeenCalled();
+    });
+
+    test('DATA-82 when their jobs can\'t be read, nobody is found to erase, and it says why', async () => {
+        const d = desk({ find: jest.fn(async () => ({ ok: true, now: 'first', found: 'one', id: 't1', name: 'Ana Example' })), jobs: jest.fn(async () => { throw new Error('No answer.'); }) });
+        await d.work({ do: 'find', name: 'Ana Example', number: null });
+        expect(d.last()).toMatchObject({ finding: false, found: null, findError: 'No answer.' });
     });
 });

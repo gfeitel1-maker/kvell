@@ -71,7 +71,7 @@ pub(crate) fn spoken(start: &Value, end: &Value) -> String {
 }
 
 /// ACT-7: hours and minutes on a 24-hour clock, maybe with Salesforce's zero seconds; as a Salesforce Time.
-fn wall_clock(v: &Value) -> Step<String> {
+pub(crate) fn wall_clock(v: &Value) -> Step<String> {
     let fits = v.as_str().is_some_and(|s| {
         let b = s.as_bytes();
         let hour = matches!((b.first(), b.get(1)), (Some(b'0' | b'1'), Some(c)) if c.is_ascii_digit())
@@ -215,6 +215,14 @@ impl<H: Host> Door<H> {
         }
     }
 
+    /// ACT-7: said of a teacher a cover names who is no longer there.
+    fn teacher_gone(&self) -> String {
+        format!(
+            "That {} is no longer available.",
+            self.word("teacher", "teacher")
+        )
+    }
+
     /// R1, R36: whether a usual block repeats onto a date, as the coverage rules' blockAppliesOn answers;
     /// R45: in the weeks of its teacher's center's cycle.
     fn block_applies_on(&self, b: &Value, date: &Value) -> bool {
@@ -244,13 +252,17 @@ impl<H: Host> Door<H> {
         let program_id = step.get("programId");
         let date = step.get("date");
         if !teacher_id.truthy() {
-            return refused("Choose a teacher.");
+            return refused(format!("Choose {}.", self.a_word("teacher", "teacher")));
         }
         if room_id.truthy() && program_id.truthy() {
-            return refused("Choose a room or a special program, not both.");
+            return refused(format!(
+                "Choose {} or {}, not both.",
+                self.a_word("room", "room"),
+                self.a_word("program", "special program")
+            ));
         }
         if !room_id.truthy() && !program_id.truthy() {
-            return refused("Choose a room.");
+            return refused(format!("Choose {}.", self.a_word("room", "room")));
         }
         if !date.truthy() {
             return refused("Choose a date.");
@@ -264,7 +276,7 @@ impl<H: Host> Door<H> {
         let start = text(&wall_clock(&step.get("start"))?);
         let end = text(&wall_clock(&step.get("end"))?);
         let Some(teacher) = self.find("teachers", &teacher_id) else {
-            return refused("That teacher is no longer available.");
+            return refused(self.teacher_gone());
         };
         let teacher_name = teacher.get("Name").to_text();
         // ACT-76 (D163): a stand-in names the absent teacher whose place they take: someone still there, and not themselves.
@@ -275,7 +287,7 @@ impl<H: Host> Door<H> {
             ));
         }
         if stands_in_for.truthy() && self.find("teachers", &stands_in_for).is_none() {
-            return refused("That teacher is no longer available.");
+            return refused(self.teacher_gone());
         }
         if stands_in_for.truthy() {
             self.stand_in_still_absent(&stands_in_for, &date, seen, &step.get("standInBlocks"))?;
@@ -298,11 +310,12 @@ impl<H: Host> Door<H> {
             ("rooms", program_id.or_else(room_id.clone()))
         };
         let Some(place) = self.find(list, &place_id) else {
-            return refused(if program_id.truthy() {
-                "That special program is no longer available."
+            let what = if program_id.truthy() {
+                self.word("program", "special program")
             } else {
-                "That room is no longer available."
-            });
+                self.word("room", "room")
+            };
+            return refused(format!("That {what} is no longer available."));
         };
         let place_name = place.get("Name").to_text();
         if self.since(&place, seen) {

@@ -20,6 +20,9 @@
             "c/kvellAcceptPlan": [
                 "./core/screens/lwc/kvellAcceptPlan/kvellAcceptPlan"
             ],
+            "c/kvellAlsoWorks": [
+                "./core/screens/lwc/kvellAlsoWorks/kvellAlsoWorks"
+            ],
             "c/kvellApp": [
                 "./core/screens/lwc/kvellApp/kvellApp"
             ],
@@ -119,6 +122,9 @@
             "c/kvellKept": [
                 "./core/screens/lwc/kvellKept/kvellKept"
             ],
+            "c/kvellKinds": [
+                "./core/screens/lwc/kvellKinds/kvellKinds"
+            ],
             "c/kvellLeave": [
                 "./core/screens/lwc/kvellLeave/kvellLeave"
             ],
@@ -149,6 +155,9 @@
             "c/kvellNewYear": [
                 "./core/screens/lwc/kvellNewYear/kvellNewYear"
             ],
+            "c/kvellOnePerson": [
+                "./core/screens/lwc/kvellOnePerson/kvellOnePerson"
+            ],
             "c/kvellOverview": [
                 "./core/screens/lwc/kvellOverview/kvellOverview"
             ],
@@ -172,6 +181,9 @@
             ],
             "c/kvellPeopleWords": [
                 "./core/screens/lwc/kvellPeopleWords/kvellPeopleWords"
+            ],
+            "c/kvellPersonDesk": [
+                "./core/screens/lwc/kvellPersonDesk/kvellPersonDesk"
             ],
             "c/kvellPlacing": [
                 "./core/screens/lwc/kvellPlacing/kvellPlacing"

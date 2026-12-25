@@ -8,15 +8,17 @@ import type { FieldErrors } from 'c/kvellFieldErrors';
 import type { CenterWords } from 'c/kvellWords';
 import type { Plan, Fields, Errors } from 'c/kvellUsualSchedule';
 import type { Settled } from 'c/kvellSaveTracker';
+import type { Person, PersonWork } from 'c/kvellPersonDesk';
 import { LightningElement, api } from 'lwc';
 import { openWeekdays, repeatOf, datesOf, everyFewWeeks, hasLeft, startsOn, cycleWeeks, weekOfCycle, onRulesBack } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
-import { whereWords } from 'c/kvellWhere';
+import { whereWords, plannedAway } from 'c/kvellWhere';
 import { startDay } from 'c/kvellRoundUp';
 import { spoken, NO_NAME, weekDays, unworkableText } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
 import { monthDay, shortDate, longDate, checkTimes, isDate, addDays, weekdayOf } from 'c/kvellDateTime';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, yearWord } from 'c/kvellWords';
+import { ROLES as STORED_ROLES, sheetOf, hasPiece } from 'c/kvellKinds';
 import { BUILT_CHANNELS, channelName, wayLabel } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, kindLabel, moveForm, sameBlock, repeatWords, onWords, planNotReturning, stopFrom, blockWhat, weeksOf, weekWords } from 'c/kvellUsualSchedule';
 import { SAVING, SAVED, lineWords, start, resume, keptOf, madeFrom, typed, finish, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
@@ -33,26 +35,32 @@ const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 const SHORT_DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // TEACH-660 (D211, D224): the card's open-and-close sections: Schedule open, Week, Contact and Role folded; a
 // new teacher's Contact and Role open to begin with, since a new teacher has only those to fill in. TEACH-668: "Erase
-// this person", last, folded.
-const FOLDS = Object.freeze({ week: false, schedule: true, contact: false, role: false, erase: false });
-const FOLDS_NEW = Object.freeze({ week: false, schedule: true, contact: true, role: true, erase: false });
+// this person", last, folded. SHOW-851: "Also works in another department", after Role, folded.
+const FOLDS = Object.freeze({ week: false, schedule: true, contact: false, role: false, also: false, erase: false });
+const FOLDS_NEW = Object.freeze({ week: false, schedule: true, contact: true, role: true, also: false, erase: false });
 // ROOMS-712 (D238): opened from the usual-rooms board, every section folded.
-const FOLDS_SHUT = Object.freeze({ week: false, schedule: false, contact: false, role: false, erase: false });
+const FOLDS_SHUT = Object.freeze({ week: false, schedule: false, contact: false, role: false, also: false, erase: false });
 // PRINT-3 (D248): on paper, every section of the chosen card open.
-const FOLDS_PRINT = Object.freeze({ week: true, schedule: true, contact: true, role: true, erase: true });
-// TEACH-61 (D163): admin is a fifth role.
-const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
+const FOLDS_PRINT = Object.freeze({ week: true, schedule: true, contact: true, role: true, also: false, erase: true });
+// The roles Kvell stores; which of them the card offers is the department's sheet's (KIND-12).
+const ROLES: readonly string[] = STORED_ROLES;
 const KINDS = ['room', 'break', 'planning', 'onShift', 'available'];
 // TEACH-56 (D154, D163): how a block repeats, as the Repeats list offers it: every week, or on chosen dates.
 const REPEAT_CHOICES = [['weekly', 'Every week'], ['dates', 'On chosen dates']];
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field, Employee_Number__c, the ID number, Text(40)).
 export const LIMITS = { name: 80, email: 80, mobile: 40, employeeNumber: 40 };
+/** SHOW-854: the records whose day to be inactive from was typed as a last day, not made by unticking Active. */
+const LAST_DAY_TYPED = new WeakSet<object>();
+const NOT_A_DAY = 'Write a date, such as Sep 1, or leave it blank.';
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
-/** TEACH-667, DATA-65: the door's words when an ID number is refused. */
-const ID_NUMBER_REFUSAL = /( already has ID number .+\.|^Every teacher needs an ID number\.)$/;
-const TEACHER_ORDER = ['name', 'role', 'employeeNumber', 'email', 'mobile'];
+/**
+ * TEACH-667, DATA-65, DATA-72: the door's words when an ID number is refused. The center's own word for a teacher may stand in the
+ * second (KIND-13), so anything may: the word is never put into the pattern.
+ */
+const ID_NUMBER_REFUSAL = /( already has ID number .+\.|^Every .+ needs an ID number\.|^This ID number can't be changed here\. Nothing was saved\.)$/;
+const TEACHER_ORDER = ['name', 'role', 'employeeNumber', 'firstDay', 'lastDay', 'email', 'mobile'];
 const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates', 'weeks'];
 // A block's start and end share one error, "times". Choosing how it repeats shows what that choice
 // still needs, on the field at fault: the dates (TEACH-56).
@@ -89,7 +97,7 @@ const NO_TEACHERS_SESSION = Object.freeze({ ...NO_SESSION, slots: { block: { key
 
 /** a teacher as the editor holds them (draftOf) */
 export type TeacherValues = { id: Id | null, name: string, role: string, qualifiedLead: boolean, email: string, mobile: string,
-employeeNumber: string, preferredChannel: string, active: boolean };
+employeeNumber: string, preferredChannel: string, active: boolean, firstDay: string, lastDay: string };
 
 /** a block as its form holds it (formOfBlock, startBlock); `mode` for Move… or Copy…; `weeks` (R45) the weeks ticked, "1,3" ('' every week, 'none' none) */
 export type BlockForm = { key: number, id: Id | null, day: number | string | null | undefined, weekday: string, kind: string, roomId: Id, start: string,
@@ -114,7 +122,7 @@ export type Changes = Partial<Omit<State, 'teacher' | 'block'>> & { teacher?: Ed
 export type State = { data: Records | undefined, today: DateText | undefined, realToday: DateText | undefined, from: DateText | '',
 chosenId: Id | null, session: Session, teacher: TeacherEditor | null, block: BlockEditor | null,
 copying: boolean, copyingWeek?: boolean, shownWeek?: number | null, removing: Asking | null, drop: Drop | null, justSaved: Fields | null | undefined, status: string,
-folds: { week: boolean, schedule: boolean, contact: boolean, role: boolean, erase: boolean }, byDay: boolean };
+folds: { week: boolean, schedule: boolean, contact: boolean, role: boolean, also: boolean, erase: boolean }, byDay: boolean };
 
 /** what an action (Move…, Copy…, a drop, Remove, Copy the first day) was sent with (sendAction) */
 export type Action = { key?: number, blockId?: Id, failed?: string, closedFailed?: string, lands?: Fields };
@@ -191,6 +199,10 @@ export default class KvellTeacherCard extends LightningElement {
      * week (TEACH-664), where it stays: no Close, and no way to the week it is beside.
      */
     @api place = 'panel';
+    /** SHOW-851, DATA-82: what is held of their other jobs (kvellPersonDesk). */
+    @api person: Person | null | undefined;
+    /** SHOW-852: whether the page can show two cards side by side; without it the card has no "Also works in another department". */
+    @api compares = false;
 
     /** TEACH-664: beside their week the card stays open, so it offers neither Close nor "Open their week". */
     get closable() {
@@ -271,7 +283,7 @@ export default class KvellTeacherCard extends LightningElement {
         if (drag && !(value?.usualBlocks ?? []).some((x) => x.id === drag.id)) {
             this.rowDrag = null;
             const { drop } = this.state;
-            if (drop) Object.assign(changes, { drop: null, status: `That block is no longer in the usual schedule. Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
+            if (drop) Object.assign(changes, { drop: null, status: `That block is no longer in the ${word('usualSchedule', value?.words)}. Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
         }
         // A teacher or block that is no longer in the records can't be edited any more; say so rather than keep a stale form.
         const chosen = this.state.chosenId;
@@ -384,6 +396,23 @@ export default class KvellTeacherCard extends LightningElement {
         return this.erasedNow?.id === id ? this.erasedNow.line : ERASED;
     }
 
+    /** SHOW-851: "Also works in another department", only where the page can compare two cards. */
+    get showsAlso() {
+        return Boolean(this.compares && this.person && this.view.also);
+    }
+
+    /** SHOW-851, DATA-82: what that section, or erasing them, asks for, passed on as asked. */
+    passPersonWork(event: CustomEvent<PersonWork>) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));
+    }
+
+    /** SHOW-852: back from the two cards side by side, on what opened them. */
+    @api
+    focusAlso() {
+        (this.root.querySelector('c-kvell-also-works') as HTMLElement | null)?.focus();
+    }
+
     /** TEACH-669 (HIST-25): "Erase this person" pressed with the name typed: sent as a change of its own, with its token. */
     sendErase(event: CustomEvent<{ change: object }>) {
         event.stopPropagation();
@@ -482,6 +511,8 @@ export default class KvellTeacherCard extends LightningElement {
         // Heard for the teacher's editor, so it is open (the cast).
         const st = this.state.teacher as TeacherEditor;
         if (!settled.isNew) {
+            // Read again since it was sent, wherever the card was meanwhile.
+            if (settled.ok && settled['records'] !== this.state.data) this.followDays(st);
             if (settled.again) this.finishTeacher();
             return;
         }
@@ -505,6 +536,20 @@ export default class KvellTeacherCard extends LightningElement {
         letGo(teacherKey(null));
         this.update({ chosenId: made.id, teacher: next, block: null, status: next.status });
         if (settled.again) this.finishTeacher();
+    }
+
+    /**
+     * SHOW-854: Active, First day and Last day write the same of a record, so one saved may change another, and the records that say
+     * so are read while the save still waits. Each not typed since takes what the records hold.
+     */
+    followDays(st: TeacherEditor) {
+        const record = this.teachers().find((t) => t.id === st.ed.draft.id);
+        if (!record) return;
+        const held = draftOf(record, this.state.today);
+        const { draft, baseline } = st.ed;
+        const same = (['active', 'firstDay', 'lastDay'] as const).filter((k) => draft[k] === baseline[k]);
+        const theirs = Object.fromEntries(same.map((k) => [k, held[k]]));
+        this.update({ teacher: { ...st, ed: { draft: { ...draft, ...theirs }, baseline: { ...baseline, ...theirs } } } });
     }
 
     /** The answer to a block form's autosave, heard: the form stays open, now on the block the change landed on. */
@@ -728,7 +773,10 @@ export default class KvellTeacherCard extends LightningElement {
     @api
     add() {
         const status = this.putAway();
-        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', employeeNumber: '', preferredChannel: '', active: true };
+        // An assistant where the sheet has one, else its first role.
+        const offered = sheetOf(this.state.data?.center).roles.map((r) => r.value as string);
+        const role = offered.includes('assistant') ? 'assistant' : offered[0];
+        const draft = { id: null, name: '', role, qualifiedLead: false, email: '', mobile: '', employeeNumber: '', preferredChannel: '', active: true, firstDay: '', lastDay: '' };
         this.state = { ...this.state, folds: FOLDS_NEW, byDay: false };
         this.openEditor(null, draft, status);
         this.focusNext = '[data-field="name"]';
@@ -923,7 +971,7 @@ export default class KvellTeacherCard extends LightningElement {
             // The teacher's editor holds a draft in draftOf's shape (the cast).
             check: (d) => this.checkTeacher(d as TeacherValues, st.ed.baseline),
             change: (record) => this.teacherChange(record),
-            about: { kind: 'teacher', isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null, key: teacherKey(draft.id) },
+            about: { kind: 'teacher', isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null, key: teacherKey(draft.id), records: this.state.data },
             prefix: 'teacher',
             name: draft.name.trim() || (isNew ? `The new ${word('teacher', this.words)}` : NO_NAME),
             byHand,
@@ -951,9 +999,10 @@ export default class KvellTeacherCard extends LightningElement {
         if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
         if (lengthOf(mobile) > LIMITS.mobile) errors.mobile = `Use ${LIMITS.mobile} characters or fewer.`;
         if (lengthOf(employeeNumber) > LIMITS.employeeNumber) errors.employeeNumber = `Use ${LIMITS.employeeNumber} characters or fewer.`;
-        else if (!employeeNumber && (baseline?.employeeNumber ?? '').trim()) errors.employeeNumber = 'Every teacher needs an ID number.';
+        else if (!employeeNumber && (baseline?.employeeNumber ?? '').trim()) errors.employeeNumber = `Every ${word('teacher', this.state.data?.words)} needs an ID number.`;
+        const days = this.dayFields(draft, baseline, errors);
         if (Object.keys(errors).length) return { errors, record: null };
-        const record: { id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, inactiveFrom?: DateText | null, preferredChannel?: string | null, employeeNumber?: string | null } = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline) };
+        const record: { id?: Id, name: string, role?: string, qualifiedLead: boolean, email: string | null, mobile: string | null, active: boolean, firstDay?: DateText | null, inactiveFrom?: DateText | null, preferredChannel?: string | null, employeeNumber?: string | null } = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active), ...this.activeFields(draft, baseline), ...days };
         // How they get messages (TEACH-25): written only when one is chosen, or one held is set back to the default.
         if (draft.preferredChannel || baseline?.preferredChannel) record.preferredChannel = draft.preferredChannel || null;
         // TEACH-667 (D235, D280): their ID number, written only when typed and different from the one held; a new teacher who leaves it empty gets the next (DATA-64).
@@ -962,7 +1011,22 @@ export default class KvellTeacherCard extends LightningElement {
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
         if (draft.id) record.id = draft.id;
+        if ('inactiveFrom' in days && draft.active === (baseline?.active ?? true)) LAST_DAY_TYPED.add(record);
         return { errors: {}, record };
+    }
+
+    /**
+     * SHOW-854 (DATA-68, DATA-44): what First day and Last day write, each only when it was changed: the last day they work is the
+     * day before the one they are inactive from. What is wrong with either goes into `errors`.
+     */
+    dayFields(draft: TeacherValues, baseline: TeacherValues | null | undefined, errors: Record<string, string>): { firstDay?: DateText | null, inactiveFrom?: DateText | null } {
+        const hasFirst = draft.firstDay !== (baseline?.firstDay ?? '');
+        const hasLast = draft.lastDay !== (baseline?.lastDay ?? '');
+        if (hasFirst && draft.firstDay && !isDate(draft.firstDay)) errors['firstDay'] = NOT_A_DAY;
+        if (hasLast && draft.lastDay && !isDate(draft.lastDay)) errors['lastDay'] = NOT_A_DAY;
+        if ((hasFirst || hasLast) && isDate(draft.firstDay) && isDate(draft.lastDay) && draft.lastDay < draft.firstDay) errors[hasLast ? 'lastDay' : 'firstDay'] = 'The first day must be on or before the last day.';
+        if (errors['firstDay'] || errors['lastDay']) return {};
+        return { ...(hasFirst ? { firstDay: draft.firstDay || null } : {}), ...(hasLast ? { inactiveFrom: draft.lastDay ? addDays(draft.lastDay, 1) : null } : {}) };
     }
 
     /**
@@ -988,6 +1052,8 @@ export default class KvellTeacherCard extends LightningElement {
      */
     teacherChange(record: { id?: Id, active?: boolean, inactiveFrom?: DateText | null }): object {
         const { today, realToday } = this.state;
+        // SHOW-854: a last day typed is a day of its own, and leaves their usual week as it is.
+        if (LAST_DAY_TYPED.has(record)) return { type: 'saveRecord', kind: 'teacher', record };
         // Made inactive with no day (stopFrom), their week still ends with the new year's first day.
         const on = record.inactiveFrom ?? (record.active === false ? today : null);
         if (!record.id || !on || today === realToday) return { type: 'saveRecord', kind: 'teacher', record };
@@ -1063,7 +1129,7 @@ export default class KvellTeacherCard extends LightningElement {
      * nothing, so what the admin is working on is never hidden.
      * @param event a section's heading (data-fold)
      */
-    toggleFold(event: { currentTarget: { dataset: { fold: 'week' | 'schedule' | 'contact' | 'role' } } }) {
+    toggleFold(event: { currentTarget: { dataset: { fold: 'week' | 'schedule' | 'contact' | 'role' | 'also' | 'erase' } } }) {
         const { fold } = event.currentTarget.dataset;
         const shown = this.view.folds?.[fold];
         if (!shown || shown.held) return;
@@ -1682,7 +1748,7 @@ function adopting(draft: Readonly<Record<string, unknown>>, made: Teacher, today
 
 /** A teacher as the editor holds them; Active as of `on`, the day the card works from (R5, TEACH-59). */
 function draftOf(t: Teacher, on: DateText | undefined): TeacherValues {
-    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', employeeNumber: t.employeeNumber ?? '', preferredChannel: t.preferredChannel ?? '', active: !hasLeft(t, on) };
+    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', employeeNumber: t.employeeNumber ?? '', preferredChannel: t.preferredChannel ?? '', active: !hasLeft(t, on), firstDay: t.firstDay ?? '', lastDay: isDate(t.inactiveFrom) ? addDays(t.inactiveFrom as DateText, -1) : '' };
 }
 
 function weekdayNumber<T>(value: T): T | number {
@@ -1733,7 +1799,12 @@ export function cardView(state: State) {
     // TEACH-670 (D282): someone whose details were erased reads "Former teacher", with nothing that edits them.
     const record = draft?.id ? (data?.teachers ?? []).find((t) => t.id === draft.id) : undefined;
     const erased = Boolean(record?.erased);
+    // In a center moved over (kvellPersonDesk's departmentsOf): the days for everyone there once it has several departments;
+    // the other card only for someone who opens more than one.
     return {
+        // SHOW-854: First day and Last day; SHOW-851: a card in another department.
+        days: Boolean(data?.['severalDepartments']),
+        also: Boolean(data?.['departments'] && record && !erased && state.realToday),
         editor: editorView(state, words, data?.center),
         activeHint: activeHint(state),
         // TEACH-4, TEACH-59, TEACH-667: Contact and Role edit the person, so are gone once they are erased.
@@ -1757,7 +1828,7 @@ export function cardView(state: State) {
  * TEACH-665 (D224): the teacher's week at a glance, in Week: each day the center opens in the week of the day the
  * card works from (TEACH-58), with where they are that day as Coverage plans it: each place in turn (a break or
  * planning time left out of the places), from their first time there to their last; "Absent" when out all day,
- * "Not scheduled".
+ * "Not available" when that is all there is of it (R61), "Not scheduled".
  * A day the plan can't be had for says why as every screen does (ACT-2): "Loading…" while its records are asked
  * for (`firstUnloaded`), the opening hours to check, or the rules to reload.
  * @param today the day the card works from
@@ -1776,16 +1847,22 @@ function glanceView(data: Records, teacherId: Id, today: DateText, realToday: Da
             return { key: date, date, name, text: 'Loading…' };
         }
         if (!held.plan) return { key: date, date, name, text: unworkableText(undefined, held, words) };
-        const segments = held.plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? [];
+        // TEACH-820: a time they aren't available counts here only inside the hours the day opens, or where they're planned.
+        const planned = plannedAway(held.plan, data).filter((p) => p.teacherId === teacherId);
+        const hours = held.plan.hours;
+        const segments = (held.plan.teachers.find((t) => t.teacherId === teacherId)?.segments ?? []).filter((s) =>
+            s.place !== 'notHere' || planned.some((p) => p.start < s.end && p.end > s.start) || Boolean(hours && s.start < hours.close && s.end > hours.open));
         const shown = segments.filter((s) => s.place !== 'break' && s.place !== 'planning');
-        if (!shown.length) return { key: date, date, name, text: 'Not scheduled' };
+        // With nothing planned, only a day that is all such time is said to be; part of one leaves them not scheduled.
+        const partOnly = !planned.length && shown.every((s) => s.place === 'notHere' && !(hours && s.start <= hours.open && s.end >= hours.close));
+        if (!shown.length || partOnly) return { key: date, date, name, text: 'Not scheduled' };
         // whereWords reads only the stretch's place and room (the cast).
         const labels = shown.map((s) => whereWords(s as import('c/kvellWhere').Where, words, {
             name: (id) => nameOf(roomsById.get(id as Id))
         }).label);
         const places = labels.filter((l, i) => l !== labels[i - 1]).join(', ');
-        // The times are those they are there, a break or planning time included: out all day, only the word.
-        const there = segments.filter((sg) => sg.place !== 'absent');
+        // The times are those they are there, a break or planning time included: out or not available all day, only the word.
+        const there = segments.filter((sg) => sg.place !== 'absent' && sg.place !== 'notHere');
         if (!there.length) return { key: date, date, name, text: places };
         return { key: date, date, name, text: `${places} · ${spoken(there[0].start, there[there.length - 1].end)}` };
     });
@@ -1804,7 +1881,7 @@ function activeHint(state: State): string {
         // Ticked as saved: unticking stops them at the first day. Unticked as saved: ticking takes effect today.
         const saved = state.teacher?.ed.baseline?.active ?? true;
         const schedule = word('usualSchedule', state.data?.words);
-        if (saved) return `Unticked, nothing changes until ${longDate(today, realToday)}, the new school year's first day: their ${schedule} ends the day before and they are inactive from then. Past days are kept.`;
+        if (saved) return `Unticked, nothing changes until ${longDate(today, realToday)}, the new ${yearWord(sheetOf(state.data?.center), state.data?.words)}'s first day: their ${schedule} ends the day before and they are inactive from then. Past days are kept.`;
         // One stopping on a day still ahead: ticking takes effect today, and an ended schedule stays ended.
         // isDate says it is a date (the cast).
         if (t && t.active !== false && isDate(t.inactiveFrom) && (t.inactiveFrom as DateText) > realToday) {
@@ -1829,13 +1906,14 @@ function activeHint(state: State): string {
 function foldsView(state: State) {
     const st = state.teacher;
     if (!st) return null;
-    const errors = (st.errors ?? {}) as { email?: string, mobile?: string, name?: string, role?: string, employeeNumber?: string };
+    const errors = (st.errors ?? {}) as { email?: string, mobile?: string, name?: string, role?: string, employeeNumber?: string, firstDay?: string, lastDay?: string };
     const one: (chosen: boolean, held: boolean) => { open: boolean, held: boolean, hidden: boolean, expanded: string } = (chosen, held) => ({ open: chosen || held, held, hidden: !(chosen || held), expanded: String(chosen || held) });
     return {
         week: one(state.folds.week, false),
         schedule: one(state.folds.schedule, Boolean(state.block)),
         contact: one(state.folds.contact, Boolean(errors.email || errors.mobile)),
-        role: one(state.folds.role, Boolean(errors.name || errors.role || errors.employeeNumber)),
+        role: one(state.folds.role, Boolean(errors.name || errors.role || errors.employeeNumber || errors.firstDay || errors.lastDay)),
+        also: one(state.folds.also, false),
         erase: one(state.folds.erase, false)
     };
 }
@@ -1846,9 +1924,11 @@ function editorView(state: State, words: CenterWords, center: Center | undefined
     const { draft } = st.ed;
     const { errors } = st;
     const held = heldReason(st);
-    const roles = ROLES.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
-    // A role Kvell doesn't know (as it came from Salesforce) stays shown as it is, not swapped for another.
-    if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
+    const sheet = sheetOf(state.data?.center);
+    const offered: string[] = sheet.roles.map((r) => r.value);
+    const roles = offered.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
+    // A role the sheet hasn't, or Kvell doesn't know (as it came from Salesforce), stays shown as it is, not swapped for another.
+    if (!offered.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
     const title = draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`;
     return {
         // The card names the chosen teacher, with their role under it (D68: one panel header; TEACH-660, D211).
@@ -1864,7 +1944,8 @@ function editorView(state: State, words: CenterWords, center: Center | undefined
         summary: summaryWords(errors),
         draft,
         roles,
-        qualifiedLabel: `Qualified as ${word('lead', words)}`,
+        // No box on a sheet with no "Qualified as lead".
+        qualifiedLabel: hasPiece(sheet, 'lead') ? `Qualified as ${word('lead', words)}` : '',
         limits: LIMITS,
         fields: Object.fromEntries(TEACHER_ORDER.map((key) => [key, fieldAria(errors, key)])),
         weekLabel: 'Open their week',

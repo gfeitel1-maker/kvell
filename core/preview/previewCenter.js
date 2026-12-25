@@ -4,16 +4,18 @@
  * sequence (kvellSave) with the door as its adapter, so a change in the preview saves, is refused,
  * drafts messages, is kept in the history and is undone as in Salesforce. Nothing leaves the page.
  *
- * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), history(),
- * location(), locations(), open(id), people, peopleAlone() }. `access`, a center whose access Kvell keeps
- * itself (centers/access.js), is what `people` (People and access's calls) answers from. `move` opens the center's move to
+ * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), load(id), history(),
+ * location(), locations(), open(id), people, person, peopleAlone() }. `access`, a center whose access Kvell keeps
+ * itself (centers/access.js), with who has several jobs there (`joined`, centers/joined.js), is what `people` (People and access's calls) answers from. `move` opens the center's move to
  * it: a made-up Cloudflare setting ({ setting, old }), answered as Cloudflare answers it, or { calls }, played (centers/move.js).
  */
 import { toCenterData } from 'c/kvellRecords';
+import { departmentsOf, sendTaken } from 'c/kvellPersonDesk';
 import { saveSequence } from 'c/kvellSave';
 import { memoryDoor } from '../door/memoryDoor';
 import { moveDesk } from '../door/moveDesk.ts';
 import { recordsOf } from './asRecords';
+import { addDays } from './centers/people.js';
 
 /**
  * Sending in the preview (MSG-12): nothing leaves the page, and each message reads as Salesforce's
@@ -26,9 +28,9 @@ export function sendInPreview(message, teacher) {
     return { status: 'Sent', result: 'Sent by email.' };
 }
 
-export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, emails = {}, move }) {
+export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, joined, emails = {}, move }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
-    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access } } : {}) });
+    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access, ...(joined ? { joined } : {}) } } : {}) });
     const desk = move?.setting ? deskOver(door, { users, emails, ...move }) : null;
     /** A change to the door; an erasure takes what was typed into the move away too. */
     const apply = (change) => {
@@ -41,18 +43,30 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
     let locations = [];
     let data = null;
     let seen = null;
+    let redo = null; // whose times are to be worked out again (DATA-76), as last read
     let alone = false; // nothing opens to whoever is signed in but People and access
+
+    /** When someone can't be here (R61) is told for days asked for, so where someone may have several jobs the months around today are. */
+    const load = (location) => (access ? door.load(addDays(today, -62), addDays(today, 93), location) : door.load(null, null, location));
 
     /** The records read again from the door, as Kvell in Salesforce reads them (HIST-3). */
     function read() {
-        const answer = door.load(null, null, here);
+        const answer = load(here);
         here = answer.location;
         locations = answer.locations;
         // ACCESS-52: whether the admin may erase a person's details, as Kvell in Salesforce carries it (TEACH-668).
-        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(mover?.shows() ? { move: true } : {}) };
+        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.notHere ? { notHere: answer.notHere } : {}), ...(answer.mayHaveChanged ? { mayHaveChanged: answer.mayHaveChanged } : {}), ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...departmentsOf(answer), ...(mover?.shows() ? { move: true } : {}) };
         alone = answer.noneToOpen === true && ['all', 'ask', 'one'].includes(answer.peopleAndAccess);
         seen = answer.now;
+        redo = answer.redo ?? null;
         return data;
+    }
+
+    /** DATA-76: those marked here worked out after a change, as the Salesforce frame does; not on opening, so that a center can show what is said meanwhile (SHOW-823). */
+    async function redoTaken() {
+        const marked = redo;
+        redo = null;
+        if (marked) await sendTaken(data, marked, seen, async (change) => door.apply({ ...change, location: here }));
     }
 
     /** Setup's History entries made here, newest first (R16), each undone one marked. */
@@ -69,7 +83,8 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         send: (ids, label) => door.send(ids, label, { deliver: sendInPreview }),
         reload: () => read(),
         held: () => ({ data, seen }),
-        today: () => today
+        today: () => today,
+        redo: redoTaken
     });
     /** Another location shown (SHOW-137): its records, its history and an Undo of its own. */
     function open(id) {
@@ -91,7 +106,30 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         return found;
     }
     // The page here always holds the whole record, so there is nothing older to ask for.
-    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, erase: async (change) => apply(change) };
+    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, jobs: async (job) => door.jobsOf(job), opensSeveral: () => locations.length > 1, erase: async (change) => apply(change) };
+
+    // One person with jobs in several departments, asked as Kvell in Salesforce asks it (c/kvellPersonDesk).
+    const person = {
+        jobs: async (job) => door.jobsOf(job),
+        cards: async (location) => {
+            const answer = load(location);
+            return { location: answer.location, now: answer.now, data: toCenterData(answer.records), today };
+        },
+        change: async (change) => door.changePerson(change),
+        seen: async () => seen,
+        again: async () => {
+            read();
+            await redoTaken();
+        },
+        workOut: async (locations) => {
+            let isAnySent = false;
+            for (const location of locations) {
+                const answer = load(location);
+                if (answer.redo && await sendTaken(toCenterData(answer.records), answer.redo, answer.now, async (change) => door.apply({ ...change, location }))) isAnySent = true;
+            }
+            return isAnySent;
+        }
+    };
 
     /** The page of the center's move, refused by throwing as People and access's is, and a change on it. */
     async function movePage() {
@@ -107,7 +145,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
 
     let saver = newSaver();
     read();
-    return { door, people, ...(mover ? { move: { page: movePage, change: changeMove, arrive: async (id) => { await desk?.ready(); desk?.arrive({ id, email: emails[id], name: users[id] }); } } } : {}), peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
+    return { door, people, person, load, ...(mover ? { move: { page: movePage, change: changeMove, arrive: async (id) => { await desk?.ready(); desk?.arrive({ id, email: emails[id], name: users[id] }); } } } : {}), peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
 }
 
 /** The move's page over a door in memory: what Cloudflare keeps is held here, and gone with the page. */

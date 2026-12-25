@@ -65,8 +65,8 @@ describe('LEAVE-500 R60 a pay period\'s hours', () => {
         const hours = hoursFor(data, WEEK);
         expect(hours.reasons).toEqual(['Sick', NO_REASON]);
         expect(hours.totals).toEqual([
-            { teacherId: 't-ana', name: 'Ana Example', employeeNumber: '', worked: 4 * 450 - 120, break: 4 * 30, timeOut: { Sick: 450, [NO_REASON]: 120 }, beyond: 0, asNeeded: 0, days: 4, breaksLost: 0, breakLostMinutes: 0 },
-            { teacherId: 't-sam', name: 'Sam Example', employeeNumber: '', worked: 480, break: 0, timeOut: {}, beyond: 0, asNeeded: 480, days: 1, breaksLost: 0, breakLostMinutes: 0 }
+            { teacherId: 't-ana', name: 'Ana Example', employeeNumber: '', worked: 4 * 450 - 120, break: 4 * 30, timeOut: { Sick: 450, [NO_REASON]: 120 }, beyond: 0, asNeeded: 0, days: 4, breaksLost: 0, breakLostMinutes: 0, plannedAway: 0 },
+            { teacherId: 't-sam', name: 'Sam Example', employeeNumber: '', worked: 480, break: 0, timeOut: {}, beyond: 0, asNeeded: 480, days: 1, breaksLost: 0, breakLostMinutes: 0, plannedAway: 0 }
         ]);
         expect(hours.days.filter((d) => d.teacherId === 't-ana').map((d) => [d.date, d.worked, d.timeOut])).toEqual([
             [MONDAY, 450, {}], ['2026-12-08', 0, { Sick: 450 }], ['2026-12-09', 330, { [NO_REASON]: 120 }], ['2026-12-10', 450, {}], ['2026-12-11', 450, {}]

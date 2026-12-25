@@ -15,7 +15,6 @@ use crate::{Door, Host, Step, refused};
 pub(crate) const NUMBER: &str = "Employee_Number__c";
 /// DATA-64: the last number is at most 15 digits (the Salesforce field's room); one more is never made.
 pub(crate) const LAST_MAX: f64 = 999_999_999_999_999.0;
-const NEEDS_A_NUMBER: &str = "Every teacher needs an ID number.";
 const NO_MORE: &str = "Kvell can't make another ID number. Type one instead. Nothing was saved.";
 
 /// An ID number as text, spaces at either end left out: a JSON number reads as its digits.
@@ -59,9 +58,29 @@ impl<H: Host> Door<H> {
             .iter()
             .find(|t| {
                 let held = number_text(&t.get(NUMBER));
-                !t.get("Id").same(except) && !held.is_empty() && same(&held, wanted)
+                !t.get("Id").same(except)
+                    && !held.is_empty()
+                    && same(&held, wanted)
+                    && !self.gives_up_number(t)
             })
             .cloned()
+    }
+
+    /// DATA-81: whether another job of this person got a new number in the change under way, which this one
+    /// gets at its end: the old one is nobody's.
+    fn gives_up_number(&self, t: &Value) -> bool {
+        let Some((records, _)) = &self.was else {
+            return false;
+        };
+        let held = number_text(&t.get(NUMBER));
+        self.jobs_with(&t.get("Id")).iter().any(|r| {
+            let job = r.get("Job");
+            let mut before = records.get("teachers").iter();
+            let had = before.find(|x| x.get("Id").same(&job)).cloned();
+            let has = self.find("teachers", &job).unwrap_or_default();
+            let has = number_text(&has.get(NUMBER));
+            has != held && has != number_text(&had.unwrap_or_default().get(NUMBER))
+        })
     }
 
     /// DATA-64: the next plain whole number after the last made, skipping any a teacher holds (and any in
@@ -95,30 +114,38 @@ impl<H: Host> Door<H> {
             .iter()
             .filter_map(|r| self.find("teachers", &r.get("Job")))
             .find(|t| self.opens_record("teachers", t))
-            .unwrap_or(first);
+            .unwrap_or_else(|| first.clone());
         let center = self
             .centers()
             .iter()
             .find(|c| c.get("Id").same(&other.get("Center__c")));
         let who = match center {
             _ if self.access.is_some() && !self.opens_record("teachers", &other) => {
-                "Another teacher".to_string()
+                format!("Another {}", self.word("teacher", "teacher"))
             }
-            Some(c) if !self.opens(&self.actor, c) => "Another teacher".to_string(),
+            Some(c) if !self.opens(&self.actor, c) => {
+                format!("Another {}", self.word("teacher", "teacher"))
+            }
             _ => self.name_of("teachers", &other.get("Id")),
         };
+        // `other` may not have it yet (DATA-81).
         refused(format!(
             "{who} already has ID number {}.",
-            number_text(&other.get(NUMBER))
+            number_text(&first.get(NUMBER))
         ))
     }
 
     /// A teacher's number set to `value` (teacher `id` holding `current`): checked, as it is kept.
     pub(crate) fn number_set(&self, value: &Value, id: &Value, current: &Value) -> Step<Value> {
-        self.number_stays(value, id, current, crate::change::NOTHING)?;
+        if !self.changes_every_job(id) {
+            self.number_stays(value, id, current, crate::change::NOTHING)?;
+        }
         let v = number_text(value);
         if v.is_empty() {
-            return refused(NEEDS_A_NUMBER);
+            return refused(format!(
+                "Every {} needs an ID number.",
+                self.word("teacher", "teacher")
+            ));
         }
         if !same(&v, &number_text(current)) {
             self.not_held(&v, id)?;

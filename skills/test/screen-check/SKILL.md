@@ -26,6 +26,9 @@ What it takes is listed in `screens.mjs`:
 - People and access, in a made-up center whose access Kvell keeps itself (`access`): a super admin's whole screen, and at 1440 and
   on a phone one request to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees (`access-casey`);
   and the same with something done from the account that waits to be seen (`access-named`)
+- Someone who isn't available (SHOW-820), in a made-up center where three people have a job in two departments (`joined`), at 1440
+  and on a phone: Coverage's day, a room's pop-up with one of them chosen, its week, the stand-in list, Time off's pop-up, a
+  teacher's card and week, the hours for payroll, and (`joined-both`) the line that times may have changed; and the Daily summary printed
 - The move to People and access, in made-up centers (`core/preview/centers/move.js`), at 1440 and on a phone: an ordinary one, one with
   everything to answer, the same ready for the yes, the check after it, and Setup's two quiet lines (the move's, and "Let someone else use Kvell" in a center one person runs)
 - The first setup in the empty center: its box, and its four cards after "Start by hand"
@@ -76,10 +79,12 @@ drawn in that machine's own fonts, so a picture taken on a Mac or Windows never 
 
 ## 1. Run it
 
-**On GitHub, the run that counts.** Every pull request's "Screen check" job (`.github/workflows/ci.yml`)
-installs that Chrome on GitHub's Linux machine and runs `npm run screens`. It must pass before the pull request
-merges. When it fails, the job keeps this run's `.screen-check/` folder as the artifact `screen-check` for
-seven days: go to section 2.
+**On GitHub, the run that counts.** Every pull request's two "Screens" jobs (`.github/workflows/ci.yml`)
+install that Chrome on GitHub's Linux machine and run `npm run screens -- --part 1/2` and `--part 2/2` side by
+side, about five minutes each: every picture belongs to exactly one half (`parts.mjs`). The check named
+"Screen check", which a merge needs, passes only when both did. When one fails, it keeps its `.screen-check/` folder as the artifact `screen-check-1` or
+`screen-check-2` for seven days: go to section 2. When a half comes near ten minutes, make it three parts, in the
+workflow and the tests that read it (`scripts/skills.test.js`).
 
 **On your own computer, before and after.** Your computer draws text in its own fonts, so its pictures
 never match the approved ones: compared with `approved/`, every picture would show as changed. Compare
@@ -93,14 +98,15 @@ in Docker or a virtual machine, would match, but is too heavy for a shared compu
    didn't take.
 2. **After**, with your change: `npm run preview:build`, then `npm run screens -- --against <the same folder>`.
    Each run starts one headless Chrome (Google Chrome, or the one the `KVELL_CHROME` variable names) and
-   serves the preview itself, so nothing else needs to be running. It takes about two and a half
-   minutes. On a shared computer, run it alone, never beside another heavy job.
+   serves the preview itself, so nothing else needs to be running. It takes ten
+   minutes or more. On a shared computer, run it alone, never beside another heavy job.
 3. It ends with one of three results, then the Chrome version it used:
    - "all N pictures match": nothing on the screens changed.
    - "N of M pictures changed", then a list: go to step 2 below.
    - "could not finish", and why. For example, the preview didn't load, the page reported an error, or
      Chrome stopped answering. Nothing was compared; fix the cause and run it again. A run never waits
-     forever: each step to Chrome gives up after 30 seconds, and the whole run after 10 minutes. Stopping it
+     forever: each step to Chrome gives up after 30 seconds, and the whole run after 20 minutes (a part of
+     it after 10). Stopping it
      with Ctrl-C closes Chrome and cleans up.
 
    Use the same Chrome for both runs: another version draws text a pixel differently. What it lists
@@ -114,8 +120,8 @@ start so.
 
 1. Get the failed run's pictures into an empty folder outside the repository: the run's ID is in its
    address (`…/actions/runs/<id>`), then
-   `gh run download <id> --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --name screen-check --dir <empty folder>`,
-   from Kvell's folder.
+   `gh run download <id> --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --name screen-check-1 --dir <empty folder>`,
+   from Kvell's folder: `screen-check-1` or `screen-check-2`, whichever half failed, each into a folder of its own.
    Below, `.screen-check/` means that folder (or, for a run on your own computer, the one in the repository).
 2. Open `.screen-check/report.txt`. It lists each changed picture and why:
    - **pixels differ**: the screen looks different.

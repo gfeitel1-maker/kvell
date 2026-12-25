@@ -1,4 +1,5 @@
-import { word, aWord } from 'c/kvellWords';
+import { word, Word, aWord, wordsFor } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { toCenterData, toRecordFields } from 'c/kvellRecords';
 import { isEmail, lengthOf } from 'c/kvellFieldErrors';
 import type { Id, Records } from 'kvell/types';
@@ -43,7 +44,7 @@ export type Adapter = {
   soFar(group: string): Promise<{ location: Id, refs: Record<string, Id> } | null>,
   apply(change: object): Promise<DoorAnswer | null | undefined>
 };
-export type ListDef = { list: ListName, kind: string, refs: Record<string, ListName>, many?: Record<string, ListName>, named: string, day?: string, since?: boolean };
+export type ListDef = { list: ListName, kind: string, refs: Record<string, ListName>, many?: Record<string, ListName>, named: (words: CenterWords) => string, day?: string, since?: boolean };
 export type Link = { kind: string, key: string, parent: string, child: string };
 export type Entry = { ref: string, record: FileRecord };
 export type Step = { def: ListDef, rows: Entry[], linked?: Link };
@@ -86,31 +87,35 @@ const READ: ReadName[] = [
     'covers', 'specialDays', 'specialDayRooms', 'overrides', 'messages', 'messageTemplates', 'calendarEvents', 'dayChanges', 'meetings', 'changes'
 ];
 
+/** A word with "a" or "an" before it, to begin a sentence: "An age group". */
+const One: (key: string, words: CenterWords) => string = (key, words) => aWord(key, words).replace(/^a/, 'A');
+
 /**
  * Each list of records in a file, in the order they are brought in, so a record's references are
- * always there first: its kind (kvellRecords), and which of its fields name a record of which list.
+ * always there first: its kind (kvellRecords), and which of its fields name a record of which list,
+ * and what one is called.
  */
 export const LISTS: ListDef[] = [
-    { list: 'ageGroups', kind: 'ageGroup', refs: {}, named: 'An age group' },
-    { list: 'rooms', kind: 'room', refs: {}, many: { ageGroupIds: 'ageGroups' }, named: 'A room' },
-    { list: 'teachers', kind: 'teacher', refs: {}, named: 'A teacher' },
-    { list: 'requests', kind: 'request', refs: { teacherId: 'teachers', replacesId: 'requests' }, named: 'A time-off request' },
-    { list: 'usualBlocks', kind: 'usualBlock', refs: { teacherId: 'teachers', roomId: 'rooms' }, named: 'A usual schedule block' },
-    { list: 'absences', kind: 'absence', refs: { teacherId: 'teachers', requestId: 'requests' }, named: 'An absence' },
-    { list: 'programs', kind: 'program', refs: { roomId: 'rooms', ageGroupId: 'ageGroups' }, named: 'A special program' },
-    { list: 'programDays', kind: 'programDay', refs: { programId: 'programs' }, named: "A special program's day" },
+    { list: 'ageGroups', kind: 'ageGroup', refs: {}, named: (w) => One('ageGroup', w) },
+    { list: 'rooms', kind: 'room', refs: {}, many: { ageGroupIds: 'ageGroups' }, named: (w) => One('room', w) },
+    { list: 'teachers', kind: 'teacher', refs: {}, named: (w) => One('teacher', w) },
+    { list: 'requests', kind: 'request', refs: { teacherId: 'teachers', replacesId: 'requests' }, named: () => 'A time-off request' },
+    { list: 'usualBlocks', kind: 'usualBlock', refs: { teacherId: 'teachers', roomId: 'rooms' }, named: (w) => `${One('usualSchedule', w)} block` },
+    { list: 'absences', kind: 'absence', refs: { teacherId: 'teachers', requestId: 'requests' }, named: (w) => One('absence', w) },
+    { list: 'programs', kind: 'program', refs: { roomId: 'rooms', ageGroupId: 'ageGroups' }, named: (w) => One('program', w) },
+    { list: 'programDays', kind: 'programDay', refs: { programId: 'programs' }, named: (w) => `${One('program', w)}'s day` },
     // R38 (D163): a stand-in's cover names the absent teacher whose place it takes.
-    { list: 'covers', kind: 'cover', refs: { teacherId: 'teachers', roomId: 'rooms', programId: 'programs', standsInFor: 'teachers' }, named: 'A cover' },
-    { list: 'specialDays', kind: 'specialDay', refs: {}, many: { roomIds: 'rooms' }, named: 'A special day' },
-    { list: 'overrides', kind: 'override', refs: { roomId: 'rooms' }, named: 'A room marked fine' },
-    { list: 'messages', kind: 'message', refs: { teacherId: 'teachers' }, day: 'before', named: 'A message' },
-    { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: 'Message wording' },
+    { list: 'covers', kind: 'cover', refs: { teacherId: 'teachers', roomId: 'rooms', programId: 'programs', standsInFor: 'teachers' }, named: (w) => One('cover', w) },
+    { list: 'specialDays', kind: 'specialDay', refs: {}, many: { roomIds: 'rooms' }, named: () => 'A special day' },
+    { list: 'overrides', kind: 'override', refs: { roomId: 'rooms' }, named: (w) => `${One('room', w)} marked fine` },
+    { list: 'messages', kind: 'message', refs: { teacherId: 'teachers' }, day: 'before', named: (w) => One('message', w) },
+    { list: 'messageTemplates', kind: 'messageTemplate', refs: {}, named: (w) => `${Word('message', w)} wording` },
     // SETUP-155 (D158): a file saved before Kvell kept these has none, and opens as one with none.
-    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: 'An event of the school calendar', since: true },
+    { list: 'calendarEvents', kind: 'calendarEvent', refs: {}, named: (w) => `An event of the ${word('school', w)} calendar`, since: true },
     // R43 (D195): a file saved before Kvell kept one-day changes to breaks has none.
-    { list: 'dayChanges', kind: 'dayChange', refs: { teacherId: 'teachers' }, named: "A change to one day's break", since: true },
+    { list: 'dayChanges', kind: 'dayChange', refs: { teacherId: 'teachers' }, named: (w) => `A change to one day's ${word('break', w)}`, since: true },
     // R44 (D195): a file saved before Kvell kept meetings has none.
-    { list: 'meetings', kind: 'meeting', refs: { teacherId: 'teachers' }, named: 'Someone in a meeting', since: true }
+    { list: 'meetings', kind: 'meeting', refs: { teacherId: 'teachers' }, named: (w) => `Someone in ${aWord('meeting', w)}`, since: true }
 ];
 
 /** Who made or sent a record, and when, is the vendor's to record as it is saved: kept in the file, not brought in (FILE-7). */
@@ -399,6 +404,9 @@ export class FileError extends Error {}
 
 const GONE = 'gone'; // a room or program removed since
 
+/** The words to say about a file or a location, from its own words (KIND-3); what is kept is always its own alone (KIND-4). */
+const saying: (records: { center: Fields, words?: unknown }) => CenterWords = ({ center, words }) => wordsFor(words as CenterWords, sheetOf(center));
+
 const isBlank: (v: unknown) => boolean = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 const full: (record: Fields) => Fields = (record) => Object.fromEntries(Object.entries(record).filter(([, v]) => !isBlank(v)));
 const without: (record: Fields, keys: readonly string[]) => Fields = (record, keys) => Object.fromEntries(Object.entries(record).filter(([k]) => !keys.includes(k)));
@@ -434,6 +442,7 @@ async function readList(adapter: Adapter, location: Id, list: ReadName): Promise
 /** Salesforce's records, every list whole, as a file. */
 export function fileOf(lists: Lists, { id, savedAt }: { id: string, savedAt: string }): MadeFile {
     const data = held(lists);
+    const words = saying(data);
     const refs = new Map(); // a record's id -> its name in the file
     for (const { list } of LISTS) data[list].forEach((r, i) => refs.set(r.id, `${list}-${i + 1}`));
     const named: (value: unknown, what: string) => unknown = (value, what) => {
@@ -444,7 +453,7 @@ export function fileOf(lists: Lists, { id, savedAt }: { id: string, savedAt: str
     // Its lists are each set just below (the cast).
     const records = { center: data.center, words: data.words } as FileRecords;
     // Every record's id was given its ref just above (the cast).
-    for (const def of LISTS) records[def.list] = data[def.list].map((r) => (full({ ...translated(def, r, (v) => named(v, def.named), (v) => refs.get(v) ?? GONE), ref: refs.get(r.id) }) as FileRecord));
+    for (const def of LISTS) records[def.list] = data[def.list].map((r) => (full({ ...translated(def, r, (v) => named(v, def.named(words)), (v) => refs.get(v) ?? GONE), ref: refs.get(r.id) }) as FileRecord));
     const counts = Object.fromEntries(LISTS.map(({ list }) => [list, records[list].length]));
     const history = (lists.changes ?? []).map((c) =>
         full({ at: c.CreatedDate, by: c.CreatedBy?.Name, label: c.Label__c, area: c.Area__c, action: c.Action__c, from: c.From_File__c })
@@ -456,9 +465,9 @@ export function fileOf(lists: Lists, { id, savedAt }: { id: string, savedAt: str
 function held(lists: Lists): Held {
     // toCenterData gives the center (its special days among it), its words and every other list, each
     // record with its id (CenterData); here each is held as plain fields, as a file writes them (the cast).
-    const data = toCenterData(lists) as { center: Fields & { specialDays: HeldRecord[] }, words?: Fields } & Record<Exclude<ListName, 'specialDays'>, HeldRecord[]>;
+    const data = toCenterData(lists) as { center: Fields & { specialDays: HeldRecord[] }, ownWords: Fields } & Record<Exclude<ListName, 'specialDays'>, HeldRecord[]>;
     // Its lists are each set just below (the cast).
-    const out = { center: full(without(data.center, NOT_THE_CENTERS)), words: data.words ?? {} } as Held;
+    const out = { center: full(without(data.center, NOT_THE_CENTERS)), words: data.ownWords } as Held;
     for (const { list } of LISTS) out[list] = list === 'specialDays' ? data.center.specialDays : data[list];
     // A request's reason is the field as it is; `kind` is the same one read another way. Who edited a message is a vendor's id.
     // Taking out another field keeps each record's id (the casts, these three lines).
@@ -516,8 +525,8 @@ export function readFile(text: string): KvellFile {
     // FILE-1, FILE-7: what is the copy's own (its id, Kvell's email address) is never brought in, even from a file made by hand.
     records.center = without(center, NOT_THE_CENTERS);
     // The center's words: each renamed word as text (DATA-27).
-    const { words } = records;
-    if (!isBlank(words) && (typeof words !== 'object' || Array.isArray(words) || !Object.values(words).every((w) => typeof w === 'string') || JSON.stringify(words).length > 32768)) throw damaged();
+    const { words: ownWords } = records;
+    if (!isBlank(ownWords) && (typeof ownWords !== 'object' || Array.isArray(ownWords) || !Object.values(ownWords).every((w) => typeof w === 'string') || JSON.stringify(ownWords).length > 32768)) throw damaged();
     const lists = new Map();
     // Every name once in the whole file, as records are found by name when it opens: never one every
     // object has (constructor), the center's own, or one with a colon, as a link between two is named.
@@ -562,10 +571,11 @@ export function readFile(text: string): KvellFile {
     }
     layersOf(records.requests);
     const nameOf: (ref: unknown, list: 'teachers' | 'rooms') => string = (ref, list) => String(records[list].find((x: FileRecord) => x.ref === ref)?.name ?? '').trim();
+    const words = saying(records);
     const blocksLeftOut = [...undatedBlocks].map((b) => {
         const teacher = nameOf(b.teacherId, 'teachers');
         const room = nameOf(b.roomId, 'rooms');
-        return `A usual schedule block${teacher ? ` for ${teacher}` : ''}${room ? ` in ${room}` : ''} was left out, as none of its chosen dates could be read.`;
+        return `${One('usualSchedule', words)} block${teacher ? ` for ${teacher}` : ''}${room ? ` in ${room}` : ''} was left out, as none of its chosen dates could be read.`;
     });
     records.usualBlocks = records.usualBlocks.filter((b: FileRecord) => !undatedBlocks.has(b));
     // What Salesforce requires, and its own rules, once what is left out has been (a block on chosen dates with none).
@@ -577,8 +587,8 @@ export function readFile(text: string): KvellFile {
     // At the source a block with a date it can't read never applies; here its good dates do, so the line says so.
     const leftOut = [
         ...(skipped ? [said(skipped, 'skipped date', 'skipped dates')] : []),
-        ...(chosen === 1 ? ["1 chosen date of a usual schedule block couldn't be read and was left out; the rest of that block's dates now apply."] : []),
-        ...(chosen > 1 ? [`${chosen} chosen dates of usual schedule blocks couldn't be read and were left out; the rest of those blocks' dates now apply.`] : []),
+        ...(chosen === 1 ? [`1 chosen date of ${aWord('usualSchedule', words)} block couldn't be read and was left out; the rest of that block's dates now apply.`] : []),
+        ...(chosen > 1 ? [`${chosen} chosen dates of ${word('usualSchedule', words)} blocks couldn't be read and were left out; the rest of those blocks' dates now apply.`] : []),
         ...blocksLeftOut,
         ...(reasonsOut === 1 ? [`1 absence reason was longer than an absence holds (${REASON_MAX} characters) and was left out.`] : []),
         ...(reasonsOut > 1 ? [`${reasonsOut} absence reasons were longer than an absence holds (${REASON_MAX} characters) and were left out.`] : [])
@@ -587,15 +597,16 @@ export function readFile(text: string): KvellFile {
 }
 
 /** What a file's records are called in the history: never an absence's reason or a message's text (D25). */
-function nameIn({ list, named }: ListDef, r: FileRecord): string {
+function nameIn({ list, named }: ListDef, r: FileRecord, words: CenterWords): string {
+    const kind = named(words);
     // A name or label is text or blank, as readFile checks (the casts, both lines).
-    if (['ageGroups', 'rooms', 'teachers', 'programs', 'messageTemplates'].includes(list)) return (r.name as string | null | undefined)?.trim() || named;
-    return list === 'specialDays' ? (r.label as string | null | undefined)?.trim() || named : named;
+    if (['ageGroups', 'rooms', 'teachers', 'programs', 'messageTemplates'].includes(list)) return (r.name as string | null | undefined)?.trim() || kind;
+    return list === 'specialDays' ? (r.label as string | null | undefined)?.trim() || kind : kind;
 }
 
 /** The same, said to the admin so it can be found: "A cover for Ana Example on December 7". Never a reason. */
-function calledIn(def: ListDef, r: FileRecord, file: KvellFile): string {
-    const named = nameIn(def, r);
+function calledIn(def: ListDef, r: FileRecord, file: KvellFile, words: CenterWords): string {
+    const named = nameIn(def, r, words);
     const whose = r.teacherId ? file.records.teachers.find((t) => t.ref === r.teacherId)?.name : r.roomId && file.records.rooms.find((x) => x.ref === r.roomId)?.name;
     // RegExp's test reads anything as text, so the cast changes nothing.
     const day = /^\d{4}-\d\d-\d\d$/.test((r.date ?? '') as string) ? new Date(`${r.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
@@ -627,13 +638,14 @@ export async function openFile(adapter: Adapter, file: KvellFile, { name, words 
         location = (answer.ids as { center: Id }).center;
     }
     const steps = stepsOf(file);
+    const itsWords = saying(file.records); // the file's own: `words` are the location's it is opened from
     let done = 0;
     progress(0, steps.length);
     for (const { def, rows, linked } of steps) {
         const left = rows.filter(({ ref }) => !(ref in ids));
         if (left.length) {
             const { apiName } = toRecordFields(linked?.kind ?? def.kind, {});
-            const records = left.map(({ ref, record }) => ({ ref, name: nameIn(def, record), called: calledIn(def, record, file), fields: linked ? linkFields(linked, record, ids) : fieldsIn(def, record, ids) }));
+            const records = left.map(({ ref, record }) => ({ ref, name: nameIn(def, record, itsWords), called: calledIn(def, record, file, itsWords), fields: linked ? linkFields(linked, record, ids) : fieldsIn(def, record, ids) }));
             const label = `${records.length === 1 ? '1 record' : `${records.length} records`} from a Kvell file`;
             const answer = await adapter.apply({ ...base, label, location, steps: [{ op: 'fill', o: apiName, records }] });
             if (!answer?.ok) return { ok: false, message: answer?.message, location };
@@ -741,7 +753,8 @@ const sansNumber = (def: ListDef, record: Fields): Fields => (def.list === 'teac
 export function compared(file: KvellFile, lists: Lists, ids: Record<string, Id>, name: string): Report {
     const data = held(lists);
     const problems = [];
-    const center = word('center', (file.records.words ?? {}) as Fields);
+    const words = saying(file.records);
+    const center = word('center', words);
     // FILE-21: the center's last ID number is the keeper's own bookkeeping (opening makes it grow), never a difference.
     if (differs(without({ ...file.records.center, name }, ['lastIdNumber']), without(data.center, ['lastIdNumber']))) problems.push(`The ${center}'s details aren't the same.`);
     // A file's words are blank or words, each as text, as readFile checks (the cast).
@@ -753,9 +766,9 @@ export function compared(file: KvellFile, lists: Lists, ids: Record<string, Id>,
         for (const r of file.records[def.list]) {
             const found = there.get(ids[r.ref]);
             there.delete(ids[r.ref]);
-            if (!found) problems.push(`${calledIn(def, r, file)} didn't arrive.`);
+            if (!found) problems.push(`${calledIn(def, r, file, words)} didn't arrive.`);
             // A reference is a ref, as readFile checks; a day's rooms are looked up as text, as indexing reads anything (the casts).
-            else if (differs(sansNumber(def, translated(def, r, (ref) => ids[(ref as string)], (ref) => ids[(ref as string)] ?? ref)), sansNumber(def, without(found, ['id'])))) problems.push(`${calledIn(def, r, file)} arrived, but isn't the same.`);
+            else if (differs(sansNumber(def, translated(def, r, (ref) => ids[(ref as string)], (ref) => ids[(ref as string)] ?? ref)), sansNumber(def, without(found, ['id'])))) problems.push(`${calledIn(def, r, file, words)} arrived, but isn't the same.`);
             else {
                 counts[def.list]++;
                 // FILE-21: a number the file held that is not the one the teacher has now (another teacher here held it) is said by name; one the file lacked is not a difference.

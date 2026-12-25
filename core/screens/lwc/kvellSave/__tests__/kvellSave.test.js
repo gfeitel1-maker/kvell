@@ -137,6 +137,30 @@ describe('HIST-1 HIST-3 the save sequence', () => {
     });
 });
 
+describe('DATA-76 DATA-80 people with a job elsewhere', () => {
+    test('DATA-76 the times marked are worked out after the records are read again; when that fails the change is saved all the same', async () => {
+        const { door, calls } = adapter();
+        door.redo = jest.fn(async () => {
+            calls.push(['redo']);
+            throw new Error('offline');
+        });
+        const result = await saveSequence(door).save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        expect(result).toMatchObject({ ok: true, draftProblem: '' });
+        expect(calls.map((c) => c[0])).toEqual(['apply', 'reload', 'redo']);
+    });
+
+    test('DATA-80 what changed at their other job never drafts a message here', async () => {
+        const block = { id: 'b1', teacherId: 't1', kind: 'room', roomId: 'r1', weekday: 1, start: '09:00', end: '12:00' };
+        const data = { ...DATA, center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5] }, teachers: [{ id: 't1', name: 'Ana Example', role: 'lead', active: true }], usualBlocks: [block], absences: [] };
+        const { door } = adapter();
+        door.held = () => ({ data, seen: '2026-12-07T14:00:00.000Z' });
+        door.reload = jest.fn(async () => ({ ...data, notHere: [{ teacherId: 't1', date: '2026-12-07', start: '00:00', end: '24:00' }] }));
+        const result = await saveSequence(door).save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        expect(result).toMatchObject({ ok: true, drafted: [] });
+        expect(door.apply).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('ACT-76 a stand-in through the save sequence', () => {
     test('ACT-76 one change, one door call with its cover steps and label, read again around its day, and offered to Undo as one', async () => {
         const data = { ...DATA, teachers: [{ id: 't1', name: 'Ana Example' }, { id: 't2', name: 'Ida Office' }] };
@@ -187,11 +211,18 @@ describe('HIST-25 HIST-28 erasing a person goes through the same sequence', () =
         const { door, calls } = adapter({ answers: [{ ok: true, entryId: 'e-erase', said: "Erased a person's details." }] });
         const saver = saveSequence(door);
         const result = await saver.save({ type: 'erase', teacherId: 't-erin', name: 'erin leftwood', token: 'erase-1' });
-        expect(door.apply.mock.calls[0][0]).toEqual({ erase: 't-erin', name: 'erin leftwood', seen: '2026-12-07T14:00:00.000Z' });
+        // KIND-13: with the words on screen, which the door says its answer in.
+        expect(door.apply.mock.calls[0][0]).toEqual({ erase: 't-erin', name: 'erin leftwood', seen: '2026-12-07T14:00:00.000Z', words: {} });
         expect(result).toMatchObject({ ok: true, said: "Erased a person's details.", entryIds: ['e-erase'], drafted: [] });
         expect(calls.filter(([what]) => what === 'apply')).toHaveLength(1);
         expect(saver.undoable()).toBeNull();
         const refused = await saveSequence(adapter({ answers: [{ ok: false, kind: 'refused', message: "The name typed doesn't match. Nothing was erased." }] }).door).save({ type: 'erase', teacherId: 't-erin', name: 'x' });
         expect(refused).toMatchObject({ ok: false, message: "The name typed doesn't match. Nothing was erased." });
+    });
+
+    test('DATA-82 with it go the jobs a screen showed of someone with several, as they were given', async () => {
+        const { door } = adapter({ answers: [{ ok: true, entryId: 'e-erase' }] });
+        await saveSequence(door).save({ type: 'erase', teacherId: 't-erin', name: 'erin leftwood', jobs: ['t-erin', 't-erin-at-camp'] });
+        expect(door.apply.mock.calls[0][0]).toMatchObject({ erase: 't-erin', jobs: ['t-erin', 't-erin-at-camp'] });
     });
 });

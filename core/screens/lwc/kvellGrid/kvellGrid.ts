@@ -1,6 +1,6 @@
 import { coverFor, openWeekdays, whyClosed } from 'c/kvellRules';
 import { clock, longDate, toMinutes, toTime } from 'c/kvellDateTime';
-import { word, Word, aWord, count, closedDaySentence } from 'c/kvellWords';
+import { word, Word, aWord, count, plural, closedDaySentence } from 'c/kvellWords';
 import { NO_NAME, programWhere, placesById } from 'c/coveragePlaces';
 import { failedWords } from 'c/kvellSaveTracker';
 import type { Records, Id, DateText, TimeText, DayPlan, PlannedPlace, Stretch, Override, Center, Frozen } from 'kvell/types';
@@ -20,8 +20,8 @@ export type GridStretch = { key: string, start: TimeText, end: TimeText, actiona
 export type StripStretch = { under?: boolean, closed?: boolean, from: number, to: number, fine?: unknown, className: string };
 export type ProblemStretch = { start: TimeText, end: TimeText, short: number, uniform: boolean, noLead: boolean, unknown: boolean,
   have: number | null, need: number | null };
-/** a room or other place, with its nap window if it has one */
-export type NapTimes = { id?: Id, napStart?: TimeText | null, napEnd?: TimeText | null };
+/** a room or other place, with its nap window and need lines (R64) if it has them */
+export type NapTimes = { id?: Id, napStart?: TimeText | null, napEnd?: TimeText | null, needs?: readonly unknown[] };
 /** a room not on the day's plan, as a closed day passes it */
 export type ClosedPlace = { kind: string, roomId: Id, hours: null };
 /** a save's answer, as the frame passes it on */
@@ -54,8 +54,8 @@ const TINY_PX = 24; // a stretch shorter than this shows its count only when poi
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
- * teacher working outside them (allowed, D39). Absences don't stretch it: a whole-day absence runs
- * midnight to midnight.
+ * teacher working outside them (allowed, D39). An absence, or a time someone isn't available (R61),
+ * doesn't stretch it: a whole day of either runs midnight to midnight.
  */
 export function timeRange(plan: { hours?: Frozen<import('kvell/types').Hours> | null, teachers?: readonly { segments: readonly Frozen<import('kvell/types').Segment>[] }[] } | null | undefined): Range {
     const hours = plan?.hours ?? DEFAULT_HOURS;
@@ -63,7 +63,7 @@ export function timeRange(plan: { hours?: Frozen<import('kvell/types').Hours> | 
     let end = toMinutes(hours.close);
     for (const t of plan?.teachers ?? []) {
         for (const s of t.segments) {
-            if (s.place !== 'absent') {
+            if (s.place !== 'absent' && s.place !== 'notHere') {
                 start = Math.min(start, toMinutes(s.start));
                 end = Math.max(end, toMinutes(s.end));
             }
@@ -133,7 +133,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
         const hasCovers = timed.some((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
         // Choosing it opens the room's pop-up (D187), where a cover is placed or removed and a mark taken back (SHOW-4).
-        const ariaLabel = actionable || hasCovers || fine ? `${title} Open the room.` : title;
+        const ariaLabel = actionable || hasCovers || fine ? `${title} Open the ${w('room')}.` : title;
         segments.push({
             key: `seg-${start}`,
             start,
@@ -189,6 +189,8 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     });
     mark(planned.noLead, (i) => (noLead[i] = true));
     const overrides = new Map((planned.overrides ?? []).map((o) => [o.overrideId, o]));
+    // SHOW-810: a room with need lines can need nobody with children there, or none to speak of (a gate).
+    const nobody = room?.needs?.length ? 'nobody needed' : `no ${plural('child', words)}, nobody needed`;
     const key: (i: number) => string = (i) => `${need[i]}|${have[i]}|${noLead[i]}|${fineId[i]}`;
     for (let i = 0; i < slots; ) {
         let j = i;
@@ -203,7 +205,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             parts.push(`${count(h, 'teacher', words)}, need unknown: ${needUnknownWords(planned, words).why}`);
         } else {
             // Said plainly: "3 teachers, needs 2", never "3 of 2 teachers" (U13). The grid shows "3 of 2".
-            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${count(h, 'teacher', words)}, needs ${n}`);
+            parts.push(n === 0 && h === 0 ? nobody : `${count(h, 'teacher', words)}, needs ${n}`);
             if (h < n && !fine) {
                 kinds.push('under');
                 parts.push(`${n - h} ${w('under')}`);
@@ -216,7 +218,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         }
         const shown = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
         // R20: marked fine by the admin, said as such after the count, never as covered (SHOW-60).
-        const said = fine ? `${parts.join(', ')}. ${fineWords(fine)}` : parts.join(', ');
+        const said = fine ? `${parts.join(', ')}. ${fineWords(fine, words)}` : parts.join(', ');
         add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), shown, fine, h, n);
         i = j;
     }
@@ -225,9 +227,9 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
 }
 
 /** SHOW-60: "Marked fine by Dana until 11:15 AM: fewer children" ("Marked fine until …" when nobody is named). */
-export function fineWords(fine: { by?: string | null, until: TimeText }): string {
+export function fineWords(fine: { by?: string | null, until: TimeText }, words?: CenterWords): string {
     const by = fine.by?.trim() ? ` by ${fine.by.trim()}` : '';
-    return `Marked fine${by} until ${clock(fine.until)}: fewer children`;
+    return `Marked fine${by} until ${clock(fine.until)}: fewer ${plural('child', words)}`;
 }
 
 /** " seg_tiny" for a stretch too short to hold its count clear of its edges (U24). */
@@ -268,23 +270,34 @@ export function dayStrip(segments: readonly StripStretch[], range: Range, words?
 
 /**
  * What the room needs, as a decision needs it: "Needs 2", "Needs 2, 1 at nap", "Needs ?", or closed.
- * "X to Y" is kept for ratios only. A room's child count holds all day, so its need changes only in
- * its nap window; should it change any other way, the most it needs is said ("Needs up to 3").
+ * "X to Y" is kept for ratios only. Where a need line makes the need what it is (`by`, R64), it is said
+ * by the line's name after the rest ("Needs 3, 4 at Swim", SHOW-810). Should the rest change other than
+ * at nap, the most it needs is said ("Needs up to 3"); a line with no name is part of the rest. A named
+ * line that makes the need nobody is said too ("Needs 3, no teachers at Away").
  */
 export function needsText(planned: Planned | ClosedPlace, words?: CenterWords, room?: NapTimes | null): string {
     if (!planned.hours) return 'Closed today';
     if (planned.required.some((r) => r.need === null)) return 'Needs ?';
     // No need is unknown past the line above, so each is a number.
     const needed = planned.required.filter((r) => (r.need as number) > 0);
-    const values = [...new Set(needed.map((r) => r.need))] as number[];
-    if (values.length === 0) return `Needs no ${word('teachers', words)}`;
-    if (values.length === 1) return `Needs ${values[0]}`;
+    const named = planned.required.filter((r) => r.by?.trim());
+    const none = `no ${word('teachers', words)}`;
+    if (needed.length === 0 && named.length === 0) return `Needs ${none}`;
+    const most = `Needs up to ${Math.max(...needed.map((r) => r.need as number))}`;
     // The room and its nap times are read only once Boolean() has said they are there.
-    const napping: (r: Stretch) => boolean = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= ((room as NapTimes).napStart as TimeText) && r.start < ((room as NapTimes).napEnd as TimeText);
-    const day = [...new Set(needed.filter((r) => !napping(r)).map((r) => r.need))];
-    const nap = [...new Set(needed.filter(napping).map((r) => r.need))];
-    if (day.length === 1 && nap.length === 1) return `Needs ${day[0]}, ${nap[0]} at ${word('nap', words)}`;
-    return `Needs up to ${Math.max(...values)}`;
+    // Nap's alone only when it starts and ends in it: where nap changes nothing, one stretch runs on past it.
+    const napping: (r: Stretch) => boolean = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= ((room as NapTimes).napStart as TimeText) && r.end <= ((room as NapTimes).napEnd as TimeText);
+    const rest = needed.filter((r) => !r.by?.trim());
+    const values = [...new Set(rest.map((r) => r.need))];
+    const day = [...new Set(rest.filter((r) => !napping(r)).map((r) => r.need))];
+    const nap = [...new Set(rest.filter(napping).map((r) => r.need))];
+    const said: string[] = [];
+    if (day.length === 1 && nap.length === 1 && values.length > 1) said.push(`${day[0]}, ${nap[0]} at ${word('nap', words)}`);
+    else if (values.length > 1) return most;
+    // Beside a line's need, one said only of nap time says so.
+    else if (values.length === 1) said.push(named.length && !day.length ? `${values[0]} at ${word('nap', words)}` : `${values[0]}`);
+    said.push(...new Set(named.map((r) => `${r.need || none} at ${(r.by as string).trim()}`)));
+    return `Needs ${said.join(', ')}`;
 }
 
 /**
@@ -450,15 +463,17 @@ export function needUnknownWords(planned: { needUnknown?: string | null } | null
     const w: (k: string) => string = (k) => word(k, words);
     switch (planned?.needUnknown) {
         case 'badCount':
-            return { why: "the child count can't be worked out", fix: 'the child count needs fixing' };
+            return { why: `the ${w('child')} count can't be worked out`, fix: `the ${w('child')} count needs fixing` };
         case 'badStaffCount':
             return { why: "the staff it needs can't be worked out", fix: 'the number of staff it needs must be a whole number' };
         case 'unclearNeed':
-            return { why: "the staff it needs can't be worked out", fix: `enter a number of staff, or ${aWord('ageGroup', words)} and its number of children` };
+            return { why: "the staff it needs can't be worked out", fix: `enter a number of staff, or ${aWord('ageGroup', words)} and its number of ${plural('child', words)}` };
         case 'invalidRatio':
             return { why: `the ${w('ratio')} can't be worked out`, fix: `the ${w('ratio')} needs fixing` };
         case 'noAgeGroup':
             return { why: `it has no ${w('ageGroup')}`, fix: `it has no ${w('ageGroup')}; choose its ${w('ageGroup')}` };
+        case 'badNeedLine':
+            return { why: "the staff it needs can't be worked out", fix: 'one of the lines saying what it needs must be fixed' };
         case 'missingAgeGroup':
             return { why: `its ${w('ageGroup')} isn't on the list`, fix: `its ${w('ageGroup')} isn't on the list; choose another` };
         default:
@@ -554,7 +569,7 @@ export function programLine(data: Records | null | undefined, programId: Id | nu
     else if (p.ageGroupId) {
         const group = (data?.ageGroups ?? []).find((g) => g.id === p.ageGroupId)?.name?.trim() || NO_NAME;
         const n = Number(p.childCount);
-        parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${n} ${n === 1 ? 'child' : 'children'}` : group);
+        parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${count(n, 'child', data?.words)}` : group);
     }
     return parts.join(' · ');
 }

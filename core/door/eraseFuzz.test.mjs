@@ -12,3 +12,11 @@ test('HIST-26 HIST-27 HIST-28 HIST-30 HIST-32 HIST-34 an erasure over made-up ce
     for (const [keeper, { runs }] of Object.entries(byKeeper)) assert.ok(runs >= 180, `${keeper}: only ${runs} runs were made`);
     assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} faults`);
 });
+
+test('DATA-82 the same over someone with two jobs or three, erased from any of them: the first department as with one job, and nothing of them left at the others', () => {
+    for (const jobs of [2, 3]) {
+        const { byKeeper, wrong } = eraseFuzz({ seeds: [1, 2, 3], runs: 30, jobs });
+        for (const [keeper, { runs }] of Object.entries(byKeeper)) assert.ok(runs >= 90, `${keeper}: only ${runs} runs were made`);
+        assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} faults`);
+    }
+});

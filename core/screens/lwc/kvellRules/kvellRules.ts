@@ -58,7 +58,7 @@
  */
 import RULES from '@salesforce/resourceUrl/kvellRules';
 import { startEngine, startEngineNow, compareNames } from 'c/kvellEngine';
-import type { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, DayHours, UsualRoomBlock, RequestCheck, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, DateText, TimeText, Id } from 'kvell/types';
+import type { CouldGoIn, CouldGoInGroup, Records, Frozen, DayPlan, CoverAnswer, StandInAnswer, UsualDay, DayHours, UsualRoomBlock, RequestCheck, DayStatus, Grouped, CoverOption, StandInOption, Engine, HeldToken, Problem, Teacher, UsualBlock, SpecialDay, ProgramDay, Center, Cover, TakenFrom, DateText, TimeText, Id } from 'kvell/types';
 
 export { compareNames };
 
@@ -496,6 +496,9 @@ export function teachersAsOf(data: Records | null | undefined, today: DateText):
 }
 
 // ---------- the small calls ----------
+
+/** R63: when each of these teachers is taken from a date on, in a form to keep. */
+export const takenFrom: (data: Records, teacherIds: readonly Id[], from: DateText) => TakenFrom[] = (data, teacherIds, from) => ask('takenFrom', data, teacherIds, from);
 
 const statusKept: WeakMap<object, DayStatus> = new WeakMap();
 /** R34, R30: a day's status from its plan: 'open', 'closed' or 'programsOnly'. Kept per plan. */

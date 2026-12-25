@@ -13,7 +13,7 @@
  * A problem Kvell can't explain (anything thrown that isn't a refusal) is answered as Salesforce's door
  * answers one (HIST-10, D233): what didn't happen, ending with a support code ("For support: K7Q-4MX."), the
  * change taken back whole by the door (a send is not: what was sent stays sent, so its words, as Salesforce's
- * KvellApi says them for a send, are the same fixed ones); applyChange (and KvellPeople.change and KvellMove.change) answers it as
+ * KvellApi says them for a send, are the same fixed ones); applyChange (and KvellPeople.change, KvellOnePerson.save and KvellMove.change) answers it as
  * { ok: false, kind: 'problem', message }, any other call throws it as a refusal. `keep({ code, at, by, doing, detail })` keeps it for support where
  * this part keeps such things (one computer: its file; Cloudflare: the Worker's log), fixed words only: the
  * call, the kind of problem and where in Kvell's code. The code is said even when it couldn't be kept.
@@ -79,7 +79,7 @@ export function problemDetail(error: unknown): string {
 }
 
 /** HIST-10, in Salesforce's words: what didn't happen, by the call (KvellDoor for a change, KvellApi otherwise). */
-const NOT_DONE: Record<string, string> = { 'KvellController.applyChange': 'Something went wrong, and nothing was saved.', 'KvellPeople.change': 'Something went wrong, and nothing was saved.', 'KvellMove.change': 'Something went wrong, and nothing was saved.', 'KvellController.sendMessages': 'Something went wrong, and nothing was done.' };
+const NOT_DONE: Record<string, string> = { 'KvellController.applyChange': 'Something went wrong, and nothing was saved.', 'KvellPeople.change': 'Something went wrong, and nothing was saved.', 'KvellOnePerson.save': 'Something went wrong, and nothing was saved.', 'KvellMove.change': 'Something went wrong, and nothing was saved.', 'KvellController.sendMessages': 'Something went wrong, and nothing was done.' };
 
 /**
  * HIST-10 (D233): a problem in answering `name` (kept only as Class.method, else "unknown"), kept for support by `keep` (as `by`) and said with its code:
@@ -101,7 +101,7 @@ export function problemIn(
 
 const NO_DAY = '0000-00-00'; // a day no record is on: no real date is before 0001-01-01
 const AREAS = ['Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages'];
-const CHANGING = new Set(['KvellController.applyChange', 'KvellController.sendMessages', 'KvellPeople.change']);
+const CHANGING = new Set(['KvellController.applyChange', 'KvellController.sendMessages', 'KvellPeople.change', 'KvellOnePerson.save']);
 /** What the door says of who can open a location in a center moved over (docs/engineering/access-door.md), said as it is. */
 const IN_PEOPLE = "That's in People and access now.";
 /** As the door says it to anyone who may not see all of People and access. */
@@ -249,7 +249,9 @@ export function kvellHost(
             const here = locationOf(locationId as string | undefined).id;
             const from = Math.floor(after / 1000) * 1000; // whole seconds, as Salesforce keeps them
             const entries = findHistory({ location: here, from, to: null, areas: null, most: 50 }).entries.map((e) => entryOf(e));
-            return { now, me, entries };
+            // DATA-79: asked only where someone is joined.
+            const told = door.state().joined === undefined ? undefined : (await door.file.look(here, new Date(after).toISOString(), as))['told'];
+            return { now, me, entries, ...(told ? { told } : {}) };
         },
         'KvellController.loadHistory': ({ day, area, locationId }) => {
             if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) throw refusal('Choose a day.');
@@ -297,6 +299,18 @@ export function kvellHost(
             const found = door.findToErase(name, idNumber, as);
             if (!found.ok) throw refusal(found.message as string); // a refusal always has its words
             return found;
+        },
+        // One person with a job in several departments (docs/engineering/access-one-person.md): theirs, for someone who opens every one, and
+        // two joined as one or one taken apart, as text as KvellPeople's is. Who may is the door's to say.
+        'KvellOnePerson.jobsOf': ({ job }) => door.jobsOf(job, as),
+        'KvellOnePerson.save': ({ change }) => {
+            let asked = change;
+            try {
+                if (typeof change === 'string') asked = JSON.parse(change);
+            } catch {
+                asked = null; // refused as any change that can't be read
+            }
+            return door.changePerson(asked, as);
         },
         // A center's move (docs/engineering/access-move.md): read, and one change on it, as text as KvellPeople's is.
         'KvellMove.page': async () => {
@@ -362,7 +376,7 @@ export function kvellHost(
                 if ((e as Refusal | undefined)?.body) throw e; // a refusal, said as it is
                 // HIST-10 (D233): a problem Kvell can't explain; the door has taken the change back whole.
                 const { message } = problemIn(name, e, { keep, by: me });
-                if (['KvellController.applyChange', 'KvellPeople.change', 'KvellMove.change'].includes(name)) return { ok: false, kind: 'problem', message };
+                if (['KvellController.applyChange', 'KvellPeople.change', 'KvellOnePerson.save', 'KvellMove.change'].includes(name)) return { ok: false, kind: 'problem', message };
                 throw refusal(message);
             }
         }

@@ -16,6 +16,8 @@
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, readDate, clock, shortDate, splitDates, isDate } from 'c/kvellDateTime';
 import { emailError, lengthOf } from 'c/kvellFieldErrors';
+import { sheetOf, hasPiece } from 'c/kvellKinds';
+import type { Sheet as DepartmentSheet } from 'c/kvellKinds';
 import { openWeekdays, blocksMeet, repeatLanding, hasLeft, everyFewWeeks, cycleWeeks } from 'c/kvellRules';
 import type { Records, Id, DateText, TimeText, AgeGroup, Room, Teacher, UsualBlock } from 'kvell/types';
 import type { Cell, Row, Sheet, Spreadsheet, WriteCell, WriteSheet } from 'c/kvellSheets';
@@ -87,7 +89,7 @@ export type Plan = { sections: Section[], ignored: { file: string, sheet: string
   unread: { file: string, sheet: string, columns: string[] }[], unanswered: number, toSave: number,
   counts: { adds: number, changes: number, same: number, problems: number } };
 /** one import's planning: what it reads, and what it has settled so far (`inFile`: each name's first row; none kept for age groups) */
-export type Ctx = { plan: Plan, data: Records, today: DateText, words: CenterWords, w: (key: string) => string,
+export type Ctx = { plan: Plan, data: Records, today: DateText, words: CenterWords, w: (key: string) => string, sheet: DepartmentSheet,
   answers: Record<string, unknown>, defs: Defs,
   inFile: { teachers: Map<string, RowReader>, rooms: Map<string, RowReader>, ageGroups?: undefined },
   rosterRooms: Map<string, string>, roomAlias: Map<string, Ref>, rosterRoomRow: Map<string, RowReader>,
@@ -158,6 +160,8 @@ const andList: (list: readonly string[]) => string = (list) => (list.length > 1 
 
 /**
  * The sheets Kvell reads, in the center's words: their names, columns and the template's example row.
+ * The department's sheet says the roles and what else a spreadsheet may call them, the made-up names of
+ * the example rows, and whether there are nap and lead columns (KIND-10).
  *
  * A column that fills a record's field says how, so one row loop (planRecords) reads every sheet:
  * `field`; `read(cell, ask)`, the value, or null when it can't be read (`ask(id, text, choices)`
@@ -166,20 +170,19 @@ const andList: (list: readonly string[]) => string = (list) => (list.length > 1 
  * `heldAs`, the value when Kvell holds none; `fresh`, a new record's value when the cell is blank;
  * `needed(name)`, the problem when a new record has no value.
  */
-function sheetDefinitions(words: CenterWords): Defs {
+function sheetDefinitions(words: CenterWords, sheet: DepartmentSheet): Defs {
     const w: (k: string) => string = (k) => word(k, words);
     const W: (k: string) => string = (k) => Word(k, words);
     const yesOrNo: (label: string) => { read: typeof yesNo, bad: (t: string) => string } = (label) => ({ read: yesNo, bad: (t) => `"${t}" in ${label} isn't yes or no.` });
     /** "role from lead to float"; "email from none to ana@example.org". */
     const fromTo: (label: string, show?: (v: unknown) => unknown) => (was: unknown, now: unknown) => string = (label, show = (v) => v) => (was, now) => `${label} from ${was === undefined || was === '' ? 'none' : show(was)} to ${show(now)}`;
-    const roles: Record<string, string[]> = {
-        lead: [w('lead'), 'lead', 'lead teacher', 'head teacher', 'teacher'],
-        assistant: [w('assistant'), 'assistant', 'assistant teacher', 'aide'],
-        float: [w('float'), 'float', 'floater', 'floating'],
-        substitute: [w('substitute'), 'substitute', 'substitute teacher', 'sub', 'supply', 'supply teacher', 'on call'],
-        // IMPORT-41 (D163): an admin, the fifth role.
-        admin: [w('admin'), 'admin', 'administrator', 'director', 'office']
-    };
+    // IMPORT-41 (D163): each role by the center's word for it, or any of the names the sheet gives it.
+    const roles: Record<string, string[]> = Object.fromEntries(sheet.roles.map((r) => [r.value, [w(r.value), ...r.names]]));
+    const roleWords = sheet.roles.map((r) => w(r.value));
+    const [ageGroupNamed, roomNamed] = [sheet.examples.ageGroups[0], sheet.examples.rooms[0]].map((name) => `${name} (example)`);
+    // The template's two teachers: one with a usual week, and one called in, who has none (TEACH-50, IMPORT-31).
+    const examples = [sheet.roles.find((r) => !r.calledIn), sheet.roles.find((r) => r.calledIn)];
+    const has = (piece: 'nap' | 'lead') => hasPiece(sheet, piece);
     /** A role from the file ("Lead", "Asst", "Sub"): 'lead', 'assistant', 'float', 'substitute' or 'admin', or a question. */
     const roleOf: (cell: Cell, ask: Asker) => string | undefined = (cell, ask) => {
         const t = cellText(cell);
@@ -203,29 +206,29 @@ function sheetDefinitions(words: CenterWords): Defs {
                 { key: 'name', header: W('ageGroup'), aliases: [w('ageGroup'), 'age group', 'name', 'group'], required: true, width: 22 },
                 {
                     key: 'children',
-                    header: `Children per ${w('teacher')}`,
-                    aliases: [`children per ${w('teacher')}`, 'children per teacher', 'children per adult', w('ratio'), 'ratio'],
+                    header: `${W('children')} per ${w('teacher')}`,
+                    aliases: [`${w('children')} per ${w('teacher')}`, 'children per teacher', 'children per adult', w('ratio'), 'ratio'],
                     required: true,
                     width: 22,
                     field: 'childrenPerTeacher',
                     read: ratio,
-                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')}. Write a whole number from 1 to 999, such as 4 or 1:4.`,
-                    said: (was, now) => `children per ${w('teacher')} from ${was ?? 'none'} to ${now}`,
-                    needed: (name) => `"${name}" has no children per ${w('teacher')}, so it can't be added.`
+                    bad: (t) => `"${t}" isn't a number of ${w('children')} per ${w('teacher')}. Write a whole number from 1 to 999, such as 4 or 1:4.`,
+                    said: (was, now) => `${w('children')} per ${w('teacher')} from ${was ?? 'none'} to ${now}`,
+                    needed: (name) => `"${name}" has no ${w('children')} per ${w('teacher')}, so it can't be added.`
                 },
                 {
                     key: 'nap',
-                    header: `Children per ${w('teacher')} at ${w('nap')}`,
-                    aliases: [`children per ${w('teacher')} at ${w('nap')}`, 'children per teacher at nap', `${w('nap')} ${w('ratio')}`, 'nap ratio'],
+                    header: `${W('children')} per ${w('teacher')} at ${w('nap')}`,
+                    aliases: [`${w('children')} per ${w('teacher')} at ${w('nap')}`, 'children per teacher at nap', `${w('nap')} ${w('ratio')}`, 'nap ratio'],
                     width: 30,
                     field: 'napChildrenPerTeacher',
                     read: ratio,
                     fresh: null,
-                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')} at ${w('nap')}. Write a whole number from 1 to 999, or leave it blank for the same as usual.`,
+                    bad: (t) => `"${t}" isn't a number of ${w('children')} per ${w('teacher')} at ${w('nap')}. Write a whole number from 1 to 999, or leave it blank for the same as usual.`,
                     said: (was, now) => `at ${w('nap')} from ${was ?? 'the same'} to ${now}`
                 }
             ],
-            example: ['Toddlers (example)', 4, 8]
+            example: [ageGroupNamed, 4, 8]
         },
         rooms: {
             title: W('rooms'),
@@ -235,15 +238,15 @@ function sheetDefinitions(words: CenterWords): Defs {
                 { key: 'groups', header: W('ageGroups'), aliases: [w('ageGroups'), w('ageGroup'), 'age groups', 'age group', 'ages'], width: 26 },
                 {
                     key: 'children',
-                    header: 'Children',
-                    aliases: ['children', 'child count', 'number of children', 'kids', 'enrollment', 'capacity'],
+                    header: W('children'),
+                    aliases: [w('children'), 'children', 'child count', 'number of children', 'kids', 'enrollment', 'capacity'],
                     required: true,
                     width: 12,
                     field: 'childCount',
                     read: childCount,
-                    bad: (t) => `"${t}" isn't a number of children. Write a whole number from 0 to 9999.`,
-                    said: (was, now) => `children from ${was ?? 'none'} to ${now}`,
-                    needed: (name) => `"${name}" has no number of children, so it can't be added.`
+                    bad: (t) => `"${t}" isn't a number of ${w('children')}. Write a whole number from 0 to 9999.`,
+                    said: (was, now) => `${w('children')} from ${was ?? 'none'} to ${now}`,
+                    needed: (name) => `"${name}" has no number of ${w('children')}, so it can't be added.`
                 },
                 // The nap's two times are read together (planRooms).
                 { key: 'napStart', header: `${W('nap')} starts`, aliases: [`${w('nap')} starts`, `${w('nap')} start`, 'nap starts', 'nap start', 'nap from'], width: 14 },
@@ -260,7 +263,7 @@ function sheetDefinitions(words: CenterWords): Defs {
                 },
                 { key: 'active', header: 'Active', aliases: ['active', 'in use'], width: 10, field: 'active', ...yesOrNo('Active'), heldAs: true, fresh: true, said: (was, now) => (now ? 'back in use' : 'no longer in use') }
             ],
-            example: ['Toddlers 1 (example)', 'Toddlers (example)', 8, { time: '12:30' }, { time: '14:30' }, 1, 'yes']
+            example: [roomNamed, ageGroupNamed, 8, { time: '12:30' }, { time: '14:30' }, 1, 'yes']
         },
         teachers: {
             title: W('teachers'),
@@ -276,7 +279,7 @@ function sheetDefinitions(words: CenterWords): Defs {
                     read: roleOf,
                     // A role is said as one of the five Kvell reads, or as the text Kvell holds.
                     said: fromTo('role', (v) => w(v as string)),
-                    needed: (name) => `"${name}" has no role. Write ${w('lead')}, ${w('assistant')}, ${w('float')}, ${w('substitute')} or ${w('admin')}.`
+                    needed: (name) => `"${name}" has no role. Write ${roleWords.slice(0, -1).join(', ')} or ${roleWords[roleWords.length - 1]}.`
                 },
                 {
                     key: 'qualified',
@@ -313,9 +316,8 @@ function sheetDefinitions(words: CenterWords): Defs {
                 },
                 { key: 'active', header: 'Active', aliases: ['active', 'current'], width: 10, field: 'active', ...yesOrNo('Active'), heldAs: true, fresh: true, said: fromTo('active', (v) => (v === false ? 'no' : 'yes')) }
             ],
-            example: ['Ana Example (example)', w('lead'), 'yes', 'ana@example.org', '555-0100', 'yes'],
-            // A substitute is called in to cover, so the Usual week sheet has no row for them (TEACH-50, IMPORT-31).
-            more: [['Sam Example (example)', w('substitute'), 'no', 'sam@example.org', '555-0101', 'yes']]
+            example: ['Ana Example (example)', w(examples[0]?.value as string), 'yes', 'ana@example.org', '555-0100', 'yes'],
+            more: examples[1] ? [['Sam Example (example)', w(examples[1].value), 'no', 'sam@example.org', '555-0101', 'yes']] : []
         },
         usualWeek: {
             title: 'Usual week',
@@ -336,9 +338,16 @@ function sheetDefinitions(words: CenterWords): Defs {
                 // passed over and made weekly; not in the template.
                 { key: 'firstDate', header: 'First date', aliases: ['first date', 'first week', 'rotation start', 'cycle start'], width: 14, inTemplate: false }
             ],
-            example: ['Ana Example (example)', 'Monday to Friday', w('room'), 'Toddlers 1 (example)', { time: '07:30' }, { time: '15:30' }, 'Every week', '', '']
+            example: ['Ana Example (example)', 'Monday to Friday', w('room'), roomNamed, { time: '07:30' }, { time: '15:30' }, 'Every week', '', '']
         }
     } as Defs;
+    const without = [...(has('nap') ? [] : ['nap', 'napStart', 'napEnd']), ...(has('lead') ? [] : ['qualified'])];
+    for (const def of [defs.ageGroups, defs.rooms, defs.teachers]) {
+        const kept: (row: WriteCell[]) => WriteCell[] = (row) => row.filter((cell, at) => !without.includes(def.columns[at].key));
+        def.example = kept(def.example as WriteCell[]);
+        def.more = def.more?.map(kept);
+        def.columns = def.columns.filter((c) => !without.includes(c.key));
+    }
     // A roster (D153, IMPORT-33): one sheet naming each teacher and their room, with the Teachers
     // sheet's columns and, optionally, the days and times. Not in the template (IMPORT-4).
     // Each key asked for is one of the usual week's columns.
@@ -363,9 +372,9 @@ function sheetDefinitions(words: CenterWords): Defs {
 }
 
 /** The template workbook's sheets, for kvellSheets.writeWorkbook: each with its column names and one example row. */
-export function templateSheets(words: CenterWords): WriteSheet[] {
+export function templateSheets(words: CenterWords, sheet: DepartmentSheet = sheetOf()): WriteSheet[] {
     // Every sheet in the template has its example row: only the roster, never in it, has none.
-    return Object.values(sheetDefinitions(words)).filter((d) => d.inTemplate !== false).map((d) => ({ name: d.title, columns: d.columns.filter((c) => c.inTemplate !== false), rows: [d.example as WriteCell[], ...(d.more ?? [])] }));
+    return Object.values(sheetDefinitions(words, sheet)).filter((d) => d.inTemplate !== false).map((d) => ({ name: d.title, columns: d.columns.filter((c) => c.inTemplate !== false), rows: [d.example as WriteCell[], ...(d.more ?? [])] }));
 }
 
 // ---------- finding a sheet's kind and its header row ----------
@@ -541,7 +550,8 @@ const offMark: (t: TimeText) => boolean = (t) => minutesOf(t) % 5 !== 0;
  */
 export function planImport({ files, data, today, from, words, answers = {} }: { files: Spreadsheet[], data?: Records | null, today: DateText, from?: DateText | null, words?: CenterWords,
   answers?: Record<string, unknown> }): Plan {
-    const defs = sheetDefinitions(words);
+    const sheet = sheetOf(data?.center);
+    const defs = sheetDefinitions(words, sheet);
     const w: (k: string) => string = (k) => word(k, words);
     // What it found is added below (unread, unanswered, toSave, counts), before it is returned.
     const plan: Omit<Plan, 'unread' | 'unanswered' | 'toSave' | 'counts'> & Partial<Plan> = {
@@ -582,7 +592,7 @@ export function planImport({ files, data, today, from, words, answers = {} }: { 
         }
     }
     // Its age groups, rooms and teachers by name are added just below, each before anything reads it.
-    const ctx = { plan, data: data ?? {}, today, words, w, answers, defs, inFile: { teachers: new Map(), rooms: new Map() }, rosterRooms: new Map(), roomAlias: new Map(), rosterRoomRow: new Map() } as Ctx;
+    const ctx = { plan, data: data ?? {}, today, words, w, sheet, answers, defs, inFile: { teachers: new Map(), rooms: new Map() }, rosterRooms: new Map(), roomAlias: new Map(), rosterRoomRow: new Map() } as Ctx;
     ctx.groups = planAgeGroups(ctx, sources.ageGroups);
     ctx.rooms = planRooms(ctx, sources.rooms);
     // A roster's rows add or update their teachers as the Teachers sheet's do, then place them (IMPORT-33).
@@ -800,7 +810,7 @@ function planRooms(ctx: Ctx, sources: Source[]): Map<string, Ref> {
     return planRecords(ctx, sources, 'rooms', {
         one: 'room',
         known: new Map(held.map((x) => [nameKey(x.name), { id: x.id, name: x.name }])),
-        facts: (x) => `${x.childCount ?? '?'} children`,
+        facts: (x) => `${x.childCount ?? '?'} ${ctx.w('children')}`,
         repeatSaid: (r) => {
             // Every named row of the sheet is in rowsByName.
             const same = rowsByName.get(nameKey(r.text('name'))) as RowReader[];
@@ -857,7 +867,7 @@ function planRooms(ctx: Ctx, sources: Source[]): Map<string, Ref> {
         added: ({ r, name, groupIds, unknown }) => {
             if (!groupIds.length && !unknown.length) problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')}. Add one in ${Word('rooms', ctx.words)}.`);
         },
-        addSaid: ({ name, groupsSaid, nap }, x) => `${name}${groupsSaid ? `, ${groupsSaid}` : ''}, ${x.childCount} children${nap.start ? `, ${ctx.w('nap')} ${clock(nap.start)} to ${clock(nap.end)}` : ''}`,
+        addSaid: ({ name, groupsSaid, nap }, x) => `${name}${groupsSaid ? `, ${groupsSaid}` : ''}, ${x.childCount} ${ctx.w('children')}${nap.start ? `, ${ctx.w('nap')} ${clock(nap.start)} to ${clock(nap.end)}` : ''}`,
         changed: ({ nap, groupNames, groupIds, groupsSaid }, x, changes, said) => {
             if (nap.start && (nap.start !== x.napStart || nap.end !== x.napEnd)) {
                 Object.assign(changes, { napStart: nap.start, napEnd: nap.end });
@@ -967,7 +977,7 @@ function kindOf(ctx: Ctx, r: RowReader): string | undefined {
     };
     const found = Object.keys(kinds).find((k) => kinds[k].some((a) => nameKey(a) === nameKey(t)));
     if (found) return found;
-    const label: Record<string, string> = { room: `In a ${ctx.w('room')}`, break: Word('break', ctx.words), planning: Word('planning', ctx.words), onShift: 'On shift, in no room', available: 'Available: can be called in' };
+    const label: Record<string, string> = { room: `In a ${ctx.w('room')}`, break: Word('break', ctx.words), planning: Word('planning', ctx.words), onShift: `On shift, in no ${ctx.w('room')}`, available: 'Available: can be called in' };
     return ask(ctx, `kind:${nameKey(t)}`, `What is "${t}" on the ${Word('usualSchedule', ctx.words)} sheet?`, Object.keys(kinds).map((k) => ({ value: k, label: label[k] })), r.row, r.section);
 }
 
@@ -1259,7 +1269,7 @@ function resolveRoster(ctx: Ctx, source: Source): RosterItem[] {
         }
         if (!r.text('room')) {
             // A teacher with no role is neither.
-            if (!(['substitute', 'admin'] as (string | undefined)[]).includes(teacherRole(ctx, teacher))) problem(r.section, r.row, `no ${ctx.w('room')}, so ${teacher.name} isn't placed.`);
+            if (!ctx.sheet.roles.some((x) => x.calledIn && x.value === teacherRole(ctx, teacher))) problem(r.section, r.row, `no ${ctx.w('room')}, so ${teacher.name} isn't placed.`);
             continue;
         }
         const room = rosterRoom(ctx, r, r.text('room'));
@@ -1582,7 +1592,7 @@ function rosterRoom(ctx: Ctx, r: RowReader, name: string): RosterRoom | undefine
         return { ref: refOf(x), hours: hoursOf(x) };
     }
     // A new room needs its number of children; its age group is asked when the center has any.
-    const children = ask(ctx, `roster-room-children:${key}`, `How many children are in "${name}"? A new ${room} needs its number of children.`, 'number', r.row, r.section);
+    const children = ask(ctx, `roster-room-children:${key}`, `How many ${ctx.w('children')} are in "${name}"? A new ${room} needs its number of ${ctx.w('children')}.`, 'number', r.row, r.section);
     const groups = [...ctx.groups.values()];
     const groupValue: (g: Ref) => string = (g) => g.id ?? `name:${nameKey(g.name)}`;
     const group = groups.length
@@ -1597,7 +1607,7 @@ function rosterRoom(ctx: Ctx, r: RowReader, name: string): RosterRoom | undefine
         ctx.plan.steps.rooms.push({ ...fromRow(r.section, r.row), record, groups: g ? [refOf(g)] : [] });
         ctx.rooms.set(key, { name });
         ctx.rosterRooms.set(key, name);
-        r.section.adds.push({ row: r.row, text: `Row ${r.row}: add the ${room} ${name}${g ? `, ${g.name}` : ''}, ${children} children.` });
+        r.section.adds.push({ row: r.row, text: `Row ${r.row}: add the ${room} ${name}${g ? `, ${g.name}` : ''}, ${children} ${ctx.w('children')}.` });
         if (!g) problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')}. Add one in ${Word('rooms', ctx.words)}.`);
     }
     return { ref: { name: ctx.rosterRooms.get(key) }, hours: { open: null, close: null } };

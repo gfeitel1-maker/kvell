@@ -81,7 +81,8 @@ A cover is made only by a `cover` step, never as a plain record (HIST-19). Recor
 A center whose door's state holds `access` asks another question for who may do what, and has two more calls:
 [access at the door](access-door.md), with its own table, `KvellAccessDoorCases.json`. No center has been moved over yet.
 There two teachers in different departments may be one person: [one person with several jobs](access-one-person.md), two more calls, in the
-same table. Salesforce's door doesn't have them yet.
+same table. What such a person's departments are told of each other, by a load, a look and a refused save, is in
+[when another job takes someone](access-taken.md).
 
 ## The shared table
 
@@ -174,7 +175,7 @@ Each matches Salesforce now, with shared cases where the format can say it:
 
 ## Erasing a person's details (T24, D282, D291)
 
-One more change form, `{ erase: <teacher id>, name: <the name typed>, seen, location }`, every keeper answers alike
+One more change form, `{ erase: <teacher id>, name: <the name typed>, seen, location }` (and `jobs`, of someone with several: [access-one-person.md](access-one-person.md), "Erasing them"), every keeper answers alike
 (cases "HIST-25 ..." to "HIST-30 ..." and the two "DATA-67" number cases, which also use `absent`: text no record, history
 entry or support line holds after the case, ignoring letter case). The load answer carries `canErase` (an overseer).
 The refusal words (all ending "Nothing was erased."), what is taken out and where, and the "Former teacher" name are the
@@ -184,7 +185,7 @@ read as values, never as stored text, and another teacher's own fields never (HI
 names of others shielded and a name the same as another's not looked for (`takeOut`, `lookFor`, HIST-30); addresses whole
 and mobiles of 7 digits or more, never one another teacher has or had (HIST-32); any quick look only ever too wide
 (HIST-33). `core/door/compare/eraseFuzz.mjs` holds memoryDoor (and, with `KVELL_FUZZ_RUST=1`, the keeper in Rust) to
-this over seeded made-up centers. A Kvell file may carry `Erased__c`
+this over seeded made-up centers, and over someone with two jobs or three (DATA-82, `--jobs`). A Kvell file may carry `Erased__c`
 (FILE-22); a plain change never sets it (DATA-67); the connector (`KvellApi`) refuses erasing (API-501).
 
 - Differences meant to be there: Salesforce refuses an erasure whose history, other text or rows would not fit

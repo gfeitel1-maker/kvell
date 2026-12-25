@@ -9,6 +9,7 @@ use kvell_rules::json::{parse, stringify};
 use kvell_rules::value::{Object, list, number, record, text};
 
 use crate::cascade::TakenOff;
+use crate::erase::capitalized;
 use crate::kept::list_of;
 use crate::people_and_access::IN_PEOPLE_AND_ACCESS;
 use crate::place::{OWN, names_one};
@@ -19,8 +20,6 @@ const REMOVED_SINCE: &str = "That was removed by someone else. Nothing was saved
 pub(crate) const NOTHING: &str = "Nothing was saved.";
 pub(crate) const COULDNT: &str = "That change couldn't be made. Nothing was saved.";
 pub(crate) const RELOAD: &str = "That didn't go through. Please reload the page and try again.";
-/// ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce.
-const NOT_REMOVED: &str = "Teachers and rooms can't be removed. Make them inactive instead.";
 /// ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48
 /// says).
 const NEVER_REMOVED: [&str; 2] = ["Kvell_Teacher__c", "Kvell_Room__c"];
@@ -112,6 +111,9 @@ impl<H: Host> Door<H> {
                     Some(seen) if parsed.get("erase").truthy() => {
                         door.erase(&parsed, (seen / 1000.0).floor() * 1000.0)
                     }
+                    Some(seen) if door.access.is_some() && parsed.get("taken").truthy() => {
+                        door.keep_taken(&parsed, seen)
+                    }
                     Some(seen) => door.run(&parsed, (seen / 1000.0).floor() * 1000.0),
                 }
             })
@@ -130,7 +132,9 @@ impl<H: Host> Door<H> {
         let last = self.id_last; // the center's last ID number, put back too
         let access = self.access.clone(); // and who has access
         let joined = self.joined.clone(); // and who has several jobs
+        self.was = Some((self.kept.records.clone(), joined.clone()));
         let out = work(self);
+        self.was = None;
         if out.is_err() {
             self.id_last = last;
             self.access = access;
@@ -223,16 +227,18 @@ impl<H: Host> Door<H> {
         let touched = list(touched.into_iter().map(obj).collect());
         self.stay(&touched, NOTHING)?; // what the steps took with them, too
         self.keep_last(); // DATA-64: the last ID number made, kept as the center's last
+        self.not_told_since(&touched, seen)?; // DATA-79
         self.field_refused()?; // DATA-47, once nothing else refuses the change
         let entry_id = self.log(
             label,
             change.get("area"),
             change.get("action"),
             change.get("group"),
-            touched,
+            touched.clone(),
             Value::Null,
             change.get("from"),
         );
+        self.details_to_every_job(&touched, seen)?; // DATA-81
         Ok(record(vec![
             ("ok", Value::Bool(true)),
             ("entryId", text(&entry_id)),
@@ -539,7 +545,12 @@ impl<H: Host> Door<H> {
         self.not_since(&current, &label.to_text(), seen)?;
         // ACCESS-3 (D232): made inactive instead, as Salesforce's permission set refuses it.
         if NEVER_REMOVED.contains(&o) {
-            return refused(NOT_REMOVED);
+            // ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce.
+            return refused(format!(
+                "{} and {} can't be removed. Make them inactive instead.",
+                capitalized(&self.word("teachers", "teachers")),
+                self.word("rooms", "rooms")
+            ));
         }
         let mut out = Vec::new();
         match o {
@@ -687,6 +698,7 @@ impl<H: Host> Door<H> {
         let records = stringify(&touched)
             .and_then(|s| parse(&s).ok())
             .unwrap_or_else(|| list(vec![]));
+        self.mark_taken(&touched);
         let at = self.now().unwrap_or_default();
         self.history.push(&record(vec![
             ("id", text(&id)),

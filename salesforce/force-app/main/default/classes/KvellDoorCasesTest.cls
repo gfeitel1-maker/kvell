@@ -240,6 +240,8 @@ private class KvellDoorCasesTest {
 
     /** A change from the table, its ids made Salesforce's. */
     private static Object translate(Object value, String key, String o) {
+        // The center's own words are text: "location" names a word there, not a record.
+        if (key == 'words') return value;
         if (value instanceof Map<String, Object>) {
             Map<String, Object> m = (Map<String, Object>) value;
             String within = m.get('o') instanceof String ? (String) m.get('o') : o;
@@ -516,7 +518,7 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(198, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(221, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
         Assert.areEqual(40, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
@@ -1643,6 +1645,121 @@ private class KvellDoorCasesTest {
     @IsTest
     static void case198() {
         play(197);
+    }
+
+    @IsTest
+    static void case199() {
+        play(198);
+    }
+
+    @IsTest
+    static void case200() {
+        play(199);
+    }
+
+    @IsTest
+    static void case201() {
+        play(200);
+    }
+
+    @IsTest
+    static void case202() {
+        play(201);
+    }
+
+    @IsTest
+    static void case203() {
+        play(202);
+    }
+
+    @IsTest
+    static void case204() {
+        play(203);
+    }
+
+    @IsTest
+    static void case205() {
+        play(204);
+    }
+
+    @IsTest
+    static void case206() {
+        play(205);
+    }
+
+    @IsTest
+    static void case207() {
+        play(206);
+    }
+
+    @IsTest
+    static void case208() {
+        play(207);
+    }
+
+    @IsTest
+    static void case209() {
+        play(208);
+    }
+
+    @IsTest
+    static void case210() {
+        play(209);
+    }
+
+    @IsTest
+    static void case211() {
+        play(210);
+    }
+
+    @IsTest
+    static void case212() {
+        play(211);
+    }
+
+    @IsTest
+    static void case213() {
+        play(212);
+    }
+
+    @IsTest
+    static void case214() {
+        play(213);
+    }
+
+    @IsTest
+    static void case215() {
+        play(214);
+    }
+
+    @IsTest
+    static void case216() {
+        play(215);
+    }
+
+    @IsTest
+    static void case217() {
+        play(216);
+    }
+
+    @IsTest
+    static void case218() {
+        play(217);
+    }
+
+    @IsTest
+    static void case219() {
+        play(218);
+    }
+
+    @IsTest
+    static void case220() {
+        play(219);
+    }
+
+    @IsTest
+    static void case221() {
+        play(220);
     }
 
     // DATA-47

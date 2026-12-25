@@ -269,12 +269,19 @@
                             aria-describedby={view.editor.fields.employeeNumber.describedBy} oninput={typeField} onchange={editField} />
                         <span id={view.editor.fields.employeeNumber.errorId} class="kv-error">{view.editor.fields.employeeNumber.error}</span>
                     </label>
-                    <div class="kv-field wide">
+                    <div lwc:if={view.editor.qualifiedLabel} class="kv-field wide">
                         <label class="kv-check">
                             <input type="checkbox" class="kv-focus" data-field="qualifiedLead" checked={view.editor.draft.qualifiedLead} onchange={editField} />
                             <span>{view.editor.qualifiedLabel}</span>
                         </label>
                     </div>
+                    <!-- SHOW-854 (D320): the days they work here from and to, only where someone may work in several departments. -->
+                    <template lwc:if={view.days}>
+                        <c-kvell-date-field class="wide" data-field="firstDay" label="First day" hint="Leave blank if they already work here." value={view.editor.draft.firstDay}
+                            today={state.today} error={view.editor.fields.firstDay.error} onchange={editField}></c-kvell-date-field>
+                        <c-kvell-date-field class="wide" data-field="lastDay" label="Last day" hint="Leave blank if no last day is planned." value={view.editor.draft.lastDay}
+                            today={state.today} error={view.editor.fields.lastDay.error} onchange={editField}></c-kvell-date-field>
+                    </template>
                     <div class="kv-field wide">
                         <label class="kv-check">
                             <input type="checkbox" class="kv-focus" data-field="active" checked={view.editor.draft.active}
@@ -286,6 +293,16 @@
                 </div>
             </section>
             </template>
+
+            <!-- SHOW-851 (D320): their card in another department, never printed. -->
+            <section lwc:if={showsAlso} class="kv-fold kv-screen-only" data-fold-section="also" aria-label="Also works in another department">
+                <h3 class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="also"
+                    aria-expanded={view.folds.also.expanded} aria-controls="fold-also" onclick={toggleFold}>Also works in another department</button></h3>
+                <div class="kv-fold-body" id="fold-also" hidden={view.folds.also.hidden}>
+                    <c-kvell-also-works lwc:if={view.folds.also.open} data={state.data} today={state.realToday} teacher-id={view.editor.draft.id} person={person}
+                        onpersonwork={passPersonWork}></c-kvell-also-works>
+                </div>
+            </section>
 
             <div lwc:if={view.editor.isNew} class="kv-actions">
                 <button class="kv-button kv-focus" data-action="create" aria-disabled={view.editor.createWaiting} onclick={createTeacher}>{view.editor.addLabel}</button>
@@ -303,7 +320,7 @@
                 <h3 class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="erase"
                     aria-expanded={view.folds.erase.expanded} aria-controls="fold-erase" onclick={toggleFold}>Erase this person</button></h3>
                 <div class="kv-fold-body" id="fold-erase" hidden={view.folds.erase.hidden}>
-                    <c-kvell-erase-person data={state.data} teacher-id={view.editor.draft.id} today={state.realToday} saved={eraseSaved} onerase={sendErase}></c-kvell-erase-person>
+                    <c-kvell-erase-person data={state.data} teacher-id={view.editor.draft.id} today={state.realToday} saved={eraseSaved} person={person} onpersonwork={passPersonWork} onerase={sendErase}></c-kvell-erase-person>
                 </div>
             </section>
         </section>

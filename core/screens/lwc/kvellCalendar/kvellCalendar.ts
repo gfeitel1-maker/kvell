@@ -6,6 +6,7 @@ import { heldDay, holdsAll } from 'c/coverageHeld';
 import { spoken, daySummary } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { word, Word, count } from 'c/kvellWords';
+import { plannedAway, NOT_AVAILABLE } from 'c/kvellWhere';
 import type { Records, Id, DateText, TimeText, Stretch, DayPlan } from 'kvell/types';
 
 // Looked up by a key's name (moveAmong): no key is named like something every object has (constructor),
@@ -276,7 +277,7 @@ export default class KvellCalendar extends LightningElement {
         const { plan } = heldDay(data, tile.date);
         const head = `${tile.name} ${tile.number}`;
         const closedWell = tile.className.includes('kv-mark-closed');
-        const base = { key: tile.date, date: tile.date, head, special: tile.special ?? '', rooms: [] as Line[], more: '', out: '', short: false, thin: false };
+        const base = { key: tile.date, date: tile.date, head, special: tile.special ?? '', rooms: [] as Line[], more: '', out: '', away: '', short: false, thin: false };
         if (!plan) {
             // Not loaded yet, or one the rules can't plan: the tile's own words.
             const line = tile.facts.map((f) => f.text).join(' · ');
@@ -303,15 +304,18 @@ export default class KvellCalendar extends LightningElement {
         else if (!said.length) said.push('Fully staffed');
         // The programs running, said once: only when some aren't already named as short.
         else if (programs.length > shortPrograms && !closed) said.push(count(programs.length, 'program', words));
-        const absent = absentOn(plan).map((id) => personName(data, id)).sort((a, b) => a.localeCompare(b));
-        const shown = absent.slice(0, OUT_SHOWN);
-        const outMore = absent.length - shown.length;
-        const out = absent.length ? `Out: ${shown.join(', ')}${outMore ? `, +${outMore} more` : ''}` : 'No one out';
+        const named = (ids: Iterable<Id>) => [...ids].map((id) => personName(data, id)).sort((a, b) => a.localeCompare(b));
+        const few = (names: string[]) => `${names.slice(0, OUT_SHOWN).join(', ')}${names.length > OUT_SHOWN ? `, +${names.length - OUT_SHOWN} more` : ''}`;
+        const absent = named(absentOn(plan));
+        const out = absent.length ? `Out: ${few(absent)}` : 'No one out';
+        // SHOW-825: who is planned that day while they aren't available (R61), on a line of its own, only when someone is.
+        const notAvailable = named(new Set(plannedAway(plan, data as Records).map((p) => p.teacherId)));
+        const away = notAvailable.length ? `${NOT_AVAILABLE}: ${few(notAvailable)}` : '';
         const extra = under.length - SHORT_SHOWN;
         const rooms = (extra > 0 ? under.slice(0, SHORT_SHOWN) : under).map((r) => ({ key: r.id, text: `${r.name} ${r.times.map((t) => clockSpan(t.start, t.end)).join(', ')}` }));
         const heard = under.length ? `. Short: ${under.map((r) => `${r.name}, ${r.times.map((t) => spoken(t.start, t.end)).join(' and ')}`).join('; ')}` : '';
-        const label = `${longDay(tile)}: ${said.join(', ')}${heard}. ${absent.length ? `Out: ${absent.join(', ')}` : 'No one out'}${tile.special ? `. ${tile.special}` : ''}. Open this day`;
-        return { ...base, line: said.join(' · '), rooms, more: extra > 0 ? `+${extra} more` : '', out, short: under.length > 0, label };
+        const label = `${longDay(tile)}: ${said.join(', ')}${heard}. ${absent.length ? `Out: ${absent.join(', ')}` : 'No one out'}${away ? `. ${NOT_AVAILABLE}: ${notAvailable.join(', ')}` : ''}${tile.special ? `. ${tile.special}` : ''}. Open this day`;
+        return { ...base, line: said.join(' · '), rooms, more: extra > 0 ? `+${extra} more` : '', out, away, short: under.length > 0, label };
     }
 
     /**

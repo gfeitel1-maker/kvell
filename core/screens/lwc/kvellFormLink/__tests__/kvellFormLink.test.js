@@ -38,6 +38,17 @@ describe('the teacher form link', () => {
         expect(root.querySelector('.status').textContent).toBe("Couldn't copy here. Select the link and copy it.");
     });
 
+    test('FORM-29 the box, the line under it and the question say the center\'s word for teachers', async () => {
+        const { el, root } = made({ words: { teacher: 'educator' } });
+        el.link = { location: 'c1', state: 'set', link: LINK, message: null };
+        await settle(1);
+        expect(root.querySelector('.kv-field > label').textContent).toBe("The form's link for educators");
+        expect(root.querySelector('.kv-field > span').textContent).toBe('Educators open it to ask for time off, with no sign-in. Share it only with staff.');
+        root.querySelector('[data-action="new-link"]').click();
+        await settle(1);
+        expect(root.querySelector('.kv-ask p').textContent).toBe('Make a new link? The old link stops working at once, and educators who have it will need the new one.');
+    });
+
     test('FORM-29 Make a new link asks first; Escape keeps, and focus goes back to the button', async () => {
         const { el, asked, root } = made();
         el.link = { location: 'c1', state: 'set', link: LINK, message: null };

@@ -19,7 +19,7 @@ public without sharing class KvellTestAccess {
         else undelete rows;
     }
 
-    /** The same, past the triggers of the two access objects. */
+    /** The same, past the triggers of the two access objects, and of the one that says which jobs are one person's. */
     public static void past(String operation, SObject row) {
         past(operation, new List<SObject>{ row });
     }
@@ -29,14 +29,17 @@ public without sharing class KvellTestAccess {
         pastTheTriggers(operation, rows);
         KvellAccessStore.moved = null; // as a new transaction would find it
         KvellAccessStore.forget();
+        KvellPersonJobs.forget();
     }
 
     private static void pastTheTriggers(String operation, List<SObject> rows) {
+        KvellPersonJobs.openInTest = true;
         KvellAccessStore.openInTest = true;
         try {
             plainly(operation, rows);
         } finally {
             KvellAccessStore.openInTest = false;
+            KvellPersonJobs.openInTest = false;
         }
     }
 
@@ -89,6 +92,17 @@ public without sharing class KvellTestAccess {
 
     public static void keepText(String text) {
         past('update', new Kvell_Access__c(Id = [SELECT Id FROM Kvell_Access__c].Id, Body_1__c = text));
+    }
+
+    /**
+     * The start of the next second, waited for, as the access record writes a moment. A save keeps the second it was made in and no more,
+     * and a read is cut to its second (KvellDoor.parseSeen): so everything saved before this is before it, and a save after it by
+     * someone else counts as since it (KvellDoor.savedSince).
+     */
+    public static String between() {
+        Long next = (Datetime.now().getTime() / 1000 + 1) * 1000;
+        while (Datetime.now().getTime() < next) continue;
+        return KvellAccessNow.written(Datetime.newInstance(next));
     }
 
     // ---------- access records ----------

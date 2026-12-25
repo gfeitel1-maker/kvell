@@ -24,6 +24,8 @@
  *   since(seen) -> entries | null         (optional) the history entries saved since `seen`, each with
  *                                         its `id`, or null when that can't be told for sure.
  *   today() -> 'YYYY-MM-DD'               today at the center.
+ *   redo() -> anything                    (optional) after the reload: when the people marked by the change are
+ *                                         taken, worked out again and kept for their other jobs (DATA-76).
  *
  * `options` (a person's yes, for the connector) are handed to apply and send unchanged.
  *
@@ -50,6 +52,7 @@ export interface Door {
     held: () => { data: Records | null | undefined, seen: string | null | undefined };
     since?: (seen: string) => Promise<{ id?: Id }[] | null>;
     today: () => DateText;
+    redo?: () => Promise<unknown>;
 }
 export type Undoable = { entryId: Id, label: string, fromFile: boolean };
 export type Drafting = { drafts: unknown[], problem: string, entryId: Id | null | undefined };
@@ -129,8 +132,8 @@ export function saveSequence(door: Door, { now = () => Date.now() }: { now?: () 
             answer = await door.apply({ undo: undoing.entryId, words }, options);
         } else if (change.type === 'erase') {
             // HIST-25 (D282, D291): a person's details erased, the door's own change { erase, name, seen } (the adapter
-            // adds the location); never offered to Undo (HIST-28), and nothing to draft, since no one's day moves.
-            answer = await door.apply({ erase: change['teacherId'], name: change['name'], seen: await seenFor(seen, held) }, options);
+            // adds the location), with the `jobs` a screen showed of someone with several, if it did (DATA-82); never offered to Undo (HIST-28), and nothing to draft, since no one's day moves.
+            answer = await door.apply({ erase: change['teacherId'], name: change['name'], seen: await seenFor(seen, held), ...(change['jobs'] ? { jobs: change['jobs'] } : {}), words }, options);
         } else {
             let steps;
             try {
@@ -178,6 +181,13 @@ export function saveSequence(door: Door, { now = () => Date.now() }: { now?: () 
                 : `Your change is saved, but no ${word('messages', words)} were drafted. Please reload the page to see the latest.${support}`;
             return result(answer, ok, { drafts: [], problem, entryId: null });
         }
+        // The times of anyone with a job elsewhere, worked out again where this change marked them (DATA-76). They stay
+        // marked when it can't be done, and the next to open the location does it: nothing is said, as the change is saved.
+        try {
+            await door.redo?.();
+        } catch {
+            // Still marked.
+        }
         // D115: days added from a calendar file draft no messages, nor does undoing them; nor does erasing a person (HIST-25).
         if (change.type === 'erase' || (undoing ? undoing.fromFile : change.fromFile === true)) return result(answer, ok, { drafts: [], problem: '', entryId: null });
         const told = undoing ? undoneAsChange(answer.touched, after) : change;
@@ -206,7 +216,9 @@ export function saveSequence(door: Door, { now = () => Date.now() }: { now?: () 
      * redrafts them), and the records are read again so To send shows them.
      */
     async function draftMessages(before: Records | null | undefined, after: Records, change: Change): Promise<Drafting> {
-        const drafts = draftsFor({ before, after, change, today: door.today() });
+        // MSG-1: what changed at a person's other job is that location's to tell, so it never drafts a message here (DATA-80).
+        const ofHere = (data: Records | null | undefined) => data && { ...data, notHere: [] };
+        const drafts = draftsFor({ before: ofHere(before), after: ofHere(after) as Records, change, today: door.today() });
         if (!drafts.length) return { drafts: [], problem: '', entryId: null };
         const words = after?.words;
         const asChange = { type: 'saveRecords', changes: drafts.map((d) => ({ type: 'saveRecord', kind: d.kind, record: d.record })) };

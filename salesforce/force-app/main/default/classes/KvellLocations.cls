@@ -161,6 +161,12 @@ public with sharing class KvellLocations {
         new Everywhere().remove(location);
     }
 
+    /** IN_USE in the location's own words (KIND-13), for a removal asked through the door. */
+    private static String inUseSaid() {
+        return 'This ' + KvellAnswers.word('location', 'location') + ' still has ' + KvellAnswers.word('teachers', 'teachers') + ', '
+            + KvellAnswers.word('rooms', 'rooms') + ' or time-off requests, so it can\'t be removed.';
+    }
+
     /**
      * ACCESS-48: whether this location can be deleted now; refused when people or rooms are in it. One that is `untouched`,
      * opened from a Kvell file and not changed since, needn't be empty: it is emptied here. Salesforce removes only so many
@@ -168,7 +174,7 @@ public with sharing class KvellLocations {
      */
     public static Boolean readyToGo(Id location, Boolean untouched) {
         if (untouched && !new Everywhere().empty(location, MOST_AT_ONCE)) return false;
-        if (!new Everywhere().inUse(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = location) }).isEmpty()) throw new KvellDoor.RefusalException(IN_USE);
+        if (!new Everywhere().inUse(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = location) }).isEmpty()) throw new KvellDoor.RefusalException(inUseSaid());
         return true;
     }
 

@@ -12,6 +12,7 @@ use crate::people_and_access::IN_PEOPLE_AND_ACCESS;
 use crate::{Door, Host, Step, changed, refused};
 
 const UNDONE: &str = "Nothing was undone.";
+const ONLY_HERE: &str = " Put back here only: their other jobs keep the change.";
 
 /// "A change" with its first letter small, as memoryDoor's lowerFirst ("a change" when there is none).
 fn lower_first(s: &str) -> String {
@@ -85,15 +86,23 @@ impl<H: Host> Door<H> {
         };
         match (added("Kvell_Teacher__c"), added("Kvell_Room__c")) {
             (true, true) => {
-                return refused(
-                    "Adding teachers or rooms can't be undone. Make them inactive instead.",
-                );
+                return refused(format!(
+                    "Adding {} or {} can't be undone. Make them inactive instead.",
+                    self.word("teachers", "teachers"),
+                    self.word("rooms", "rooms")
+                ));
             }
             (true, false) => {
-                return refused("Adding a teacher can't be undone. Make them inactive instead.");
+                return refused(format!(
+                    "Adding {} can't be undone. Make them inactive instead.",
+                    self.a_word("teacher", "teacher")
+                ));
             }
             (false, true) => {
-                return refused("Adding a room can't be undone. Make it inactive instead.");
+                return refused(format!(
+                    "Adding {} can't be undone. Make it inactive instead.",
+                    self.a_word("room", "room")
+                ));
             }
             _ => {}
         }
@@ -188,6 +197,8 @@ impl<H: Host> Door<H> {
                 _ => {}
             }
         }
+        // DATA-81: said to whoever undid it, and in no history.
+        let stays = records.iter().any(|r| self.stays_at_others(r));
         let label = lower_first(&done.get("label").to_text());
         let touched = list(touched.into_iter().map(obj).collect());
         let entry_id = self.log(
@@ -202,7 +213,13 @@ impl<H: Host> Door<H> {
         Ok(record(vec![
             ("ok", Value::Bool(true)),
             ("entryId", text(&entry_id)),
-            ("said", text(&format!("Undone: {label}."))),
+            (
+                "said",
+                text(&format!(
+                    "Undone: {label}.{}",
+                    if stays { ONLY_HERE } else { "" }
+                )),
+            ),
             ("touched", touched),
         ]))
     }

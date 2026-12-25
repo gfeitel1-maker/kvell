@@ -69,6 +69,7 @@ export default class KvellPeople extends LightningElement {
     focusAfter: string | null = null; // a selector, or WHAT_IS_SAID, focused once it is drawn
     olderFrom: number | null = null; // how many entries were shown when older ones were asked for: the next is focused once it is there
     erased = 0; // each erasure done starts its form afresh
+    eraseProblem = ''; // why the last erasure was refused, said beside whoever was found
     eraseSaved: Saved | undefined; // what became of the last erasure, for c/kvellErasePerson
     kept: { place?: Answers | null, super?: Answers | null } = {}; // what was filled in when a form went from the screen
 
@@ -114,12 +115,21 @@ export default class KvellPeople extends LightningElement {
     set people(value: People | null | undefined) {
         const before = this._people?.answer;
         const held = this._people?.page;
+        const isGone = this._people?.finding && this._people.found && !value?.found && !value?.finding;
         if (held && !value?.page) this.keepForms(); // they go with the page, and are back with it
         if (!held && value?.page) this.problem = ''; // said of a page that couldn't be read, and now is
         this._people = value;
         this.word();
         const answer = value?.answer;
         if (answer && answer !== before && this.sent && answer.token === this.sent.token) this.settle(answer, this.sent);
+        // Looked for again after a refusal and not found: what was said beside them is said above, not lost.
+        if (isGone && this.eraseProblem) {
+            this.problem = this.eraseProblem;
+            this.eraseProblem = '';
+            // Still as drawn before: focus is lost only where it was in what goes, and is never taken from someone typing elsewhere.
+            const form = (this.template as ShadowRoot | null)?.querySelector<HTMLElement & { isInWarning?: boolean }>('[data-erase]');
+            if (form?.isInWarning) this.focusAfter = WHAT_IS_SAID;
+        }
     }
 
     /** The page put in words, and a card whose request or person is gone put away. */
@@ -166,6 +176,7 @@ export default class KvellPeople extends LightningElement {
     /** What the last answer said goes when something else begins. */
     quiet() {
         this.said = '';
+        this.eraseProblem = '';
         this.problem = '';
         this.placeProblem = '';
         this.superProblem = '';
@@ -182,7 +193,10 @@ export default class KvellPeople extends LightningElement {
         }
         if (!answer.ok) {
             const words = this.refusal(answer, sent);
-            if (sent.about === 'erase' && this.isAll && this.found) this.eraseSaved = { token: sent.erasure, ok: false, error: words };
+            if (sent.about === 'erase' && this.isAll && this.found) {
+                this.eraseSaved = { token: sent.erasure, ok: false, error: words };
+                this.eraseProblem = words;
+            }
             else if (sent.about === 'place' && this.canAsk) this.placeProblem = words;
             else if (sent.about === 'super' && this.askingSuper && this.view) this.superProblem = words;
             else {
@@ -561,6 +575,10 @@ export default class KvellPeople extends LightningElement {
         return [{ key: `erase-${this.erased}` }];
     }
 
+    get departments() {
+        return (this._people?.page?.parts ?? []).map(({ Id: id, Name }) => ({ id, name: Name ?? '' }));
+    }
+
     get findProblem() {
         return this._people?.findError ?? '';
     }
@@ -572,9 +590,9 @@ export default class KvellPeople extends LightningElement {
     }
 
     /** At the moment they were found, so a change since is refused; the door finds their department, and says nothing of it. */
-    erase(event: CustomEvent<{ change: { name: string, token: string } }>) {
+    erase(event: CustomEvent<{ change: { name: string, token: string, jobs?: Id[] } }>) {
         const { found } = this;
-        const { name, token } = event.detail.change;
+        const { name, token, jobs } = event.detail.change;
         if (!found?.id) return;
         if (this.sent) {
             this.eraseSaved = { token, ok: false, error: 'Something else is still being saved. Please try again in a moment. Nothing was erased.' };
@@ -582,7 +600,7 @@ export default class KvellPeople extends LightningElement {
         }
         this.quiet();
         this.sent = { token: ++tokens, about: 'erase', done: "Erased a person's details.", erasure: token };
-        this.work({ do: 'erase', token: this.sent.token, change: { erase: found.id, name, seen: found.now, elsewhere: true }, isThere: this.isThere });
+        this.work({ do: 'erase', token: this.sent.token, change: { erase: found.id, name, seen: found.now, elsewhere: true, ...(jobs ? { jobs } : {}) }, isThere: this.isThere });
     }
 
     get outside() {

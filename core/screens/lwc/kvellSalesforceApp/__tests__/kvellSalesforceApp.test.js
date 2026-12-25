@@ -655,7 +655,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             loadCenter.mockRejectedValueOnce({ body: { message: 'Network unavailable' } });
             const el = render();
             await settle();
-            expect(alertText(el)).toBe('Network unavailable');
+            expect(alertText(el)).toBe("Kvell didn't answer. Check the internet connection.");
             const again = el.shadowRoot.querySelector('.again button');
             expect(again.textContent).toBe('Try again');
             again.click();
@@ -897,6 +897,31 @@ describe('HIST-11 D93 changes made elsewhere', () => {
         look();
         await settle();
         expect(loadCenter).toHaveBeenCalledTimes(2);
+    });
+
+    test('SHOW-134 what was refused stays said through the reads nobody asked for, one that fails said after it, until the next change', async () => {
+        const el = render();
+        await settle();
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Name is too long.' });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        await settle();
+        const look = async (id) => {
+            changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:00:40.000Z', me: 'u1', entries: [{ ...elsewhere[0], id }] });
+            const reads = loadCenter.mock.calls.length;
+            window.dispatchEvent(new Event('focus'));
+            await settle();
+            expect(loadCenter.mock.calls.length).toBe(reads + 1);
+        };
+        await look('x3');
+        expect(alertText(el)).toBe('Name is too long.');
+        loadCenter.mockRejectedValueOnce(new Error('The records could not be read.'));
+        await look('x4');
+        expect(alertText(el)).toBe('Name is too long. The records could not be read.');
+        await look('x5');
+        expect(alertText(el)).toBe('Name is too long.');
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        await settle();
+        expect(alertText(el)).toBeUndefined();
     });
 
     test("this tab's own changes are never said as someone else's, and a failed look is quietly tried again", async () => {

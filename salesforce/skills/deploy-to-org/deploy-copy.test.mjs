@@ -10,7 +10,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { join, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOT_HERE, copyFolder, deployFolders, inTemporaryFolder, makeCopy, makeCopyOrClean, nodeProblem, olderFiles, readOptions } from './deploy-copy.mjs';
+import { NOT_HERE, copyFolder, deployFolders, inTemporaryFolder, makeCopy, makeCopyOrClean, nodeProblem, filesNotKnowingJobs, olderFiles, readOptions } from './deploy-copy.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..', '..');
@@ -529,6 +529,33 @@ test('ACCESS-76 an older version is refused by an org whose center is moved over
         }
 
         const newer = deployOf(dir, 'new', count(1));
+        assert.equal(newer.sent, true, 'a version that knows goes to either');
+        assert.deepEqual(newer.queries, [], 'and nothing is asked for it');
+    });
+});
+
+test('DATA-74 a version that does not know one person may have several jobs is refused by an org where someone has, before anything is sent, and goes to one where nobody has', () => {
+    assert.deepEqual(filesNotKnowingJobs(join(repo, 'salesforce/force-app')), []);
+    scratch((dir) => {
+        const asks = 'if (KvellPersonJobs.isJoined(t.Id)) return;';
+        put(dir, 'new/classes/KvellErase.cls', `public class KvellErase { static void a() { ${asks} } }`);
+        put(dir, 'old/classes/KvellErase.cls', `public class KvellErase {} // ${asks}`);
+        put(dir, 'old/classes/KvellAccess.cls', `public class KvellAccess { static void a() { ${ASKS} } }`);
+        const count = (totalSize) => ({ status: 0, result: { totalSize, done: true, records: [] } });
+
+        const joined = deployOf(dir, 'old', count(2));
+        assert.equal(joined.status, 1);
+        assert.match(joined.stderr, /Someone in kvell has several jobs, and this version of Kvell doesn't know that one person may \(KvellErase\.cls\)\..*Nothing was sent\./);
+        assert.equal(joined.sent, false);
+        assert.deepEqual(joined.queries, ['data query --target-org kvell --query SELECT COUNT() FROM Kvell_Person_Job__c --json'], 'asked of the org the command names');
+
+        assert.equal(deployOf(dir, 'old', count(0)).sent, true, 'nobody there is joined');
+        assert.equal(deployOf(dir, 'old', { status: 1, name: 'INVALID_TYPE', message: "sObject type 'Kvell_Person_Job__c' is not supported." }, 1).sent, true, 'an org that has no such object');
+        const unknown = deployOf(dir, 'old', 'no answer', 1);
+        assert.match(unknown.stderr, /couldn't be asked whether anyone there has several jobs\. Nothing was sent\./);
+        assert.equal(unknown.sent, false);
+
+        const newer = deployOf(dir, 'new', count(2));
         assert.equal(newer.sent, true, 'a version that knows goes to either');
         assert.deepEqual(newer.queries, [], 'and nothing is asked for it');
     });

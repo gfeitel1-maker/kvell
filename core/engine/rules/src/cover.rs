@@ -2,11 +2,11 @@
 //! about where each is and what choosing them would do, grouped as Assign cover shows them. Nobody is
 //! ranked, recommended or picked (D23).
 
-use crate::dates::{SLOT_MINUTES, SLOTS, check_time_pair, check_times, to_minutes, to_time};
+use crate::dates::{SLOT_MINUTES, SLOTS, check_times, to_minutes, to_time};
 use crate::order::{TextOrder, name_text};
 use crate::plan::{
     CenterRecords, Counted, WhereKind, Work, absence_counted, analyse, analyse_day,
-    available_blocks, shifts, shifts_are_covers, slot_range, stretches, when_here,
+    available_blocks, nap_window, shifts, shifts_are_covers, slot_range, stretches, when_here,
     without_absences,
 };
 use crate::records::{Absence, items};
@@ -894,17 +894,6 @@ fn could_go_in_group(role: &Value) -> &'static str {
     }
 }
 
-/// R41: a room's nap window, in minutes, when its record gives one that can be used (as the plan reads it, R11).
-fn nap_window(work: &Work, place_id: &Value) -> Option<(i32, i32)> {
-    let ctx = &work.ctx;
-    let room = &ctx.rooms[*ctx.rooms_by_id.get(place_id)?];
-    let (a, b) = (&room.nap_start, &room.nap_end);
-    if !(a.given() && b.given()) || check_time_pair(a, b).is_some() {
-        return None;
-    }
-    Some((a.ok()?, b.ok()?))
-}
-
 /// R41 (D187, D23): who could go in to a place for a gap, as plain facts, for every active teacher of any
 /// role in name order (R35), nobody left out: `can` when, for at least 15 minutes of the gap in all (or
 /// all of a shorter gap), they are not absent, able to be here (R61), not on a break or planning time, not
@@ -974,7 +963,11 @@ pub fn could_go_in(
                                 Slot::OnlyLead
                             } else if left >= need {
                                 let minute = i as i32 * SLOT_MINUTES;
-                                let napping = nap_window(&work, &r.id)
+                                let napping = work
+                                    .ctx
+                                    .rooms_by_id
+                                    .get(&r.id)
+                                    .and_then(|&i| nap_window(&work.ctx.rooms[i]))
                                     .is_some_and(|(a, b)| minute >= a && minute < b);
                                 let extra = (f64::from(r.present[i]) - need).floor();
                                 match spares.iter_mut().find(|s| s.0.same(&r.id)) {

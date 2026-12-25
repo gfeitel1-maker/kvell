@@ -8,7 +8,7 @@ use kvell_rules::Value;
 use kvell_rules::value::{Object, list, record, text};
 
 use crate::change::{answer_no, entry, obj};
-use crate::erase::ERASED;
+use crate::erase::{ERASED, capitalized, listed};
 use crate::numbers::{NUMBER, number_text, same};
 use crate::people_and_access::is_id;
 use crate::{Door, Host, Step, Stop, refused};
@@ -18,8 +18,57 @@ const NOT_JOINED: &str = "These two can't be joined here. Nothing was saved.";
 const NOT_APART: &str = "This can't be taken apart here. Nothing was saved.";
 const NUMBER_STAYS: &str = "This ID number can't be changed here.";
 const NUMBER_CHANGED: &str = "ID number changed";
+/// DATA-81: what is one for all of a person's jobs, and what each is called in the line a history gains.
+pub(crate) const DETAILS: [(&str, &str); 4] = [
+    ("Name", "name"),
+    ("Email__c", "email"),
+    ("Mobile__c", "mobile"),
+    (NUMBER, "ID number"),
+];
+/// Said to whoever takes two people apart, of details changed while they were joined (DATA-81): `words`,
+/// what they are called.
+fn stay_alike(words: &[String]) -> String {
+    let (was, is, it, belongs) = match words {
+        [_] => ("was", "is", "it", "it belongs"),
+        _ => ("were", "are", "them", "they belong"),
+    };
+    format!(
+        "Their {} {was} changed while they were joined, and {is} the same on their cards. Change {it} where {belongs} to the other person.",
+        listed(words)
+    )
+}
 /// What a row holds: whose job it is, the job, who joined it and when, and the ID number it had before.
 const FIELDS: [&str; 5] = ["Person", "Job", "By", "At", "Number"];
+
+/// Which of a person's details a teacher's entry changed: a card sends those it leaves as they were, too.
+fn changed_details(e: &Value) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let is_update = e.get_ref("o").is("Kvell_Teacher__c") && e.get_ref("op").is("update");
+    let side = |side: &str, field: &str| number_text(e.get_ref(side).get_ref(field));
+    DETAILS
+        .into_iter()
+        .filter(move |(field, _)| is_update && side("before", field) != side("after", field))
+}
+
+/// Whose this job was before the others it was joined with became someone else's too, and since when:
+/// `[{ Person, At }]`, oldest first.
+fn whose_before(r: &Value) -> impl Iterator<Item = &Value> {
+    let before = r.get_ref("Before").as_array().unwrap_or_default().iter();
+    before
+        .filter(|x| x.as_object().is_some() && is_id(x.get_ref("Person")) && is_id(x.get_ref("At")))
+}
+
+/// When these two jobs of one person were joined with each other, whoever else came to be joined with both since.
+fn first_joined(one: &Value, other: &Value) -> String {
+    let at = |r: &Value| r.get_ref("At").as_str().unwrap_or_default().to_string();
+    whose_before(one)
+        .chain([one])
+        .find_map(|x| {
+            let mut others = whose_before(other).chain([other]);
+            let same = others.find(|y| y.get_ref("Person").same(x.get_ref("Person")))?;
+            Some(at(x).max(at(same)))
+        })
+        .unwrap_or_else(|| at(one)) // never: they are one person's now
+}
 
 /// No, whatever the reason: `change_person` says it.
 fn no<T>() -> Step<T> {
@@ -28,7 +77,7 @@ fn no<T>() -> Step<T> {
 
 impl<H: Host> Door<H> {
     /// The rows that say who has several jobs; none when they can't be read, all of them or nothing.
-    fn job_rows(&self) -> Option<&[Value]> {
+    pub(crate) fn job_rows(&self) -> Option<&[Value]> {
         let Some(joined) = &self.joined else {
             return Some(&[]);
         };
@@ -110,6 +159,92 @@ impl<H: Host> Door<H> {
         once
     }
 
+    /// Whether whoever asks may change this person at every job of theirs: they open every one, or it is their
+    /// only one.
+    pub(crate) fn changes_every_job(&self, id: &Value) -> bool {
+        let theirs = self.jobs_with(id);
+        let jobs: Vec<Value> = theirs.iter().map(|r| r.get("Job")).collect();
+        jobs.is_empty() || self.job_rows().is_some() && self.opens_all(&jobs)
+    }
+
+    /// DATA-81: a name, email, mobile or ID number just changed at one job, given to the person's others, with a
+    /// line in each one's own history that says only that. By someone who opens every one; from anyone else it stays
+    /// where it was made.
+    pub(crate) fn details_to_every_job(&mut self, touched: &Value, seen: f64) -> Step<()> {
+        let here = self.here.clone();
+        for e in touched.as_array().unwrap_or_default() {
+            let details: Vec<_> = changed_details(e).collect();
+            let id = e.get_ref("id");
+            if details.is_empty() || !self.changes_every_job(id) {
+                continue;
+            }
+            for r in self.jobs_with(id) {
+                let job = r.get("Job");
+                let teacher = self.find("teachers", &job).unwrap_or_default();
+                let (mut before, mut after) = (Object::new(), Object::new());
+                let mut words = Vec::new();
+                for (field, word) in &details {
+                    let (had, given) = (teacher.get(field), e.get_ref("after").get(field));
+                    if number_text(&had) == number_text(&given) {
+                        continue;
+                    }
+                    before.set(field, had.or_else(Value::Null));
+                    after.set(field, given);
+                    words.push((*word).to_string());
+                }
+                if words.is_empty() {
+                    continue;
+                }
+                let name = teacher.get("Name");
+                self.not_since(&teacher, &name.to_text(), seen)?;
+                self.here = self.location_of("teachers", &teacher);
+                self.write("teachers", &job, &after)?;
+                let o = "Kvell_Teacher__c";
+                let touched = entry(o, job, "update", name, obj(before), obj(after));
+                self.log(
+                    text(&format!("{} changed", capitalized(&listed(&words)))),
+                    text("Teachers"),
+                    text("Changed"),
+                    Value::Null,
+                    list(vec![obj(touched)]),
+                    Value::Null,
+                    Value::Undefined,
+                );
+                self.here = here.clone();
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether an Undo of this entry leaves what it changed at another of the person's jobs, for someone who may
+    /// know there is one (DATA-81).
+    pub(crate) fn stays_at_others(&self, e: &Value) -> bool {
+        let id = e.get_ref("id");
+        let details: Vec<_> = changed_details(e).collect();
+        if details.is_empty() || !self.changes_every_job(id) {
+            return false;
+        }
+        self.jobs_with(id).iter().any(|r| {
+            let other = self.find("teachers", r.get_ref("Job")).unwrap_or_default();
+            let holds = |field| {
+                number_text(other.get_ref(field)) == number_text(e.get_ref("after").get_ref(field))
+            };
+            !r.get_ref("Job").same(id) && details.iter().any(|(field, _)| holds(field))
+        })
+    }
+
+    /// Someone erased has no jobs to be joined by (DATA-82): their rows go, and with them the times kept.
+    pub(crate) fn forget_jobs(&mut self, id: &Value) {
+        let theirs = self.jobs_with(id);
+        let is_theirs = |r: &&Value| {
+            theirs
+                .iter()
+                .any(|x| x.get_ref("Job").same(r.get_ref("Job")))
+        };
+        let rest = self.all_jobs().filter(|r| !is_theirs(r));
+        self.joined = Some(list(rest.cloned().collect()));
+    }
+
     /// While someone has several jobs, the number of one of them isn't changed by itself, nor by Undo.
     pub(crate) fn number_stays(
         &self,
@@ -124,13 +259,13 @@ impl<H: Host> Door<H> {
         Ok(())
     }
 
-    fn place_of_job(&self, job: &Value) -> Value {
+    pub(crate) fn place_of_job(&self, job: &Value) -> Value {
         let teacher = self.find("teachers", job).unwrap_or_default();
         self.location_of("teachers", &teacher)
     }
 
     /// Whether whoever asks opens the department of every one of these jobs today.
-    fn opens_all(&self, jobs: &[Value]) -> bool {
+    pub(crate) fn opens_all(&self, jobs: &[Value]) -> bool {
         let opened = self.open();
         jobs.iter().all(|job| {
             let place = self.place_of_job(job);
@@ -259,22 +394,31 @@ impl<H: Host> Door<H> {
                 continue;
             }
             let had = rows.iter().find(|r| r.get_ref("Job").same(job));
-            let had = had.map(|r| r.get("Number"));
-            after.push(record(vec![
+            let number = had.map(|r| r.get("Number"));
+            let mut row = vec![
                 ("Person", person.clone()),
                 ("Job", job.clone()),
                 ("By", self.actor.clone()),
                 ("At", text(&at)),
-                ("Number", had.unwrap_or_else(|| text(&number_of(self, job)))),
-            ]));
+                (
+                    "Number",
+                    number.unwrap_or_else(|| text(&number_of(self, job))),
+                ),
+            ];
+            if let Some(had) = had {
+                let last = record(vec![("Person", had.get("Person")), ("At", had.get("At"))]);
+                let before = whose_before(had).cloned().chain([last]);
+                row.push(("Before", list(before.collect())));
+            }
+            after.push(record(row));
         }
         self.joined = Some(list(after));
         self.give_number(&jobs, &number)
     }
 
     /// One job is someone else's than the others from now on. Whichever side's number was changed gets one it
-    /// had, or the next.
-    fn take_apart(&mut self, change: &Value, seen: f64) -> Step<()> {
+    /// had, or the next. Answers what to say of the details they still share, if any.
+    fn take_apart(&mut self, change: &Value, seen: f64) -> Step<Option<String>> {
         if self.job_rows().is_none() {
             return no();
         }
@@ -300,12 +444,71 @@ impl<H: Host> Door<H> {
             None => self.next_number(&HashSet::new())?,
         };
         self.keep_last();
+        let alike = self.still_alike(row, &others);
         let person = row.get_ref("Person");
         let rows = self.all_jobs().filter(|r| {
             !r.get_ref("Job").same(&job) && (others.len() > 1 || !r.get_ref("Person").same(person))
         });
         self.joined = Some(list(rows.cloned().collect()));
-        self.give_number(&ids, &number)
+        // Those still joined, of what this job told them.
+        let days = self.days_of(person, self.joined_day(row));
+        self.tell_others(&[(person.clone(), days)], &Value::Null);
+        self.give_number(&ids, &number)?;
+        Ok((!alike.is_empty()).then(|| stay_alike(&alike)))
+    }
+
+    /// DATA-81: which of a name, email and mobile are the same at both sides now, and at one of them not what
+    /// they were when the two were joined, by what each is called. Kvell can't know whose it is, so it stays, and
+    /// whoever takes them apart is told.
+    fn still_alike(&self, own: &Value, others: &[&Value]) -> Vec<String> {
+        let mut alike = HashSet::new();
+        for other in others {
+            let from = first_joined(own, other);
+            let sides = [own, *other].map(|r| {
+                let job = r.get_ref("Job");
+                let card = self.find("teachers", job).unwrap_or_default();
+                (card, self.when_joined(job, &from))
+            });
+            let [(one, _), (two, _)] = &sides;
+            for (field, _) in DETAILS {
+                let now = number_text(one.get_ref(field));
+                let is_other = |had: &String| *had != now;
+                if now == number_text(two.get_ref(field))
+                    && sides
+                        .iter()
+                        .any(|(_, had)| had.get(field).is_some_and(is_other))
+                {
+                    alike.insert(field);
+                }
+            }
+        }
+        DETAILS
+            .into_iter()
+            .filter(|(field, _)| *field != NUMBER && alike.contains(field))
+            .map(|(_, word)| word.to_string())
+            .collect()
+    }
+
+    /// What each detail of a job changed after `from` was before the first of those changes, as its department's
+    /// history has it.
+    fn when_joined(&self, job: &Value, from: &str) -> HashMap<&'static str, String> {
+        let place = self.place_of_job(job);
+        let mut had = HashMap::new();
+        for e in self.history.iter() {
+            let is_since = e.get("at").as_str().is_some_and(|at| at > from);
+            if !is_since || !e.get("location").same(&place) {
+                continue;
+            }
+            let whole = e.whole();
+            let records = whole.get_ref("records").as_array().unwrap_or_default();
+            for r in records.iter().filter(|r| r.get_ref("id").same(job)) {
+                for (field, _) in changed_details(r) {
+                    let before = || number_text(r.get_ref("before").get_ref(field));
+                    had.entry(field).or_insert_with(before);
+                }
+            }
+        }
+        had
     }
 
     /// Two teachers said to be one person, or one of a person's jobs taken apart from the others:
@@ -325,12 +528,14 @@ impl<H: Host> Door<H> {
             door.atomically(|door| {
                 let seen = crate::time::parse(&change.get("seen").or_else(text("")).to_text());
                 let seen = seen.map(|seen| (seen / 1000.0).floor() * 1000.0);
-                match seen {
+                let said = match seen {
                     Some(seen) if is_apart => door.take_apart(change, seen)?,
-                    Some(seen) if does.is("join") => door.join(change, seen)?,
+                    Some(seen) if does.is("join") => door.join(change, seen).map(|()| None)?,
                     _ => return no(),
-                }
-                Ok(record(vec![("ok", true.into())]))
+                };
+                let mut answer = vec![("ok", true.into())];
+                answer.extend(said.map(|said| ("said", text(&said))));
+                Ok(record(answer))
             })
         })?;
         Ok(if done.get_ref("ok").truthy() {

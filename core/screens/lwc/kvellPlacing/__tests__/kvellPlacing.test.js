@@ -402,3 +402,38 @@ describe('ROOMS-701 ROOMS-704 ROOMS-708 weeks that take turns, and a piece that 
         expect(planPlacing(data, MONDAY, { card: dov, to: 'r-tod', from: '2027-01-04' }).ok).toBe(true);
     });
 });
+
+describe('ROOMS-750 the usual counts leave out what a room needs on some dates only', () => {
+    // MONDAY is the date the counts are read on for Mondays, so a line dated for it would pass for the usual.
+    const trip = { name: 'Trip', from: MONDAY, until: MONDAY, atLeast: 5 };
+    const withNeeds = (needs, more = {}) => {
+        const data = center();
+        return { ...data, rooms: data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ...more, needs } : r)) };
+    };
+    const tod = (data) => roomCounts(data, MONDAY).get('r-tod');
+    const usual = tod(center()).need;
+
+    test('ROOMS-750 a line with a first or a last date is left out; one with neither counts', () => {
+        expect(tod(withNeeds([trip])).need).toBe(usual);
+        expect(tod(withNeeds([{ ...trip, until: null }])).need).toBe(usual);
+        expect(tod(withNeeds([{ ...trip, from: '' }])).need).toBe(usual);
+        expect(tod(withNeeds([{ atLeast: 5 }])).need).toBe(5);
+        expect(tod(withNeeds([{ atLeast: 5, weekdays: [1] }])).need).toBe(5);
+        expect(weekCounts(withNeeds([trip]), MONDAY, WEEK).get('r-tod')).toEqual(weekCounts(center(), MONDAY, WEEK).get('r-tod'));
+    });
+
+    test('ROOMS-750 a place with only numbers, all of them dated, needs nobody and is never "?"', () => {
+        expect(tod(withNeeds([trip], { ageGroupIds: [], childCount: null })).need).toBe(0);
+    });
+
+    test('ROOMS-750 a line whose dates can\'t be read is for every day, so the count still says "?" (R65)', () => {
+        expect(tod(withNeeds([{ ...trip, until: 'soon' }])).need).toBeNull();
+        expect(tod(withNeeds([{ ...trip, from: '2027-01-05', until: '2027-01-04' }])).need).toBeNull();
+    });
+
+    test('ROOMS-750 the records held are left as they are', () => {
+        const data = withNeeds([trip]);
+        tod(data);
+        expect(data.rooms.find((r) => r.id === 'r-tod').needs).toEqual([trip]);
+    });
+});

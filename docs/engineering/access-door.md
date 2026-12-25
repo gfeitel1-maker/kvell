@@ -39,6 +39,7 @@ stored; and it puts back only their `Removed` before saving, left out again when
   waiting request whose `Part` or `Under` it is, or whose `Position` is one of those; one entry: `At`, `By`, `What` `removedPart`, `Part`, `Name` (the location's), and what went, as `access-changes.md` writes it, with `Positions` (`Position`, `Title`, as they were) before the rest.
 - **Both** are refused as `unreadable`, before anything else here is looked at, when one of the lists in `access` is given and isn't a list.
 - **A load says what they may see of People and access**, for its place in the menu: `peopleAndAccess`, `"all"` for a super admin (the question's `runAccess`), `"one"` for one who runs everything alone with nothing waiting there for them ([access-move.md](access-move.md), "A center with one department and one admin"), `"ask"` for anyone else who may ask for some part, `"none"` for the rest, and when no day can be read. In a center not moved over the field isn't there at all. It also has `move: true`, moved over or not, for whoever a move is open to ([access-move.md](access-move.md), "The calls the page makes").
+- **A load says there are several departments to whoever opens only one of them**, moved over only: `severalDepartments: true`, and nothing about which; no field otherwise (SHOW-850). Whoever opens two sees that from `locations`.
 - **Erasing a person's details** needs the question's `erase`, and still a location they open, but for the one way in "Erasing a person" below: "Only a super admin can erase a person's details. Nothing was erased." `canErase` is the question's `erase`.
 
 All or nothing, as ever: a refused change leaves `access` as it was too, and so does a call that throws or can't be kept.
@@ -95,7 +96,7 @@ It answers `{ ok: true, now, found }`, and never which department, whether they 
 | `several` | two or more do. The screen then asks for the ID number, which someone who opens that department can see |
 | `otherNumber` | someone has that name, but nobody of that name has the ID number given, even when only one person has the name |
 
-**`{ erase, name, seen, elsewhere: true }`** erases them, sent like any erasure, with no location (one that is sent is ignored): the door finds it from the person. `seen` is the `now` they were found at. Anything but exactly `true`, or a center not moved over, is an erasure as before. It asks everything an erasure asks, but says less, since each reason would tell something of the schedule. The name typed is looked at first, before `seen`: answered otherwise, any id would tell whether it is someone there, and when they last changed.
+**`{ erase, name, seen, elsewhere: true }`** erases them, sent like any erasure, with no location (one that is sent is ignored): the door finds it from the person. `seen` is the `now` they were found at, and `jobs` what `jobsOf` gives of them then ([one person with several jobs](access-one-person.md), "Erasing them"). Anything but exactly `true`, or a center not moved over, is an erasure as before. It asks everything an erasure asks, but says less, since each reason would tell something of the schedule. The name typed is looked at first, before `seen`: answered otherwise, any id would tell whether it is someone there, and when they last changed.
 
 - Changed since, for the right name alone: `{ ok: false, kind: "changed" }`, "Something about this person changed since you looked. Please find them again. Nothing was erased."
 - Any other reason, a wrong name and someone who isn't there or was erased already included: "This person can't be erased yet. Their department has to make them inactive and clear what is still planned. Nothing was erased."
@@ -104,7 +105,9 @@ It answers `{ ok: true, now, found }`, and never which department, whether they 
 - The line in that department's history is as for any erasure, made by the super admin.
 
 **Names in `access`.** Any erasure in a center moved over, there or in a department they open, puts "Former teacher" in place of the names it looks for (HIST-30) in every position's `Title`, every part's `Name`, and the entries of `record` that copied them: the `Title` of `addedPosition`, the `Name` and each `Positions` `Title` of `removedPart`, and each `Parts` `Name` and `Positions` `Title` of `moved`. Nothing else in `access` changes, no entry is added, and it is saved with the rest or not at all.
-The names looked for are worked out from the person's own location, as for the rest of the erasure. So someone else of the same whole name in a title elsewhere is taken out too.
+The names looked for are worked out from the person's own location, as for the rest of the erasure. So someone else of the same whole name in a title elsewhere is taken out too. Of someone with several jobs, they are the names looked for at every one of their locations.
+
+**Someone with several jobs** is erased at every one in one save (DATA-82), what is asked and said of the others being in [one person with several jobs](access-one-person.md), "Erasing them".
 
 **The offer.** When someone removed, whose name isn't out already, has exactly the name of the person erased (compared as the typed name is), the answer ends: "Someone with this name was removed from Kvell. If it is the same person, take their name out there too." Kvell does nothing about it by itself.
 

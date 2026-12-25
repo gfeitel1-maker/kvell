@@ -16,7 +16,8 @@
  * Each run is made twice: over a center as every center is now, then over one moved over (`--moved`: only
  * those), whose saved state holds made-up access records, now and then broken, and whose calls are also
  * accessPage, changeAccess and findToErase (docs/engineering/access-door.md), nameSuperAdmin and triedToName, and
- * changePerson and jobsOf (docs/engineering/access-one-person.md), some with teachers joined from the start. Now and then a center is moved over in the middle of a
+ * changePerson and jobsOf (docs/engineering/access-one-person.md), some with teachers joined from the start, and the times a job takes
+ * someone, kept, marked and sent (docs/engineering/access-taken.md). Now and then a center is moved over in the middle of a
  * run (moveLook, moveOver, moveCheck: docs/engineering/access-move.md), with answers mostly to what is asked, and goes on so.
  *
  * Allowed: an error JavaScript throws by itself (a TypeError, a RangeError) may be any error in Rust, and
@@ -137,7 +138,7 @@ const FIELD_REFUSALS = [/^"[^"]*" doesn't work for [A-Za-z ]+\. /, /^"[^"]*" isn
  * The values in a change that their fields don't hold, judged here from the contract (core/door/fields.json)
  * and the records as they were before the call, not by either keeper: a field the record doesn't have, a
  * value the twin sends only as a bad one (BAD, a name of 81 letters), and a link that names no record of its
- * kind. A link to a removed record is left out (HIST-21 refuses it first, in both keepers), as are `Id`, a
+ * kind, or a user whose name was taken out (the keeper in Rust knows them no more). A link to a removed record is left out (HIST-21 refuses it first, in both keepers), as are `Id`, a
  * location the record has, which the keepers set themselves, and any location in an update (D126).
  */
 function badValues(call, before) {
@@ -169,7 +170,9 @@ function badValues(call, before) {
                 const blank = value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
                 if (blank) continue;
                 if (value === BAD[spec.type] || (field === 'Name' && value === 'A'.repeat(81))) bad.push([field, value]);
-                else if (spec.type === 'lookup' && spec.to !== 'User') {
+                else if (spec.type === 'lookup' && spec.to === 'User') {
+                    if (before.forgotten.has(value)) bad.push([field, value]);
+                } else if (spec.type === 'lookup') {
                     const kind = typeof value === 'string' && value.startsWith('@') ? refs[value.slice(1)] : null;
                     const fine = kind ? kind === spec.to : before.ids[PLAIN[spec.to]]?.has(value) || before.removed.has(value);
                     if (!fine) bad.push([field, value]);
@@ -183,8 +186,14 @@ function badValues(call, before) {
 /** The ids of each list and the removed ones, as they are before a call. */
 const idsNow = (door) => ({
     ids: Object.fromEntries(Object.entries(door.records).map(([list, rows]) => [list, new Set(rows.map((x) => x.Id))])),
-    removed: new Set(door.state().removed.map(([id]) => id))
+    removed: new Set(door.state().removed.map(([id]) => id)),
+    forgotten: forgottenBy(door)
 });
+/** The users whose names were taken out since the run began: each door was told every name it knows, and forgets those. */
+function forgottenBy(door) {
+    const users = door.state().access?.users;
+    return new Set((Array.isArray(users) ? users : []).filter((u) => u?.Erased === true).map((u) => u.Id));
+}
 
 /**
  * A field the keeper in Rust refuses where memoryDoor saved the change (piece D): the only difference
@@ -841,9 +850,45 @@ function addedAndRemoved(c) {
 function moreDepartments(r, records) {
     if (!records.centers.length) return;
     for (const Id of ['c8', 'c9'].slice(0, r.int(0, 2))) {
-        records.centers.push({ Id, Name: `Department ${Id}`, Time_Zone__c: 'America/New_York' });
+        records.centers.push({ Id, Name: `Department ${Id}`, Time_Zone__c: r.pick(['America/New_York', 'America/Los_Angeles']) });
         for (let i = 1; i <= r.int(1, 2); i++) records.teachers.push({ Id: `${Id}t${i}`, Name: r.pick(NAMES), Center__c: Id, Active__c: r.chance(0.5), Employee_Number__c: `${Id}${i}` });
     }
+}
+/** When someone is taken from a day on, as the rules write it (R63), now and then not quite. */
+function takenFor(r, from) {
+    const times = () => r.pick([[], [['09:00', '12:00']], [['09:00', '12:00'], ['13:00', '17:30']], [['00:00', '24:00']], [['00:00', '01:15'], ['22:45', '24:00']]]).map(([start, end]) => ({ start, end }));
+    const weeks = () => Array.from({ length: r.pick([1, 1, 2, 3]) }, () => Array.from({ length: 7 }, times));
+    const second = dayFrom(`${from}T00:00:00.000Z`, r.int(1, 20));
+    const stretches = r.chance(0.6) ? [{ from, to: null, weeks: weeks() }] : [{ from, to: dayFrom(`${second}T00:00:00.000Z`, -1), weeks: weeks() }, { from: second, to: null, weeks: weeks() }];
+    const days = [0, 3, 9].filter(() => r.chance(0.4)).map((n) => ({ date: dayFrom(`${from}T00:00:00.000Z`, n), times: times() }));
+    const kept = { version: 1, stretches, days };
+    if (r.chance(0.85)) return kept;
+    return r.pick([{ ...kept, version: r.pick([0, 2, '1', null]) }, { ...kept, stretches: [] }, { ...kept, days: null }, { ...kept, days: [...days, ...days] }, { ...kept, more: 1 }, null, 'odd', [],
+        { ...kept, stretches: [{ from, to: from, weeks: weeks() }] }, { ...kept, stretches: [{ from, to: null, weeks: [[[]]] }] }, { ...kept, stretches: [{ from, to: null, weeks: [Array(7).fill([{ start: r.pick(['9:00', '25:00', '12:00', '10:61']), end: '11:00' }])] }] }]);
+}
+/** What a row of someone joined holds of when that job takes them, and whether it is marked: often nothing yet. */
+function takenOf(r) {
+    if (r.chance(0.3)) return {};
+    return {
+        Taken: takenFor(r, r.pick(['2026-12-01', '2026-12-07', '2026-12-10'])),
+        ...(r.chance(0.4) ? { Redo: r.pick(['2026-11-20', '2026-12-08', '2026-12-09', '2026-12-15', '2026-02-30', '', null, 5]) } : {}),
+        ...(r.chance(0.4) ? { Told: r.pick(['2026-12-07T14:00:05.000Z', '2026-12-07T15:00:00.000Z', '2026-12-07', 'odd', null]) } : {})
+    };
+}
+/** The times worked out again, mostly the ones asked for and by someone who may, or a look at whether anything changed at the other job. */
+function takenCall(c) {
+    const { r, door } = c;
+    const rows = (Array.isArray(door.state().joined) ? door.state().joined : []).filter((x) => x && typeof x === 'object');
+    const place = door.records.teachers.find((t) => t.Id === (rows.length ? r.pick(rows).Job : null))?.Center__c ?? c.location();
+    const openers = Object.keys(PEOPLE).filter((who) => door.load(null, null, null, null, { by: who }).locations.some((l) => l.id === place));
+    const by = openers.length && r.chance(0.9) ? r.pick(openers) : c.by();
+    const today = dayFrom(door.now(), 0);
+    if (r.chance(0.25)) return { call: 'fileLook', by, args: [place, r.pick([door.now(), '2026-12-07T14:00:05.000Z', '2026-12-07T00:00:00.000Z', null])] };
+    if (r.chance(0.3)) return { call: 'load', by, args: [dayFrom(door.now(), -r.int(0, 9)), dayFrom(door.now(), r.int(0, 30)), place, r.pick([null, null, dayFrom(door.now(), 20)])] };
+    const asked = (by && door.load(today, today, place, null, { by }).redo?.jobs) || [];
+    const taken = (asked.length ? asked : [{ teacherId: r.pick(rows.concat({ Job: 'none' })).Job, from: today }]).filter(() => r.chance(0.9))
+        .map(({ teacherId, from }) => { const made = takenFor(r, r.chance(0.95) ? from : today); return made && typeof made === 'object' && !Array.isArray(made) ? { teacherId, ...made } : made; });
+    return { call: 'apply', by, args: [{ taken: r.chance(0.95) ? taken : r.pick(['odd', 5, {}, [...taken, ...taken]]), seen: r.chance(0.9) ? door.now() : c.seen(), location: r.chance(0.95) ? place : c.location() }] };
 }
 /** Teachers of different departments joined before the run, their number the same, now and then in a way that can't be read. */
 function joinedFor(r, records) {
@@ -852,7 +897,9 @@ function joinedFor(r, records) {
         const places = records.centers.map((x) => x.Id).filter(() => r.chance(0.7));
         const jobs = places.map((id) => r.pick(records.teachers.filter((t) => t.Center__c === id && !t.Erased__c && !rows.some((x) => x.Job === t.Id)).concat(null))).filter(Boolean);
         if (jobs.length < 2) continue;
-        rows.push(...jobs.map((t) => ({ Person, Job: t.Id, By: r.pick(Object.keys(PEOPLE)), At: r.pick(['2026-12-01T10:00:00.000Z', '2026-12-07T14:00:05.000Z']), Number: String(t.Employee_Number__c ?? 'x') })));
+        const moved = r.chance(0.3); // joined with some of the others since, while the run goes on
+        const before = () => (r.chance(0.9) ? { Before: [{ Person: r.pick(['new-7', 'new-7', 'new-8']), At: r.pick(['2026-12-01T10:00:00.000Z', '2026-12-07T14:00:03.000Z']) }] } : r.pick([{}, { Before: null }, { Before: 'odd' }, { Before: [null, 5, { Person: 'new-7' }, { At: '2026-12-01T10:00:00.000Z' }] }]));
+        rows.push(...jobs.map((t) => ({ Person, Job: t.Id, By: r.pick(Object.keys(PEOPLE)), At: r.pick(['2026-12-01T10:00:00.000Z', moved ? '2026-12-07T14:00:20.000Z' : '2026-12-07T14:00:05.000Z']), Number: String(t.Employee_Number__c ?? 'x'), ...takenOf(r), ...(moved ? before() : {}) })));
         for (const t of jobs) t.Employee_Number__c = `j${Person}`;
     }
     if (r.chance(0.8)) return rows;
@@ -889,15 +936,64 @@ function personCall(c) {
     const places = [some, other].flatMap((t) => [t.Center__c, ...(rows.some((x) => x.Job === t.Id) ? placesOf(t.Id) : [])]);
     return { call: 'changePerson', by: mostly(places), args: [{ do: 'join', one: some.Id, other: other.Id, keep: r.chance(0.95) ? r.pick([some.Id, other.Id]) : r.pick([null, 't1']), jobs: jobsOf(some.Id, other.Id), seen }] };
 }
-/** The number of someone joined, or of anyone, set to another's or to something new. */
-function numberCall(c) {
+/** The number, name, email or mobile of someone joined, or of anyone, set to another's or to something new, often by someone who opens every department of theirs. */
+function detailCall(c) {
     const { r, door } = c;
     const rows = (Array.isArray(door.state().joined) ? door.state().joined : []).filter((x) => x && typeof x === 'object');
     const theirs = rows.length ? r.pick(rows).Job : null;
     const t = door.records.teachers.find((x) => x.Id === theirs) ?? r.pick([...door.records.teachers, { Id: 'none', Center__c: 'c1' }]);
     const number = r.pick([t.Employee_Number__c, r.pick(door.records.teachers.concat({}))?.Employee_Number__c ?? '', '', ` ${t.Employee_Number__c} `, '77', 'JPJ1']);
-    const opener = Object.keys(PEOPLE).find((by) => door.load(null, null, null, null, { by }).locations.some((l) => l.id === t.Center__c));
-    return { call: 'apply', by: opener && r.chance(0.8) ? opener : c.by(), args: [{ label: 'Changed a teacher', area: 'Teachers', seen: door.now(), location: t.Center__c ?? c.location(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: t.Id, name: t.Name, fields: { Employee_Number__c: number } }] }] };
+    const opened = Object.keys(PEOPLE).map((by) => [by, door.load(null, null, null, null, { by }).locations.map((l) => l.id)]);
+    const opener = (opened.find(([, ids]) => r.chance(0.7) && door.records.centers.every((x) => ids.includes(x.Id))) ?? opened.find(([, ids]) => ids.includes(t.Center__c)))?.[0];
+    const some = { Employee_Number__c: number, Name: r.pick([t.Name, 'Erin Twin', ...NAMES]), Email__c: r.pick([null, '', t.Email__c, 'kim.erase@example.com']), Mobile__c: r.pick([null, t.Mobile__c, '555-555-0142']), Role__c: 'Float' };
+    const fields = Object.fromEntries(Object.entries(some).filter(([, v]) => v !== undefined && r.chance(0.4)));
+    // Now and then the number they had is given to someone else there in the same save.
+    const beside = 'Employee_Number__c' in fields && r.chance(0.4) ? door.records.teachers.find((x) => x.Id !== t.Id && x.Center__c === t.Center__c) : null;
+    return { call: 'apply', by: opener && r.chance(0.85) ? opener : c.by(), args: [{ label: 'Changed a teacher', area: 'Teachers', seen: r.chance(0.9) ? door.now() : c.seen(), location: t.Center__c ?? c.location(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: t.Id, name: t.Name, fields: Object.keys(fields).length ? fields : { Employee_Number__c: number } }, ...(beside ? [{ op: 'update', o: 'Kvell_Teacher__c', id: beside.Id, name: beside.Name, fields: { Employee_Number__c: t.Employee_Number__c } }] : [])] }] };
+}
+/**
+ * Someone with two jobs or three erased at every one of them (DATA-82): made at each department, joined, given details (DATA-81), written
+ * of there, made inactive, mostly at each, then erased from one or from elsewhere, and one of the changes undone.
+ */
+function erasedEverywhere(c) {
+    const { r, door } = c;
+    const opened = Object.keys(PEOPLE).map((by) => [by, door.load(null, null, null, null, { by }).locations.map((l) => l.id)]).sort((a, b) => b[1].length - a[1].length);
+    const [by, places] = opened[0];
+    if (places.length < 2) return personCall(c);
+    const at = places.slice(0, r.pick([2, 3]));
+    const names = at.map(() => r.pick(['Erin Twin', 'Erin Twin', 'Erin B. Twin']));
+    const first = c.got.length;
+    const idAt = (d, i) => d.got[first + i]?.ids?.t ?? 'none';
+    const change = (d, i, steps) => ({ call: 'apply', by, args: [{ seen: d.door.now(), location: at[i], label: `Changed ${names[0]}`, area: 'Teachers', action: 'Changed', steps }] });
+    const card = (i, fields) => (d) => change(d, i, [{ op: 'update', o: 'Kvell_Teacher__c', id: idAt(d, i), name: names[i], fields }]);
+    const made = (i) => (d) => change(d, i, [{ op: 'create', o: 'Kvell_Teacher__c', ref: 't', name: names[i], fields: { Name: names[i], Role__c: 'Lead', Active__c: true } }]);
+    const joined = (n) => (d) => ({ call: 'changePerson', by, args: [{ do: 'join', one: idAt(d, 0), other: idAt(d, n), keep: idAt(d, 0), jobs: at.slice(0, n + 1).map((_, i) => idAt(d, i)), seen: d.door.now() }] });
+    const others = at.map((_, i) => i).slice(1);
+    const anyone = r.pick(at.map((_, i) => i));
+    const supers = (d) => Object.keys(PEOPLE).filter((who) => d.door.accessPage({ by: who }).pointOut);
+    c.queue.push(
+        ...others.map(made),
+        ...others.map(joined),
+        card(anyone, { Email__c: 'erin.twin@example.com', ...(r.chance(0.5) ? { Mobile__c: '555-555-0142' } : {}), ...(r.chance(0.3) ? { Name: 'Erin Sample' } : {}) }),
+        ...at.flatMap((_, i) => [
+            (d) => change(d, i, [{ op: 'create', o: 'Kvell_Request__c', ref: 'q', name: 'A request', fields: { Status__c: 'Set aside', Start_Date__c: '2020-03-01', From__c: r.pick(['erin.twin@example.com', 'pat@example.com']), Text__c: `About ${r.pick(names)}, 555-555-0142` } }]),
+            ...(r.chance(0.3) ? [(d) => change(d, i, [{ op: 'create', o: 'Kvell_Room__c', ref: 'r', name: 'A room', fields: { Name: `${r.pick(names)} Room`, Child_Count__c: 4 } }])] : []),
+            ...(r.chance(0.15) ? [(d) => change(d, i, [{ op: 'create', o: 'Kvell_Teacher__c', ref: 'o', name: 'Another', fields: { Name: r.pick(names), Role__c: 'Lead', Active__c: true } }])] : [])
+        ]),
+        ...at.flatMap((_, i) => (r.chance(0.95) ? [card(i, { Active__c: false })] : [])),
+        ...(r.chance(0.1) ? [(d) => ({ call: 'changePerson', by, args: [{ do: 'apart', job: idAt(d, 0), jobs: at.map((_, i) => idAt(d, i)), seen: d.door.now() }] })] : []),
+        (d) => {
+            const t = d.door.records.teachers.find((x) => x.Id === idAt(d, anyone));
+            const may = supers(d);
+            const who = may.length ? r.pick(may) : by;
+            const opens = d.door.load(null, null, null, null, { by: who }).locations.map((l) => l.id);
+            const all = at.map((_, i) => idAt(d, i));
+            const jobs = r.chance(0.85) ? (at.every((place) => opens.includes(place)) ? all : undefined) : r.pick([undefined, null, 'odd', [], [idAt(d, anyone)], [idAt(d, anyone), 't1'], all, all.slice(1), [...all, null]]);
+            return { call: 'apply', by: who, args: [{ ...(jobs === undefined ? {} : { jobs }), erase: idAt(d, anyone), name: t?.Name ?? names[anyone], seen: r.chance(0.92) ? d.door.now() : d.seen(), ...(r.chance(0.5) ? { elsewhere: true } : { location: at[anyone] }) }] };
+        },
+        (d) => ({ call: 'apply', by, args: [{ undo: d.entries().at(-r.int(1, 9)) ?? 'e999', location: r.pick(at) }] })
+    );
+    return made(0)(c);
 }
 function accessCall(c) {
     const { r, door } = c;
@@ -944,7 +1040,9 @@ function accessCall(c) {
         [2, () => ((t) => ({ call: 'apply', by: from(supers.map(([by]) => by)), args: [{ erase: t?.Id ?? 't9', name: r.chance(0.9) ? t?.Name : 'Kim', seen: r.chance(0.9) ? now : c.seen(), elsewhere: true }] }))(someTeacher())],
         [1, () => ({ call: 'changeAccess', by: c.by(), args: [r.pick([null, 'odd', 5, [], {}, { do: 'fly' }, { do: 'stepDown', '\uDC00': 1 }])] })],
         [10, () => personCall(c)],
-        [3, () => numberCall(c)],
+        [5, () => detailCall(c)],
+        [2, () => erasedEverywhere(c)],
+        [10, () => takenCall(c)],
         [3, () => addedAndRemoved(c)]
     ];
     let roll = r.next() * makers.reduce((n, [w]) => n + w, 0);
@@ -1044,6 +1142,7 @@ async function run(rust, seed, n, moved, { calls, show }, tally) {
         const c = makeCall(context(r, door, got, queue, kinds));
         kinds.push(c.kind);
         const bad = badValues(c, idsNow(door));
+        const jobsBefore = Array.isArray(door.state().joined) ? door.state().joined.length : 0;
         const js = await onJs(door, c);
         const rs = await rust.call(c.call, clone(c.args), c.by);
         if (show) console.log(i, JSON.stringify(c), '\n  ->', JSON.stringify(js));
@@ -1058,7 +1157,13 @@ async function run(rust, seed, n, moved, { calls, show }, tally) {
             const what = c.call === 'jobsOf' ? `jobs of ${js.answer?.jobs?.length ? 'told' : 'none'}` : `${c.args[0]?.do} ${js.answer?.ok ? 'saved' : 'refused'}`;
             tally.jobs = { ...tally.jobs, [what]: (tally.jobs?.[what] ?? 0) + 1 };
         }
+        for (const what of [c.args[0]?.taken && `times worked out again ${js.answer?.ok ? 'kept' : 'refused'}`, js.answer?.notHere && 'not here told', js.answer?.mayHaveChanged && 'may have changed told', js.answer?.redo && 'asked for again',
+            js.answer?.told && 'a look told', / can be here changed since /.test(js.answer?.message ?? '') && 'a stale save refused'].filter(Boolean)) tally.jobs = { ...tally.jobs, [what]: (tally.jobs?.[what] ?? 0) + 1 };
         if (/^This (ID number|person's details) can't be/.test(js.answer?.message ?? '')) tally.jobs = { ...tally.jobs, [js.answer.message]: (tally.jobs?.[js.answer.message] ?? 0) + 1 };
+        const jobsNow = Array.isArray(door.state().joined) ? door.state().joined.length : 0;
+        for (const what of [c.args[0]?.erase && js.answer?.ok && jobsNow < jobsBefore && 'erased at every job', c.args[0]?.steps && js.answer?.ok && door.history.at(-1)?.id !== js.answer.entryId && / changed$/.test(door.history.at(-1)?.label ?? '') && 'details given to every job',
+            / their other jobs keep the change/.test(js.answer?.said ?? '') && 'undone at one job', / while they were joined, /.test(js.answer?.said ?? '') && 'told what stayed the same, taken apart',
+            / in text you can't open/.test(js.answer?.said ?? '') && 'told only that something may be left'].filter(Boolean)) tally.jobs = { ...tally.jobs, [what]: (tally.jobs?.[what] ?? 0) + 1 };
         if (c.call === 'moveOver') tally.moves = { ...tally.moves, [js.answer?.why ?? 'moved over']: (tally.moves?.[js.answer?.why ?? 'moved over'] ?? 0) + 1 };
         if (c.call === 'accessPage') [js, rs].forEach((x) => (x.answer = usersInOrder(x.answer)));
         const agree = 'error' in js ? 'error' in rs && (!js.own || rs.error === js.error) : !('error' in rs) && same(rs.answer, answerAsRust(c, js.answer));

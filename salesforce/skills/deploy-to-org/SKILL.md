@@ -44,6 +44,11 @@ An older checkout has an older `deploy-copy.mjs`, so the org refuses too: its ow
 (`RunLocalTests`). Never send a version from before People and access with its tests turned off, or only some run: a center moved over would go on without its access rules:
 first and last days would stop, and nobody could change who opens a location. So to take a change back in such an org, go back only to a version that knows People and access. Never delete `Kvell_Access__c`, `Kvell_Access_Entry__c` or `Kvell_Move__c`, or their records: they hold who may open what, and its only copy.
 
+**The same once anyone there has several jobs:** a version that doesn't know one person may (its `KvellDoor`, `KvellErase` or `KvellEraseElsewhere` doesn't ask `KvellPersonJobs`)
+would change one job's ID number alone, and erase someone who still has another job. `deploy` asks the org and sends nothing, and there `KvellStaysJoinedTest` fails. While nobody there has several jobs, neither stops the version before (not yet tried in an org). Never delete `Kvell_Person_Job__c` or its records: they alone say who is one person.
+
+**When an update raises the rules' `TAKEN_VERSION`,** the times already worked out for people with several jobs are to be worked out again, which only a browser with Kvell open can do. After such an update, someone who opens each department where one of them works opens it once in Kvell. Until then the other departments are shown the times as they were.
+
 **A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own
 `sfdx-project.json` ends with a package folder that is never there
 (`run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs`), so the CLI refuses the project and

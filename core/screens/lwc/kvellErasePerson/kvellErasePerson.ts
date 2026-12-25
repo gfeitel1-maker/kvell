@@ -1,8 +1,9 @@
 import { LightningElement, api } from 'lwc';
-import { word } from 'c/kvellWords';
+import { word, aWord, plural } from 'c/kvellWords';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { PART } from 'c/kvellPart';
 import type { Records, Id, DateText, Teacher } from 'kvell/types';
+import type { Departments, Job, Person, PersonWork } from 'c/kvellPersonDesk';
 
 let tokens = 0; // each erasure's own token, so only the answer to it settles it
 
@@ -44,7 +45,7 @@ export function inTheWay(data: Records, t: Teacher, today: DateText): string[] {
     const upTo: (r: { effectiveUntil?: DateText | null }) => boolean = (r) => !r.effectiveUntil || r.effectiveUntil >= today;
     const found = ([
         [(data.covers ?? []).filter((c) => (c.teacherId === t.id || c.standsInFor === t.id) && c.date >= today).length, 'a cover from today on', 'covers from today on'],
-        [(data.usualBlocks ?? []).filter((b) => b.teacherId === t.id && upTo(b)).length, 'a usual schedule block', 'usual schedule blocks'],
+        [(data.usualBlocks ?? []).filter((b) => b.teacherId === t.id && upTo(b)).length, `${aWord('usualSchedule', data.words)} block`, `${word('usualSchedule', data.words)} blocks`],
         [(data.requests ?? []).filter((r) => r.teacherId === t.id && r.status === 'new').length, 'an open time-off request', 'open time-off requests'],
         [(data.meetings ?? []).filter((m) => m.teacherId === t.id && upTo(m)).length, 'a meeting place', 'meeting places'],
         [(data.dayChanges ?? []).filter((d) => d.teacherId === t.id && d.date >= today).length, 'a one-day change', 'one-day changes']
@@ -146,10 +147,10 @@ export function nameLeft(data: Records, t: Teacher): string {
     if (nameWords(t.name).length < 2) return `This name is one word, ${tail}`;
     const has: (list: { name?: string | null }[] | undefined) => boolean = (list) => (list ?? []).some((r) => namesEqual(r.name, t.name));
     const same = [
-        (data.teachers ?? []).some((o) => o.id !== t.id && namesEqual(o.name, t.name)) ? 'another teacher' : '',
-        has(data.rooms) ? 'a room' : '',
+        (data.teachers ?? []).some((o) => o.id !== t.id && namesEqual(o.name, t.name)) ? `another ${word('teacher', data.words)}` : '',
+        has(data.rooms) ? aWord('room', data.words) : '',
         has(data.programs) ? 'a program' : '',
-        has(data.ageGroups) ? 'an age group' : ''
+        has(data.ageGroups) ? aWord('ageGroup', data.words) : ''
     ].filter(Boolean);
     if (!same.length) return '';
     const who = listed(same);
@@ -214,13 +215,18 @@ export type Saved = { token?: unknown, ok?: boolean, error?: unknown, said?: unk
  * said in the door's words, which take the focus; done, the card says it in one line under "Former teacher"
  * (TEACH-670), so this says nothing more. Keep and Escape send nothing and bring the button back, focused.
  *
- * Inputs: `data` (the records held), `teacherId`, `today` (the location's own today), `saved` { token, ok, error, said }.
- * Events: `erase` { change: { type: 'erase', teacherId, name, token } }, which the card sends on as a change.
+ * DATA-82: whoever opens several departments has the person's other jobs asked for as the question opens, again with new records and
+ * after every refusal, and can't go on until they are read. The door gives them only to someone who opens every department of theirs:
+ * the warning then names the others, and the erasure says which jobs were shown (`jobs`). To anyone else it is as if there were none.
+ *
+ * Inputs: `data` (the records held, with `departments` for whoever opens several), `teacherId`, `today` (the location's own today),
+ * `saved` { token, ok, error, said }, `person` (kvellPersonDesk's, with their jobs).
+ * Events: `erase` { change: { type: 'erase', teacherId, name, token, jobs? } }, which the card sends on as a change; `personwork`, a PersonWork.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellErasePerson extends LightningElement {
-    @api data: Records | undefined;
+    @api person: Person | null | undefined;
     @api teacherId: Id | undefined;
     @api today: DateText | undefined;
     asking = false;
@@ -236,6 +242,17 @@ export default class KvellErasePerson extends LightningElement {
      */
     focusAfter: string | null = null;
     _saved: Saved | undefined;
+    _data: Records | undefined;
+
+    @api
+    get data(): Records | undefined {
+        return this._data;
+    }
+    set data(value) {
+        const isNew = value !== this._data;
+        this._data = value;
+        if (isNew && this.asking && !this.sent) this.askJobs();
+    }
 
     @api
     get saved(): Saved | undefined {
@@ -255,6 +272,50 @@ export default class KvellErasePerson extends LightningElement {
         }
         this.status = String(value.error || "That person's details weren't erased. Nothing was erased.");
         this.focusAfter = '[data-erase-status]';
+        this.askJobs();
+    }
+
+    // ---------- their jobs in other departments (DATA-82) ----------
+
+    get departments(): Departments | undefined {
+        return this.data?.['departments'] as Departments | undefined; // departmentsOf gave it (the cast)
+    }
+
+    askJobs() {
+        if (this.departments && this.teacherId) this.dispatchEvent(new CustomEvent<PersonWork>('personwork', { detail: { do: 'jobs', job: this.teacherId } }));
+    }
+
+    /** What is held of this teacher; nothing while it is another's. */
+    get theirs(): Person | null {
+        return this.departments && this.person?.job === this.teacherId ? (this.person ?? null) : null;
+    }
+
+    /** Their jobs as last read, for whoever opens several departments; null until they are, and while they are read again. */
+    get jobs() {
+        const { theirs } = this;
+        return theirs && !theirs.reading ? theirs.jobs : null;
+    }
+
+    get isUnread() {
+        return Boolean(this.departments) && !this.jobs;
+    }
+
+    get unreadWhy() {
+        return this.isUnread && this.theirs && !this.theirs.reading ? this.theirs.error : '';
+    }
+
+    get isLoading() {
+        return this.isUnread && !this.unreadWhy;
+    }
+
+    /** DATA-82: the other departments it takes them out of, by name; every one of theirs where the page shows them in none (People and access). */
+    get elsewhere() {
+        const others = (this.jobs ?? []).filter((j) => j.id !== this.teacherId);
+        if (!others.length) return '';
+        const { here, all = [] } = this.departments ?? {};
+        const named = (jobs: readonly Job[]) => listed(jobs.map((j) => all.find((d) => d.id === j.location)?.name || 'another department'));
+        if (!here) return `They work in ${named(this.jobs ?? [])}. Erasing takes their details away in ${others.length < 2 ? 'both' : 'all of them'}.`;
+        return `They also work in ${named(others)}. Erasing takes their details away there too.`;
     }
 
     get teacher(): Teacher | undefined {
@@ -299,7 +360,7 @@ export default class KvellErasePerson extends LightningElement {
     }
 
     get stays() {
-        return `Their schedule, covers and time out dates stay, so past weeks and ratios still add up, shown as "${FORMER}".`;
+        return `Their schedule, covers and time out dates stay, so past weeks and ${plural('ratio', this.data?.words)} still add up, shown as "${FORMER}".`;
     }
 
     get unreached() {
@@ -336,15 +397,16 @@ export default class KvellErasePerson extends LightningElement {
         return `Erase ${this.name}'s details`;
     }
 
-    /** TEACH-669: unavailable until the name typed matches, ignoring letter case and extra spaces, and while one waits. */
+    /** TEACH-669: unavailable until the name typed matches, ignoring letter case and extra spaces, until their other jobs are read, and while one waits. */
     get yesDisabled() {
-        return this.sent || !sameName(this.typed, this.teacher?.name);
+        return this.sent || this.isUnread || !sameName(this.typed, this.teacher?.name);
     }
 
     start() {
         this.asking = true;
         this.status = '';
         this.focusAfter = '[data-field="erase-name"]';
+        this.askJobs();
     }
 
     keep() {
@@ -366,8 +428,9 @@ export default class KvellErasePerson extends LightningElement {
     erase() {
         if (this.yesDisabled) return;
         this.token = `erase-${++tokens}`;
+        const ids = (this.jobs ?? []).map((j) => j.id).filter((id) => id !== this.teacherId);
         this.status = 'Erasing…';
-        this.dispatchEvent(new CustomEvent('erase', { detail: { change: { type: 'erase', teacherId: this.teacherId, name: this.typed, token: this.token } } }));
+        this.dispatchEvent(new CustomEvent('erase', { detail: { change: { type: 'erase', teacherId: this.teacherId, name: this.typed, token: this.token, ...(ids.length ? { jobs: [this.teacherId, ...ids] } : {}) } } }));
     }
 
     nameKey(event: KeyboardEvent) {

@@ -3,7 +3,8 @@ import { openWeekdays, repeatOf, everyFewWeeks, hasLeft, startsOn, teachersAsOf 
 import { NO_NAME } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, longDate, isDate } from 'c/kvellDateTime';
-import { word, Word, count } from 'c/kvellWords';
+import { word, Word, count, Plural, yearWord } from 'c/kvellWords';
+import { sheetOf, hasPiece } from 'c/kvellKinds';
 import { currentBlocks } from 'c/kvellUsualSchedule';
 import { keptKeys } from 'c/kvellDraft';
 import { teachersSummary, listed } from 'c/kvellSummary';
@@ -12,6 +13,7 @@ import { roleLabel, kindLabel, LIMITS, workingDay } from 'c/kvellTeacherCard';
 import { tellBar, focusBar } from 'c/kvellBar';
 import type { Records, Id, DateText, Room, UsualBlock } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
+import type { Person, PersonWork } from 'c/kvellPersonDesk';
 
 export { roleLabel, kindLabel, LIMITS };
 
@@ -26,7 +28,7 @@ export type State = { data: Records | undefined, today: DateText | undefined, re
 
 /** the teacher's card element, as this screen uses it */
 export type Card = HTMLElement & { data?: Records, today?: DateText, from?: DateText | '', saved?: unknown, teacherId?: Id | null,
-  open: (id: Id) => void, add: () => void };
+  open: (id: Id) => void, add: () => void, focusAlso: () => void };
 
 /**
  * The Teachers screen (D76): every teacher in a list on the left, with their usual rooms, their role
@@ -47,7 +49,10 @@ export type Card = HTMLElement & { data?: Records, today?: DateText, from?: Date
  * change to a usual week takes effect from it, as if it were today; "Back to today" fires
  * `newyear` { from: '' }.
  *
- * Events: the card's `save` { change } and `navigate` { screen: 'teacher', teacherId }, passed on; `newyear`.
+ * `person` (kvellPersonDesk) is what is held of the open teacher's other jobs: while two cards are compared (SHOW-852) they take the
+ * place of the list and the card, which stay as they were underneath.
+ *
+ * Events: `personwork`, what the card or the two cards ask for of it; the card's `save` { change } and `navigate` { screen: 'teacher', teacherId }, passed on; `newyear`.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
@@ -57,6 +62,24 @@ export default class KvellTeachers extends LightningElement {
     view = buildView(this.state);
     wantedId: Id | null = null; // a teacher asked for by `teacherId` before the card is drawn, handed to it once it is
     _saved: unknown;
+    /** SHOW-851: what is held of the open teacher's other jobs; null where nobody asks (the frame gives it). */
+    @api person: Person | null | undefined = null;
+    asksToCompare: Id | '' = ''; // whose card "See both cards" asked for here, and not cancelled since
+    isThere = false;
+
+    connectedCallback() {
+        this.isThere = true;
+    }
+
+    disconnectedCallback() {
+        this.isThere = false;
+    }
+
+    /** SHOW-852: the two cards, once both were read, of the teacher whose card is open. */
+    get comparing(): boolean {
+        const { person } = this;
+        return Boolean(this.asksToCompare) && person?.comparing?.other === this.asksToCompare && person?.job === this.state.card.teacherId;
+    }
 
     /** The teacher's card, drawn once the records and today have come. */
     get card() {
@@ -130,6 +153,7 @@ export default class KvellTeachers extends LightningElement {
         return this.state.query;
     }
     set query(value: string | null | undefined) {
+        if ((value ?? '') !== this.state.query) this.asksToCompare = ''; // the list it looks through is shown again
         this.set({ query: value ?? '' });
     }
 
@@ -169,7 +193,9 @@ export default class KvellTeachers extends LightningElement {
     /** A press in the top bar (D218). */
     @api
     barAction(key: string) {
-        if (key === 'add') this.addTeacher();
+        if (key !== 'add') return;
+        this.asksToCompare = '';
+        this.addTeacher();
     }
 
     /**
@@ -204,6 +230,28 @@ export default class KvellTeachers extends LightningElement {
         this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
     }
 
+    /** SHOW-851: what the card asks for of a person's other jobs, passed on; two cards to compare are shown here. */
+    passPersonWork(event: CustomEvent<PersonWork>) {
+        event.stopPropagation();
+        if (event.detail.do === 'compare') this.asksToCompare = event.detail.other;
+        this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));
+    }
+
+    /** SHOW-852: "Yes, one person", with whose ID number stays. */
+    joinThem(event: CustomEvent<{ keep: Id }>) {
+        const { person } = this;
+        // Shown only while two cards of the open teacher's are compared (the casts).
+        const job = person?.job as Id;
+        const isThere = () => this.isThere && this.state.card.teacherId === job;
+        this.dispatchEvent(new CustomEvent('personwork', { detail: { do: 'join', job, other: person?.comparing?.other as Id, keep: event.detail.keep, isThere } }));
+    }
+
+    /** SHOW-852: Cancel or Escape: back on the card, where it was opened from. */
+    stopComparing() {
+        this.asksToCompare = '';
+        void Promise.resolve().then(() => this.card?.focusAlso());
+    }
+
     /**
      * @param event the card's `needdata`: a day of its Week outside the records held (ACT-2)
      */
@@ -229,6 +277,9 @@ export function buildView(state: State) {
     // Teachers whose changes are kept, not saved yet (D108): marked on their row.
     const keptIds = new Set(keptKeys('teachers:teacher:').map((k) => k.slice('teachers:teacher:'.length)));
     const words = data?.words;
+    // KIND-12: who is called in, and whether there is a "Qualified as lead", are the department's.
+    const sheet = sheetOf(data?.center);
+    const calledIn = sheet.roles.filter((r) => r.calledIn).map((r) => r.value as string);
     const teachers = data?.teachers ?? [];
     const rooms = data?.rooms ?? [];
     const roomsById = new Map(rooms.map((r) => [r.id, r]));
@@ -257,7 +308,7 @@ export function buildView(state: State) {
             const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
                 .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
             const where = roomNames.length ? roomNames.join(', ') : `No ${word('room', words)}`;
-            const qualified = t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
+            const qualified = hasPiece(sheet, 'lead') && t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
             // TEACH-59: a stop planned for a later day is said.
             const stops = !hasLeft(t, today) && isDate(t.inactiveFrom) ? `, inactive from ${monthDay(t.inactiveFrom)}` : '';
             // TEACH-672: so is a first day still to come; they are in their usual group, never among the inactive.
@@ -271,9 +322,8 @@ export function buildView(state: State) {
                 // R5: as of the day the screen works from (a new school year's first day, TEACH-58).
                 active: !hasLeft(t, today),
                 placed,
-                substitute: t.role === 'substitute',
-                // TEACH-61 (D163): an admin is called in when needed, with no usual week, as a substitute is.
-                admin: t.role === 'admin',
+                // The role, when those in it are called in: a substitute, or an admin (TEACH-61, D163), with no usual week.
+                calledIn: calledIn.includes(t.role as string) ? (t.role as string) : null,
                 pressed: String(chosen),
                 unsaved: keptIds.has(t.id),
                 className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
@@ -284,11 +334,10 @@ export function buildView(state: State) {
     const group = <R>(key: string, title: string, list: R[]) => ({ key, title, rows: list, count: String(list.length), spoken: `${title}, ${count(list.length, 'teacher', words)}` });
     const groups = [
         // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
-        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.admin && r.placed)),
-        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.admin && !r.placed)),
+        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.calledIn && r.placed)),
+        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.calledIn && !r.placed)),
         // Substitutes are called in to cover, so they need no usual week and are never "not placed" (TEACH-50); admins too (TEACH-61).
-        group('substitutes', Word('substitutes', words), rows.filter((r) => r.active && r.substitute)),
-        group('admins', Word('admins', words), rows.filter((r) => r.active && r.admin)),
+        ...calledIn.map((role) => group(`${role}s`, Plural(role, words), rows.filter((r) => r.active && r.calledIn === role))),
         group('inactive', 'Inactive', rows.filter((r) => !r.active))
     ].filter((g) => g.rows.length);
 
@@ -313,7 +362,7 @@ export function buildView(state: State) {
         summary: card.open ? null : summaryView(teachersAsOf(data as Records, today as DateText), today as DateText, allRows, words),
         // TEACH-58: while a new school year is prepared, said above everything else on the screen.
         newYear: today && state.realToday && today !== state.realToday
-            ? `For the new school year, from ${longDate(today, state.realToday)}: ${word('teachers', words)} show as they will be then, and a change to a ${word('usualSchedule', words)} starts that day. Today's coverage stays as it is.`
+            ? `For the new ${yearWord(sheetOf(data?.center), words)}, from ${longDate(today, state.realToday)}: ${word('teachers', words)} show as they will be then, and a change to a ${word('usualSchedule', words)} starts that day. Today's coverage stays as it is.`
             : ''
     };
 }
@@ -324,8 +373,8 @@ export function buildView(state: State) {
  * or 4 weeks (TEACH-62), the rooms with no lead on their usual
  * schedule today, and who has no way to be messaged (teachersSummary). A teacher's name opens them.
  */
-function summaryView(data: Readonly<Records> | null | undefined, today: DateText, rows: { id: Id, name: string, active: boolean, substitute: boolean, admin: boolean, placed: boolean }[], words: CenterWords) {
-    const unplaced = rows.filter((r) => r.active && !r.substitute && !r.admin && !r.placed).map((r) => ({ id: r.id, text: r.name }));
+function summaryView(data: Readonly<Records> | null | undefined, today: DateText, rows: { id: Id, name: string, active: boolean, calledIn: string | null, placed: boolean }[], words: CenterWords) {
+    const unplaced = rows.filter((r) => r.active && !r.calledIn && !r.placed).map((r) => ({ id: r.id, text: r.name }));
     // TEACH-62 (D163): whoever has a block still on the schedule set to every 2, 3 or 4 weeks, which counts on no day until changed.
     const old = new Set(currentBlocks(data, null, today, true).filter((b) => everyFewWeeks(b)).map((b) => b.teacherId));
     const oldRepeats = rows.filter((r) => old.has(r.id)).map((r) => ({ id: r.id, text: r.name }));
