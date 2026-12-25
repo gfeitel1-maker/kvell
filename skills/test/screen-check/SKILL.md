@@ -98,14 +98,15 @@ in Docker or a virtual machine, would match, but is too heavy for a shared compu
    didn't take.
 2. **After**, with your change: `npm run preview:build`, then `npm run screens -- --against <the same folder>`.
    Each run starts one headless Chrome (Google Chrome, or the one the `KVELL_CHROME` variable names) and
-   serves the preview itself, so nothing else needs to be running. It takes about two and a half
-   minutes. On a shared computer, run it alone, never beside another heavy job.
+   serves the preview itself, so nothing else needs to be running. It takes ten
+   minutes or more. On a shared computer, run it alone, never beside another heavy job.
 3. It ends with one of three results, then the Chrome version it used:
    - "all N pictures match": nothing on the screens changed.
    - "N of M pictures changed", then a list: go to step 2 below.
    - "could not finish", and why. For example, the preview didn't load, the page reported an error, or
      Chrome stopped answering. Nothing was compared; fix the cause and run it again. A run never waits
-     forever: each step to Chrome gives up after 30 seconds, and the whole run after 10 minutes. Stopping it
+     forever: each step to Chrome gives up after 30 seconds, and the whole run after 20 minutes (a part of
+     it after 10). Stopping it
      with Ctrl-C closes Chrome and cleans up.
 
    Use the same Chrome for both runs: another version draws text a pixel differently. What it lists
@@ -119,8 +120,8 @@ start so.
 
 1. Get the failed run's pictures into an empty folder outside the repository: the run's ID is in its
    address (`…/actions/runs/<id>`), then
-   `gh run download <id> --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --name screen-check --dir <empty folder>`,
-   from Kvell's folder.
+   `gh run download <id> --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --name screen-check-1 --dir <empty folder>`,
+   from Kvell's folder: `screen-check-1` or `screen-check-2`, whichever half failed, each into a folder of its own.
    Below, `.screen-check/` means that folder (or, for a run on your own computer, the one in the repository).
 2. Open `.screen-check/report.txt`. It lists each changed picture and why:
    - **pixels differ**: the screen looks different.
