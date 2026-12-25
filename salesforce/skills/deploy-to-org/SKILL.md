@@ -60,18 +60,20 @@ in the repository must end in an error naming that folder, with nothing sent); i
    request's latest commit and write the result on the pull request: the commit, the job id, the
    components and tests passed, or each failure.
    A change that adds a new object: see the last note below first.
+   A full run takes about an hour and the org runs one at a time, so spend them like this:
+   - **Apex that Salesforce has never compiled gets a short run first,** without waiting for the review or GitHub's
+     checks: the command above with `--test-level RunSpecifiedTests` and `--tests <class>` for each test class the change
+     touches, leaving out the `…DoorCasesTest` ones, which take most of a full run, unless the change is in them. Read its compile errors and failed tests; its complaints about coverage mean nothing, and it never counts for a merge.
+     Apex can't be run on this Mac, and new Apex has failed its first run more often than not.
+   - **Pull requests cut from one another get one full run between them,** on the top one's latest commit, which holds the
+     others. Merge only the top one; the others go in with it (after a squash, close them, naming it). Each still needs its own review.
+   - **Get the next work going meanwhile,** on a branch of its own. The commit being tried stays still.
 3. **Deploy.** The same command without `--dry-run` (still `deploy-copy.mjs deploy`), read the same way, at most every 5 minutes. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --async`, which prints a test run id;
    read it with `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5
    minutes, as the deploy. A deploy once
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
    AND the separate run showing every test passing.
-   Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
-   with all their tests (`node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --source-dir
-   salesforce/force-app/main/default/classes --test-level RunLocalTests --async`, read with
-   `deploy-copy.mjs report` at most every 5 minutes): Apex can't be run
-   locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
-   a few test classes no longer covers them all.
 3a. **Number the teachers already there (D235, D280, DATA-66).** After a deploy that brings the ID number to an
    org that already has teachers, run once, as a user who can see Kvell's records (the org's administrator):
    `sf apex run --target-org kvell --file <a file holding the one line KvellIdNumbers.numberWaiting();>`.
