@@ -20,7 +20,8 @@ public without sharing class KvellElsewhere {
     /**
      * What one call has room for. Salesforce ends a call that holds more than 6,000,000 bytes, and nothing can catch that, so whatever is kept
      * at one location, another must open: this many characters of kept times, and this many stretches told, each time out counted as one.
-     * Everyone joined at a location has an equal share of both (giveRoom).
+     * Where a location's people need more than that together, each has an equal share (giveRoom). A stretch told is taken to hold 300 bytes at most,
+     * so all of them some 3,600,000; KvellElsewhereTest measures it.
      */
     @TestVisible
     private static Integer mostRead = 800000;
@@ -78,7 +79,7 @@ public without sharing class KvellElsewhere {
         Integer size; // of what is kept of it, in characters
         Integer stretches; // the most of them one load can tell
         KvellTaken.Kept kept; // null when there is none to read, or it wasn't read
-        Boolean isRead = false; // whether this person's times are within their share, and so read (giveRoom)
+        Boolean isRead = false; // whether there is room for this person's times, and so they are read (giveRoom)
         Boolean isTold = false; // whether this location is told of their others, or nothing at all
         List<DayOff> daysOff = new List<DayOff>();
         private Map<String, Integer> joinedOn = new Map<String, Integer>();
@@ -137,44 +138,90 @@ public without sharing class KvellElsewhere {
 
     // ---------- what there is room for ----------
 
-    /** How many people are joined at each location. */
-    private static Map<String, Integer> sharersNow() {
-        Map<String, Integer> found = new Map<String, Integer>();
-        for (String place : KvellPersonJobs.departmentsOfJobs().values()) found.put(place, (found.containsKey(place) ? found.get(place) : 0) + 1);
+    /** All that is kept of the people joined at one location. */
+    private class Whole {
+        Integer people = 0;
+        Integer size = 0; // of what is kept of all their jobs, in characters
+        Integer stretches = 0; // that a load there could tell, and all their time out, which a change may read
+    }
+
+    /** The whole of each location: as the records say it, but for the jobs on this side of a change, which say it themselves, and one taken apart (`gone`, or null). */
+    private static Map<String, Whole> wholesOf(Map<String, List<Job>> side, Map<String, Integer> daysOff, String gone) {
+        Map<String, Job> known = new Map<String, Job>();
+        for (List<Job> theirs : side.values()) for (Job one : theirs) known.put(one.id, one);
+        List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
+        for (Kvell_Person_Job__c row : KvellPersonJobs.everyJob()) if (!row.Job__c.equals(gone)) rows.add(row);
+        Map<String, Whole> each = new Map<String, Whole>(); // of each person
+        for (Kvell_Person_Job__c row : rows) {
+            if (!each.containsKey(row.Person__c)) each.put(row.Person__c, new Whole());
+            Whole theirs = each.get(row.Person__c);
+            Job one = known.get(row.Job__c);
+            theirs.size += one == null ? KvellPersonJobs.lengthOf(row) : one.size;
+            theirs.stretches += (one == null ? KvellPersonJobs.stretchesOf(row) : one.stretches) + timesOut(row.Job__c, daysOff);
+        }
+        Map<String, String> places = KvellPersonJobs.departmentsOfJobs();
+        Map<String, Whole> found = new Map<String, Whole>();
+        for (Kvell_Person_Job__c row : rows) {
+            String place = places.get(row.Job__c);
+            if (!found.containsKey(place)) found.put(place, new Whole());
+            Whole all = found.get(place);
+            Job one = known.get(row.Job__c);
+            all.people++;
+            all.size += each.get(row.Person__c).size;
+            all.stretches += each.get(row.Person__c).stretches - (one == null ? KvellPersonJobs.stretchesOf(row) : one.stretches);
+        }
         return found;
     }
 
-    /** Among how many people this one shares: those of whichever of their locations has the most. */
-    private static Integer sharersOf(List<Job> theirs, Map<String, Integer> sharers) {
-        Integer most = 1;
-        for (Job one : theirs) if (sharers.containsKey(one.place)) most = Math.max(most, sharers.get(one.place));
-        return most;
+    private static Integer timesOut(String job, Map<String, Integer> daysOff) {
+        return daysOff.containsKey(job) ? daysOff.get(job) : 0;
     }
 
     /**
-     * Whose times are read, and which locations are told of them. It hangs on what is kept of that person and how many share the room, never on
-     * the dates asked or on what is kept of anyone else: so a change knows it as a load does, and no load or change is ever given more than there is room for.
+     * Whose times are read, and which locations are told of them: everyone's, where all that the people of each of their locations need together
+     * is no more than there is room for. Where it is more, whoever needs no more than an equal share of the room, among as many as the location of
+     * theirs with the most has. It hangs on what is kept, never on the dates asked: so a change knows it as a load does, and none is ever given
+     * more than there is room for.
      */
-    private static void giveRoom(Map<String, List<Job>> people, Map<String, Integer> sharers, Map<String, Integer> daysOff) {
-        for (List<Job> theirs : people.values()) {
-            Integer among = sharersOf(theirs, sharers);
+    private static void giveRoom(Map<String, List<Job>> side, Map<String, Integer> daysOff, String gone) {
+        Map<String, Whole> wholes = wholesOf(side, daysOff, gone);
+        for (List<Job> theirs : side.values()) {
+            Boolean isRoomForAll = true;
+            Integer among = 1;
             Integer size = 0;
             Integer stretches = 0;
             for (Job one : theirs) {
                 size += one.size;
-                stretches += one.stretches + daysOff.get(one.id);
+                stretches += one.stretches + timesOut(one.id, daysOff);
+                Whole all = wholes.get(one.place);
+                if (all == null) continue;
+                among = Math.max(among, all.people);
+                if (all.size > mostRead || all.stretches > mostTold) isRoomForAll = false;
             }
             for (Job one : theirs) {
-                one.isRead = size <= mostRead / among;
-                one.isTold = one.isRead && stretches - one.stretches - daysOff.get(one.id) <= mostTold / among;
+                one.isRead = isRoomForAll || size <= mostRead / among;
+                one.isTold = isRoomForAll || (one.isRead && stretches - one.stretches - timesOut(one.id, daysOff) <= mostTold / among);
             }
         }
     }
 
-    /** How often each of these is recorded out, ever. A count takes one of the rows Salesforce lets a call read, however many it counts. */
-    private static Map<String, Integer> countDaysOff(Map<String, List<Job>> people) {
+    /**
+     * How often each of these people is recorded out, ever, at each of their jobs, and so everyone joined at any of their locations. A count takes
+     * one of the rows Salesforce lets a call read, however many it counts.
+     */
+    private static Map<String, Integer> countDaysOff(Map<String, List<Job>> side) {
+        Set<String> places = new Set<String>();
         Map<String, Integer> found = new Map<String, Integer>();
-        for (List<Job> theirs : people.values()) for (Job one : theirs) found.put(one.id, 0);
+        for (List<Job> theirs : side.values()) {
+            for (Job one : theirs) {
+                places.add(one.place);
+                found.put(one.id, 0);
+            }
+        }
+        Map<String, String> placeOf = KvellPersonJobs.departmentsOfJobs();
+        Set<String> people = new Set<String>();
+        for (Kvell_Person_Job__c row : KvellPersonJobs.everyJob()) if (places.contains(placeOf.get(row.Job__c))) people.add(row.Person__c);
+        for (Kvell_Person_Job__c row : KvellPersonJobs.everyJob()) if (people.contains(row.Person__c)) found.put(row.Job__c, 0);
         List<String> jobs = new List<String>(found.keySet());
         for (Integer startAt = 0; startAt < jobs.size(); startAt += MOST_GROUPS) {
             Set<Id> some = new Set<Id>();
@@ -197,7 +244,7 @@ public without sharing class KvellElsewhere {
         return found;
     }
 
-    /** The records of whoever's times are within their share, on any of these sides of a change. */
+    /** The records of whoever's times there is room for, on any of these sides of a change. */
     private static Set<Id> rowsRead(List<Map<String, List<Job>>> sides) {
         Set<Id> found = new Set<Id>();
         for (Map<String, List<Job>> people : sides) for (List<Job> theirs : people.values()) for (Job one : theirs) if (one.isRead && one.size > 0) found.add(one.row.Id);
@@ -311,7 +358,7 @@ public without sharing class KvellElsewhere {
      * (`notHere`), whose times elsewhere may have changed, for someone who opens all their departments (`mayHaveChanged`; `open` are those
      * they open), and what working out their times here again needs (`redo`, DATA-76). With `firstDay`, a new school year's covers are read too, so their days are.
      * `records` are those the load read: what they leave out as over before `fromDate`, and working their times out needs, is put in.
-     * Of whoever has more kept than their share of what one call has room for nothing is told, and only `mayHaveChanged` says so.
+     * Of whoever there is no room for nothing is told, and only `mayHaveChanged` says so.
      */
     public static Map<String, Object> toldIn(Map<String, List<SObject>> records, Id place, Date fromDate, Date toDate, Date firstDay, Set<Id> open) {
         Map<String, Object> added = new Map<String, Object>();
@@ -322,7 +369,7 @@ public without sharing class KvellElsewhere {
         for (Kvell_Person_Job__c row : KvellPersonJobs.everyJob()) if (people.contains(row.Person__c)) rows.add(row);
         Map<String, List<Job>> jobs = jobsOf(rows, cardsNow());
         List<Map<String, List<Job>>> asTheyAre = new List<Map<String, List<Job>>>{ jobs };
-        giveRoom(jobs, sharersNow(), countDaysOff(jobs));
+        giveRoom(jobs, countDaysOff(jobs), null);
         giveTimes(rowsRead(asTheyAre), asTheyAre);
         Integer first = KvellTaken.dayOn(fromDate);
         Integer last = KvellTaken.dayOn(toDate);
@@ -523,10 +570,9 @@ public without sharing class KvellElsewhere {
         Map<String, List<Job>> now = jobsOf(theirs, cardsNow());
         Map<String, List<Job>> had = jobsOf(theirs, cardsBefore(touched));
         List<Map<String, List<Job>>> sides = new List<Map<String, List<Job>>>{ now, had };
-        Map<String, Integer> sharers = sharersNow();
         Map<String, Integer> counts = countDaysOff(now);
-        giveRoom(now, sharers, counts);
-        giveRoom(had, sharers, countBefore(counts, touched));
+        giveRoom(now, counts, null);
+        giveRoom(had, countBefore(counts, touched), null);
         giveTimes(rowsRead(sides), sides);
         Map<String, DayOff> daysOff = daysOffSinceJoined(sides);
         giveDaysOff(now, daysOff);
@@ -720,18 +766,16 @@ public without sharing class KvellElsewhere {
         Map<String, List<Job>> had = jobsOf(rows, cards);
         Map<String, List<Job>> now = jobsOf(rows, cards);
         List<Map<String, List<Job>>> sides = new List<Map<String, List<Job>>>{ now, had };
-        Map<String, Integer> sharers = sharersNow();
         Map<String, Integer> counts = countDaysOff(had);
-        giveRoom(had, sharers, counts);
-        // Read: what these are put on, and the person's other jobs where any location was told of them or may be from now on.
+        giveRoom(had, counts, null);
+        // Read: what these are put on, and the person's other jobs, unless they alone are more than there is room for, before this and after.
         Set<Id> read = new Set<Id>();
         Integer size = 0;
         for (List<Job> theirs : had.values()) {
             Integer others = 0;
             for (Job one : theirs) if (!made.containsKey(one.id)) others += one.size;
-            Boolean isWithin = others <= mostRead / sharersOf(theirs, sharers);
             for (Job one : theirs) {
-                if (one.size == 0 || (!isWithin && !made.containsKey(one.id))) continue;
+                if (one.size == 0 || (others > mostRead && !made.containsKey(one.id))) continue;
                 read.add(one.row.Id);
                 size += one.size;
             }
@@ -760,7 +804,7 @@ public without sharing class KvellElsewhere {
             }
         }
         if (!made.isEmpty()) return false; // taken apart since
-        giveRoom(now, sharers, counts);
+        giveRoom(now, counts, null);
         // Whoever's times are as they were, and told where they were, is no news.
         for (String person : new List<String>(now.keySet())) {
             if (!news.get(person).isEmpty() || !isToldAsBefore(now.get(person), had.get(person))) continue;
@@ -807,11 +851,9 @@ public without sharing class KvellElsewhere {
         Job gone = had.isEmpty() ? null : jobIn(had.get(own.Person__c), own.Job__c);
         if (gone == null || gone.joinedAt == null || now.isEmpty()) return;
         List<Map<String, List<Job>>> sides = new List<Map<String, List<Job>>>{ now, had };
-        Map<String, Integer> sharers = sharersNow();
         Map<String, Integer> counts = countDaysOff(had);
-        giveRoom(had, sharers, counts);
-        sharers.put(gone.place, sharers.get(gone.place) - 1);
-        giveRoom(now, sharers, counts);
+        giveRoom(had, counts, null);
+        giveRoom(now, counts, gone.id);
         giveTimes(rowsRead(sides), sides);
         Map<String, DayOff> daysOff = daysOffSinceJoined(sides);
         giveDaysOff(had, daysOff);

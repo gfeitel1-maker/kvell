@@ -1350,7 +1350,7 @@ describe('Salesforce files', () => {
         ]);
         expect(queries.map((q) => /\bTaken__c\b/.test(q))).toEqual([false, false, false, true]);
         const elsewhere = bare(fs.readFileSync(path.join(root, 'classes/KvellElsewhere.cls'), 'utf8'));
-        expect(elsewhere).toMatch(/one\.isRead = size <= mostRead \/ among;\s+one\.isTold = one\.isRead && stretches - .* <= mostTold \/ among;/);
+        expect(elsewhere).toMatch(/if \(all\.size > mostRead \|\| all\.stretches > mostTold\) isRoomForAll = false;[\s\S]*one\.isRead = isRoomForAll \|\| size <= mostRead \/ among;\s+one\.isTold = isRoomForAll \|\| \(one\.isRead && stretches - .* <= mostTold \/ among\);/);
         // Whoever saves or clears the times says beside them how much they are, and of which version of the rules.
         expect(jobs).toMatch(/row\.Taken__c = null;\s+row\.Length__c = null;\s+row\.Stretches__c = null;\s+row\.Version__c = null;/);
         expect(elsewhere).toMatch(/change\.Taken__c = one\.kept\.toText\(\);\s+change\.Length__c = change\.Taken__c\.length\(\);\s+change\.Stretches__c = one\.kept\.mostInALoad\(\);\s+change\.Version__c = KvellTaken\.RULES_VERSION;/);
