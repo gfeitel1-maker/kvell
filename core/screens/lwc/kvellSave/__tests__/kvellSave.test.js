@@ -218,4 +218,10 @@ describe('HIST-25 HIST-28 erasing a person goes through the same sequence', () =
         const refused = await saveSequence(adapter({ answers: [{ ok: false, kind: 'refused', message: "The name typed doesn't match. Nothing was erased." }] }).door).save({ type: 'erase', teacherId: 't-erin', name: 'x' });
         expect(refused).toMatchObject({ ok: false, message: "The name typed doesn't match. Nothing was erased." });
     });
+
+    test('DATA-82 with it go the jobs a screen showed of someone with several, as they were given', async () => {
+        const { door } = adapter({ answers: [{ ok: true, entryId: 'e-erase' }] });
+        await saveSequence(door).save({ type: 'erase', teacherId: 't-erin', name: 'erin leftwood', jobs: ['t-erin', 't-erin-at-camp'] });
+        expect(door.apply.mock.calls[0][0]).toMatchObject({ erase: 't-erin', jobs: ['t-erin', 't-erin-at-camp'] });
+    });
 });
