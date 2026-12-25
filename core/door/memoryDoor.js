@@ -2227,15 +2227,29 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const named = new Set([...kept.flatMap((k) => k.days.map((d) => d.date)), ...records.absences.filter(isTheirs).map((a) => a.Date__c)].filter((d) => d >= from));
         return [...[...begin].flatMap((d) => Array.from({ length: 15 }, (_, i) => [plusDays(d, 28 * i - 2), plusDays(d, 28 * i + 25)])), ...around([...named])];
     }
-    /** The other departments of these people told now, each only where what it is told isn't what it was before the change under way (DATA-79). */
+    /** The days of these ranges, each day once: in order, those that meet as one. */
+    function eachDayOnce(ranges) {
+        const out = [];
+        for (const [from, to] of ranges.filter((r) => r.every(isDay)).sort(([a], [b]) => byText(a, b))) {
+            const last = out.at(-1);
+            if (!last || from > plusDays(last[1], 1)) out.push([from, to]);
+            else if (to > last[1]) last[1] = to;
+        }
+        return out;
+    }
+    /**
+     * The other departments of these people told now, each only where what it is told isn't what it was before the change under
+     * way (DATA-79). The department of the change is told too where its own time zone moved, since its list moved with its clock.
+     */
     function tellOthers(mayDiffer, place) {
         if (!mayDiffer.size) return;
         const [had, rows] = [before(jobRows) ?? [], jobRows() ?? []];
-        const differs = (r) => (mayDiffer.get(r.Person) ?? []).some(([from, to]) => {
-            if (!isDay(from) || !isDay(to)) return false;
-            return JSON.stringify(notHereAt(rows, r, from, to)) !== JSON.stringify(before(() => notHereAt(had, r, from, to)));
-        });
-        joined = joined.map((r) => (mayDiffer.has(r.Person) && placeOf(r.Job) !== place && differs(r) ? { ...r, Told: now() } : r));
+        const isTheirs = (r) => mayDiffer.has(r.Person);
+        const [busy, wasBusy] = [busyOf(rows, isTheirs), before(() => busyOf(had, isTheirs))];
+        const differs = (r) => eachDayOnce(mayDiffer.get(r.Person)).some(([from, to]) =>
+            JSON.stringify(notHereAt(rows, busy, r, from, to)) !== JSON.stringify(before(() => notHereAt(had, wasBusy, r, from, to))));
+        const isAsked = (r) => placeOf(r.Job) !== place || zoneAt(place) !== before(() => zoneAt(place));
+        joined = joined.map((r) => (isTheirs(r) && isAsked(r) && differs(r) ? { ...r, Told: now() } : r));
     }
 
     /** When what this job's department is told of its person last changed (ms). */
@@ -2260,8 +2274,19 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
     }
 
+    /** What each job of these people says of when they are taken, by its teacher, the absences gone through once. */
+    function busyOf(rows, isAsked) {
+        const out = new Map(rows.filter(isAsked).map((r) => [r.Job, { teacher: find('Kvell_Teacher__c', r.Job), kept: readKept(r.Taken), away: [] }]));
+        for (const a of records.absences) {
+            const said = out.get(a.Teacher__c);
+            const date = a.Date__c;
+            if (said && isDay(date) && activeOn(said.teacher, date)) said.away.push({ date, start: minutesAt(a.Start_Time__c), end: minutesAt(a.End_Time__c) });
+        }
+        return out;
+    }
+
     /** When someone can't be at this job, for work or time out at their others, as one list, in this location's own time. */
-    function notHereAt(rows, own, from, to) {
+    function notHereAt(rows, busy, own, from, to) {
         const zone = zoneAt(placeOf(own.Job));
         const all = [];
         for (const other of rows.filter((r) => r.Person === own.Person && r.Job !== own.Job)) {
@@ -2273,14 +2298,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             const there = zoneAt(placeOf(other.Job));
             const isApart = zone !== null && there !== null && zone !== there;
             const [begin, end] = isApart ? [plusDays(first, -2), plusDays(to, 2)] : [first, to];
-            const kept = readKept(other.Taken);
+            const { kept, away } = busy.get(other.Job);
             const times = kept ? opened(kept, begin, end) : [];
             const whole = [];
-            const teacher = find('Kvell_Teacher__c', other.Job);
-            for (const a of records.absences) {
-                const date = a.Date__c;
-                if (a.Teacher__c !== other.Job || !isDay(date) || !activeOn(teacher, date)) continue;
-                const [s, e] = [minutesAt(a.Start_Time__c), minutesAt(a.End_Time__c)];
+            for (const { date, start: s, end: e } of away) {
                 if (s === null && e === null) whole.push({ date, start: 0, end: WHOLE_DAY }); // a whole day is the whole day
                 else if ((s ?? 0) < (e ?? WHOLE_DAY) && date >= begin && date <= end) times.push({ date, start: s, end: e });
             }
@@ -2299,9 +2320,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const rows = jobRows() ?? [];
         if (!rows.length || !isDay(from) || !isDay(to)) return {};
         const [notHere, mayHaveChanged, jobs] = [[], [], []];
-        for (const own of rows.filter((r) => placeOf(r.Job) === place)) {
-            const days = notHereAt(rows, own, from, to);
-            if (isDay(firstDay)) days.push(...notHereAt(rows, own, firstDay, plusDays(firstDay, FIRST_DAY_COVERS)).filter((d) => d.date < from || d.date > to));
+        const atPlace = rows.filter((r) => placeOf(r.Job) === place);
+        const busy = busyOf(rows, (r) => atPlace.some((own) => own.Person === r.Person));
+        for (const own of atPlace) {
+            const days = notHereAt(rows, busy, own, from, to);
+            if (isDay(firstDay)) days.push(...notHereAt(rows, busy, own, firstDay, plusDays(firstDay, FIRST_DAY_COVERS)).filter((d) => d.date < from || d.date > to));
             notHere.push(...days.map((d) => ({ teacherId: own.Job, ...d })));
             const theirs = rows.filter((r) => r.Person === own.Person);
             if (theirs.some((r) => r.Job !== own.Job && redoFrom(r) !== null) && opensAll(theirs.map((r) => r.Job))) mayHaveChanged.push(own.Job);
