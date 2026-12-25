@@ -155,7 +155,7 @@
                         <div>
                             <label class="kv-check">
                                 <input type="checkbox" class="kv-focus" data-field="formOn" checked={centerDraft.formOn} aria-describedby="formOn-hint" onchange={toggleFormOn} />
-                                <span>Teachers can send requests on the form page</span>
+                                <span>{formOnLabel}</span>
                             </label>
                         </div>
                         <span id="formOn-hint" class="kv-label">{formOnHint}</span>
@@ -165,32 +165,32 @@
                     <!-- SETUP-188 (D199, LEAVE-82): only where Kvell has its own address to take mail at, or while ticked, so it can be unticked. -->
                     <label lwc:if={offerTeachersEmail} class="kv-check wide">
                         <input type="checkbox" class="kv-focus" data-field="teachersEmail" checked={centerDraft.teachersEmail} onchange={toggleTeachersEmail} />
-                        <span>Teachers may also email time-off requests here, from their own address</span>
+                        <span>{teachersEmailLabel}</span>
                     </label>
                     <!-- SETUP-185 (D197, R47): the teacher form's rules on dates, and a note for the admin. -->
                     <div class="kv-field wide">
                         <label for="center-noticeHours">Notice needed, in hours</label>
                         <input id="center-noticeHours" class="kv-input" inputmode="numeric" data-field="noticeHours" value={centerDraft.noticeHours} placeholder="None" aria-invalid={invalid.noticeHours} aria-describedby={described.noticeHours} oninput={typeCenter} onchange={finishCenter} />
-                        <span id="noticeHours-hint" class="kv-label">For time off other than sick time. The teacher form turns away a request with less.</span>
+                        <span id="noticeHours-hint" class="kv-label">{noticeHint}</span>
                         <span lwc:if={errors.noticeHours} id="noticeHours-error" class="kv-error">{errors.noticeHours}</span>
                     </div>
                     <div class="kv-field wide">
-                        <label for="center-formWords">When the teacher form can't take a request, it says</label>
+                        <label for="center-formWords">{formWordsLabel}</label>
                         <input id="center-formWords" class="kv-input" data-field="formWords" value={centerDraft.formWords} placeholder="Please contact the office." aria-invalid={invalid.formWords} aria-describedby={described.formWords} oninput={typeCenter} onchange={finishCenter} />
                         <span id="formWords-hint" class="kv-label">After too little notice, or a day marked "No new time off" on the Calendar.</span>
                         <span lwc:if={errors.formWords} id="formWords-error" class="kv-error">{errors.formWords}</span>
                     </div>
                     <label class="kv-check wide">
                         <input type="checkbox" class="kv-focus" data-field="noteRoomOut" checked={centerDraft.noteRoomOut} onchange={toggleRoomOut} />
-                        <span>On Time off, note when another teacher in the room is already out then</span>
+                        <span>{noteRoomOutLabel}</span>
                     </label>
                     <!-- SETUP-187 (D199, MSG-66): telling the teacher, and who they talk to. -->
                     <label class="kv-check wide">
                         <input type="checkbox" class="kv-focus" data-field="tellTeacher" checked={centerDraft.tellTeacher} onchange={toggleTellTeacher} />
-                        <span>When time off is accepted or not approved, draft a message to the teacher</span>
+                        <span>{tellTeacherLabel}</span>
                     </label>
                     <div class="kv-field wide">
-                        <label for="center-centerContact">Teachers talk to, about time off</label>
+                        <label for="center-centerContact">{centerContactLabel}</label>
                         <input id="center-centerContact" class="kv-input" data-field="centerContact" value={centerDraft.centerContact} placeholder="the office" aria-invalid={invalid.centerContact} aria-describedby={described.centerContact} oninput={typeCenter} onchange={finishCenter} />
                         <span id="centerContact-hint" class="kv-label">Said in a message when time off can't be approved: "Please talk to the office."</span>
                         <span lwc:if={errors.centerContact} id="centerContact-error" class="kv-error">{errors.centerContact}</span>
