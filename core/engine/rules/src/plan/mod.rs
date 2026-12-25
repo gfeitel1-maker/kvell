@@ -97,6 +97,8 @@ pub struct Room {
     pub age_group_ids: Result<Vec<Value>, Thrown>,
     /// R24: its own usual hours, as the center's fill in what it leaves out.
     pub own_hours: Option<Result<(i32, i32), &'static str>>,
+    /// R64: the lines saying what it needs, beside its children and age groups.
+    pub needs: NeedLines,
 }
 
 impl Room {
@@ -110,6 +112,7 @@ impl Room {
             age_group_ids: items(&rec.get("ageGroupIds").or_else(list(vec![])))
                 .map(<[Value]>::to_vec),
             own_hours: own_hours(center, rec),
+            needs: NeedLines::read(&rec.get("needs")),
         }
     }
 }
@@ -451,6 +454,8 @@ pub struct JudgedPlace {
     pub entry: Option<usize>,
     children: Value,
     pub required: Vec<Option<f64>>,
+    /// R64: the need line behind each slot's need, by its name; empty when none is.
+    by: Vec<Option<Value>>,
     pub present: Vec<i32>,
     pub leads: Vec<i32>,
     need_unknown: Value,

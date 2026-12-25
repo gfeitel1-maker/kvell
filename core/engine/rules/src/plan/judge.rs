@@ -14,6 +14,7 @@ pub(crate) fn judge_place(ctx: &mut Ctx, place: Place, tally: Tally) -> Answer<J
         entry,
         children: need.children,
         required: need.required,
+        by: need.by,
         present: tally.present,
         leads: tally.leads,
         need_unknown: need.unknown,
@@ -209,18 +210,35 @@ pub(crate) fn public_place(r: &JudgedPlace, ctx: &Ctx) -> Answer<Value> {
     out.set("needUnknown", r.need_unknown.clone());
     let need_text =
         |n: Option<f64>| Value::from(n.map_or("null".to_string(), crate::number::number_to_string));
-    // R6: what the room needs through the day ("?" shows as need: null).
-    let required = stretches(&slots, |x| need_text(x.need), |_| true)
-        .into_iter()
-        .map(|(f, t)| {
-            let (start, end) = times(f, t);
-            record(vec![
-                ("need", need_value(slots[f].need)),
-                ("start", start),
-                ("end", end),
-            ])
-        })
-        .collect();
+    // R6: what the room needs through the day ("?" shows as need: null), and R64: the need line that
+    // makes it so, when one does.
+    let line = |i: usize| r.by.get(i).and_then(Option::as_ref);
+    let indices: Vec<usize> = (0..SLOTS).collect();
+    let required = stretches(
+        &indices,
+        |&i| {
+            let need = need_text(slots[i].need);
+            match line(i) {
+                None => need,
+                Some(name) => Value::from(format!("{}|{}", need.to_text(), name.to_text())),
+            }
+        },
+        |_| true,
+    )
+    .into_iter()
+    .map(|(f, t)| {
+        let (start, end) = times(f, t);
+        let mut fields = vec![
+            ("need", need_value(slots[f].need)),
+            ("start", start),
+            ("end", end),
+        ];
+        if let Some(name) = line(f) {
+            fields.push(("by", name.clone()));
+        }
+        record(fields)
+    })
+    .collect();
     out.set("required", list(required));
     // R7, R8, R20: teachers present against required; a stretch marked fine names its override.
     let staffing = stretches(

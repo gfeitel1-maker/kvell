@@ -132,6 +132,26 @@ export interface Room {
     /** The room's own hours (ROOMS-40); none: the center's. */
     openTime?: TimeText | null;
     closeTime?: TimeText | null;
+    /** R64: what it needs beside its children and age groups, line by line. Nothing sends any yet. */
+    needs?: NeedLine[];
+}
+
+/** R64: one line of what a room needs: when (blank: always, while it is open), and any of the last three. */
+export interface NeedLine {
+    /** Shown, never judged. */
+    name?: string;
+    /** None: every day the center opens. */
+    weekdays?: number[];
+    from?: DateText | null;
+    until?: DateText | null;
+    start?: TimeText | null;
+    end?: TimeText | null;
+    /** Never fewer people than this. */
+    atLeast?: number | null;
+    /** A ratio, in place of the usual one. */
+    childrenPerPerson?: number | null;
+    /** A number of children, in place of the room's own. */
+    children?: number | null;
 }
 
 export interface DailyCount {
@@ -598,6 +618,8 @@ export interface Stretch {
 export interface NeedAt extends Stretch {
     /** null when it can't be worked out (R6: shown as "?"). */
     need: number | null;
+    /** R64: the name of the need line that makes it so, on a stretch of `required` where a line with days, dates or hours does ("" for one with no name). */
+    by?: string;
 }
 
 /** How many it needs and has over a stretch. */
