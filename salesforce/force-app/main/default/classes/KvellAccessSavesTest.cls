@@ -447,6 +447,10 @@ private class KvellAccessSavesTest {
         join(cards);
         Integer lines = [SELECT COUNT() FROM Kvell_Change__c];
         String seen = KvellTestAccess.between();
+        List<Kvell_Teacher__c> saved = [SELECT LastModifiedDate, LastModifiedById FROM Kvell_Teacher__c];
+        System.runAs(people.get('Dana')) {
+            for (Kvell_Teacher__c t : saved) Assert.isFalse(KvellDoor.savedSince(t, KvellDoor.parseSeen(seen)), 'saved before the read, so not changed since it');
+        }
         Test.startTest(); // its own count of queries
         worked(card('Blake', 'Birch', cards[1].Id, new Map<String, Object>{ 'Role__c' => 'Float' }, KvellAccessNow.written(Datetime.now().addMinutes(1))));
         Map<String, Object> answer = card('Dana', 'Maple', cards[0].Id, new Map<String, Object>{ 'Email__c' => 'ana@example.invalid' }, seen);
