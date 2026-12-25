@@ -1325,7 +1325,7 @@ describe('Salesforce files', () => {
     test('DATA-69 DATA-70 who is joined is text no teacher\'s page shows, a job once at most, that only KvellPersonJobs reads or saves, behind a trigger on every way of changing it', () => {
         const kept = objects.find((o) => o.api === 'Kvell_Person_Job__c');
         const facts = (name) => ['type', 'length', 'required', 'unique', 'externalId'].map((t) => text(kept.fields.find((f) => f.file === `${name}.field-meta.xml`).doc, t));
-        expect(kept.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['At__c', 'By__c', 'Job__c', 'Number__c', 'Person__c', 'Redo__c', 'Taken__c', 'Told__c']);
+        expect(kept.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['At__c', 'By__c', 'Job__c', 'Length__c', 'Marks__c', 'Number__c', 'Person__c', 'Redo__c', 'Taken__c', 'Told__c']);
         expect(facts('Job__c')).toEqual(['Text', '18', 'true', 'true', 'false']);
         for (const [name, length] of [['Person__c', '40'], ['By__c', '18'], ['At__c', '24'], ['Number__c', '40'], ['Redo__c', '10'], ['Told__c', '24']]) expect([name, facts(name)]).toEqual([name, ['Text', length, 'false', 'false', 'false']]);
         const trigger = bare(fs.readFileSync(path.join(root, 'triggers/KvellPersonJobRecords.trigger'), 'utf8')).replace(/\s+/g, ' ').trim();
@@ -1344,10 +1344,16 @@ describe('Salesforce files', () => {
         expect(queries).toEqual([
             expect.stringMatching(/ FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id\]$/),
             expect.stringMatching(/^\[SELECT Id, Name, Center__c, .* FROM Kvell_Teacher__c .* WITH SYSTEM_MODE\]$/),
-            expect.stringMatching(/ WHERE Person__c IN :people WITH SYSTEM_MODE ORDER BY At__c, Id\]$/),
-            expect.stringMatching(/ WHERE Person__c IN :people OR Job__c IN :jobs WITH SYSTEM_MODE FOR UPDATE\]$/)
+            expect.stringMatching(/ WHERE Person__c IN :people OR Job__c IN :jobs WITH SYSTEM_MODE FOR UPDATE\]$/),
+            // Only of those there is room for, by how long each says it is: a call that holds too much can't be caught.
+            '[SELECT Id, Taken__c FROM Kvell_Person_Job__c WHERE Id IN :chosen WITH SYSTEM_MODE]'
         ]);
-        expect(queries.map((q) => /\bTaken__c\b/.test(q))).toEqual([false, false, true, true]);
+        expect(queries.map((q) => /\bTaken__c\b/.test(q))).toEqual([false, false, false, true]);
+        expect(jobs).toMatch(/room -= size;\s+if \(room >= 0\) chosen\.add\(one\);/);
+        // Whoever saves or clears the times says their length beside them.
+        expect(jobs).toMatch(/row\.Taken__c = null;\s+row\.Length__c = null;/);
+        expect(bare(fs.readFileSync(path.join(root, 'classes/KvellElsewhere.cls'), 'utf8'))).toMatch(/change\.Taken__c = one\.kept\.toText\(\);\s+change\.Length__c = change\.Taken__c\.length\(\);/);
+        for (const name of ['Marks__c', 'Length__c']) expect([name, facts(name)[0], facts(name)[2]]).toEqual([name, 'Number', 'false']);
         expect(jobs).toMatch(/if \(KvellAccessStore\.movedOver\(\)\) held = \[SELECT /);
         expect(jobs).toMatch(/isAnyoneJoinedAt\(Id location\) \{\s+return !all\(\)\.isEmpty\(\) && /);
         expect(jobs).toMatch(/areReadable\(\) \{\s+if \(all\(\)\.isEmpty\(\)\) return true;/);
@@ -1368,7 +1374,7 @@ describe('Salesforce files', () => {
         };
         expect(saying(/\bKvellPersonJobs\b/i, 'KvellPersonJobs.cls')).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellOnePerson.cls', 'KvellPersonJobRecords.trigger']);
         expect(saying(/\bKvellPersonJobs\s*\.\s*(putTogether|takeOut)\b/i)).toEqual(['KvellOnePerson.cls']);
-        expect(saying(/\bKvellPersonJobs\s*\.\s*(hold|keep|whole|everyJob|teachersOfJobs|sayingNothing)\b/i)).toEqual(['KvellElsewhere.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*(hold|keep|whole|everyJob|teachersOfJobs|sayingNothing|lengthOf|isUnread|marksOf)\b/i)).toEqual(['KvellElsewhere.cls']);
         const door = apex('KvellDoor');
         inOrder(door, 'KvellIdNumbers.reset();', 'KvellElsewhere.forget();', 'Savepoint sp');
         expect(method(apex('KvellElsewhere'), 'forget')).toContain('KvellPersonJobs.forget();');
@@ -1400,7 +1406,11 @@ describe('Salesforce files', () => {
         const method = (src, name, head = '') => src.slice(src.search(new RegExp(` static ${head}[\\w<>, ]* ?${name}\\(`))).split('\n    }')[0];
         const said = (name) => [...apex(name).matchAll(/\bKvellElsewhere\.(\w+)\(/g)].map((m) => m[1]);
         expect(saying(/\bKvellElsewhere\b/i, 'KvellElsewhere.cls')).toEqual(['KvellController.cls', 'KvellDoor.cls', 'KvellOnePerson.cls']);
-        expect(said('KvellController')).toEqual(['forget', 'toldIn', 'toldSince']);
+        expect(said('KvellController')).toEqual(['forget', 'beforeRecords', 'toldIn', 'toldSince']);
+        // How often each job is marked is read before the records a browser works its times out from, never after: a change between is refused.
+        const load = method(apex('KvellController'), 'loadCenter');
+        expect(load.indexOf('KvellElsewhere.beforeRecords();')).toBeLessThan(load.indexOf("'records' => records("));
+        expect(method(apex('KvellElsewhere'), 'toldIn')).toMatch(/for \(Kvell_Person_Job__c row : KvellPersonJobs\.everyJob\(\)\) marks\.put\(/);
         expect(said('KvellDoor')).toEqual(['forget', 'toldOf', 'keep', 'mark']);
         expect(said('KvellOnePerson')).toEqual(['leaving']);
         const door = apex('KvellDoor');

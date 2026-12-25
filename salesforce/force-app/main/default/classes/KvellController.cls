@@ -38,6 +38,7 @@ public with sharing class KvellController {
         Id here = KvellLocations.toOpen(all, locationId)?.Id;
         List<Map<String, Object>> locations = new List<Map<String, Object>>();
         Set<Id> limited = KvellLocations.limited(all);
+        if (here != null) KvellElsewhere.beforeRecords();
         for (Kvell_Center__c c : all) locations.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name, 'limited' => limited.contains(c.Id), 'removable' => c.Id == here && all.size() > 1 && KvellDoor.untouchedFromFile(here) });
         Map<String, Object> answer = new Map<String, Object>{
             'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations,

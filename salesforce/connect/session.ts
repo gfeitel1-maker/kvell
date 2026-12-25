@@ -23,9 +23,9 @@ import type { Records } from 'kvell/types';
 /** The records a session holds: one location's, read around a date, with the range they cover and the center they always have (toCenterData). */
 export type Held = Records & { center: NonNullable<Records['center']>; range: NonNullable<Records['range']> };
 
-/** What working out when jobs here take their people needs (DATA-76): whose, from which day, and every one-day record of theirs from it on. */
+/** What working out when jobs here take their people needs (DATA-76): whose, from which day, the mark it was asked by, which goes back with it, and every one-day record of theirs from it on. */
 interface Redo {
-    jobs: { teacherId: string; from: string }[];
+    jobs: { teacherId: string; from: string; mark?: number }[];
     covers: unknown[];
     dayChanges: unknown[];
 }
@@ -188,9 +188,9 @@ export class KvellSession {
         this.redo = null;
         if (!redo || !data) return;
         const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges } as Parameters<typeof toCenterData>[0]) as Records;
-        const taken = redo.jobs.flatMap(({ teacherId, from }) => {
+        const taken = redo.jobs.flatMap(({ teacherId, from, mark }) => {
             try {
-                return takenFrom({ ...data, covers, dayChanges }, [teacherId], from);
+                return takenFrom({ ...data, covers, dayChanges }, [teacherId], from).map((one) => ({ ...one, mark }));
             } catch {
                 return []; // still marked
             }

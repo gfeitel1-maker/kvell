@@ -129,12 +129,50 @@ private class KvellTakenTest {
         );
         KvellTaken.Kept same = KvellTaken.putOn(had, KvellTaken.read(form(stretch('2026-12-23', null, week('09:00', '12:00')), single('2027-01-05', '[]'))));
         Assert.areEqual(had.toText(), same.toText(), 'one that goes on as it did is one with it');
-        Assert.isTrue(same.saysTheSame(had), 'and says the same');
-        Assert.isFalse(other.saysTheSame(had), 'the other doesn\'t');
-        Assert.isFalse(other.saysTheSame(null), 'nor the same as nothing');
+        Assert.areEqual('', runs(had, same), 'and says the same');
         String fresh = form(stretch('2026-12-01', null, week('13:00', '15:00')), '');
         Assert.areEqual(fresh, KvellTaken.putOn(had, KvellTaken.read(fresh)).toText(), 'from the first day, the new alone');
         Assert.areEqual(fresh, KvellTaken.putOn(null, KvellTaken.read(fresh)).toText(), 'and so where nothing was kept');
+    }
+
+    /** The days two forms don't say the same of, as "2026-12-23 on, 2027-01-05 to 2027-01-05". */
+    private static String runs(KvellTaken.Kept one, KvellTaken.Kept other) {
+        List<String> found = new List<String>();
+        for (List<Integer> run : KvellTaken.differing(one, other)) found.add(KvellTaken.dayText(run[0]) + (run[1] == null ? ' on' : ' to ' + KvellTaken.dayText(run[1])));
+        return String.join(found, ', ');
+    }
+
+    // DATA-79
+    @IsTest
+    static void onlyTheDaysTwoFormsDifferOnAreFound() {
+        KvellTaken.Kept usual = KvellTaken.read(form(stretch('2026-12-01', null, week('09:00', '12:00')), single('2027-01-05', '[]')));
+        Assert.areEqual('', runs(usual, usual), 'none in itself');
+        Assert.areEqual('', runs(null, null), 'nor in nothing');
+        KvellTaken.Kept nextYear = KvellTaken.read(form(stretch('2026-12-01', '2027-08-29', week('09:00', '12:00')) + ',' + stretch('2027-08-30', null, week('08:00', '12:00')), single('2027-01-05', '[]')));
+        Assert.areEqual('2027-08-30 on', runs(usual, nextYear), 'from the day another usual week begins');
+        Assert.areEqual('2027-08-30 on', runs(nextYear, usual), 'whichever is first');
+        KvellTaken.Kept twice = KvellTaken.read(form(stretch('2026-12-01', null, week('09:00', '12:00') + ',' + week('09:00', '12:00')), single('2027-01-05', '[]')));
+        Assert.areEqual('', runs(usual, twice), 'two weeks alike are one');
+        KvellTaken.Kept second = KvellTaken.read(form(stretch('2026-12-01', null, week('09:00', '12:00') + ',' + NONE), ''));
+        Assert.areEqual('2026-12-01 on, 2027-01-05 to 2027-01-05', runs(usual, second), 'every other week, and a day that differs');
+        KvellTaken.Kept later = KvellTaken.read(form(stretch('2026-12-23', null, week('09:00', '12:00')), single('2027-01-05', '[]')));
+        Assert.areEqual('2026-12-01 to 2026-12-22', runs(usual, later), 'before the other says anything');
+        Assert.areEqual('2027-02-01 on', runs(null, KvellTaken.read(form(stretch('2026-12-01', '2027-01-31', NONE) + ',' + stretch('2027-02-01', null, week('09:00', '10:00')), single('2026-12-24', '[]')))), 'beside nothing: where there is any time');
+        Assert.areEqual(1, usual.busiest(), 'one stretch in its fullest day');
+        Assert.areEqual(2, KvellTaken.read(form(stretch('2026-12-01', null, NONE), single('2027-02-02', '[{"start":"07:00","end":"08:00"},{"start":"09:15","end":"10:00"}]'))).busiest(), 'a single day counts too');
+    }
+
+    // DATA-79
+    @IsTest
+    static void twoZonesWithTheSameClocksAreToldApartOnlyWhereTheirClocksChange() {
+        Integer december = KvellTaken.dayOf('2026-12-23') / 28;
+        Assert.isNull(KvellTaken.toldApart(december, 'America/Detroit', NEW_YORK, NEW_YORK), 'the same all winter');
+        Assert.isNull(KvellTaken.toldApart(december, 'America/Detroit', NEW_YORK, LOS_ANGELES), 'from another zone too');
+        List<Integer> spring = KvellTaken.toldApart(KvellTaken.dayOf('2027-03-14') / 28, 'America/Detroit', NEW_YORK, NEW_YORK);
+        Assert.isNotNull(spring, 'an hour is skipped on March 14');
+        Assert.isTrue(spring[0] <= KvellTaken.dayOf('2027-03-14') && KvellTaken.dayOf('2027-03-14') <= spring[1], 'so that day is compared: ' + spring);
+        Assert.isTrue(spring[1] - spring[0] < 10, 'and few beside it: ' + spring);
+        Assert.areEqual(new List<Integer>{ december * 28, december * 28 + 27 }, KvellTaken.toldApart(december, 'America/Chicago', NEW_YORK, NEW_YORK), 'an hour apart, every day');
     }
 
     // DATA-75

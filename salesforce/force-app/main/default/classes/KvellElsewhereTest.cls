@@ -67,9 +67,10 @@ private class KvellElsewhereTest {
         List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
         for (Integer i = 0; i < teachers.size(); i++) {
             Integer person = Math.mod(i, howMany);
+            String taken = i < howMany ? weekdays('09:00', '12:00') : weekdays('13:00', '15:00');
             rows.add(new Kvell_Person_Job__c(
                 Person__c = 'person ' + person, Job__c = String.valueOf(teachers[i].Id), By__c = String.valueOf(people.get('Hana').Id), At__c = LAST_MONTH, Number__c = String.valueOf(person + 1),
-                Taken__c = i < howMany ? weekdays('09:00', '12:00') : weekdays('13:00', '15:00')
+                Taken__c = taken, Length__c = taken.length()
             ));
         }
         past('insert', rows);
@@ -97,7 +98,7 @@ private class KvellElsewhereTest {
     private static List<Kvell_Person_Job__c> rowsAt(String place) {
         Set<Id> teachers = new Map<Id, Kvell_Teacher__c>([SELECT Id FROM Kvell_Teacher__c WHERE Center__c = :places.get(place)]).keySet();
         List<Kvell_Person_Job__c> found = new List<Kvell_Person_Job__c>();
-        for (Kvell_Person_Job__c row : [SELECT Id, Job__c, Taken__c, Redo__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]) if (teachers.contains((Id) row.Job__c)) found.add(row);
+        for (Kvell_Person_Job__c row : [SELECT Id, Job__c, Taken__c, Length__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]) if (teachers.contains((Id) row.Job__c)) found.add(row);
         return found;
     }
 
@@ -146,10 +147,11 @@ private class KvellElsewhereTest {
         KvellElsewhere.mark(places.get('Maple'), new List<Map<String, Object>>{ entry(
             'Kvell_Center__c', places.get('Maple'), 'update', new Map<String, Object>{ 'Time_Zone__c' => 'America/New_York' }, new Map<String, Object>{ 'Time_Zone__c' => 'America/Chicago' }
         ) });
-        assertWithin(4, queries, startedAt, 'a location\'s time zone changed');
+        assertWithin(5, queries, startedAt, 'a location\'s time zone changed');
         Test.stopTest();
         for (Kvell_Person_Job__c row : rowsAt('Maple')) {
             Assert.areEqual('2026-12-23', row.Redo__c, 'each is to be worked out again from today');
+            Assert.areEqual(1, row.Marks__c.intValue(), 'marked once');
             Assert.isNull(row.Told__c, 'their own location isn\'t told');
         }
         for (Kvell_Person_Job__c row : rowsAt('Birch')) {
@@ -179,7 +181,7 @@ private class KvellElsewhereTest {
         Integer queries = Limits.getQueries();
         Integer startedAt = Limits.getCpuTime();
         Assert.isTrue(KvellElsewhere.keep(places.get('Maple'), taken), 'they are kept');
-        assertWithin(4, queries, startedAt, 'a hundred people\'s times kept');
+        assertWithin(5, queries, startedAt, 'a hundred people\'s times kept');
         queries = Limits.getQueries();
         startedAt = Limits.getCpuTime();
         Assert.areEqual('2026-12-23T19:04:00.000Z', KvellElsewhere.toldSince(places.get('Birch'), NOW.addMinutes(-1)), 'Birch is told so');
@@ -190,6 +192,162 @@ private class KvellElsewhereTest {
         Integer toldOf = 0;
         for (Kvell_Person_Job__c row : rowsAt('Birch')) if (row.Told__c != null) toldOf++;
         Assert.areEqual(MANY / 2, toldOf, 'told of those whose times are others now, alone');
+    }
+
+    /** Times worked out at Maple for each of these people, from today on. */
+    private static List<Object> workedOut(List<Kvell_Teacher__c> teachers, String kept, Object mark) {
+        List<Object> taken = new List<Object>();
+        for (Kvell_Teacher__c t : teachers) {
+            if (t.Center__c != places.get('Maple')) continue;
+            Map<String, Object> one = (Map<String, Object>) JSON.deserializeUntyped(kept);
+            one.put('teacherId', String.valueOf(t.Id));
+            one.put('mark', mark);
+            taken.add(one);
+        }
+        return taken;
+    }
+
+    /** As it is until August 29, and an hour earlier each morning from August 30, a Monday, on: next school year's usual week, entered now. */
+    private static String nextYearToo() {
+        String usual = '[{"start":"09:00","end":"12:00"}]';
+        String later = '[{"start":"08:00","end":"12:00"}]';
+        return '{"version":1,"stretches":[{"from":"2026-12-23","to":"2027-08-29","weeks":[[' + String.join(new List<String>{ usual, usual, usual, usual, usual, '[]', '[]' }, ',')
+            + ']]},{"from":"2027-08-30","to":null,"weeks":[[' + String.join(new List<String>{ later, later, later, later, later, '[]', '[]' }, ',') + ']]}],"days":[]}';
+    }
+
+    private static void nextYearKept(String zoneOfMaple) {
+        moveOver();
+        update new Kvell_Center__c(Id = places.get('Maple'), Time_Zone__c = zoneOfMaple);
+        List<Kvell_Teacher__c> teachers = joined(MANY);
+        List<Kvell_Person_Job__c> marked = rowsAt('Maple');
+        for (Kvell_Person_Job__c row : marked) row.Redo__c = '2026-12-23';
+        past('update', marked);
+        List<Object> taken = workedOut(teachers, nextYearToo(), null);
+        Test.startTest();
+        KvellAccessStore.movedOver();
+        KvellElsewhere.forget();
+        Integer queries = Limits.getQueries();
+        Integer startedAt = Limits.getCpuTime();
+        Assert.isTrue(KvellElsewhere.keep(places.get('Maple'), taken), 'they are kept');
+        assertWithin(5, queries, startedAt, 'a hundred people\'s next school year, in ' + zoneOfMaple);
+        Test.stopTest();
+        for (Kvell_Person_Job__c row : rowsAt('Birch')) Assert.isNotNull(row.Told__c, 'Birch is told, though nothing is another time before August 30');
+    }
+
+    // DATA-79: the longest there is to compare is a change that begins months from now, or one that moves nothing told.
+    @IsTest
+    static void aHundredSharedPeoplesNextSchoolYear() {
+        nextYearKept(KvellTestAccess.ZONE);
+    }
+
+    // DATA-79
+    @IsTest
+    static void aHundredSharedPeoplesNextSchoolYearInAnotherTimeZone() {
+        nextYearKept('America/Chicago');
+    }
+
+    // DATA-76 DATA-79
+    @IsTest
+    static void aTimeZoneChangedToOneWithTheSameClocks() {
+        moveOver();
+        joined(MANY);
+        update new Kvell_Center__c(Id = places.get('Maple'), Time_Zone__c = 'America/Detroit');
+        Test.startTest();
+        KvellAccessStore.movedOver();
+        KvellElsewhere.forget();
+        Integer queries = Limits.getQueries();
+        Integer startedAt = Limits.getCpuTime();
+        KvellElsewhere.mark(places.get('Maple'), new List<Map<String, Object>>{ entry(
+            'Kvell_Center__c', places.get('Maple'), 'update', new Map<String, Object>{ 'Time_Zone__c' => 'America/New_York' }, new Map<String, Object>{ 'Time_Zone__c' => 'America/Detroit' }
+        ) });
+        assertWithin(5, queries, startedAt, 'a time zone with the same clocks');
+        Test.stopTest();
+        for (Kvell_Person_Job__c row : rowsAt('Birch')) Assert.isNull(row.Told__c, 'nothing Birch is told is another time');
+    }
+
+    // DATA-76: a change is saved while another browser reads. Its line in the history can be from before that read, so only the mark says it.
+    @IsTest
+    static void timesWorkedOutBeforeALaterMarkAreNotKept() {
+        moveOver();
+        List<Kvell_Teacher__c> teachers = joined(1);
+        Id maple = places.get('Maple');
+        List<Map<String, Object>> change = new List<Map<String, Object>>{ entry(
+            'Kvell_Teacher__c', teachers[0].Id, 'update', new Map<String, Object>{ 'Role__c' => 'Lead' }, new Map<String, Object>{ 'Role__c' => 'Float' }
+        ) };
+        KvellElsewhere.forget();
+        KvellElsewhere.mark(maple, change);
+        // This load asks how often it is marked, then reads the records; before it is done the second change is there.
+        KvellElsewhere.forget();
+        KvellElsewhere.beforeRecords();
+        List<Kvell_Person_Job__c> again = rowsAt('Maple');
+        Assert.areEqual(1, again[0].Marks__c.intValue(), 'marked once');
+        again[0].Marks__c = 2;
+        KvellPersonJobs.openInTest = true;
+        update again;
+        KvellPersonJobs.openInTest = false;
+        Map<String, Object> redo;
+        System.runAs(people.get('Hana')) {
+            redo = (Map<String, Object>) KvellElsewhere.toldIn(noRecords(), maple, THIS_DAY, THIS_DAY.addDays(7), null, new Set<Id>(places.values())).get('redo');
+        }
+        Assert.areEqual(1, ((Map<String, Object>) ((List<Object>) redo.get('jobs'))[0]).get('mark'), 'the mark its records are sure to be after');
+        Test.startTest();
+        KvellElsewhere.forget();
+        Assert.isFalse(KvellElsewhere.keep(maple, workedOut(teachers, nextYearToo(), 1)), 'of before the second change');
+        KvellElsewhere.forget();
+        Assert.isFalse(KvellElsewhere.keep(maple, workedOut(teachers, nextYearToo(), null)), 'of nobody knows when');
+        Assert.areEqual('2026-12-23', rowsAt('Maple')[0].Redo__c, 'still marked');
+        KvellElsewhere.forget();
+        Assert.isTrue(KvellElsewhere.keep(maple, workedOut(teachers, nextYearToo(), 2)), 'of after it');
+        Kvell_Person_Job__c kept = rowsAt('Maple')[0];
+        Assert.isNull(kept.Redo__c, 'nothing waits');
+        Assert.areEqual(kept.Taken__c.length(), kept.Length__c.intValue(), 'how long it is, beside it');
+        // A change after that, from the same day, marks it once more; and so it does one never worked out, which has no day.
+        KvellElsewhere.forget();
+        KvellElsewhere.mark(maple, change);
+        Assert.areEqual(3, rowsAt('Maple')[0].Marks__c.intValue(), 'once more');
+        kept.Taken__c = null;
+        kept.Length__c = null;
+        kept.Redo__c = null;
+        past('update', new List<Kvell_Person_Job__c>{ kept });
+        KvellElsewhere.mark(maple, change);
+        Test.stopTest();
+        Kvell_Person_Job__c never = rowsAt('Maple')[0];
+        Assert.areEqual(3, never.Marks__c.intValue(), 'one never worked out too'); // from the 2 just saved back with it
+        Assert.isNull(never.Redo__c, 'it is wanted whole already');
+    }
+
+    // DATA-75: Salesforce ends a call that holds too much, so what someone at one location makes long is left out, and the other still opens.
+    @IsTest
+    static void timesTooLongTogetherNeverKeepALocationFromOpening() {
+        moveOver();
+        List<Kvell_Teacher__c> teachers = joined(2);
+        List<Kvell_Person_Job__c> birch = rowsAt('Birch');
+        List<String> days = new List<String>();
+        for (Integer i = 0; i < 700; i++) days.add('{"date":"' + String.valueOf(THIS_DAY.addDays(i)).left(10) + '","times":[{"start":"01:00","end":"02:00"},{"start":"03:00","end":"04:00"}]}');
+        Kvell_Person_Job__c longest = birch[0].Job__c == String.valueOf(teachers[2].Id) ? birch[0] : birch[1];
+        longest.Taken__c = longest.Taken__c.replace('"days":[]', '"days":[' + String.join(days, ',') + ']');
+        longest.Length__c = longest.Taken__c.length();
+        past('update', new List<Kvell_Person_Job__c>{ longest });
+        Test.startTest();
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[0].Id), String.valueOf(teachers[1].Id) }, whoseTimes(told('Maple', 7, null, noRecords())), 'with room for all, each is told');
+        KvellPersonJobs.mostRead = 5000;
+        Map<String, Object> found = told('Maple', 7, null, noRecords());
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(found), 'the long one is left out, and no other');
+        Assert.areEqual(new List<String>{ String.valueOf(teachers[0].Id) }, found.get('mayHaveChanged'), 'which someone who opens both is told');
+        Assert.isFalse(found.containsKey('redo'), 'nothing here is to be worked out for it');
+        // The same where they are read but would be too many to tell.
+        KvellPersonJobs.mostRead = 800000;
+        KvellElsewhere.mostTold = 6;
+        found = told('Maple', 7, null, noRecords());
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(found), 'the fullest days are left out');
+        Assert.areEqual(new List<String>{ String.valueOf(teachers[0].Id) }, found.get('mayHaveChanged'), 'and that is told the same way');
+        Test.stopTest();
+    }
+
+    private static Set<String> whoseTimes(Map<String, Object> told) {
+        Set<String> found = new Set<String>();
+        for (Object one : (List<Object>) told.get('notHere')) found.add((String) ((Map<String, Object>) one).get('teacherId'));
+        return found;
     }
 
     // DATA-75 DATA-79
@@ -237,7 +395,7 @@ private class KvellElsewhereTest {
         assertWithin(8, queries, startedAt, 'a load with times to work out again from before it');
         Test.stopTest();
         Map<String, Object> redo = (Map<String, Object>) found.get('redo');
-        Assert.areEqual(new List<Object>{ new Map<String, Object>{ 'teacherId' => String.valueOf(teachers[0].Id), 'from' => '2026-12-14' } }, redo.get('jobs'), 'whose, and from which day');
+        Assert.areEqual(new List<Object>{ new Map<String, Object>{ 'teacherId' => String.valueOf(teachers[0].Id), 'from' => '2026-12-14', 'mark' => 0 } }, redo.get('jobs'), 'whose, from which day, and by which mark');
         Assert.areEqual(1, records.get('usualBlocks').size(), 'the one over between those days, and nobody else\'s');
         Assert.areEqual(blocks[2].Id, records.get('usualBlocks')[0].Id, 'and that very one');
         // For Birch, which can't be told whose plan it is: only someone who opens both hears that its times may be old.

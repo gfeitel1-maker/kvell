@@ -25,6 +25,8 @@ public class KvellTaken {
     private static Map<Integer, String> dayTexts = new Map<Integer, String>();
     private static Map<String, Integer> minutes = new Map<String, Integer>();
     private static Map<String, Integer> shifts = new Map<String, Integer>();
+    private static Map<String, List<Integer>> unlike = new Map<String, List<Integer>>();
+    private static Map<Integer, String> timeTexts = new Map<Integer, String>();
 
     // ---------- days and times ----------
 
@@ -81,7 +83,8 @@ public class KvellTaken {
     }
 
     private static String timeText(Integer minute) {
-        return String.valueOf(minute / 60).leftPad(2, '0') + ':' + String.valueOf(Math.mod(minute, 60)).leftPad(2, '0');
+        if (!timeTexts.containsKey(minute)) timeTexts.put(minute, String.valueOf(minute / 60).leftPad(2, '0') + ':' + String.valueOf(Math.mod(minute, 60)).leftPad(2, '0'));
+        return timeTexts.get(minute);
     }
 
     /** A stretch of a day as one whole number, and its two times again, in minutes and as text. */
@@ -154,10 +157,16 @@ public class KvellTaken {
         private Decimal version;
         private List<Weeks> stretches = new List<Weeks>();
         private Map<Integer, List<Integer>> single = new Map<Integer, List<Integer>>(); // the days that differ, in order
+        private Integer most = 0; // stretches in one day
 
         /** Whether this version's rules made it. */
         public Boolean isCurrent() {
             return version == RULES_VERSION;
+        }
+
+        /** How many stretches its fullest day has. */
+        public Integer busiest() {
+            return most;
         }
 
         /** The first day it says anything of. */
@@ -180,23 +189,20 @@ public class KvellTaken {
         /** The stretches of one day; a day before the first kept has none. */
         public List<Integer> timesOn(Integer day) {
             if (single.containsKey(day)) return single.get(day);
-            for (Integer i = stretches.size() - 1; i >= 0; i--) if (stretches[i].first <= day) return stretches[i].timesOn(day);
-            return new List<Integer>();
+            Weeks theirs = weeksOn(day);
+            return theirs == null ? new List<Integer>() : theirs.timesOn(day);
         }
 
-        /** Whether the two say the same, whichever version made them. */
-        public Boolean saysTheSame(Kept other) {
-            return other != null && toText(false).equals(other.toText(false));
+        /** The stretch a day is in; null before the first. */
+        private Weeks weeksOn(Integer day) {
+            for (Integer i = stretches.size() - 1; i >= 0; i--) if (stretches[i].first <= day) return stretches[i];
+            return null;
         }
 
         public String toText() {
-            return toText(true);
-        }
-
-        private String toText(Boolean isWhole) {
             JSONGenerator text = JSON.createGenerator(false);
             text.writeStartObject();
-            if (isWhole) text.writeNumberField('version', version);
+            text.writeNumberField('version', version);
             text.writeFieldName('stretches');
             text.writeStartArray();
             for (Weeks s : stretches) {
@@ -282,6 +288,7 @@ public class KvellTaken {
             if (isLast ? !one.containsKey('to') || one.get('to') != null : lastDay == null || lastDay < firstDay) return null;
             List<List<Integer>> days = daysOfWeeks(one.get('weeks'));
             if (days == null) return null;
+            for (List<Integer> times : days) found.most = Math.max(found.most, times.size());
             found.stretches.add(new Weeks(firstDay, lastDay, days));
             next = isLast ? null : lastDay + 1;
         }
@@ -291,6 +298,7 @@ public class KvellTaken {
             Integer day = dayOf(((Map<String, Object>) raw).get('date'));
             List<Integer> times = timesIn(((Map<String, Object>) raw).get('times'));
             if (times == null || day == null || day <= before) return null;
+            found.most = Math.max(found.most, times.size());
             found.single.put(day, times);
             before = day;
         }
@@ -350,6 +358,7 @@ public class KvellTaken {
         for (Integer i = isOne ? 1 : 0; i < made.stretches.size(); i++) whole.stretches.add(made.stretches[i]);
         for (Integer day : had.single.keySet()) if (day < firstDay) whole.single.put(day, had.single.get(day));
         whole.single.putAll(made.single);
+        whole.most = Math.max(had.most, made.most);
         return whole.toText().length() > LONGEST ? made : whole;
     }
 
@@ -359,6 +368,48 @@ public class KvellTaken {
         Integer finish = next.first + last.days.size() / 7 * next.days.size() - 1;
         if (next.last != null) finish = Math.min(finish, next.last);
         for (Integer day = next.first; day <= finish; day++) if (!last.timesOn(day).equals(next.timesOn(day))) return false;
+        return true;
+    }
+
+    /**
+     * The days two kept forms (null: none) don't say the same of, whichever version made them, each as [first, last], the last null for on
+     * and on: every stretch of days whose weeks aren't the same in both, and each single day that isn't. None when they say the same. Weeks
+     * that repeat are looked at once round, so it takes no longer for a stretch that begins next year than for one that begins today.
+     */
+    public static List<List<Integer>> differing(Kept one, Kept other) {
+        Set<Integer> begins = new Set<Integer>();
+        Set<Integer> singles = new Set<Integer>();
+        for (Kept either : new List<Kept>{ one, other }) {
+            if (either == null) continue;
+            begins.addAll(either.begins());
+            singles.addAll(either.singleDays());
+        }
+        List<Integer> firsts = new List<Integer>(begins);
+        firsts.sort();
+        List<List<Integer>> found = new List<List<Integer>>();
+        for (Integer i = 0; i < firsts.size(); i++) {
+            Integer last = i == firsts.size() - 1 ? null : firsts[i + 1] - 1;
+            if (!isAlike(one == null ? null : one.weeksOn(firsts[i]), other == null ? null : other.weeksOn(firsts[i]), firsts[i], last)) found.add(new List<Integer>{ firsts[i], last });
+        }
+        for (Integer day : singles) {
+            List<Integer> times = one == null ? new List<Integer>() : one.timesOn(day);
+            if (!times.equals(other == null ? new List<Integer>() : other.timesOn(day))) found.add(new List<Integer>{ day, day });
+        }
+        return found;
+    }
+
+    /** Whether two weeks that repeat (null: no times at all) are the same on every day from one to another (null: on and on). */
+    private static Boolean isAlike(Weeks one, Weeks other, Integer firstDay, Integer lastDay) {
+        Integer round = one == null ? 7 : one.days.size();
+        Integer otherRound = other == null ? 7 : other.days.size();
+        // Both cycles have met by then.
+        Integer finish = firstDay + (round == otherRound ? round : round / 7 * otherRound) - 1;
+        if (lastDay != null) finish = Math.min(finish, lastDay);
+        List<Integer> none = new List<Integer>();
+        for (Integer day = firstDay; day <= finish; day++) {
+            List<Integer> times = one == null ? none : one.timesOn(day);
+            if (!times.equals(other == null ? none : other.timesOn(day))) return false;
+        }
         return true;
     }
 
@@ -393,6 +444,15 @@ public class KvellTaken {
     /** A time on the wall in one zone, on the wall in another, in minutes from January 1, 1970. One the clocks skip is the time they show then. */
     private static Integer onOtherWall(Integer day, Integer minute, String there, String here) {
         Integer wall = day * WHOLE_DAY + minute;
+        Integer shift = shiftOn(day, there, here);
+        if (shift != null) return wall + shift;
+        Integer near = wall - clockAhead(there, wall);
+        Integer moment = wall - clockAhead(there, near);
+        return moment + clockAhead(here, moment);
+    }
+
+    /** How far ahead of the clocks there those here are all of a day; null when either change about then. */
+    private static Integer shiftOn(Integer day, String there, String here) {
         String key = there + '|' + here + '|' + day;
         if (!shifts.containsKey(key)) {
             // The clocks of both the same a day before and a day after: so far apart all that day.
@@ -401,10 +461,29 @@ public class KvellTaken {
             Boolean isEven = thereAt == clockAhead(there, (day + 2) * WHOLE_DAY) && hereAt == clockAhead(here, (day + 2) * WHOLE_DAY);
             shifts.put(key, isEven ? hereAt - thereAt : null);
         }
-        if (shifts.get(key) != null) return wall + shifts.get(key);
-        Integer near = wall - clockAhead(there, wall);
-        Integer moment = wall - clockAhead(there, near);
-        return moment + clockAhead(here, moment);
+        return shifts.get(key);
+    }
+
+    /**
+     * Of the four weeks that begin on day `block` times 28, the days here, as [first, last], on which a time in the zone `there` may not be
+     * told as the same time in the zone `was` is; null when each day's is. A zone that isn't known, or is this one, is told as it stands.
+     */
+    public static List<Integer> toldApart(Integer block, String there, String was, String here) {
+        String key = there + '|' + was + '|' + here + '|' + block;
+        if (!unlike.containsKey(key)) {
+            Integer first = null;
+            Integer last = null;
+            for (Integer day = block * 28 - 2; day < block * 28 + 30; day++) {
+                Integer shift = there == null || here == null || there.equals(here) ? 0 : shiftOn(day, there, here);
+                Integer before = was == null || here == null || was.equals(here) ? 0 : shiftOn(day, was, here);
+                if (shift != null && shift == before) continue;
+                // Another zone may move a day's times to the day before it or after.
+                if (first == null) first = Math.max(day - 2, block * 28);
+                last = Math.min(day + 2, block * 28 + 27);
+            }
+            unlike.put(key, first == null ? null : new List<Integer>{ first, last });
+        }
+        return unlike.get(key);
     }
 
     /** How many minutes the clocks of a zone are ahead of GMT at a moment. */

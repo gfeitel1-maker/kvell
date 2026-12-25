@@ -294,10 +294,10 @@ private class KvellAccessDoorCasesTest {
             Map<String, Object> held = (Map<String, Object>) translated(raw);
             String person = (String) held.get('Person');
             ids.put(person, person);
-            Object taken = held.get('Taken');
+            String taken = held.get('Taken') == null || held.get('Taken') instanceof String ? (String) held.get('Taken') : JSON.serialize(held.get('Taken'));
             rows.add(new Kvell_Person_Job__c(
                 Person__c = person, Job__c = (String) held.get('Job'), By__c = (String) held.get('By'), At__c = (String) held.get('At'), Number__c = (String) held.get('Number'),
-                Taken__c = taken == null || taken instanceof String ? (String) taken : JSON.serialize(taken), Redo__c = (String) held.get('Redo'), Told__c = (String) held.get('Told')
+                Taken__c = taken, Length__c = taken == null ? null : taken.length(), Redo__c = (String) held.get('Redo'), Told__c = (String) held.get('Told')
             ));
         }
         if (!rows.isEmpty()) KvellTestAccess.past('insert', rows);
@@ -351,6 +351,7 @@ private class KvellAccessDoorCasesTest {
         Boolean isAsGiven = readBefore || (what == 'changePerson' && given.get('seen') == null);
         if (given.containsKey('seen') && given.get('seen') != LONG_AGO && !isAsGiven) given.put('seen', JSON.serialize(Datetime.now().addMinutes(1)).replace('"', ''));
         if (what == 'undo' && !ids.values().contains((String) given.get('undo'))) given.put('undo', lastEntry != null ? lastEntry : String.valueOf([SELECT Id FROM Kvell_Access_Entry__c ORDER BY Seq__c DESC LIMIT 1].Id));
+        if (given.get('taken') instanceof List<Object>) sayMarks((List<Object>) given.get('taken'));
         Object answer;
         System.runAs(people.get((String) call.get('by'))) {
             if (what == 'load') {
@@ -391,6 +392,16 @@ private class KvellAccessDoorCasesTest {
             }
         }
         return (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(answer));
+    }
+
+    /** Salesforce's load alone gives a mark with each job whose times are wanted, and takes it back with them (KvellElsewhereTest): the newest, here. */
+    private static void sayMarks(List<Object> taken) {
+        Map<String, Integer> marks = new Map<String, Integer>();
+        for (Kvell_Person_Job__c row : [SELECT Job__c, Marks__c FROM Kvell_Person_Job__c WHERE Marks__c != null]) marks.put(row.Job__c, row.Marks__c.intValue());
+        for (Object one : taken) {
+            Object job = one instanceof Map<String, Object> ? ((Map<String, Object>) one).get('teacherId') : null;
+            if (job instanceof String && marks.containsKey((String) job)) ((Map<String, Object>) one).put('mark', marks.get((String) job));
+        }
     }
 
     /**
@@ -480,7 +491,9 @@ private class KvellAccessDoorCasesTest {
                 Map<String, Object> wantedRedo = ((Map<String, Object>) wanted.get('redo')).clone();
                 Map<String, Object> foundRedo = ((Map<String, Object>) found.get('redo')).clone();
                 wanted.put('redo', wantedRedo.remove('jobs'));
-                found.put('redo', foundRedo.remove('jobs'));
+                List<Object> foundJobs = listOf(foundRedo.remove('jobs'));
+                for (Object one : foundJobs) Assert.isTrue(((Map<String, Object>) one).remove('mark') instanceof Integer, at + ': a job without its mark, which Salesforce alone gives');
+                found.put('redo', foundJobs);
                 Assert.areEqual(new Set<String>{ 'covers', 'dayChanges' }, foundRedo.keySet(), at + ': what working times out again needs');
                 sameRecords(wantedRedo, foundRedo, name + ': the records of times to work out again');
             }
@@ -544,7 +557,7 @@ private class KvellAccessDoorCasesTest {
             [SELECT Id, Name, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c ORDER BY Id], [SELECT Id, UserOrGroupId FROM Kvell_Center__Share ORDER BY Id],
             [SELECT Id, Name FROM Kvell_Room__c ORDER BY Id], [SELECT Id, Name, Role__c, Employee_Number__c, Erased__c FROM Kvell_Teacher__c ORDER BY Id],
             [SELECT Id FROM Kvell_Change__c ORDER BY Id], [SELECT Last__c FROM Kvell_Id_Series__c],
-            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Redo__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
+            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Length__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
         });
     }
 

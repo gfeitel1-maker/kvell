@@ -138,6 +138,19 @@ test('DATA-76 a cover far past the dates on screen is in the times worked out, s
     expect(door.load(day, day, 'camp', null, { by: 'pat' }).notHere).toContainEqual({ teacherId: 'ana-2', date: day, start: '09:00', end: '10:00' });
 });
 
+test('DATA-76 the mark a load gives with someone\'s times goes back with them, so times of before a later change are known for old', async () => {
+    door.state().joined[0].Redo = MONDAY;
+    const through = loadCenter.getMockImplementation();
+    loadCenter.mockImplementation(async (params) => {
+        const answer = await through(params);
+        for (const job of answer.redo?.jobs ?? []) job.mark = 7; // as Salesforce's door says it, alone
+        return answer;
+    });
+    await open();
+    expect(sent().map((c) => c.taken.map((t) => [t.teacherId, t.mark]))).toEqual([[['t-ana', 7]]]);
+    expect(redo(0)).toBeUndefined();
+});
+
 test('DATA-76 one person whose times the door refuses doesn\'t hold up the others marked there', async () => {
     const { joined } = door.state();
     door.records.teachers.push({ Id: 'ben-2', Name: 'Ben Sample', Center__c: 'camp', Active__c: true, Employee_Number__c: '2' });

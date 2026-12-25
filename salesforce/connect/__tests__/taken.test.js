@@ -48,6 +48,18 @@ test('API-502 DATA-76 the times a change marked are worked out from the records 
     expect(redo(org)).toEqual([null, null, null, null]);
 });
 
+test('API-502 DATA-76 the mark a read gives with someone\'s times goes back with them', async () => {
+    const { org, call } = open();
+    const { get } = org.api;
+    org.api.get = async (...asked) => {
+        const answer = await get(...asked);
+        for (const job of answer.redo?.jobs ?? []) job.mark = 7; // as KvellApi gives it
+        return answer;
+    };
+    expect((await call('assign_cover', cover)).error).toBeUndefined();
+    expect(org.posts().filter((p) => p.action === 'taken').map((p) => p.taken.map((one) => [one.teacherId, one.mark]))).toEqual([[['t-cara', 7]]]);
+});
+
 test('API-502 DATA-76 what is refused is sent again person by person, and what is still refused stays marked', async () => {
     const { org, call } = open();
     // Someone else at this location changed both, and closed Kvell before their times were worked out.

@@ -244,10 +244,11 @@ private class KvellApiTest {
         KvellTestAccess.giveToQueue();
         KvellTestAccess.run(false);
         List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
+        String afternoons = JSON.serialize(weekdays('13:00', '15:00'));
         for (String job : new List<String>{ ana, String.valueOf(other.Id) }) {
             rows.add(new Kvell_Person_Job__c(
                 Person__c = 'p1', Job__c = job, By__c = String.valueOf(hana.Id), At__c = '2026-12-01T15:00:00.000Z', Number__c = '1',
-                Taken__c = job == ana ? null : JSON.serialize(weekdays('13:00', '15:00')) // here it was never worked out
+                Taken__c = job == ana ? null : afternoons, Length__c = job == ana ? null : afternoons.length() // here it was never worked out
             ));
         }
         KvellTestAccess.past('insert', rows);
@@ -263,7 +264,7 @@ private class KvellApiTest {
             List<Object> notHere = (List<Object>) answer.get('notHere');
             Assert.areEqual(5, notHere.size(), 'five afternoons');
             Assert.areEqual(new Map<String, Object>{ 'teacherId' => ana, 'date' => '2026-12-07', 'start' => '13:00', 'end' => '15:00' }, notHere[0], 'who and when, and no more');
-            Assert.areEqual(new List<Object>{ new Map<String, Object>{ 'teacherId' => ana, 'from' => '2026-12-01' } }, ((Map<String, Object>) answer.get('redo')).get('jobs'), 'whose times are to be worked out');
+            Assert.areEqual(new List<Object>{ new Map<String, Object>{ 'teacherId' => ana, 'from' => '2026-12-01', 'mark' => 0 } }, ((Map<String, Object>) answer.get('redo')).get('jobs'), 'whose times are to be worked out');
             Assert.isFalse(get('history', look).containsKey('told'), 'nothing told yet');
             Map<String, Object> done = post(new Map<String, Object>{ 'action' => 'taken', 'taken' => new List<Object>{ kept }, 'seen' => fresh(), 'location' => 'Test Center' });
             Assert.areEqual(new Map<String, Object>{ 'ok' => true }, done, 'they are kept, with no line in the history');

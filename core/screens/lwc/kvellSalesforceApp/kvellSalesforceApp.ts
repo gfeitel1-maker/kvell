@@ -74,8 +74,8 @@ export type Access = { error?: string };
 /** the teacher form's link, as readLink and replaceLink answer it (only the screens read the rest) */
 export type FormLink = { state?: string, error?: string };
 
-/** the times of this location's own people with a job elsewhere to work out again: whose, from which day, and every one-day record of theirs from then on */
-export type Redo = { jobs: { teacherId: Id, from: DateText }[], covers: SalesforceLists[string], dayChanges: SalesforceLists[string] };
+/** the times of this location's own people with a job elsewhere to work out again: whose, from which day, the mark it was asked by (Salesforce's door alone gives one, and is sent it back), and every one-day record of theirs from then on */
+export type Redo = { jobs: { teacherId: Id, from: DateText, mark?: number }[], covers: SalesforceLists[string], dayChanges: SalesforceLists[string] };
 
 /** loadCenter's answer */
 export type CenterAnswer = { now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, peopleAndAccess?: string, move?: boolean, records?: SalesforceLists, notHere?: NotHere[], redo?: Redo };
@@ -1002,9 +1002,9 @@ export default class KvellSalesforceApp extends LightningElement {
         if (!redo || !data) return;
         // Every one-day record of theirs, not only those of the dates on screen.
         const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges }) as Records;
-        const taken = redo.jobs.flatMap(({ teacherId, from }) => {
+        const taken = redo.jobs.flatMap(({ teacherId, from, mark }) => {
             try {
-                return takenFrom({ ...data, covers, dayChanges }, [teacherId], from);
+                return takenFrom({ ...data, covers, dayChanges }, [teacherId], from).map((one) => ({ ...one, mark }));
             } catch {
                 return []; // still marked
             }
