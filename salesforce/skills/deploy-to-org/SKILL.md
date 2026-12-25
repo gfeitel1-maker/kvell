@@ -14,7 +14,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
 Salesforce's own TypeScript support does not take Kvell's screens as they are written (it refused `kvellMonth` for
 `this.template` and `this.dispatchEvent`, 2026-12-14; whether it would take a `.ts` screen that uses neither is not
 known) and the CLI sends files from disk, so **every deploy or dry run from the repository goes through
-`deploy-copy.mjs deploy <the options of sf project deploy start>`** (steps 2 and 3, the Apex-only dry run, and
+`deploy-copy.mjs deploy <the options of sf project deploy start>`** (steps 2 and 3, the short run, and
 `deploy-main`; `--source-dir` paths are those of the repository). It makes a new copy of the folders
 `sfdx-project.json` lists with each TypeScript screen's `.ts` written as its `.js`, sends that, and removes it
 (also when it fails or is stopped with Ctrl-C). Nothing is kept, so nothing is stale, and it stops sending anything if a
@@ -47,7 +47,7 @@ in the repository must end in an error naming that folder, with nothing sent); i
 1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
    person logs in in the browser; never type their password. Check with
    `sf org display --target-org kvell`.
-2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
+2. **Dry run first.** Before it, run [check-apex-here](../check-apex-here/SKILL.md): it finds most Apex compile mistakes in seconds. (An org that already has Kvell, its locations not private yet, takes
    [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
    `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`
    from the repository's folder (it runs `sf project deploy start` with those options, in a fresh copy of the
@@ -60,18 +60,31 @@ in the repository must end in an error naming that folder, with nothing sent); i
    request's latest commit and write the result on the pull request: the commit, the job id, the
    components and tests passed, or each failure.
    A change that adds a new object: see the last note below first.
-3. **Deploy.** The same command without `--dry-run` (still `deploy-copy.mjs deploy`), read the same way, at most every 5 minutes. Then run the Apex tests on their own:
+   A full run takes about an hour and the org runs one at a time, so spend them like this:
+   - **Apex that Salesforce has never compiled gets a short run first,** without waiting for the review or GitHub's
+     checks: the command above with `--test-level RunSpecifiedTests` and `--tests <class>` for each test class that
+     calls the Apex you changed (always at least one: the CLI refuses the run without any), leaving out the `…DoorCasesTest` ones, which take most of a full run, unless the change is in them. Read its compile errors and failed tests; its complaints about coverage mean nothing, and it never counts for a merge.
+     Apex can't be run on this Mac, and new Apex has failed its first run more often than not.
+   - **Pull requests cut from one another get one full run between them,** on the top one's latest commit. Before that run,
+     and again before the merge:
+     - for each lower one, `git merge-base --is-ancestor <its latest commit> <the top one's latest commit>` succeeds. If it doesn't,
+       merge the lower branch into the top one and start again: a fix pushed to a lower one is otherwise lost;
+     - each lower one has its own review, on its latest commit, with what it found settled;
+     - the top one's base is the branch all of it is meant for (`gh pr view <n> --json baseRefName`; usually `main`), not a lower
+       pull request's branch. If you change its base, push a commit after: GitHub doesn't run its checks again for a new base;
+     - that base is merged into it, so what the run tries is what the branch will hold.
+
+     Then merge only the top one; the others go in with it (after a squash, close them, naming it).
+   - **A full run counts only for the exact commit it ran on.** If the commit to be merged isn't the one written with the
+     result, whatever changed since, it needs its run again. If all that came in is main, or another branch, and
+     `git diff --stat <the run's commit> <the new commit>` lists nothing Salesforce deploys, say so on the pull request instead.
+   - **Get the next work going meanwhile,** on a branch of its own. The commit being tried stays still.
+3. **Deploy.** `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --test-level RunLocalTests --async`, always every test (never a short run's list), read the same way, at most every 5 minutes. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --async`, which prints a test run id;
    read it with `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5
    minutes, as the deploy. A deploy once
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
    AND the separate run showing every test passing.
-   Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
-   with all their tests (`node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --source-dir
-   salesforce/force-app/main/default/classes --test-level RunLocalTests --async`, read with
-   `deploy-copy.mjs report` at most every 5 minutes): Apex can't be run
-   locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
-   a few test classes no longer covers them all.
 3a. **Number the teachers already there (D235, D280, DATA-66).** After a deploy that brings the ID number to an
    org that already has teachers, run once, as a user who can see Kvell's records (the org's administrator):
    `sf apex run --target-org kvell --file <a file holding the one line KvellIdNumbers.numberWaiting();>`.
