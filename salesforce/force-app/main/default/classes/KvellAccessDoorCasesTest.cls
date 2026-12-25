@@ -218,6 +218,7 @@ private class KvellAccessDoorCasesTest {
                 String tableId = (String) ((Map<String, Object>) raw).get('Id');
                 fields.remove('Id');
                 for (String none : NOT_FIELDS) if (fields.get(none) == null) fields.remove(none);
+                if (!ids.containsKey((String) ((Map<String, Object>) raw).get('OwnerId'))) fields.remove('OwnerId'); // owned by someone with no account here: whoever makes it owns it
                 if (listName == 'usualBlocks' && !ids.containsKey((String) ((Map<String, Object>) raw).get('Teacher__c'))) continue; // of a teacher who isn't there
                 if ((listName == 'rooms' || listName == 'teachers') && !fields.containsKey('Center__c')) {
                     Assert.areEqual(1, listOf(given.get('centers')).size(), 'a record says no location, and there are several');
