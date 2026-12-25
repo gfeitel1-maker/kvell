@@ -1456,7 +1456,7 @@ describe('Salesforce files', () => {
                 const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
                 for (const start of code.matchAll(new RegExp(`new ${api}\\((?!\\s*(?:\\)|Id\\s*=))`, 'g'))) {
                     let to = start.index + start[0].length;
-                    for (let depth = 1; depth > 0; to++) depth += code[to] === '(' ? 1 : code[to] === ')' ? -1 : 0;
+                    for (let depth = 1; depth > 0 && to < code.length; to++) depth += code[to] === '(' ? 1 : code[to] === ')' ? -1 : 0;
                     const values = code.slice(start.index, to);
                     expect([file, values, required.filter((name) => !new RegExp(`\\b${name}\\s*=`).test(values))]).toEqual([file, values, []]);
                     made++;

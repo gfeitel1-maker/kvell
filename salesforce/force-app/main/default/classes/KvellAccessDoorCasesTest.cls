@@ -13,8 +13,8 @@
  *   same everywhere the table says it again, and a history entry's (`e1`) is only looked for;
  * - someone the table has as `left` has no Kvell Admin. Two keep it and are frozen: the one who makes the call, since without it
  *   Salesforce would refuse them before Kvell is asked, and one the access records don't list, since without it nothing would say
- *   they were ever Kvell's. Someone the access records say is removed has none either, as a removal takes it, unless they make the
- *   call. `overseers` hold today's all-locations permission too;
+ *   they were ever Kvell's. In CLEARED_AWAY's base the one removed has none either,
+ *   as a removal that finished leaves it: the case is that nothing waits. `overseers` hold today's all-locations permission too;
  * - a record of a teacher who isn't there is not made, nor looked for in a load, as Salesforce can't hold one; one that names no
  *   location is made at the only one; and what Salesforce requires and the table leaves out (NEEDED) is filled in;
  * - before the move, Salesforce shares as the table's old settings say. In a center moved over everyone the question opens a
@@ -30,6 +30,8 @@
  */
 @IsTest
 private class KvellAccessDoorCasesTest {
+    /** By base, whoever was removed and holds nothing of Kvell's any more. Elsewhere someone removed still does, so they are known by name. */
+    private static final Map<String, String> CLEARED_AWAY = new Map<String, String>{ 'Ivy, one admin with two sign-ins, and someone removed' => 'gus' };
     /** The cases Salesforce can't play, by why. */
     private static final Map<String, List<Integer>> NOT_PLAYED = new Map<String, List<Integer>>{
         'a record that belongs to no location, which Salesforce doesn\'t allow' => new List<Integer>{ 73, 74, 77 },
@@ -132,8 +134,8 @@ private class KvellAccessDoorCasesTest {
         return null;
     }
 
-    /** An account for each of the base's users, `asker` the one who makes the call, made before any Kvell record (MIXED_DML). */
-    private static void makePeople(Map<String, Object> base, String asker) {
+    /** An account for each of the base's users, `asker` the one who makes the call and `clearedAway` given nothing (null for nobody), made before any Kvell record (MIXED_DML). */
+    private static void makePeople(Map<String, Object> base, String asker, String clearedAway) {
         List<Object> left = listOf(base.get('left'));
         List<Object> overseers = listOf(base.get('overseers'));
         Set<String> frozen = new Set<String>(); // by table id
@@ -152,7 +154,7 @@ private class KvellAccessDoorCasesTest {
             List<PermissionSetAssignment> given = new List<PermissionSetAssignment>();
             for (String who : people.keySet()) {
                 ids.put(who, String.valueOf(people.get(who).Id));
-                if ((left.contains(who) && !frozen.contains(who)) || (who != asker && isRemoved(base, who))) continue;
+                if ((left.contains(who) && !frozen.contains(who)) || who == clearedAway) continue;
                 given.add(new PermissionSetAssignment(AssigneeId = people.get(who).Id, PermissionSetId = sets.get('Kvell_Admin')));
                 if (overseers.contains(who)) given.add(new PermissionSetAssignment(AssigneeId = people.get(who).Id, PermissionSetId = sets.get('Kvell_Overseer')));
             }
@@ -172,14 +174,6 @@ private class KvellAccessDoorCasesTest {
         if (!(access instanceof Map<String, Object>)) return false;
         for (Map<String, Object> user : KvellMay.records(((Map<String, Object>) access).get('users'))) if (who.equals(KvellMay.idOf(user.get('Id')))) return false;
         return true;
-    }
-
-    /** Whether the access records of a center moved over list this person as removed. */
-    private static Boolean isRemoved(Map<String, Object> base, String who) {
-        Object access = mapOf(base.get('state')).get('access');
-        if (!(access instanceof Map<String, Object>)) return false;
-        for (Map<String, Object> user : KvellMay.records(((Map<String, Object>) access).get('users'))) if (who.equals(KvellMay.idOf(user.get('Id')))) return user.get('Removed') == true;
-        return false;
     }
 
     /** These fields, with what Salesforce requires of the object that they leave out. */
@@ -505,7 +499,7 @@ private class KvellAccessDoorCasesTest {
         c.putAll(mapOf(mapOf(c.get('keepers')).get('salesforce')));
         Map<String, Object> state = (Map<String, Object>) base.get('state');
         KvellAccessNow.atInTest = Datetime.newInstance(Long.valueOf(String.valueOf(state.get('time'))));
-        makePeople(base, (String) mapOf(c.get('call')).get('by'));
+        makePeople(base, (String) mapOf(c.get('call')).get('by'), CLEARED_AWAY.get((String) c.get('base')));
         makeRecords(base);
         moveOver(state);
         makeHistory(state);
