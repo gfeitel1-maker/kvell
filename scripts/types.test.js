@@ -321,6 +321,8 @@ const STAYS_JAVASCRIPT = {
     'cloudflare/trial/trial.test.mjs': 'a test',
     'core/door/eraseFuzz.test.mjs': 'a test',
     'core/door/rustDoor.test.mjs': 'a test',
+    'core/door/unmoved.test.mjs': 'a test',
+    'core/door/unmovedWalk.mjs': 'the day that test runs over each version',
     'core/door/compare/eraseFuzz.mjs': 'a comparison tool',
     'core/door/compare/twin.mjs': 'a comparison tool',
     'core/door/__tests__/fields.test.js': 'a test',
