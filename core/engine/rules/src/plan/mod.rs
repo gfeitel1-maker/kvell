@@ -10,7 +10,7 @@ use crate::dates::{
     SLOT_MINUTES, SLOTS, Time, check_time_pair, check_times, to_minutes, to_time, weekday_of,
     whole_number,
 };
-use crate::early_childhood::{AgeGroup, is_lead};
+use crate::early_childhood::{self as by_ratio, AgeGroup, is_lead};
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{

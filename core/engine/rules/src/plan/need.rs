@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::dates::{day_number, is_date, whole_between};
-use crate::early_childhood::{is_usable_ratio, ratio_need, staff_for};
+use by_ratio::{is_usable_ratio, ratio_need, staff_for};
 
 /// A place whose need is asked: a room, by its place in `ctx.rooms`, or a special program running that
 /// day, by its place in `ctx.running`.
