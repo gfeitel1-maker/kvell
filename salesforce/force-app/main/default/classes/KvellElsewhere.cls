@@ -176,9 +176,9 @@ public without sharing class KvellElsewhere {
         Map<String, Integer> found = new Map<String, Integer>();
         for (List<Job> theirs : people.values()) for (Job one : theirs) found.put(one.id, 0);
         List<String> jobs = new List<String>(found.keySet());
-        for (Integer begin = 0; begin < jobs.size(); begin += MOST_GROUPS) {
+        for (Integer startAt = 0; startAt < jobs.size(); startAt += MOST_GROUPS) {
             Set<Id> some = new Set<Id>();
-            for (Integer i = begin; i < Math.min(begin + MOST_GROUPS, jobs.size()); i++) some.add((Id) jobs[i]);
+            for (Integer i = startAt; i < Math.min(startAt + MOST_GROUPS, jobs.size()); i++) some.add((Id) jobs[i]);
             for (AggregateResult one : [SELECT Teacher__c teacher, COUNT(Id) times FROM Kvell_Absence__c WHERE Teacher__c IN :some WITH SYSTEM_MODE GROUP BY Teacher__c]) {
                 found.put(String.valueOf(one.get('teacher')), (Integer) one.get('times'));
             }
