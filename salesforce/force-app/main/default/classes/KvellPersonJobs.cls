@@ -85,6 +85,13 @@ public without sharing class KvellPersonJobs {
         return found.isEmpty() ? new List<Id>{ teacher } : found;
     }
 
+    /** Whether these are the ids of every job of this person's, no more and no fewer, in any order; whatever else they are, they are only compared. */
+    public static Boolean areJobsOf(Id teacher, List<Object> named) {
+        List<Kvell_Person_Job__c> theirs = withJob((String) teacher);
+        for (Kvell_Person_Job__c one : theirs) if (!named.contains(one.Job__c)) return false;
+        return named.size() == theirs.size();
+    }
+
     /** Whether any teacher at this location is one of several jobs of one person: nothing is asked of the teachers while nobody is. */
     public static Boolean isAnyoneJoinedAt(Id location) {
         return !all().isEmpty() && departmentsOfJobs().values().contains((String) location);

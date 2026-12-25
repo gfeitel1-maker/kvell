@@ -339,7 +339,7 @@ public with sharing class KvellErase {
         List<Object> saw = jobsSeen instanceof List<Object> ? (List<Object>) jobsSeen : new List<Object>();
         Boolean sawAnother = false;
         for (Object job : saw) if (job == null || !String.valueOf(t.Id).equals(job)) sawAnother = true;
-        if (sawAnother && !(isOpen && areTheJobsOf(t.Id, saw))) throw new KvellDoor.ChangedSinceException(since);
+        if (sawAnother && !(isOpen && KvellPersonJobs.areJobsOf(t.Id, saw))) throw new KvellDoor.ChangedSinceException(since);
         if (isJoined) {
             for (Kvell_Teacher__c other : othersOf(t, seen, elsewhere, isTold)) {
                 jobs.add(other);
@@ -383,13 +383,6 @@ public with sharing class KvellErase {
     }
 
     // ---------- a person's other jobs (DATA-82) ----------
-
-    /** Whether these are the ids of every job of this person's, no more and no fewer, in any order. */
-    private static Boolean areTheJobsOf(Id job, List<Object> saw) {
-        List<Kvell_Person_Job__c> theirs = KvellPersonJobs.withJob(String.valueOf(job));
-        for (Kvell_Person_Job__c one : theirs) if (!saw.contains(one.Job__c)) return false;
-        return saw.size() == theirs.size();
-    }
 
     /**
      * The person's other jobs, in the order they were joined, locked. Refused when who is joined can't be read; and when any of their jobs, this

@@ -1391,7 +1391,7 @@ describe('Salesforce files', () => {
         inOrder(method(apex('KvellEraseElsewhere'), 'erase'), 'FOR UPDATE', 'nothingPlanned(', 'KvellErase.carryOut(');
         // DATA-82: every job of theirs is held and asked of before anything is read or written, asked again before the first write, and apart before the history's lines.
         const carryOut = method(apex('KvellErase'), 'carryOut');
-        inOrder(carryOut, 'KvellPersonJobs.isJoined(t.Id)', 'KvellPersonJobs.isEachOpen(t.Id)', 'if (sawAnother && !(isOpen && areTheJobsOf(t.Id, saw))) throw', 'othersOf(', 'mayGoToo(', 'if (isOpen && !sawAnother) throw', 'eraser.plan();', 'if (isJoined) mayGoToo(', 'nothingPlanned(', 'eraser.write();', 'KvellPersonJobs.takeOut(', 'KvellDoor.log(');
+        inOrder(carryOut, 'KvellPersonJobs.isJoined(t.Id)', 'KvellPersonJobs.isEachOpen(t.Id)', 'if (sawAnother && !(isOpen && KvellPersonJobs.areJobsOf(t.Id, saw))) throw', 'othersOf(', 'mayGoToo(', 'if (isOpen && !sawAnother) throw', 'eraser.plan();', 'if (isJoined) mayGoToo(', 'nothingPlanned(', 'eraser.write();', 'KvellPersonJobs.takeOut(', 'KvellDoor.log(');
         inOrder(method(apex('KvellErase'), 'othersOf'), 'KvellPersonJobs.areReadable()', 'KvellEraseElsewhere.held(', 'KvellPersonJobs.isJoinedSince(', 'KvellDoor.savedSince(');
 
         // Joining and taking apart: access, then the teachers, then the ID numbers, as every other change; all or nothing; and only as the person signed in.
