@@ -32,8 +32,6 @@ const outDir = join(root, '.screen-check');
 // one anti-aliased pixel through.
 const MAX_PIXELS = 20;
 const COLOUR = 0.1;
-// The whole run gives up after this long, whatever is waiting (on GitHub a whole run takes about ten minutes, so it runs in two parts).
-const DEADLINE_MS = 10 * 60 * 1000;
 
 const args = process.argv.slice(2);
 const accept = args.includes('--accept');
@@ -45,6 +43,8 @@ if (!share) {
     console.log('--part needs which part of how many: --part 1/2.');
     process.exit(1);
 }
+// The run gives up after this long, whatever is waiting: a half took about six minutes on GitHub, a whole run would take about eleven.
+const DEADLINE_MS = (share.of > 1 ? 10 : 20) * 60 * 1000;
 const againstAt = args.indexOf('--against');
 const againstValue = againstAt >= 0 ? args[againstAt + 1] : null;
 if (againstAt >= 0 && (!againstValue || againstValue.startsWith('--'))) {
