@@ -836,3 +836,15 @@ describe('ROOMS-718 D260 the age group shown, given by the top bar\'s Age group 
         expect(columns(el)).toEqual(['', 'r-tod', 'r-pre']);
     });
 });
+
+describe('KIND-6 the move asks for the center\'s word', () => {
+    test('KIND-6 its starting day says what the old room keeps, in the center\'s word for a room', async () => {
+        for (const [words, said] of [[{}, 'The old room keeps the days before it'], [{ room: 'studio' }, 'The old studio keeps the days before it']]) {
+            const el = render({ ...center(), words });
+            await flush();
+            await (await drag(el, cardIn(el, 'r-tod', 'Ben Sample'), 'r-pre'))();
+            expect($(el, 'c-kvell-date-field[data-field="from"]').hint).toBe(said);
+            clearPage();
+        }
+    });
+});

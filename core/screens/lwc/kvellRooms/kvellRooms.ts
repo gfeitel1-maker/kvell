@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { roomsSummary } from 'c/kvellSummary';
 import { plain } from 'c/kvellSearch';
 import { word, Word, count } from 'c/kvellWords';
+import { sheetOf, hasPiece } from 'c/kvellKinds';
 import {
     nameOf, youngestFirst, groupNames, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
@@ -419,6 +420,11 @@ export default class KvellRooms extends LightningElement {
         return this.data?.words;
     }
 
+    /** KIND-10: the nap's boxes and words are there only where the sheet has a nap. */
+    get hasNap() {
+        return hasPiece(sheetOf(this.data?.center), 'nap');
+    }
+
     get hasData() {
         return Boolean(this.data);
     }
@@ -513,7 +519,7 @@ export default class KvellRooms extends LightningElement {
                 // Its age groups head its group (U12), so the row says the child count and the nap, no
                 // ratio: the ratio is on the age group's own row (ROOMS-1); its own hours only when it has them (ROOMS-41).
                 group: groupNames(room, groups, w),
-                facts: [childText(room.childCount), napShort(room, w), this.ownHoursText(room)].filter(Boolean).join(' · '),
+                facts: [childText(room.childCount, w), this.hasNap ? napShort(room, w) : '', this.ownHoursText(room)].filter(Boolean).join(' · '),
                 inactive: room.active === false,
                 notSaved: this.keptHere.has(keyOf({ kind: 'room', id: room.id }))
             };
@@ -575,7 +581,7 @@ export default class KvellRooms extends LightningElement {
                 name: nameOf(group),
                 className: rowClass(chosen),
                 pressed: String(chosen),
-                facts: `${ratioOf(group.childrenPerTeacher)}, ${word('nap', w)} ${napRatio} · used by ${count(using, 'room', w)}`,
+                facts: `${ratioOf(group.childrenPerTeacher)}${this.hasNap ? `, ${word('nap', w)} ${napRatio}` : ''} · used by ${count(using, 'room', w)}`,
                 notSaved: this.keptHere.has(keyOf({ kind: 'ageGroup', id: group.id }))
             };
         });
@@ -834,7 +840,7 @@ export default class KvellRooms extends LightningElement {
             return {
                 name: field('name', 'Name', '', true),
                 displayOrder: field('displayOrder', 'Display order', 'Lower numbers come first.'),
-                childCount: field('childCount', 'Child count', `The most children in the ${word('room', w)}.`, true),
+                childCount: field('childCount', `${Word('child', w)} count`, `The most ${word('children', w)} in the ${word('room', w)}.`, true),
                 napStart: blankAs(field('napStart', `${Word('nap', w)} start`), noNap),
                 napEnd: blankAs(field('napEnd', `${Word('nap', w)} end`), noNap),
                 // ROOMS-40: blank is the center's, its time shown faintly in the box.

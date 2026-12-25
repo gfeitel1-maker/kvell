@@ -30,7 +30,7 @@
             <!-- SETUP-186 (D195, R47): no new time off that day, for the whole center; sick time is still taken (D204). -->
             <div class="kv-fieldset wide">
                 <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="noNewTimeOff" checked={d.noNewTimeOff} onchange={toggleNoNewTimeOff} />No new time off</label>
-                <p class="kv-label">The teacher form turns away requests for this day, except sick time.</p>
+                <p class="kv-label">{turnsAwayNote}</p>
             </div>
             <div class="kv-fieldset repeat wide">
                 <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={d.repeats} onchange={toggleRepeat} />{repeatLabel}</label>

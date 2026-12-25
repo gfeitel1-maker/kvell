@@ -14,12 +14,12 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const { readSource } = require('./lib/sourceFiles');
+const { screenFiles, textsOf } = require('./lib/shownText');
 /** A file's text; a `.ts` file as the JavaScript it is (types erased, T30), as that is what the scans read. */
 const read = (...p) => {
     const file = path.join(root, ...p);
     return /\.html$|\.css$/.test(file) ? fs.readFileSync(file, 'utf8') : readSource(file);
 };
-const LWC = path.join('core', 'screens', 'lwc');
 /**
  * A part named, or one part's own way of working: everything SHOW-800 lists (Salesforce, Cloudflare, Windows,
  * one computer, a part's skill), with the platforms a part runs on or may (Microsoft 365) and Salesforce's own words.
@@ -38,113 +38,6 @@ const PARTS = {
     cloudflare: 'cloudflare/part.ts',
     preview: 'core/preview/part.js'
 };
-
-/** Every screen file (not its tests), by its path from the repository. */
-function screenFiles(dir = LWC) {
-    return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
-        const p = path.join(dir, e.name);
-        if (e.isDirectory()) return e.name === '__tests__' ? [] : screenFiles(p);
-        return /\.(js|ts|html)$/.test(e.name) ? [p.split(path.sep).join('/')] : [];
-    });
-}
-
-/**
- * The strings and template text a script holds, with their lines, leaving out comments and import paths.
- * A small reader of JavaScript's own marks: quotes, template text (with `${}` inside), comments and
- * regular expressions (a `/` where a value can't end starts one).
- */
-function textsOf(source) {
-    const found = [];
-    let i = 0;
-    let line = 1;
-    let last = ''; // the last word or mark read, to tell a regular expression from a division
-    const lineAt = (from, to) => (line += (source.slice(from, to).match(/\n/g) ?? []).length);
-    const skipQuoted = (end) => {
-        let text = '';
-        while (i < source.length && source[i] !== end) {
-            if (source[i] === '\\') {
-                text += source[i + 1] === 'n' ? '\n' : source[i + 1];
-                i += 2;
-            } else text += source[i++];
-        }
-        i++;
-        return text;
-    };
-    // A template from its open quote: its text pieces, and every `${}` read as code.
-    const template = () => {
-        let text = '';
-        let at = line;
-        while (i < source.length && source[i] !== '`') {
-            if (source[i] === '\\') {
-                text += source[i + 1];
-                i += 2;
-            } else if (source[i] === '$' && source[i + 1] === '{') {
-                found.push({ line: at, text });
-                text = '';
-                i += 2;
-                code('}');
-                at = line;
-            } else {
-                if (source[i] === '\n') line++;
-                text += source[i++];
-            }
-        }
-        i++;
-        found.push({ line: at, text });
-    };
-    const code = (close) => {
-        let depth = 0;
-        while (i < source.length) {
-            const c = source[i];
-            if (c === '/' && source[i + 1] === '/') {
-                while (i < source.length && source[i] !== '\n') i++;
-            } else if (c === '/' && source[i + 1] === '*') {
-                const end = source.indexOf('*/', i + 2);
-                lineAt(i, end);
-                i = end + 2;
-            } else if (c === "'" || c === '"') {
-                const at = line;
-                i++;
-                const text = skipQuoted(c);
-                if (last !== 'from' && last !== 'import') found.push({ line: at, text });
-                last = 'string';
-            } else if (c === '`') {
-                i++;
-                template();
-                last = 'string';
-            } else if (c === '/' && !/^([\w$]+|[)\]])$/.test(last) || c === '/' && /^(return|typeof|case|in|of|void|delete|throw|new|yield|await)$/.test(last)) {
-                i++;
-                let inClass = false;
-                while (i < source.length && (source[i] !== '/' || inClass)) {
-                    if (source[i] === '\\') i++;
-                    else if (source[i] === '[') inClass = true;
-                    else if (source[i] === ']') inClass = false;
-                    i++;
-                }
-                i++;
-                while (/[a-z]/.test(source[i] ?? '')) i++;
-                last = ')';
-            } else if (/[\w$]/.test(c)) {
-                const word = /^[\w$]+/.exec(source.slice(i))[0];
-                i += word.length;
-                last = word;
-            } else {
-                if (c === '\n') line++;
-                else if (!/\s/.test(c)) {
-                    if (c === '{') depth++;
-                    if (c === '}' && depth-- === 0 && close) {
-                        i++;
-                        return;
-                    }
-                    last = c;
-                }
-                i++;
-            }
-        }
-    };
-    code(null);
-    return found;
-}
 
 /** What names a part in one screen file: "file:line: text". */
 function partNamed(file) {

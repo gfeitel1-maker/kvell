@@ -119,6 +119,9 @@
             "c/kvellKept": [
                 "./core/screens/lwc/kvellKept/kvellKept"
             ],
+            "c/kvellKinds": [
+                "./core/screens/lwc/kvellKinds/kvellKinds"
+            ],
             "c/kvellLeave": [
                 "./core/screens/lwc/kvellLeave/kvellLeave"
             ],

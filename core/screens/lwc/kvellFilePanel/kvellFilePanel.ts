@@ -16,7 +16,7 @@ const SAID: [list: string, key: string | null, name?: string][] = [
     ['requests', null, 'time-off request'],
     ['covers', 'cover'],
     ['specialDays', null, 'special day'],
-    ['programs', null, 'special program'],
+    ['programs', 'program'],
     ['messages', 'message']
 ];
 let asked: string | null = null; // the file being made, kept though the admin looks at another screen meanwhile; each is downloaded once

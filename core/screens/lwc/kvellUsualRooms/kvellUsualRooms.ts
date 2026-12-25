@@ -147,6 +147,11 @@ export default class KvellUsualRooms extends LightningElement {
         return (this.template as unknown as ShadowRoot);
     }
 
+    /** ROOMS-700's move: said in the center's word for a room. */
+    get oldRoomHint() {
+        return `The old ${word('room', this.words)} keeps the days before it`;
+    }
+
     get words() {
         return this._data?.words;
     }

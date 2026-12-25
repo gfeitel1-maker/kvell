@@ -109,8 +109,8 @@
                                             <template for:each={r.choices} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
                                         </select>
                                         <template lwc:if={r.isNew}>
-                                            <input class="kv-input kv-focus" data-id={r.id} data-field="newName" aria-label="New age group's name" placeholder="Name" value={r.newName} onchange={editGroupOf} />
-                                            <span class="ratio"><span class="kv-label">1 to</span><input class="kv-input kv-focus ratio-input" inputmode="numeric" data-id={r.id} data-field="newRatio" aria-label="Children per teacher" value={r.newRatio} onchange={editGroupOf} /></span>
+                                            <input class="kv-input kv-focus" data-id={r.id} data-field="newName" aria-label={newGroupNameLabel} placeholder="Name" value={r.newName} onchange={editGroupOf} />
+                                            <span class="ratio"><span class="kv-label">1 to</span><input class="kv-input kv-focus ratio-input" inputmode="numeric" data-id={r.id} data-field="newRatio" aria-label={perTeacherLabel} value={r.newRatio} onchange={editGroupOf} /></span>
                                             <button class="kv-button kv-button_small kv-focus" data-id={r.id} onclick={addGroupFor}>Add</button>
                                         </template>
                                     </span>
@@ -124,12 +124,12 @@
                                 <span lwc:if={roomNameError} class="kv-error">{roomNameError}</span>
                             </label>
                             <label class="kv-field add-short">
-                                <span>Children</span>
+                                <span>{childrenWord}</span>
                                 <input class="kv-input kv-focus" inputmode="numeric" data-field="children" value={roomForm.children} onchange={editRoom} />
                                 <span lwc:if={roomChildrenError} class="kv-error">{roomChildrenError}</span>
                             </label>
                             <label class="kv-field add-name">
-                                <span>Age group</span>
+                                <span>{ageGroupWord}</span>
                                 <select class="kv-select kv-focus" data-field="group" onchange={editRoom}>
                                     <template for:each={roomForm.choices} for:item="c"><option key={c.value} value={c.value} selected={c.selected}>{c.label}</option></template>
                                 </select>
@@ -137,21 +137,21 @@
                             </label>
                             <template lwc:if={roomForm.isNew}>
                                 <label class="kv-field add-name">
-                                    <span>New age group</span>
+                                    <span>{newGroupLabel}</span>
                                     <input class="kv-input kv-focus" data-field="newName" value={roomForm.newName} onchange={editRoom} />
                                 </label>
                                 <label class="kv-field add-short">
-                                    <span>Children per teacher</span>
+                                    <span>{perTeacherLabel}</span>
                                     <input class="kv-input kv-focus" inputmode="numeric" data-field="newRatio" value={roomForm.newRatio} onchange={editRoom} />
                                 </label>
                             </template>
-                            <button class="kv-button kv-button_secondary kv-focus add-button" data-action="add-room" onclick={addRoom}>Add a room</button>
+                            <button class="kv-button kv-button_secondary kv-focus add-button" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
                         </div>
                     </template>
 
                     <!-- SETUP-176: teachers. -->
                     <template lwc:if={isTeachersPanel}>
-                        <ul lwc:if={hasTeachers} class="people kv-plain-list" aria-label="Teachers">
+                        <ul lwc:if={hasTeachers} class="people kv-plain-list" aria-label={teachersWord}>
                             <template for:each={teacherRows} for:item="t">
                                 <li key={t.id} class="kv-box person"><b>{t.name}</b><span class="kv-label">{t.role}</span></li>
                             </template>
@@ -168,13 +168,13 @@
                                     <template for:each={roleChoices} for:item="r"><option key={r.value} value={r.value} selected={r.selected}>{r.label}</option></template>
                                 </select>
                             </label>
-                            <button class="kv-button kv-button_secondary kv-focus add-button" data-action="add-teacher" onclick={addTeacher}>Add a teacher</button>
+                            <button class="kv-button kv-button_secondary kv-focus add-button" data-action="add-teacher" onclick={addTeacher}>{addTeacherLabel}</button>
                         </div>
                     </template>
 
                     <!-- SETUP-177: usual schedules, those with none first, placed in one step. -->
                     <template lwc:if={isSchedulesPanel}>
-                        <p lwc:if={noScheduleTeachers} class="kv-empty">Add teachers first.</p>
+                        <p lwc:if={noScheduleTeachers} class="kv-empty">{addTeachersFirst}</p>
                         <p lwc:if={atHoursLine} class="kv-box kv-box_quiet at-hours" data-at-hours>{atHoursLine}</p>
                         <div lwc:if={hasScheduleRows} class="rows">
                             <template for:each={scheduleRows} for:item="t">
@@ -238,7 +238,7 @@
                     <span class="card-label">Coverage</span>
                     <span class="top-grow"></span>
                     <span lwc:if={allDone} class="kv-button coverage-go" aria-hidden="true">Open Coverage</span>
-                    <span lwc:else class="kv-label">Opens once the four cards are done</span>
+                    <span lwc:else class="kv-label">Opens once {coverageWaits}</span>
                 </button>
             </div>
         </div>

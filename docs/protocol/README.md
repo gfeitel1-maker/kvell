@@ -16,6 +16,7 @@ it, and a check fails the build when one doesn't.
 | TEACH | The teachers screen and one teacher's week | [teachers.md](teachers.md) |
 | LEAVE | Time off: time-off requests and absences | [leave.md](leave.md) |
 | SETUP | Center settings, words, special days, the printed plan | [setup.md](setup.md) |
+| KIND | The department sheets: what one kind of department calls things and which of Kvell's choices it uses | [kinds.md](kinds.md) |
 | MSG | Messages to teachers: drafted, reviewed and sent by the admin | [messages.md](messages.md) |
 | HIST | One door for every change: all or nothing, never over a change made unseen, the history, Undo, support codes | [history.md](history.md) |
 | IMPORT | Loading a center from a spreadsheet: the template, reading .xlsx and .csv, what it will do, questions, saving in order | [import.md](import.md) |

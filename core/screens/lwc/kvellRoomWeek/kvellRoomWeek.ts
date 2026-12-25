@@ -4,6 +4,7 @@ import { startDay, backToWeek } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, unworkableShort } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel, longDate, shortDate, addDays, weekdayOf, toMinutes, checkTimes } from 'c/kvellDateTime';
 import { compareNames } from 'c/coveragePlaces';
@@ -167,7 +168,7 @@ function layOut({ data, today, roomId, weeks }: Input): View {
     // D223: its facts in the side panel, one to a line: the age groups, the child count and the nap
     // window, nap said once ("Infants", "8 children", "Nap 12:00 PM to 2:00 PM", U17); what the room needs
     // each day shows in its counts (D103) and is said with the day's list.
-    const facts = [groupNames(room, data), childText(room.childCount), napText(room, words)].filter(Boolean);
+    const facts = [groupNames(room, data), childText(room.childCount, words), napText(room, words, sheetOf(data.center))].filter(Boolean);
     // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one teacher's week (U17).
     const base = { ready: true, facts, factsTitle: `About this ${word('room', words)}`, monday, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
     if (room.active === false) {

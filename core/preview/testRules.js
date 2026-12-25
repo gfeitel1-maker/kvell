@@ -92,8 +92,8 @@ export const takenBetween = asked('takenBetween');
 const RULES_PAGE = fs.readFileSync(path.join(__dirname, '../../docs/rules.md'), 'utf8');
 export const PROBLEM_KINDS = Object.freeze([...RULES_PAGE.split('## Problem kinds')[1].matchAll(/^\| ([a-z][a-zA-Z]+) \| R/gm)].map((m) => m[1]));
 
-/** Why a room's or program's need can be unknown (R6, R28), as the plan's needUnknown says it; scripts/rules.test.js holds it to the rules' cases. */
-export const NEED_UNKNOWN_REASONS = Object.freeze(['badCount', 'badStaffCount', 'noAgeGroup', 'missingAgeGroup', 'invalidRatio', 'unclearNeed']);
+/** Why a room's or program's need can be unknown (R6, R28, R65), as the plan's needUnknown says it; scripts/rules.test.js holds it to the rules' cases. */
+export const NEED_UNKNOWN_REASONS = Object.freeze(['badCount', 'badStaffCount', 'noAgeGroup', 'missingAgeGroup', 'invalidRatio', 'unclearNeed', 'badNeedLine']);
 
 /** The groups cover options come in (R14, SHOW-100), in order, as groupCoverOptions gives them; one more, notHere, comes last when someone can't be here (R61). */
 export const COVER_GROUPS = Object.freeze(['free', 'away', 'elsewhere', 'off', 'here', 'absent']);

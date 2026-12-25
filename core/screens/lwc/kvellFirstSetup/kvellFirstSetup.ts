@@ -1,9 +1,10 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { clock, readTime, checkTimes, checkKeptTimes, timeWords, oneTimeWords } from 'c/kvellDateTime';
 import { failedWords } from 'c/kvellSaveTracker';
 import { hasLeft } from 'c/kvellRules';
-import { youngestFirst, groupNames, ratioOf } from 'c/kvellRoomFacts';
+import { youngestFirst, groupNames, roomRatio } from 'c/kvellRoomFacts';
 import { downloadTemplate } from 'c/kvellImport';
 import { PLAIN_TIME_ZONES, canonicalTimeZone } from 'c/kvellSetup';
 import { SETUP_ITEMS, STARTED, setupDoneOf, cardsOf, groupOf, needsWeek, weekOf, atCenterHours, roomsPreview, firstOpenDay } from './setupCards';
@@ -23,7 +24,7 @@ export type GroupDraft = { group: string, newName: string, newRatio: string };
 export type PlaceDraft = { roomId: string, days: number[], start: string, end: string };
 
 /** a change sent and not answered yet */
-export type Sent = { what: string, label: string, then?: () => void };
+export type Sent = { what: string, label: string, then?: () => void, ageGroup?: boolean };
 
 /** a room to add */
 export type NewRoom = { name: string, childCount: number, displayOrder: number, active: boolean, ageGroupIds?: Id[] };
@@ -43,7 +44,6 @@ export type ImportElement = HTMLElement & { read(files: File[]): void };
 const NEW_GROUP = '__new';
 const DAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
 let tokens = 0;
 
 /** The time zone this computer is in, when Kvell knows it by its full name (SETUP-174); else ''. */
@@ -137,12 +137,17 @@ export default class KvellFirstSetup extends LightningElement {
         } else {
             this.failed = true;
             this.status = failedWords(`${sent.what} wasn't saved`, value.error);
-            if (sent.what === 'The age group') this.groupWait = null;
+            if (sent.ageGroup) this.groupWait = null;
         }
     }
 
     get words() {
         return this.source?.words;
+    }
+
+    /** The department's sheet (KIND-10): its roles, who is called in and its first steps. */
+    get sheet() {
+        return sheetOf(this.source?.center);
     }
 
     get center() {
@@ -195,7 +200,7 @@ export default class KvellFirstSetup extends LightningElement {
     }
 
     getTemplate() {
-        downloadTemplate(this.words);
+        downloadTemplate(this.words, this.source?.center);
         this.status = 'The template is downloading.';
     }
 
@@ -314,7 +319,7 @@ export default class KvellFirstSetup extends LightningElement {
         if (key === 'rooms') return (d.rooms ?? []).filter((r) => r.active !== false).slice(0, 24).map((r) => ({ key: r.id, className: `pic-door${groupOf(d, r) ? '' : ' pic-missing'}` }));
         if (key === 'teachers') return this.activeTeachers.slice(0, 24).map((t) => ({ key: t.id, className: 'pic-head' }));
         if (key === 'schedules') {
-            const ts = this.activeTeachers.filter(needsWeek);
+            const ts = this.activeTeachers.filter((t) => needsWeek(t, this.sheet));
             const missing = ts.filter((t) => !weekOf(d, t.id, this.today).length);
             return [...missing, ...ts.filter((t) => !missing.includes(t))].slice(0, 12).map((t) => ({ key: t.id, className: `pic-line${missing.includes(t) ? ' pic-missing' : ''}` }));
         }
@@ -480,16 +485,14 @@ export default class KvellFirstSetup extends LightningElement {
         const missing = rooms.filter((r) => !groupOf(d, r));
         const ok = rooms.filter((r) => groupOf(d, r));
         const groups = youngestFirst(d.ageGroups, d.rooms);
-        // A mixed-age room: its strictest ratio applies (D40).
-        const strictest = (r: Room) => Math.min(...groups.filter((g) => r.ageGroupIds?.includes(g.id)).map((g) => g.childrenPerTeacher ?? NaN));
         return [...missing, ...ok].map((r) => {
             const g = groupOf(d, r);
             const draft = this.groupDrafts[r.id] ?? { group: '', newName: '', newRatio: '' };
             return {
                 id: r.id,
                 name: r.name ?? '',
-                children: `${r.childCount ?? 0} children`,
-                group: g ? `${groupNames(r, groups, this.words)} · ${ratioOf(strictest(r))}` : '',
+                children: `${r.childCount ?? 0} ${word('children', this.words)}`,
+                group: g ? [groupNames(r, groups, this.words), roomRatio(r, groups)].filter(Boolean).join(' · ') : '',
                 missing: !g,
                 className: `kv-row kv-row_still room-row${g ? '' : ' room-row_missing'}`,
                 choices: this.groupChoices(draft.group),
@@ -545,7 +548,7 @@ export default class KvellFirstSetup extends LightningElement {
         const group = this.newGroupOf(draft.newName, draft.newRatio);
         if (!group) {
             this.failed = true;
-            this.status = `Name the ${word('ageGroup', this.words)} and how many children each teacher can have.`;
+            this.status = `Name the ${word('ageGroup', this.words)} and how many ${word('children', this.words)} each ${word('teacher', this.words)} can have.`;
             return;
         }
         this.saveGroup(group, { roomId: id });
@@ -567,7 +570,8 @@ export default class KvellFirstSetup extends LightningElement {
             return;
         }
         this.send({ type: 'saveRecord', kind: 'ageGroup', record: { name: group.name, childrenPerTeacher: group.ratio } }, {
-            what: 'The age group',
+            what: `The ${word('ageGroup', this.words)}`,
+            ageGroup: true,
             label: `${group.name} saved.`,
             then: () => {
                 this.groupWait = { ...group, ...then };
@@ -594,10 +598,10 @@ export default class KvellFirstSetup extends LightningElement {
         const children = Number(draft.children);
         if (!name) errors.name = `Name the ${word('room', this.words)}.`;
         else if ((this.source?.rooms ?? []).some((r) => (r.name ?? '').trim().toLowerCase() === name.toLowerCase())) errors.name = `There is already one called ${name}.`;
-        if (!draft.children.trim() || !Number.isInteger(children) || children < 0 || children > 9999) errors.children = 'Write how many children, a whole number.';
+        if (!draft.children.trim() || !Number.isInteger(children) || children < 0 || children > 9999) errors.children = `Write how many ${word('children', this.words)}, a whole number.`;
         const group = draft.isNew ? this.newGroupOf(draft.newName, draft.newRatio) : null;
         if (!draft.group) errors.group = `Choose ${aWord('ageGroup', this.words)}.`;
-        else if (draft.isNew && !group) errors.group = `Name the new ${word('ageGroup', this.words)} and how many children each teacher can have.`;
+        else if (draft.isNew && !group) errors.group = `Name the new ${word('ageGroup', this.words)} and how many ${word('children', this.words)} each ${word('teacher', this.words)} can have.`;
         this.roomErrors = errors;
         if (Object.values(errors).some(Boolean)) return;
         const order = Math.max(0, ...(this.source?.rooms ?? []).map((r) => r.displayOrder ?? 0)) + 1;
@@ -615,6 +619,35 @@ export default class KvellFirstSetup extends LightningElement {
                 this.focusAfter = '[data-field="name"][data-form="room"]';
             }
         });
+    }
+
+    /** The words the rooms and teachers lists say themselves (KIND-6). */
+    get ageGroupWord() {
+        return Word('ageGroup', this.words);
+    }
+    get childrenWord() {
+        return Word('children', this.words);
+    }
+    get perTeacherLabel() {
+        return `${Word('children', this.words)} per ${word('teacher', this.words)}`;
+    }
+    get newGroupLabel() {
+        return `New ${word('ageGroup', this.words)}`;
+    }
+    get newGroupNameLabel() {
+        return `New ${word('ageGroup', this.words)}'s name`;
+    }
+    get addRoomLabel() {
+        return `Add ${aWord('room', this.words)}`;
+    }
+    get teachersWord() {
+        return Word('teachers', this.words);
+    }
+    get addTeacherLabel() {
+        return `Add ${aWord('teacher', this.words)}`;
+    }
+    get addTeachersFirst() {
+        return `Add ${word('teachers', this.words)} first.`;
     }
 
     get roomNameError() {
@@ -642,8 +675,15 @@ export default class KvellFirstSetup extends LightningElement {
         return this.teacherRows.length > 0;
     }
 
+    /** The role the new one has: the one chosen, else an assistant, else the sheet's first. */
+    get draftRole() {
+        const roles = this.sheet.roles.map((r) => r.value as string);
+        return [this.teacherDraft.role, 'assistant'].find((r) => roles.includes(r)) ?? roles[0];
+    }
+
     get roleChoices() {
-        return ROLES.map((r) => ({ value: r, label: Word(r, this.words), selected: this.teacherDraft.role === r }));
+        const chosen = this.draftRole;
+        return this.sheet.roles.map(({ value }) => ({ value, label: Word(value, this.words), selected: chosen === value }));
     }
 
     editTeacher(event: { target: { dataset: { field: string }, value: string } }) {
@@ -657,7 +697,7 @@ export default class KvellFirstSetup extends LightningElement {
             this.teacherError = `Write the ${word('teacher', this.words)}'s name.`;
             return;
         }
-        const role = this.teacherDraft.role;
+        const role = this.draftRole;
         this.send({ type: 'saveRecord', kind: 'teacher', record: { name, role, active: true } }, {
             what: name,
             label: `${name} added.`,
@@ -693,7 +733,7 @@ export default class KvellFirstSetup extends LightningElement {
         const d = this.source ?? {};
         const rooms = (d.rooms ?? []).filter((r) => r.active !== false);
         const names = new Map(rooms.map((r) => [r.id, r.name ?? '']));
-        const ts = this.activeTeachers.filter(needsWeek);
+        const ts = this.activeTeachers.filter((t) => needsWeek(t, this.sheet));
         const missing = ts.filter((t) => !weekOf(d, t.id, this.today).length);
         const placed = ts.filter((t) => !missing.includes(t));
         return [...missing, ...placed].map((t) => {
@@ -738,7 +778,7 @@ export default class KvellFirstSetup extends LightningElement {
 
     /** Substitutes and admins need no usual week (TEACH-52, TEACH-61): said once. */
     get noWeekNeeded() {
-        const others = this.activeTeachers.filter((t) => !needsWeek(t));
+        const others = this.activeTeachers.filter((t) => !needsWeek(t, this.sheet));
         return others.length ? `No ${word('usualSchedule', this.words)} needed: ${others.map((t) => `${t.name ?? ''} (${word(String(t.role), this.words)})`).join(', ')}.` : '';
     }
 
@@ -862,7 +902,7 @@ export default class KvellFirstSetup extends LightningElement {
                 short: Boolean(first) || r.unknown,
                 className: `kv-box preview-room${first || r.unknown ? ' preview-room_short' : ''}`,
                 // What it needs can't be worked out (no ratio or no children): said so, never a count (R6).
-                count: r.unknown ? `What it needs isn't known: check its ${word('ratio', this.words)} and children.` : first ? `${first.have} of ${first.need}, ${when}` : '',
+                count: r.unknown ? `What it needs isn't known: check its ${word('ratio', this.words)} and ${word('children', this.words)}.` : first ? `${first.have} of ${first.need}, ${when}` : '',
                 empty: !r.people.length
             };
         });
@@ -877,8 +917,14 @@ export default class KvellFirstSetup extends LightningElement {
         return `${list} ${names.length === 1 ? 'is' : 'are'} short. Coverage will show ${names.length === 1 ? 'it' : 'them'}.`;
     }
 
+    /** What Coverage waits for, counting the cards there are: the sheet's first steps (KIND-10). */
+    get coverageWaits() {
+        const many = this.cardsNow.length;
+        return many === 1 ? 'the card is done' : `the ${['two', 'three', 'four'][many - 2]} cards are done`;
+    }
+
     get coverageName() {
-        return this.allDone ? 'Open Coverage' : 'Coverage, opens once the four cards are done';
+        return this.allDone ? 'Open Coverage' : `Coverage, opens once ${this.coverageWaits}`;
     }
 
     finish() {

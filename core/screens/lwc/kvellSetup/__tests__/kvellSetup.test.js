@@ -370,7 +370,8 @@ describe('setup', () => {
         await flush();
         const inputs = $$(el, '.words input');
         // D265: the center's word for itself comes first; no screen says more than one center, so its plural isn't offered.
-        const shown = Object.keys(DEFAULT_WORDS).filter((k) => !['timeOff', 'request', 'requests', 'centers'].includes(k));
+        // Child, children, school year and school are the department sheet's alone.
+        const shown = Object.keys(DEFAULT_WORDS).filter((k) => !['timeOff', 'request', 'requests', 'centers', 'child', 'children', 'schoolYear', 'school'].includes(k));
         expect(Object.keys(DEFAULT_WORDS)).toEqual(expect.arrayContaining(['reasons', 'timeOff', 'request', 'requests', 'centers']));
         expect(shown).toContain('reasons');
         expect(shown[0]).toBe('center');
