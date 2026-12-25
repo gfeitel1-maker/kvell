@@ -58,6 +58,7 @@ private class KvellOnePersonTest {
         ));
         KvellTestAccess.giveToQueue();
         KvellTestAccess.run(false);
+        KvellPersonJobs.forget(); // the version before's KvellTestAccess, which this class may be left beside, doesn't
     }
 
     private static void past(String operation, Kvell_Person_Job__c row) {
