@@ -8,7 +8,7 @@
  *   record: the order KvellDoor takes them. All of it is saved, or none;
  * - KvellPersonJobs keeps who is joined, and alone reads and saves it.
  *
- * No screen asks for either yet, so nothing here can be called from one, nor by the connector.
+ * The teacher's card asks for both (jobsOf and save); the connector for neither.
  *
  * An older version of Kvell put back leaves this class in the org, so it asks other classes only for what the version before it has too.
  */
@@ -19,6 +19,10 @@ public with sharing class KvellOnePerson {
     private static final String NOT_APART = 'This can\'t be taken apart here. Nothing was saved.';
     @TestVisible
     private static final String NUMBER_CHANGED = 'ID number changed';
+
+    /** The most characters a change may have: the ids of every job of two people, and more. */
+    @TestVisible
+    private static final Integer LONGEST_CHANGE = 10000;
 
     /** Refused, for a reason nobody is told. */
     private class NotHereException extends Exception {}
@@ -54,11 +58,24 @@ public with sharing class KvellOnePerson {
         }
     }
 
+    /** `change`, as JSON, for the teacher's card. What can't be read as one change is refused as any other. */
+    @AuraEnabled
+    public static Map<String, Object> save(String change) {
+        Object asked = null;
+        try {
+            if (change != null && change.length() <= LONGEST_CHANGE) asked = JSON.deserializeUntyped(change);
+        } catch (Exception e) {
+            asked = null;
+        }
+        return KvellOnePerson.change(asked instanceof Map<String, Object> ? (Map<String, Object>) asked : null);
+    }
+
     /**
      * { ok, now, jobs }: the jobs of whoever has this one, each { id, location, by, at, number }, when they have several and whoever is signed
      * in opens the department of every one; otherwise none, whatever the reason. `by` is the name of whoever joined it, null for one whose
      * name was taken out; `number` is the ID number it had before.
      */
+    @AuraEnabled
     public static Map<String, Object> jobsOf(String job) {
         KvellPersonJobs.forget();
         Datetime now = Datetime.now();
