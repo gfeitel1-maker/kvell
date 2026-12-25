@@ -219,12 +219,12 @@ describe('for a super admin', () => {
             };
             const warning = (el) => asks(el, '[data-part=elsewhere]')?.textContent ?? null;
 
-            test('DATA-82 whoever opens both is told of the other by name, and erases both', async () => {
+            test('DATA-82 whoever opens both is told of both by name, and erases both', async () => {
                 const { el, center, asked } = await render('morgan', { alter: inBoth(['camp', 'seniors']), joined });
                 await find(el, 'Pat Example');
                 asks(el, '[data-action=erase]').click();
                 await settle();
-                expect(warning(el)).toMatch(/^They also work in (Camp|Seniors)\. Erasing takes their details away there too\.$/);
+                expect(warning(el)).toMatch(/^They work in (Camp and Seniors|Seniors and Camp)\. Erasing takes their details away in both\.$/);
                 await type(asks(el, '[data-field=erase-name]'), 'Pat Example');
                 asks(el, '[data-action=erase-yes]').click();
                 await settle();

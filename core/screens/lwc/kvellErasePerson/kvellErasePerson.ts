@@ -3,7 +3,7 @@ import { word } from 'c/kvellWords';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { PART } from 'c/kvellPart';
 import type { Records, Id, DateText, Teacher } from 'kvell/types';
-import type { Departments, Person, PersonWork } from 'c/kvellPersonDesk';
+import type { Departments, Job, Person, PersonWork } from 'c/kvellPersonDesk';
 
 let tokens = 0; // each erasure's own token, so only the answer to it settles it
 
@@ -308,12 +308,14 @@ export default class KvellErasePerson extends LightningElement {
         return this.isUnread && !this.unreadWhy;
     }
 
-    /** DATA-82: the other departments it takes them out of, by name. */
+    /** DATA-82: the other departments it takes them out of, by name; every one of theirs where the page shows them in none (People and access). */
     get elsewhere() {
         const others = (this.jobs ?? []).filter((j) => j.id !== this.teacherId);
         if (!others.length) return '';
-        const names = others.map((j) => this.departments?.all.find((d) => d.id === j.location)?.name || 'another department');
-        return `They also work in ${listed(names)}. Erasing takes their details away there too.`;
+        const { here, all = [] } = this.departments ?? {};
+        const named = (jobs: readonly Job[]) => listed(jobs.map((j) => all.find((d) => d.id === j.location)?.name || 'another department'));
+        if (!here) return `They work in ${named(this.jobs ?? [])}. Erasing takes their details away in ${others.length < 2 ? 'both' : 'all of them'}.`;
+        return `They also work in ${named(others)}. Erasing takes their details away there too.`;
     }
 
     get teacher(): Teacher | undefined {

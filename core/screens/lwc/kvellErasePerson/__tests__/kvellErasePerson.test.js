@@ -302,6 +302,12 @@ describe('DATA-82 someone with a job in another department too', () => {
     test('TEACH-669 DATA-82 with three, both others are named', async () => {
         const { el } = await asked({ person: held({ jobs: [...TWO, job('f-erin', 'fit')] }) });
         expect(elsewhere(el)).toBe('They also work in Camp and Fitness. Erasing takes their details away there too.');
+        // On People and access nothing says which department they were found in, so every one is named.
+        const nowhere = { data: center({ departments: { ...departments, here: '' } }) };
+        const { el: found } = await asked({ ...nowhere, person: held({ jobs: TWO }) });
+        expect(elsewhere(found)).toBe('They work in Early childhood and Camp. Erasing takes their details away in both.');
+        await give(found, held({ jobs: [...TWO, job('f-erin', 'fit')] }));
+        expect(elsewhere(found)).toBe('They work in Early childhood, Camp and Fitness. Erasing takes their details away in all of them.');
     });
 
     test('TEACH-669 DATA-82 where the door gives none, nothing is said and none are sent, whoever it is', async () => {

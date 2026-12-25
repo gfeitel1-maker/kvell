@@ -8,7 +8,7 @@
  *   record: the order KvellDoor takes them. All of it is saved, or none;
  * - KvellPersonJobs keeps who is joined, and alone reads and saves it.
  *
- * The teacher's card asks for both (jobsOf and save); the connector for neither.
+ * The teacher's card asks for both (jobsOf and save), People and access for jobsOf before an erasure; the connector for neither.
  *
  * An older version of Kvell put back leaves this class in the org, so it asks other classes only for what the version before it has too.
  */
