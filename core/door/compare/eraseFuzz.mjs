@@ -364,7 +364,7 @@ export function play(make, seed, run, jobs = 1) {
     const before = clone({ records: door.records, history: door.history });
     const from = run % jobs;
     const by = from ? (Math.floor(run / jobs) % 2 ? 'u3' : 'u2') : 'u1';
-    const answer = door.apply({ erase: from ? `p-${places[from]}` : 'p', name: f.P, seen: door.now(), location: places[from], ...(f.words ? { words: f.words } : {}) }, jobs > 1 ? { by } : {});
+    const answer = door.apply({ erase: from ? `p-${places[from]}` : 'p', name: f.P, seen: door.now(), location: places[from], ...(by === 'u2' ? { jobs: places.map((id, i) => (i ? `p-${id}` : 'p')) } : {}), ...(f.words ? { words: f.words } : {}) }, jobs > 1 ? { by } : {});
     if (!answer.ok) throw new Error(`seed ${seed} run ${run}: the erasure was refused: ${answer.message}`);
     const after = clone({ records: door.records, history: door.history });
     return { f, door, before, after, answer, expected, owned, secrets, undoable, places, from, by, holds };

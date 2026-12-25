@@ -945,7 +945,9 @@ function detailCall(c) {
     const opener = (opened.find(([, ids]) => r.chance(0.7) && door.records.centers.every((x) => ids.includes(x.Id))) ?? opened.find(([, ids]) => ids.includes(t.Center__c)))?.[0];
     const some = { Employee_Number__c: number, Name: r.pick([t.Name, 'Erin Twin', ...NAMES]), Email__c: r.pick([null, '', t.Email__c, 'kim.erase@example.com']), Mobile__c: r.pick([null, t.Mobile__c, '555-555-0142']), Role__c: 'Float' };
     const fields = Object.fromEntries(Object.entries(some).filter(([, v]) => v !== undefined && r.chance(0.4)));
-    return { call: 'apply', by: opener && r.chance(0.85) ? opener : c.by(), args: [{ label: 'Changed a teacher', area: 'Teachers', seen: r.chance(0.9) ? door.now() : c.seen(), location: t.Center__c ?? c.location(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: t.Id, name: t.Name, fields: Object.keys(fields).length ? fields : { Employee_Number__c: number } }] }] };
+    // Now and then the number they had is given to someone else there in the same save.
+    const beside = 'Employee_Number__c' in fields && r.chance(0.4) ? door.records.teachers.find((x) => x.Id !== t.Id && x.Center__c === t.Center__c) : null;
+    return { call: 'apply', by: opener && r.chance(0.85) ? opener : c.by(), args: [{ label: 'Changed a teacher', area: 'Teachers', seen: r.chance(0.9) ? door.now() : c.seen(), location: t.Center__c ?? c.location(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: t.Id, name: t.Name, fields: Object.keys(fields).length ? fields : { Employee_Number__c: number } }, ...(beside ? [{ op: 'update', o: 'Kvell_Teacher__c', id: beside.Id, name: beside.Name, fields: { Employee_Number__c: t.Employee_Number__c } }] : [])] }] };
 }
 /**
  * Someone with two jobs or three erased at every one of them (DATA-82): made at each department, joined, given details (DATA-81), written
@@ -977,10 +979,15 @@ function erasedEverywhere(c) {
             ...(r.chance(0.15) ? [(d) => change(d, i, [{ op: 'create', o: 'Kvell_Teacher__c', ref: 'o', name: 'Another', fields: { Name: r.pick(names), Role__c: 'Lead', Active__c: true } }])] : [])
         ]),
         ...at.flatMap((_, i) => (r.chance(0.95) ? [card(i, { Active__c: false })] : [])),
+        ...(r.chance(0.1) ? [(d) => ({ call: 'changePerson', by, args: [{ do: 'apart', job: idAt(d, 0), jobs: at.map((_, i) => idAt(d, i)), seen: d.door.now() }] })] : []),
         (d) => {
             const t = d.door.records.teachers.find((x) => x.Id === idAt(d, anyone));
             const may = supers(d);
-            return { call: 'apply', by: may.length ? r.pick(may) : by, args: [{ erase: idAt(d, anyone), name: t?.Name ?? names[anyone], seen: r.chance(0.92) ? d.door.now() : d.seen(), ...(r.chance(0.5) ? { elsewhere: true } : { location: at[anyone] }) }] };
+            const who = may.length ? r.pick(may) : by;
+            const opens = d.door.load(null, null, null, null, { by: who }).locations.map((l) => l.id);
+            const all = at.map((_, i) => idAt(d, i));
+            const jobs = r.chance(0.85) ? (at.every((place) => opens.includes(place)) ? all : undefined) : r.pick([undefined, null, 'odd', [], [idAt(d, anyone)], [idAt(d, anyone), 't1'], all, all.slice(1), [...all, null]]);
+            return { call: 'apply', by: who, args: [{ ...(jobs === undefined ? {} : { jobs }), erase: idAt(d, anyone), name: t?.Name ?? names[anyone], seen: r.chance(0.92) ? d.door.now() : d.seen(), ...(r.chance(0.5) ? { elsewhere: true } : { location: at[anyone] }) }] };
         },
         (d) => ({ call: 'apply', by, args: [{ undo: d.entries().at(-r.int(1, 9)) ?? 'e999', location: r.pick(at) }] })
     );
