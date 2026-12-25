@@ -8,7 +8,7 @@ use kvell_rules::Value;
 use kvell_rules::value::{Object, list, record, text};
 
 use crate::change::{answer_no, entry, obj};
-use crate::erase::ERASED;
+use crate::erase::{ERASED, capitalized, listed};
 use crate::numbers::{NUMBER, number_text, same};
 use crate::people_and_access::is_id;
 use crate::{Door, Host, Step, Stop, refused};
@@ -18,8 +18,24 @@ const NOT_JOINED: &str = "These two can't be joined here. Nothing was saved.";
 const NOT_APART: &str = "This can't be taken apart here. Nothing was saved.";
 const NUMBER_STAYS: &str = "This ID number can't be changed here.";
 const NUMBER_CHANGED: &str = "ID number changed";
+/// DATA-81: what is one for all of a person's jobs, and what each is called in the line a history gains.
+pub(crate) const DETAILS: [(&str, &str); 4] = [
+    ("Name", "name"),
+    ("Email__c", "email"),
+    ("Mobile__c", "mobile"),
+    (NUMBER, "ID number"),
+];
 /// What a row holds: whose job it is, the job, who joined it and when, and the ID number it had before.
 const FIELDS: [&str; 5] = ["Person", "Job", "By", "At", "Number"];
+
+/// Which of a person's details a teacher's entry changed: a card sends those it leaves as they were, too.
+fn changed_details(e: &Value) -> impl Iterator<Item = (&'static str, &'static str)> {
+    let is_update = e.get_ref("o").is("Kvell_Teacher__c") && e.get_ref("op").is("update");
+    let side = |side: &str, field: &str| number_text(e.get_ref(side).get_ref(field));
+    DETAILS
+        .into_iter()
+        .filter(move |(field, _)| is_update && side("before", field) != side("after", field))
+}
 
 /// No, whatever the reason: `change_person` says it.
 fn no<T>() -> Step<T> {
@@ -108,6 +124,92 @@ impl<H: Host> Door<H> {
             once.push(t);
         }
         once
+    }
+
+    /// Whether whoever asks may change this person at every job of theirs: they open every one, or it is their
+    /// only one.
+    pub(crate) fn changes_every_job(&self, id: &Value) -> bool {
+        let theirs = self.jobs_with(id);
+        let jobs: Vec<Value> = theirs.iter().map(|r| r.get("Job")).collect();
+        jobs.is_empty() || self.job_rows().is_some() && self.opens_all(&jobs)
+    }
+
+    /// DATA-81: a name, email, mobile or ID number just changed at one job, given to the person's others, with a
+    /// line in each one's own history that says only that. By someone who opens every one; from anyone else it stays
+    /// where it was made.
+    pub(crate) fn details_to_every_job(&mut self, touched: &Value, seen: f64) -> Step<()> {
+        let here = self.here.clone();
+        for e in touched.as_array().unwrap_or_default() {
+            let details: Vec<_> = changed_details(e).collect();
+            let id = e.get_ref("id");
+            if details.is_empty() || !self.changes_every_job(id) {
+                continue;
+            }
+            for r in self.jobs_with(id) {
+                let job = r.get("Job");
+                let teacher = self.find("teachers", &job).unwrap_or_default();
+                let (mut before, mut after) = (Object::new(), Object::new());
+                let mut words = Vec::new();
+                for (field, word) in &details {
+                    let (had, given) = (teacher.get(field), e.get_ref("after").get(field));
+                    if number_text(&had) == number_text(&given) {
+                        continue;
+                    }
+                    before.set(field, had.or_else(Value::Null));
+                    after.set(field, given);
+                    words.push((*word).to_string());
+                }
+                if words.is_empty() {
+                    continue;
+                }
+                let name = teacher.get("Name");
+                self.not_since(&teacher, &name.to_text(), seen)?;
+                self.here = self.location_of("teachers", &teacher);
+                self.write("teachers", &job, &after)?;
+                let o = "Kvell_Teacher__c";
+                let touched = entry(o, job, "update", name, obj(before), obj(after));
+                self.log(
+                    text(&format!("{} changed", capitalized(&listed(&words)))),
+                    text("Teachers"),
+                    text("Changed"),
+                    Value::Null,
+                    list(vec![obj(touched)]),
+                    Value::Null,
+                    Value::Undefined,
+                );
+                self.here = here.clone();
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether an Undo of this entry leaves what it changed at another of the person's jobs, for someone who may
+    /// know there is one (DATA-81).
+    pub(crate) fn stays_at_others(&self, e: &Value) -> bool {
+        let id = e.get_ref("id");
+        let details: Vec<_> = changed_details(e).collect();
+        if details.is_empty() || !self.changes_every_job(id) {
+            return false;
+        }
+        self.jobs_with(id).iter().any(|r| {
+            let other = self.find("teachers", r.get_ref("Job")).unwrap_or_default();
+            let holds = |field| {
+                number_text(other.get_ref(field)) == number_text(e.get_ref("after").get_ref(field))
+            };
+            !r.get_ref("Job").same(id) && details.iter().any(|(field, _)| holds(field))
+        })
+    }
+
+    /// Someone erased has no jobs to be joined by (DATA-82): their rows go, and with them the times kept.
+    pub(crate) fn forget_jobs(&mut self, id: &Value) {
+        let theirs = self.jobs_with(id);
+        let is_theirs = |r: &&Value| {
+            theirs
+                .iter()
+                .any(|x| x.get_ref("Job").same(r.get_ref("Job")))
+        };
+        let rest = self.all_jobs().filter(|r| !is_theirs(r));
+        self.joined = Some(list(rest.cloned().collect()));
     }
 
     /// While someone has several jobs, the number of one of them isn't changed by itself, nor by Undo.

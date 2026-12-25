@@ -28,7 +28,7 @@ A whole day out is the whole of that date in every department, whatever their ti
 |---|---|---|
 | A cover, or a one-day change to breaks | Its teacher's, before and after | Its date, before and after |
 | A usual block, a meeting | Its teacher's, before and after | Today, or an earlier date the change names |
-| A teacher, but for the ID number alone | Theirs | The same |
+| A teacher, but for their name, email, mobile and ID number alone (DATA-81) | Theirs | The same |
 | An absence; a room marked fine for a day; a request, message, template, count or calendar event | Nobody's | |
 | Anything else (the department's hours, rooms, age groups, special days, programs), or a teacher who can't be told | Everyone joined there | Today, or an earlier date the change names |
 

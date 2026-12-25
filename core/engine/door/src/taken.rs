@@ -11,7 +11,7 @@ use kvell_rules::value::{Object, list, number, record, text};
 use kvell_rules::{TAKEN_VERSION, Value};
 
 use crate::change::NOTHING;
-use crate::numbers::NUMBER;
+use crate::one_person::DETAILS;
 use crate::people_and_access::is_id;
 use crate::place::FIRST_DAY_COVERS;
 use crate::{Door, Host, Step, changed, refused};
@@ -542,15 +542,15 @@ impl<H: Host> Door<H> {
                     may_differ.push((r.get("Person"), days));
                 }
             }
-            let is_number_alone = o == "Kvell_Teacher__c" && {
+            let is_details_alone = o == "Kvell_Teacher__c" && {
                 let sides = [e.get_ref("before"), e.get_ref("after")];
                 let mut fields = sides
                     .iter()
                     .filter_map(|side| side.as_object())
                     .flat_map(Object::entries);
-                fields.all(|(field, _)| field == NUMBER)
+                fields.all(|(field, _)| DETAILS.iter().any(|(detail, _)| field == *detail))
             };
-            if o == "Kvell_Absence__c" || is_number_alone {
+            if o == "Kvell_Absence__c" || is_details_alone {
                 continue;
             }
             if OF_ONE_DAY.contains(&o.as_str()) {
