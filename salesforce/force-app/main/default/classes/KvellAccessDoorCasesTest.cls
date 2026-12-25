@@ -44,15 +44,15 @@ private class KvellAccessDoorCasesTest {
         'a `record` that isn\'t a list; here it is records' => new List<Integer>{ 120 },
         'who is joined kept as text; here it is records' => new List<Integer>{ 292, 293, 294 },
         'one job joined twice, which Salesforce refuses to save' => new List<Integer>{ 295, 296, 297 },
-        'a day off with one of its two times alone, which Salesforce refuses to save' => new List<Integer>{ 351, 409, 410 },
-        'a usual time moved to another teacher, which Salesforce doesn\'t allow' => new List<Integer>{ 407 }
+        'a day off with one of its two times alone, which Salesforce refuses to save' => new List<Integer>{ 351, 411, 412 },
+        'a usual time moved to another teacher, which Salesforce doesn\'t allow' => new List<Integer>{ 409 }
     };
     /** The cases whose earlier calls are refused, every one of them: what a refusal leaves is what they show. */
     private static final Set<Integer> REFUSED_BEFORE = new Set<Integer>{ 23, 24, 185, 186 };
     /** The cases about something changed since it was read: the call says it read when the table says, before anything here was saved, and not just now. */
     private static final Set<Integer> READ_BEFORE = new Set<Integer>{ 284, 328, 336, 387 };
     /** The cases where a teacher's times elsewhere changed since the call's records were read. */
-    private static final Set<Integer> TOLD_SINCE = new Set<Integer>{ 388, 389, 391 };
+    private static final Set<Integer> TOLD_SINCE = new Set<Integer>{ 388, 389, 391, 406 };
 
     /** The table's lists, in the order their records can be made, and the object each holds. */
     private static final List<String> LISTS = new List<String>{ 'centers', 'rooms', 'teachers', 'usualBlocks', 'absences', 'covers', 'dayChanges' };
@@ -652,10 +652,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(411, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(413, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(17, listed.size(), 'the 394 others have a method each');
+        Assert.areEqual(17, listed.size(), 'the 396 others have a method each');
     }
 
     @IsTest
@@ -2624,7 +2624,17 @@ private class KvellAccessDoorCasesTest {
     }
 
     @IsTest
+    static void case407() {
+        play(407);
+    }
+
+    @IsTest
     static void case408() {
         play(408);
+    }
+
+    @IsTest
+    static void case410() {
+        play(410);
     }
 }

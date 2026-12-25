@@ -52,20 +52,26 @@ const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 /** R35, as kvellEngine's compareNames: names a person reads, then letter case and accents to break ties. */
 const compareNames = (a: string, b: string): number => NAMES.compare(a, b) || a.localeCompare(b, 'en');
 
+/** The date, time and day formats of each time zone asked for: building them costs far more than using them. */
+const formats = new Map<string, Intl.DateTimeFormat[]>();
+
 /** `at` (ms) on the clock of `timeZone`, as memoryDoor's `when` writes it; null for a zone Intl doesn't know. */
 function localWords(at: number, timeZone: string): string | null {
     // Only an unknown zone is none (the constructor throws); a time that can't be written throws, and
     // goes the way any failure of the place does (the call fails, the door as it was before it).
-    let dates: Intl.DateTimeFormat;
-    try {
-        dates = new Intl.DateTimeFormat('en-CA', { timeZone });
-    } catch {
-        return null;
+    let made = formats.get(timeZone);
+    if (!made) {
+        let dates: Intl.DateTimeFormat;
+        try {
+            dates = new Intl.DateTimeFormat('en-CA', { timeZone });
+        } catch {
+            return null;
+        }
+        made = [dates, new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }), new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' })];
+        formats.set(timeZone, made);
     }
-    const date = dates.format(new Date(at));
-    const time = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\s/g, ' ');
-    const day = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(at));
-    return `${date}\n${time}\n${day}`;
+    const [date, time, day] = made.map((format) => format.format(new Date(at)));
+    return `${date}\n${time.replace(/\s/g, ' ')}\n${day}`;
 }
 
 /** What the keeper takes, once its own (`wasm`, `clock`, `whole`) are set aside: as memoryDoor takes them. */

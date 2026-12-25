@@ -299,9 +299,9 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 411 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 413 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 394**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 396**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
@@ -323,8 +323,8 @@ A test clock gives the case's time. A case with an unreadable access writes that
 | 120 | a `record` that isn't a list; here it is records |
 | 292, 293, 294 | who is joined kept as text; here it is records |
 | 295, 296, 297 | one job joined twice, which Salesforce refuses to save |
-| 351, 409, 410 | a day off with one of its two times alone, which Salesforce refuses to save |
-| 407 | a usual time moved to another teacher, which Salesforce doesn't allow |
+| 351, 411, 412 | a day off with one of its two times alone, which Salesforce refuses to save |
+| 409 | a usual time moved to another teacher, which Salesforce doesn't allow |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 
