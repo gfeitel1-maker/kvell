@@ -10,9 +10,9 @@ public with sharing class KvellFile {
 
     /** Each list of a file: the object, and the fields kvellRecords reads (salesforce/metadata.test.js checks them). */
     private static final Map<String, List<String>> LISTS = new Map<String, List<String>>{
-        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c, Setup_Done__c, Drafts_Off__c, Tell_Room__c, Hours_For_Payroll__c, Pay_Period__c, Pay_Period_From__c, Breaks_In_Totals__c, Cycle_Weeks__c, Week_Marks__c, Notice_Needed__c, Form_Words__c, Note_Room_Out__c, Center_Contact__c, Tell_Teacher__c, Teachers_Email__c, Form_Off__c' },
+        'centers' => new List<String>{ 'Kvell_Center__c', 'Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c, Absence_Reasons__c, Channels__c, Default_Channel__c, Setup_Done__c, Drafts_Off__c, Tell_Room__c, Hours_For_Payroll__c, Pay_Period__c, Pay_Period_From__c, Breaks_In_Totals__c, Cycle_Weeks__c, Week_Marks__c, Notice_Needed__c, Form_Words__c, Note_Room_Out__c, Center_Contact__c, Tell_Teacher__c, Teachers_Email__c, Form_Off__c, Sheet__c' },
         'ageGroups' => new List<String>{ 'Kvell_Age_Group__c', 'Name, Children_Per_Teacher__c, Nap_Children_Per_Teacher__c' },
-        'rooms' => new List<String>{ 'Kvell_Room__c', 'Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c' },
+        'rooms' => new List<String>{ 'Kvell_Room__c', 'Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c, Needs__c' },
         'roomAgeGroups' => new List<String>{ 'Kvell_Room_Age_Group__c', 'Room__c, Age_Group__c' },
         'teachers' => new List<String>{ 'Kvell_Teacher__c', 'Name, Role__c, Active__c, First_Day__c, Inactive_From__c, Qualified_As_Lead__c, Email__c, Mobile__c, Employee_Number__c, Preferred_Channel__c, Erased__c' },
         'usualBlocks' => new List<String>{ 'Kvell_Usual_Block__c', 'Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c, Repeats__c, Dates__c, Weeks__c' },

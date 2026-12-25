@@ -189,6 +189,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Center__c.Sheet__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Center__c.Week_Marks__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -265,6 +270,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Room__c.Nap_Start__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Room__c.Needs__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

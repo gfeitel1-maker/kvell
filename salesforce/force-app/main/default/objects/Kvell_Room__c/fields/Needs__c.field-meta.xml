@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Needs__c</fullName>
+    <description>What the room needs beside its children and age groups, line by line (R64, DATA-83), as JSON text. Text that can't be read makes the need unknown ("?", R65).</description>
+    <inlineHelpText>Written by Kvell, not here.</inlineHelpText>
+    <label>Needs</label>
+    <length>32768</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

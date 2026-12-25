@@ -728,8 +728,9 @@ describe('Salesforce files', () => {
         expect(fs.existsSync(path.join(root, 'sharingRules'))).toBe(false); // an unmanaged package may not carry one
         const trigger = fs.readFileSync(path.join(root, 'triggers/KvellCenter.trigger'), 'utf8');
         expect(trigger).toMatch(/on Kvell_Center__c \(before insert, before update, after insert, after update, before delete, after undelete\)/);
-        // A center moved over is asked about first; in any other, today's lines run as they were, and before an update nothing does.
-        expect(trigger.slice(trigger.indexOf(') {') + 3).replace(/\s+/g, ' ').trim()).toBe('if (KvellAccessStore.movedOver()) KvellAccessDepartments.saving(Trigger.operationType, Trigger.isDelete ? Trigger.old : Trigger.new, Trigger.oldMap); '
+        // KIND-8: the sheet first, before a save. Then a center moved over is asked about; in any other, today's lines run as they were.
+        expect(trigger.slice(trigger.indexOf(') {') + 3).replace(/\s+/g, ' ').trim()).toBe('if (Trigger.isBefore && !Trigger.isDelete) KvellSheets.check(Trigger.new, Trigger.oldMap); '
+            + 'if (KvellAccessStore.movedOver()) KvellAccessDepartments.saving(Trigger.operationType, Trigger.isDelete ? Trigger.old : Trigger.new, Trigger.oldMap); '
             + 'else if (Trigger.isDelete) KvellLocations.keep(Trigger.old); else if (Trigger.isAfter) KvellAccess.share(Trigger.new); else if (Trigger.isInsert) KvellLocations.begin(Trigger.new); }');
         const apex = fs.readFileSync(path.join(root, 'classes/KvellAccess.cls'), 'utf8');
         const share = apex.slice(apex.indexOf('static void share('), apex.indexOf('/** Text as a person'));

@@ -167,7 +167,7 @@ public with sharing class KvellErase {
         'Kvell_Override__c' => new List<String>{ 'Note__c' },
         'Kvell_Program__c' => new List<String>{ 'Name', 'Place__c' },
         'Kvell_Special_Day__c' => new List<String>{ 'Name', 'From_Calendar__c' },
-        'Kvell_Room__c' => new List<String>{ 'Name' },
+        'Kvell_Room__c' => new List<String>{ 'Name', 'Needs__c' },
         'Kvell_Age_Group__c' => new List<String>{ 'Name' },
         'Kvell_Meeting__c' => new List<String>{ 'Label__c' },
         'Kvell_Absence__c' => new List<String>{ 'Reason__c' },
@@ -184,6 +184,8 @@ public with sharing class KvellErase {
     private static final Set<String> PERSON_KEYS = loweredSet(PERSON_FIELDS);
     private static final Map<String, Set<String>> OWNED_KEYS = loweredAll(OWNED_TEXT);
     private static final Map<String, Set<String>> NAMED_KEYS = loweredAll(NAMED_IN);
+    /** DATA-83: a room's need lines, held as one JSON text. */
+    private static final String NEEDS = 'Needs__c';
 
     // ---------- what an erasure knowingly leaves (HIST-34, as memoryDoor's PLACES, KEPT, leftSaid) ----------
 
@@ -1757,6 +1759,35 @@ public with sharing class KvellErase {
             return finding;
         }
 
+        /**
+         * HIST-30, DATA-83: a field's text as the erasure leaves it. A room's need lines are JSON text: only each line's name is
+         * gone through, and the text stays as it was when none changes; text that isn't a list of lines is gone through whole
+         * (memoryDoor's inLines).
+         */
+        private String takeFrom(String field, String text) {
+            if (text == null || !field.equalsIgnoreCase(NEEDS)) return take(text);
+            Object parsed;
+            try {
+                parsed = JSON.deserializeUntyped(text);
+            } catch (JSONException e) {
+                return take(text);
+            }
+            if (!(parsed instanceof List<Object>)) return take(text);
+            List<Object> lines = (List<Object>) parsed;
+            for (Object line : lines) if (!(line instanceof Map<String, Object>)) return take(text);
+            Boolean changed = false;
+            for (Object raw : lines) {
+                Map<String, Object> line = (Map<String, Object>) raw;
+                if (!(line.get('name') instanceof String)) continue;
+                String was = (String) line.get('name');
+                String now = take(was);
+                if (now.equals(was)) continue;
+                line.put('name', now);
+                changed = true;
+            }
+            return changed ? JSON.serialize(lines) : text;
+        }
+
         /** HIST-34: a request linked to nobody that isn't theirs named them in this text. */
         private void namedByNobody(String text) {
             full.kept.add('unknownSender');
@@ -1784,10 +1815,12 @@ public with sharing class KvellErase {
             for (String f : NAMED_IN.get(o)) {
                 if (wipe.contains(f)) continue;
                 String was = (String) r.get(f);
-                String now = take(was);
+                String now = takeFrom(f, was);
                 if (same(was, now)) continue;
                 if (isOfNobody) namedByNobody(was);
                 if (out == null) out = r.getSObjectType().newSObject(r.Id);
+                // Need lines cut short couldn't be read, so they are never shortened.
+                if (f == NEEDS && now.length() > lengthOf(r, f)) throw new KvellDoor.RefusalException(TOO_MUCH);
                 out.put(f, KvellText.shorten(now, lengthOf(r, f)));
             }
             return out;
@@ -1895,7 +1928,7 @@ public with sharing class KvellErase {
                 }
                 Object was = values.get(k);
                 if (!texts.contains(key) || !(was instanceof String)) continue;
-                String now = take((String) was);
+                String now = takeFrom(k, (String) was);
                 if (!now.equals(was)) {
                     values.put(k, now);
                     f.changed = true;
@@ -2084,7 +2117,7 @@ public with sharing class KvellErase {
             // HIST-34: rooms, programs and age groups each in their order (as the screens read them, by id).
             most = room() + 1;
             read = 0;
-            for (List<Kvell_Room__c> chunk : [SELECT Id, Center__c, Name FROM Kvell_Room__c WHERE Center__c IN :places WITH SYSTEM_MODE ORDER BY Id LIMIT :most]) {
+            for (List<Kvell_Room__c> chunk : [SELECT Id, Center__c, Name, Needs__c FROM Kvell_Room__c WHERE Center__c IN :places WITH SYSTEM_MODE ORDER BY Id LIMIT :most]) {
                 for (Kvell_Room__c r : chunk) pileOf.get(r.Center__c).rooms.add(r);
                 read += chunk.size();
             }
