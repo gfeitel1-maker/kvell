@@ -2,7 +2,7 @@ import { parseWords, wordsFor } from 'c/kvellWords';
 import { sheetOf } from 'c/kvellKinds';
 import { splitDates } from 'c/kvellDateTime';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
-import type { Records, Id, CenterData, WeekMark, PayPeriod } from 'kvell/types';
+import type { Records, Id, CenterData, WeekMark, PayPeriod, NeedLine } from 'kvell/types';
 import type { Change, Fields } from 'c/kvellChangeWords';
 
 /** any: a record as the Apex loader or the door sends it, any of Kvell's objects; read field by field, and an odd value passes through as it came (see below), never checked here. */
@@ -78,6 +78,8 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
         center: {
             id: center.Id,
             name: center.Name,
+            // KIND-8: its department sheet, only when it names one (none: the first).
+            ...(center.Sheet__c ? { sheet: center.Sheet__c } : {}),
             absenceReasons: (center.Absence_Reasons__c ?? '').split('\n').map((r: string) => r.trim()).filter(Boolean),
             openTime: wallClock(center.Open_Time__c),
             closeTime: wallClock(center.Close_Time__c),
@@ -132,7 +134,7 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             }))
         },
         // KIND-3, KIND-4: the words to show, worked out once here, and what the center typed, the only ones ever saved.
-        words: wordsFor(ownWords, sheetOf(center)),
+        words: wordsFor(ownWords, sheetOf({ sheet: center.Sheet__c })),
         ownWords,
         ageGroups: list('ageGroups').map((g) => ({
             id: g.Id,
@@ -151,7 +153,9 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             // R24, DATA-25: its own hours; blank means the center's.
             openTime: wallClock(r.Open_Time__c),
             closeTime: wallClock(r.Close_Time__c),
-            ageGroupIds: linked(list('roomAgeGroups'), 'Room__c', 'Age_Group__c', r.Id)
+            ageGroupIds: linked(list('roomAgeGroups'), 'Room__c', 'Age_Group__c', r.Id),
+            // R64, DATA-83: its need lines, only when it has some.
+            ...needsOf(r.Needs__c)
         })),
         teachers: list('teachers').map((t) => ({
             id: t.Id,
@@ -382,6 +386,23 @@ function weekMarksOf(value: unknown): WeekMark[] {
 }
 
 /**
+ * R64, R65, DATA-83: a room's need lines, held as JSON text: `needs`, the list, or nothing for blank or an empty list.
+ * Text that isn't a list passes as it is, so the rules say "?" (R65), never a number.
+ */
+function needsOf(value: unknown): { needs?: NeedLine[] } {
+    if (typeof value !== 'string' || !value.trim()) return {};
+    let lines: unknown;
+    try {
+        lines = JSON.parse(value);
+    } catch {
+        lines = null;
+    }
+    // Text that can't be read is given to the rules as it is (the cast).
+    if (!Array.isArray(lines)) return { needs: value as unknown as NeedLine[] };
+    return lines.length ? { needs: lines as NeedLine[] } : {};
+}
+
+/**
  * A Salesforce Time as "HH:MM". It may arrive as "07:30:00.000Z" (no time zone is meant: a Time
  * field has none), "07:30:00", "07:30", or milliseconds after midnight. Blank stays null. A time
  * with seconds isn't trimmed to fit: it passes through so the rules refuse it (R11).
@@ -446,7 +467,7 @@ function toTime(value: unknown): string | null {
 // Each kind: its fields, from the rules' names to Salesforce's, with how a value is written.
 const FIELDS: Record<string, Record<string, FieldMap>> = {
     center: {
-        name: ['Name'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
+        name: ['Name'], sheet: ['Sheet__c', (v) => v || null], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
         openWeekdays: ['Open_Weekdays__c', (days) => days.map((d: number) => own(WEEKDAY_NAMES, d) ?? d).join(';')],
         timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
@@ -470,7 +491,9 @@ const FIELDS: Record<string, Record<string, FieldMap>> = {
     room: {
         name: ['Name'], displayOrder: ['Display_Order__c'], active: ['Active__c'], childCount: ['Child_Count__c'],
         napStart: ['Nap_Start__c', toTime], napEnd: ['Nap_End__c', toTime],
-        openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
+        openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
+        // Text that couldn't be read as lines is written back as it was.
+        needs: ['Needs__c', (v) => (Array.isArray(v) ? (v.length ? JSON.stringify(v) : null) : v || null)]
     },
     teacher: {
         name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], firstDay: ['First_Day__c', (v) => v || null], inactiveFrom: ['Inactive_From__c', (v) => v || null],

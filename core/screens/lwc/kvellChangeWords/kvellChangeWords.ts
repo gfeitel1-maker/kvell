@@ -266,6 +266,12 @@ function partLabel(part: Part, data: Records | null | undefined): string {
             if (verb === 'Removed') return `Put back Kvell's wording for ${word('messages', words)} about ${about}`;
             return `Changed the wording of ${word('messages', words)} about ${about}`;
         }
+        case 'room':
+            // DATA-83: only its need lines changed.
+            if (verb === 'Changed' && part.type === 'saveRecord' && part.record?.['needs'] !== undefined && Object.keys(part.record).every((k) => k === 'id' || k === 'needs')) {
+                return `Changed what ${recordName(part, data)} needs`;
+            }
+            return verb === 'Added' ? `Added ${aWord(part.kind, words)}, ${recordName(part, data)}` : `${verb} ${recordName(part, data)}`;
         case 'message':
             if (verb === 'Added') return `Drafted ${aWord('message', words)} to ${teacher}${onDay(r.date)}`;
             return `${r.status === 'discarded' ? "Didn't send" : 'Changed'} the ${word('message', words)} to ${teacher}${onDay(r.date)}`;

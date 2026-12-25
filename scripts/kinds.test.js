@@ -251,6 +251,20 @@ describe('KIND-6 a sheet\'s word is asked for, never written on a screen', () =>
     });
 });
 
-test('KIND-3 every location has the first sheet until a record says which', () => {
-    expect([sheetOf(), sheetOf(null), sheetOf({ id: 'ctr' })]).toEqual([LAST_RESORT, LAST_RESORT, LAST_RESORT]);
+test('KIND-3 KIND-8 every location has the first sheet until its record names another', () => {
+    expect([sheetOf(), sheetOf(null), sheetOf({ id: 'ctr' }), sheetOf({ sheet: '' }), sheetOf({ sheet: '  ' })]).toEqual(Array(5).fill(LAST_RESORT));
+    expect(sheetOf({ sheet: 'zorps' }, { ...KINDS, zorps: STRANGE })).toBe(STRANGE);
+});
+
+test('KIND-9 a sheet Kvell doesn\'t know is refused in words, never taken for the first', () => {
+    // The first is kept as blank alone, so its own name is refused too, as every keeper refuses it.
+    for (const sheet of ['zorps', Object.keys(KINDS)[0], 'constructor']) expect(() => sheetOf({ sheet })).toThrow('Kvell doesn\'t know this department sheet, so it can\'t be shown. Please update Kvell.');
+});
+
+test('KIND-9 every keeper knows the sheets Kvell ships beside the first, and no other', () => {
+    const shipped = Object.keys(KINDS).filter((k) => KINDS[k] !== LAST_RESORT);
+    const held = (file, pattern) => [...fs.readFileSync(path.join(root, file), 'utf8').match(pattern)[1].matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    expect(held('core/door/memoryDoor.js', /export const SHEETS = new Set\(([^)]*)\)/)).toEqual(shipped);
+    expect(held('core/engine/door/src/sheet.rs', /const SHEETS: \[&str; \d+\] = \[([^\]]*)\]/)).toEqual(shipped);
+    expect(held('salesforce/force-app/main/default/classes/KvellSheets.cls', /shipped = new Set<String>\{([^}]*)\}/)).toEqual(shipped);
 });

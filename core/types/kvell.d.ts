@@ -51,6 +51,8 @@ export interface SpecialDay {
 export interface Center {
     id?: Id;
     name?: string;
+    /** KIND-8: its department sheet; missing or blank is early childhood. */
+    sheet?: string;
     openTime?: TimeText;
     closeTime?: TimeText;
     openWeekdays?: number[];
@@ -132,7 +134,7 @@ export interface Room {
     /** The room's own hours (ROOMS-40); none: the center's. */
     openTime?: TimeText | null;
     closeTime?: TimeText | null;
-    /** R64: what it needs beside its children and age groups, line by line. Nothing sends any yet. */
+    /** R64: what it needs beside its children and age groups, line by line (DATA-83). No screen writes any yet. */
     needs?: NeedLine[];
 }
 

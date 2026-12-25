@@ -52,7 +52,7 @@ export type Progress = (done: number, total: number) => void;
 /** a record as Salesforce's rules read it (SALESFORCE_RULES) */
 export type RuleRecord = Fields & { start?: unknown, end?: unknown, openTime?: unknown, closeTime?: unknown, napStart?: unknown, napEnd?: unknown, childrenPerTeacher?: unknown, napChildrenPerTeacher?: unknown, childCount?: unknown, repeats?: unknown, dates?: unknown, kind?: unknown, roomId?: unknown, effectiveFrom?: unknown, effectiveUntil?: unknown, weekday?: unknown, ageGroupId?: unknown, staffNeeded?: unknown, place?: unknown, programId?: unknown, repeatUntil?: unknown, date?: unknown, closed?: unknown, usualStart?: unknown, usualEnd?: unknown, firstDay?: unknown, inactiveFrom?: unknown };
 /** what a field in a file must be: a moment is a date and time, as Salesforce sends one; `none` is a field no Kvell file holds */
-export type FieldKind = 'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'weeks' | 'weekMarks' | 'none';
+export type FieldKind = 'text' | 'email' | 'choice' | 'choices' | 'time' | 'date' | 'moment' | 'number' | 'yesNo' | 'weekday' | 'weekdays' | 'texts' | 'dates' | 'weeks' | 'weekMarks' | 'needs' | 'none';
 /** a field the open writes: its kind; the most characters (a list's, joined as it is saved); the most digits of a whole number; the values a choice takes, in the rules' names */
 export type FieldLimit = { kind: FieldKind, max?: number, digits?: number, of?: readonly string[] };
 
@@ -77,6 +77,7 @@ export type FieldLimit = { kind: FieldKind, max?: number, digits?: number, of?: 
  */
 
 export const VERSION = 1;
+const UNKNOWN_SHEET_IN_FILE = 'That file has a department sheet this Kvell doesn\'t know. Please update this Kvell first.';
 const AT_ONCE = 200; // the most records one save brings in, as KvellDoor.FILL_LIMIT
 const CHARACTERS_AT_ONCE = 300000; // and the most text
 const REASON_MAX = 80; // an absence's reason (Reason__c), and so each of the center's absence reasons
@@ -144,14 +145,14 @@ export const FIELD_LIMITS: Record<'center' | ListName, Record<string, FieldLimit
     const CHANNELS = ['email', 'outlook', 'vonage', 'teams', 'copy'];
     return {
         center: {
-            name: NAME, openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
+            name: NAME, sheet: text(40), openTime: TIME, closeTime: TIME, openWeekdays: { kind: 'weekdays' }, timeZone: text(60),
             absenceReasons: { kind: 'texts', max: 32768 }, channels: { kind: 'choices', of: CHANNELS }, defaultChannel: choice(CHANNELS),
             setupDone: { kind: 'texts', max: 255 }, draftsOff: YES_NO, tellRoom: YES_NO, cycleWeeks: whole(1), weekMarks: { kind: 'weekMarks', max: 32768 },
             noticeHours: whole(4), formWords: text(255), noteRoomOut: YES_NO, centerContact: text(255), tellTeacher: YES_NO, teachersEmail: YES_NO, formOff: YES_NO,
             payrollHours: YES_NO, payPeriod: choice(['weekly', 'twoWeeks', 'twiceMonthly', 'monthly']), payPeriodFrom: DATE, breaksInTotals: YES_NO, lastIdNumber: whole(15)
         },
         ageGroups: { name: NAME, childrenPerTeacher: whole(3), napChildrenPerTeacher: whole(3) },
-        rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME },
+        rooms: { name: NAME, displayOrder: whole(4), active: YES_NO, childCount: whole(4), napStart: TIME, napEnd: TIME, openTime: TIME, closeTime: TIME, needs: { kind: 'needs', max: 32768 } },
         teachers: {
             name: NAME, role: choice(['lead', 'assistant', 'float', 'substitute', 'admin']), active: YES_NO, firstDay: DATE, inactiveFrom: DATE, qualifiedLead: YES_NO,
             email: { kind: 'email', max: 80 }, mobile: text(40), employeeNumber: text(40), preferredChannel: choice(CHANNELS),
@@ -231,6 +232,8 @@ function fitsLimit(v: unknown, { kind, max = Infinity, digits = 0, of = [] }: Fi
         return Array.isArray(v) && v.every((m) => isDate(m?.date) && Number.isInteger(m?.week) && m.week >= 1 && m.week <= 8)
             && joined(v.map((m) => `${m.date}:${m.week}`)) <= max;
     }
+    // R64: a room's need lines, or the text that couldn't be read as them, as saved.
+    if (kind === 'needs') return (typeof v === 'string' || Array.isArray(v)) && lengthOf(typeof v === 'string' ? v : JSON.stringify(v)) <= max;
     return false;
 }
 const fits: (record: Fields, limits: Record<string, FieldLimit>) => boolean = (record, limits) => Object.entries(limits).every(([key, limit]) => isBlank(record[key]) || fitsLimit(record[key], limit));
@@ -521,6 +524,12 @@ export function readFile(text: string): KvellFile {
     const { center } = records;
     if (!center?.name || !center.openTime || !center.closeTime || !center.timeZone || !Array.isArray(center.openWeekdays)) throw damaged();
     if (!fits(center, FIELD_LIMITS.center) || breaksSalesforce('center', center)) throw damaged();
+    // KIND-9: never opened as early childhood's when it names a sheet this Kvell doesn't know.
+    try {
+        sheetOf(center);
+    } catch {
+        throw new FileError(UNKNOWN_SHEET_IN_FILE);
+    }
     const reasonsOut = overlong(center);
     // FILE-1, FILE-7: what is the copy's own (its id, Kvell's email address) is never brought in, even from a file made by hand.
     records.center = without(center, NOT_THE_CENTERS);

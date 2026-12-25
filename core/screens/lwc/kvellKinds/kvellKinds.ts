@@ -64,8 +64,20 @@ export const KINDS: Readonly<Record<string, Sheet>> = Object.freeze({ earlyChild
 /** The sheet Kvell's own words come from, where a department's sheet has none. */
 export const LAST_RESORT: Sheet = earlyChildhood;
 
-/** A location's sheet, from its center record. No record says which it is yet, so each has the first. */
-export const sheetOf: (center?: object | null) => Sheet = () => LAST_RESORT;
+/** KIND-9: said of a location, or a file, whose sheet this Kvell doesn't ship. */
+export const UNKNOWN_SHEET = 'Kvell doesn\'t know this department sheet, so it can\'t be shown. Please update Kvell.';
+
+/**
+ * A location's sheet, from its center record (`sheet`): blank means the first (KIND-8), the only way the first is kept;
+ * another is named. One this Kvell doesn't know is refused in words, never taken for the first (KIND-9). `kinds`: the
+ * sheets there are.
+ */
+export function sheetOf(center?: object | null, kinds: Readonly<Record<string, Sheet>> = KINDS): Sheet {
+    const name = String((center as { sheet?: unknown } | null | undefined)?.sheet ?? '').trim();
+    if (!name) return LAST_RESORT;
+    if (!Object.hasOwn(kinds, name) || kinds[name] === LAST_RESORT) throw new Error(UNKNOWN_SHEET);
+    return kinds[name];
+}
 
 /** Whether a sheet has a piece. */
 export function hasPiece(sheet: Sheet, piece: Piece): boolean {
