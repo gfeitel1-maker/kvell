@@ -199,7 +199,7 @@ export default class KvellSalesforceApp extends LightningElement {
         return peopleDesk(
             {
                 page: () => peoplePage(), older: (before) => peopleOlder({ before }), change: (change) => peopleChange({ change: JSON.stringify(change) }), finish: (user) => peopleFinish({ user }),
-                find: (name, number) => peopleFindToErase({ name, idNumber: number }), erase: (change) => applyChange({ change: JSON.stringify(change) })
+                find: (name, number) => peopleFindToErase({ name, idNumber: number }), jobs: (job) => personJobs({ job }), erase: (change) => applyChange({ change: JSON.stringify(change) })
             },
             (people) => {
                 if (here === this.here) this.people = people;

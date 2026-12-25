@@ -195,8 +195,10 @@ export default class KvellTeacherCard extends LightningElement {
      * week (TEACH-664), where it stays: no Close, and no way to the week it is beside.
      */
     @api place = 'panel';
-    /** SHOW-851: what is held of their other jobs (kvellPersonDesk), given by a page that can show two cards side by side; without it the card says nothing of them. */
+    /** SHOW-851, DATA-82: what is held of their other jobs (kvellPersonDesk). */
     @api person: Person | null | undefined;
+    /** SHOW-852: whether the page can show two cards side by side; without it the card has no "Also works in another department". */
+    @api compares = false;
 
     /** TEACH-664: beside their week the card stays open, so it offers neither Close nor "Open their week". */
     get closable() {
@@ -394,10 +396,10 @@ export default class KvellTeacherCard extends LightningElement {
 
     /** SHOW-851: "Also works in another department", only where the page can compare two cards. */
     get showsAlso() {
-        return Boolean(this.person && this.view.also);
+        return Boolean(this.compares && this.person && this.view.also);
     }
 
-    /** SHOW-851: what that section asks for, passed on as asked. */
+    /** SHOW-851, DATA-82: what that section, or erasing them, asks for, passed on as asked. */
     passPersonWork(event: CustomEvent<PersonWork>) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));

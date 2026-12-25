@@ -10,6 +10,7 @@ import peopleOlder from '@salesforce/apex/KvellPeople.older';
 import peopleChange from '@salesforce/apex/KvellPeople.change';
 import peopleFinish from '@salesforce/apex/KvellPeople.finish';
 import peopleFindToErase from '@salesforce/apex/KvellPeople.findToErase';
+import personJobs from '@salesforce/apex/KvellOnePerson.jobsOf';
 import { recordsOfLocations } from 'kvell-test/previewCenter';
 import { accessCenter } from 'kvell-test/centers/access';
 import { memoryDoor } from 'kvell-door/memoryDoor';
@@ -25,6 +26,7 @@ jest.mock('@salesforce/apex/KvellPeople.older', () => ({ default: jest.fn() }), 
 jest.mock('@salesforce/apex/KvellPeople.change', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellPeople.finish', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellPeople.findToErase', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellOnePerson.jobsOf', () => ({ default: jest.fn() }), { virtual: true });
 
 const DAY = '2026-12-07';
 const NOW = Date.parse('2026-12-07T17:00:00Z');
@@ -236,6 +238,7 @@ describe('a center whose access Kvell keeps', () => {
         const { el } = await open('morgan');
         const now = '2026-12-07T17:00:00.000Z';
         peopleFindToErase.mockResolvedValue({ ok: true, now, found: 'one', id: 'gone-1', name: 'Pat Example' });
+        personJobs.mockResolvedValue({ ok: true, now, jobs: [] });
         applyChange.mockResolvedValue({ ok: true, entryId: 'e1', ids: {}, said: "Erased a person's details." });
         await go(el, 'people');
         const screen = people(app(el));
@@ -244,6 +247,7 @@ describe('a center whose access Kvell keeps', () => {
         await settle();
         expect(peopleFindToErase).toHaveBeenCalledWith({ name: 'Pat Example', idNumber: '41' });
         expect(screen.people.found.id).toBe('gone-1');
+        expect(personJobs).toHaveBeenCalledWith({ job: 'gone-1' });
         const change = { erase: 'gone-1', name: 'Pat Example', seen: now, elsewhere: true };
         const loads = loadCenter.mock.calls.length;
         work({ do: 'erase', token: 1, change });

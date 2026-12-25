@@ -18,10 +18,10 @@ const settle = async () => {
 };
 
 /** The screen as `me`, over a door of its own; `calls`, any of the door's calls to answer otherwise; `alter`, the access records first. */
-async function render(me, { calls = {}, alter = () => {}, held = {}, key, ...props } = {}) {
+async function render(me, { calls = {}, alter = () => {}, held = {}, key, joined, ...props } = {}) {
     const kept = accessCenter(DAY, NOW, key);
     alter(kept.access, kept.data);
-    const center = previewCenter(kept.data, { me, users: kept.users, today: DAY, at: NOW, access: kept.access, emails: kept.emails });
+    const center = previewCenter(kept.data, { me, users: kept.users, today: DAY, at: NOW, access: kept.access, joined, emails: kept.emails });
     held.center = center; // for a call that answers over the door's own
     const el = mount('c-kvell-people', KvellPeople, props);
     const asked = [];
@@ -206,6 +206,58 @@ describe('for a super admin', () => {
             expect(text(el, '[data-problem]')).toBe('Please find them again. Nothing was erased.');
             expect(inside(el, 'c-kvell-erase-person')).toBeNull();
             expect(inside(el, '[data-field=name]').value).toBe('Pat Example');
+        });
+
+        describe('with a job in another department too', () => {
+            const row = (Job) => ({ Person: 'p1', Job, By: 'alex', At: '2026-12-01T15:00:00.000Z', Number: '70' });
+            const joined = [row('gone-0'), row('camp-pat')];
+            /** Pat, inactive in Seniors and in Camp, with Morgan let in to these. */
+            const inBoth = (opens, more = {}) => (access, data) => {
+                inSeniors({ name: 'Pat Example', employeeNumber: '70' })(access, data);
+                data.find((d) => d.id === 'camp').data.teachers.push({ id: 'camp-pat', name: 'Pat Example', active: false, employeeNumber: '70', ...more });
+                access.letIns = opens.map((Part) => ({ Id: `in-${Part}`, User: 'morgan', Part, From: '2026-11-01', To: null }));
+            };
+            const warning = (el) => asks(el, '[data-part=elsewhere]')?.textContent ?? null;
+
+            test('DATA-82 whoever opens both is told of the other by name, and erases both', async () => {
+                const { el, center, asked } = await render('morgan', { alter: inBoth(['camp', 'seniors']), joined });
+                await find(el, 'Pat Example');
+                asks(el, '[data-action=erase]').click();
+                await settle();
+                expect(warning(el)).toMatch(/^They also work in (Camp|Seniors)\. Erasing takes their details away there too\.$/);
+                await type(asks(el, '[data-field=erase-name]'), 'Pat Example');
+                asks(el, '[data-action=erase-yes]').click();
+                await settle();
+                expect([...asked.at(-1).change.jobs].sort()).toEqual(['camp-pat', 'gone-0']);
+                expect(text(el, '[data-said]')).toMatch(/^Erased a person's details\./);
+                expect(center.door.records.teachers.filter((t) => ['camp-pat', 'gone-0'].includes(t.Id)).map((t) => t.Name)).toEqual(['Former teacher', 'Former teacher']);
+            });
+
+            test('DATA-82 whoever opens only one of them sees nothing of another, and sends nothing of it', async () => {
+                const { el, asked } = await render('morgan', { alter: inBoth(['camp']), joined });
+                await find(el, 'Pat Example');
+                await erase(el, 'Pat Example');
+                expect(asked.at(-1).change).not.toHaveProperty('jobs');
+                expect(text(el, '[data-said]')).toMatch(/^Erased a person's details\./);
+            });
+
+            test('DATA-82 refused, they are looked for again beside what was said, so the next try is on what is so now', async () => {
+                const { el, center, asked } = await render('morgan', { alter: inBoth(['camp', 'seniors'], { active: true }), joined });
+                await find(el, 'Pat Example');
+                await erase(el, 'Pat Example');
+                expect(asks(el, '[data-erase-status]').textContent).toMatch(/Nothing was erased\.$/);
+                const first = asked.at(-1).change.seen;
+                const seen = center.door.now();
+                expect(center.door.apply({ label: 'x', seen, location: 'camp', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 'camp-pat', fields: { Active__c: false } }] }, { by: 'casey' }).ok).toBe(true);
+                asks(el, '[data-action=erase-yes]').click();
+                await settle();
+                expect(asked.at(-1).change.seen > first).toBe(true);
+                // Put right after they were looked for again, so once more, as the door says.
+                expect(text(el, '[data-problem]')).toMatch(/find them again/);
+                await find(el, 'Pat Example');
+                await erase(el, 'Pat Example');
+                expect(center.door.findToErase('Pat Example').found).toBe('none');
+            });
         });
 
         test('it isn\'t there for someone in charge of a department', async () => {

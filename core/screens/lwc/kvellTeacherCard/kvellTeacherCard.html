@@ -320,7 +320,7 @@
                 <h3 class="kv-fold-title"><button class="kv-fold-head kv-focus" data-action="fold" data-fold="erase"
                     aria-expanded={view.folds.erase.expanded} aria-controls="fold-erase" onclick={toggleFold}>Erase this person</button></h3>
                 <div class="kv-fold-body" id="fold-erase" hidden={view.folds.erase.hidden}>
-                    <c-kvell-erase-person data={state.data} teacher-id={view.editor.draft.id} today={state.realToday} saved={eraseSaved} onerase={sendErase}></c-kvell-erase-person>
+                    <c-kvell-erase-person data={state.data} teacher-id={view.editor.draft.id} today={state.realToday} saved={eraseSaved} person={person} onpersonwork={passPersonWork} onerase={sendErase}></c-kvell-erase-person>
                 </div>
             </section>
         </section>

@@ -94,7 +94,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         return found;
     }
     // The page here always holds the whole record, so there is nothing older to ask for.
-    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, erase: async (change) => apply(change) };
+    const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, jobs: async (job) => door.jobsOf(job), erase: async (change) => apply(change) };
 
     // One person with jobs in several departments, asked as Kvell in Salesforce asks it (c/kvellPersonDesk).
     const person = {

@@ -34,17 +34,17 @@ afterEach(() => resetPage());
 
 describe('SHOW-850 where it is there', () => {
     test('SHOW-850 anywhere else the card is as it was', async () => {
-        const { el } = await render(center(), { person: NOBODY_YET });
+        const { el } = await render(center(), { person: NOBODY_YET, compares: true });
         expect([heads(el), $(el, '[data-field="firstDay"]'), $(el, '[data-field="lastDay"]')]).toEqual([['Week', 'Schedule', 'Contact', 'Role'], null, null]);
     });
 
     test('SHOW-850 SHOW-854 where the center has several departments and only one opens, the two days are there and nothing of another card', async () => {
-        const { el } = await render(center({ severalDepartments: true }), { person: NOBODY_YET });
+        const { el } = await render(center({ severalDepartments: true }), { person: NOBODY_YET, compares: true });
         expect([heads(el), Boolean($(el, '[data-field="firstDay"]')), Boolean($(el, '[data-field="lastDay"]'))]).toEqual([['Week', 'Schedule', 'Contact', 'Role'], true, true]);
     });
 
     test('SHOW-851 the section is after Role, folded, asks nothing until opened, is never printed, and isn\'t on a card whose page can\'t compare two', async () => {
-        const { el } = await render(center(SEVERAL), { person: NOBODY_YET });
+        const { el } = await render(center(SEVERAL), { person: NOBODY_YET, compares: true });
         const asked = listen(el, 'personwork');
         expect(heads(el)).toEqual(['Week', 'Schedule', 'Contact', 'Role', 'Also works in another department']);
         const section = $(el, '[data-fold-section="also"]');
@@ -54,12 +54,12 @@ describe('SHOW-850 where it is there', () => {
         await flush();
         expect([section.querySelector('.kv-fold-body').hidden, asked.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ do: 'jobs', job: 't-ana' }]]);
 
-        const elsewhere = await render(center(SEVERAL));
+        const elsewhere = await render(center(SEVERAL), { person: NOBODY_YET });
         expect(heads(elsewhere.el)).not.toContain('Also works in another department');
     });
 
     test('SHOW-851 a teacher being added has none yet, but has a first and a last day', async () => {
-        const { el } = await render(center(SEVERAL), { person: NOBODY_YET });
+        const { el } = await render(center(SEVERAL), { person: NOBODY_YET, compares: true });
         el.add();
         await flush();
         expect([heads(el).includes('Also works in another department'), Boolean($(el, '[data-field="firstDay"]'))]).toEqual([false, true]);
@@ -182,6 +182,29 @@ describe('SHOW-854 the open card after a save, whose records come while it still
         await write(el, 'firstDay', '2027-01-04');
         await answered(el, save, { inactiveFrom: '2027-06-19' });
         expect([$(el, '[data-field="firstDay"]').value, changes(save).at(-1).record.firstDay]).toEqual(['2027-01-04', '2027-01-04']);
+    });
+});
+
+describe('DATA-82 erasing them', () => {
+    test('TEACH-669 DATA-82 on a card from any screen, their jobs elsewhere are asked for, named, and sent with the erasure', async () => {
+        const jobs = [{ id: 't-ana', location: 'early' }, { id: 'c-ana', location: 'camp' }].map((j) => ({ ...j, by: null, at: '2026-12-01T15:00:00.000Z', number: '' }));
+        const none = { requests: [], meetings: [], dayChanges: [], usualBlocks: [], covers: [], canErase: true };
+        const { el, save } = await render(center({ ...SEVERAL, ...none }, { active: false }), { person: NOBODY_YET });
+        const asked = listen(el, 'personwork');
+        $(el, '[data-fold="erase"]').click();
+        await flush();
+        const section = $(el, 'c-kvell-erase-person');
+        $(section, '[data-action="erase"]').click();
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ do: 'jobs', job: 't-ana' }]);
+        el.person = { ...NOBODY_YET, job: 't-ana', jobs };
+        await flush();
+        expect($(section, '[data-part="elsewhere"]').textContent).toBe('They also work in Camp. Erasing takes their details away there too.');
+        const name = $(section, '[data-field="erase-name"]');
+        name.value = 'Ana Example';
+        name.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        $(section, '[data-action="erase-yes"]').click();
+        expect(changes(save)).toEqual([expect.objectContaining({ type: 'erase', teacherId: 't-ana', jobs: ['t-ana', 'c-ana'] })]);
     });
 });
 

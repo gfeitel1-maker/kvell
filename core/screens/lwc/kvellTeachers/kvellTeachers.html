@@ -57,7 +57,7 @@
             <p class="kv-label kv-status status" role="status">{view.status}</p>
             <!-- TEACH-660 (D211): the teacher's card, one piece that holds itself (kvellTeacherCard): here in the side
                  panel, and in Rooms' side panel when chosen on the usual-rooms board (ROOMS-712, D225). Escape anywhere in it closes it. -->
-            <c-kvell-teacher-card data={state.data} today={state.realToday} from={state.from} person={person} onpersonwork={passPersonWork}
+            <c-kvell-teacher-card compares data={state.data} today={state.realToday} from={state.from} person={person} onpersonwork={passPersonWork}
                 focus-back={focusBack} oncardchange={cardChange} onsave={passSave} onnavigate={passNavigate} onneeddata={passNeedData}></c-kvell-teacher-card>
         </aside>
         </div>

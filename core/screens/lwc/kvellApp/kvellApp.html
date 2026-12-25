@@ -236,7 +236,7 @@
                 <!-- Calendar is where the school year is set up (D91). -->
                 <c-kvell-school-year lwc:if={isCalendar} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate}>
                 </c-kvell-school-year>
-                <c-kvell-rooms lwc:if={isRooms} class="page" onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
+                <c-kvell-rooms lwc:if={isRooms} class="page" person={person} onpersonwork={passPersonWork} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-rooms>
                 <c-kvell-teachers lwc:if={isTeachers} class="page" person={person} onpersonwork={passPersonWork} onbar={takeBar} onbarfocus={focusBarAction} query={query} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnewyear={setNewYear} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}>
                 </c-kvell-teachers>
@@ -262,7 +262,7 @@
                 <c-kvell-people lwc:if={isPeople} class="page" onbar={takeBar} people={people} onpeoplework={passPeopleWork}></c-kvell-people>
                 <c-kvell-move lwc:if={isMove} class="page" onbar={takeBar} move={move} onmovework={passMoveWork}></c-kvell-move>
                 <c-kvell-room-week lwc:if={isRoom} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
-                <c-kvell-teacher-week lwc:if={isTeacher} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} week-of={target.weekOf} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
+                <c-kvell-teacher-week lwc:if={isTeacher} class="page" person={person} onpersonwork={passPersonWork} onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} week-of={target.weekOf} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
             </div>
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->

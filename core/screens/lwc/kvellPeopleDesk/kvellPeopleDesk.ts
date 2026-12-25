@@ -1,14 +1,15 @@
 import type { Id } from 'kvell/types';
 import type { PeoplePage, RecordEntry } from 'c/kvellPeopleWords';
+import type { Job } from 'c/kvellPersonDesk';
 
 /** what the screen asks for: the page read, the entries before those shown, a change (sent only when `stillSo` of the page read again just before it, where there is one), what a removal left tried again, someone found by their whole name to erase (`number`, their ID number, where that is asked for), or the erasure, sent as the door takes it; `isThere`, whether the screen that asked is still shown to say what became of it; `own`, for a change to the access of whoever is signed in, what is said once it is done, wherever they are then, and the parts it closes to them */
 export type PeopleWork = { do: 'read' } | { do: 'older' } | { do: 'change', token: number, change: Record<string, unknown>, isThere?: () => boolean, own?: { said: string, closed: Id[] }, stillSo?: (page: PeoplePage) => boolean } | { do: 'finish', token: number, user?: Id | null, isThere?: () => boolean } | { do: 'find', name: string, number: string | null } | { do: 'erase', token: number, change: Erasure, isThere?: () => boolean };
 
-/** an erasure in a department that may not open to whoever asks, as the door takes it: `seen` is the `now` they were found at */
-export type Erasure = { erase: Id, name: string, seen: string, elsewhere: true };
+/** an erasure in a department that may not open to whoever asks, as the door takes it: `seen` is the `now` they were found at; `jobs`, every job of theirs that was shown, where there were several (DATA-82) */
+export type Erasure = { erase: Id, name: string, seen: string, elsewhere: true, jobs?: Id[] };
 
-/** what the door says of a whole name (KvellPeople.findToErase): whether anyone has it, and only of one person who and when that was */
-export type Found = { found: 'none' | 'one' | 'several' | 'otherNumber', now: string, id?: Id, name?: string };
+/** what the door says of a whole name (KvellPeople.findToErase): whether anyone has it, and only of one person who and when that was; `jobs`, theirs, as KvellOnePerson.jobsOf gives them: none but to someone who opens every department of theirs */
+export type Found = { found: 'none' | 'one' | 'several' | 'otherNumber', now: string, id?: Id, name?: string, jobs?: Job[] };
 
 /**
  * what the door answered the change sent with `token`, said as it said it: `kind` is 'refused', 'changed' (what was shown isn't so any
@@ -26,6 +27,7 @@ export type PeopleCalls = {
     change: (change: Record<string, unknown>) => Promise<unknown>,
     finish: (user: Id | null) => Promise<unknown>,
     find: (name: string, number: string | null) => Promise<unknown>,
+    jobs: (job: Id) => Promise<unknown>,
     erase: (change: Erasure) => Promise<unknown>
 };
 
@@ -44,7 +46,8 @@ const NOTHING: People = { page: null, reading: false, error: '', readingOlder: f
  * - nothing is said to be done before the door says so, and what the door says is said as it says it;
  * - after any answer but a warning the page is read again before the answer is given, so what is shown beside it is as it is now;
  * - a change the door can't tell was decided on something old (a removal) is checked first against the page read again;
- * - an answer landing after a newer reading began changes nothing.
+ * - an answer landing after a newer reading began changes nothing;
+ * - someone found is looked for again after any refusal to erase them, so the next try is on what is so now (DATA-82).
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
@@ -52,6 +55,7 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
     let held = NOTHING;
     let newest = 0;
     let newestFind = 0;
+    let lastFind: { name: string, number: string | null } = { name: '', number: null };
     const tell = (more: Partial<People>) => show((held = { ...held, ...more }));
 
     /** The page read again; false when it couldn't be, or a newer reading began. */
@@ -86,11 +90,20 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
         }
     }
 
+    /** Who has the name, and their jobs. They are erased as of the first of the two, so a job changed or joined in between is refused. */
+    async function lookFor({ name, number }: typeof lastFind): Promise<Found> {
+        const found = await calls.find(name, number) as Found; // KvellPeople.findToErase's answer, which refuses by throwing
+        if (found.found !== 'one' || !found.id) return found;
+        const { jobs } = await calls.jobs(found.id) as { jobs: Job[] }; // KvellOnePerson.jobsOf's answer, which refuses by throwing
+        return { ...found, jobs };
+    }
+
     async function find(name: string, number: string | null): Promise<void> {
         const ticket = ++newestFind;
+        lastFind = { name, number };
         tell({ finding: true, found: null, findError: '' });
         try {
-            const found = await calls.find(name, number) as Found; // KvellPeople.findToErase's answer, which refuses by throwing
+            const found = await lookFor(lastFind);
             if (ticket === newestFind) tell({ finding: false, found });
         } catch (e) {
             if (ticket === newestFind) tell({ finding: false, findError: words.of(e) });
@@ -118,8 +131,13 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
                 answer = { token: work.token, ok: false, kind: 'refused', message: words.isUnknown(e) ? words.unknown : words.of(e) };
             }
             if (answer.kind !== 'warn' && !(await read()) && answer.ok) answer.unread = true;
-            // Found again before anything more is asked of someone erased, or changed since.
-            tell({ answer, ...(work.do === 'erase' && (answer.ok || answer.kind === 'changed') ? { found: null } : {}) });
+            if (work.do !== 'erase') tell({ answer });
+            else {
+                // Nobody is found once they are erased, nor once they changed: whoever asks looks for them again, as the door says.
+                const isOver = answer.ok || answer.kind === 'changed';
+                const again = isOver ? null : await lookFor(lastFind).catch(() => null);
+                tell({ answer, found: again?.id === work.change.erase ? again : null });
+            }
             return answer;
         }
         return null;

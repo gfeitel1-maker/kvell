@@ -20,6 +20,7 @@ import type { Asking } from 'c/kvellAskFirst';
 import type { CenterWords } from 'c/kvellWords';
 import type { HeldDay } from 'c/coverageHeld';
 import type { Place } from 'c/coveragePlaces';
+import type { Person } from 'c/kvellPersonDesk';
 import type { Where, PlannedAway } from 'c/kvellWhere';
 import type { Errors as MoveErrors } from 'c/kvellUsualSchedule';
 
@@ -279,6 +280,9 @@ export default class KvellTeacherWeek extends LightningElement {
     /** TEACH-60 (D153): a new school year's first day while one is prepared; this screen still works from today. */
     @api from = '';
 
+    /** DATA-82: their jobs elsewhere (kvellPersonDesk), for their card. */
+    @api person: Person | null | undefined;
+
     /** TEACH-60: said while a new school year is prepared, since changes here start today, not on its first day. */
     get newYearNote() {
         const { today } = this.input;
@@ -402,6 +406,12 @@ export default class KvellTeacherWeek extends LightningElement {
     toCard() {
         // Drawn with the button, for a teacher known, with its own focusTitle (the casts).
         ((this.template as ShadowRoot).querySelector('c-kvell-teacher-card') as unknown as { focusTitle(): void } | null)?.focusTitle();
+    }
+
+    /** DATA-82: their jobs elsewhere, asked for by their card. */
+    passPersonWork(event: CustomEvent) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));
     }
 
     /** The card's other ways on, sent as this screen's. */

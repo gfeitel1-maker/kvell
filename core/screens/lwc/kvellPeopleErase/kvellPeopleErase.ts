@@ -2,6 +2,8 @@ import { LightningElement, api } from 'lwc';
 import type { DateText, Id, Records } from 'kvell/types';
 import type { Found } from 'c/kvellPeopleDesk';
 import type { Saved } from 'c/kvellErasePerson';
+import { NOBODY_YET } from 'c/kvellPersonDesk';
+import type { Department, Person } from 'c/kvellPersonDesk';
 
 /**
  * Erasing the details of someone in a department the super admin may not open (docs/engineering/access-door.md, "Erasing a person"): one
@@ -11,7 +13,7 @@ import type { Saved } from 'c/kvellErasePerson';
  *
  * Inputs: `found` (what the door said of the name last looked for), `finding`, `problem` (why it couldn't be looked for), `today`,
  * `saved` (what became of an erasure, as c/kvellErasePerson takes it), `sending` (nothing can be typed meanwhile: it would take away the
- * one place that says what became of an erasure). Events: `find` { name, number }, and
+ * one place that says what became of an erasure), `departments` (every department, to name those of someone whose jobs were given). Events: `find` { name, number }, and
  * `erase` { change }, c/kvellErasePerson's own.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
@@ -22,6 +24,7 @@ export default class KvellPeopleErase extends LightningElement {
     @api problem = '';
     @api today: DateText | null = null;
     @api saved: Saved | undefined;
+    @api departments: Department[] = [];
     _found: Found | null = null;
     name = '';
     number = '';
@@ -52,10 +55,15 @@ export default class KvellPeopleErase extends LightningElement {
     }
 
     /** The one person found, as c/kvellErasePerson reads someone who may be erased: whether they may be yet, only the door knows. */
-    get person(): Records | null {
+    get records(): Records | null {
         const { found } = this;
         if (found?.found !== 'one' || this.isTyping) return null;
-        return { teachers: [{ id: found.id as Id, name: found.name, active: false }] } as Records;
+        return { teachers: [{ id: found.id as Id, name: found.name, active: false }], departments: { here: '', all: this.departments } } as unknown as Records;
+    }
+
+    /** Their jobs, already read with them. */
+    get person(): Person {
+        return { ...NOBODY_YET, job: this.found?.id ?? null, jobs: this.found?.jobs ?? [] };
     }
 
     typeName(event: Event & { target: HTMLInputElement }) {

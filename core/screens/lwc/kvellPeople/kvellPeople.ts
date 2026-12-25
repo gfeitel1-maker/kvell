@@ -561,6 +561,10 @@ export default class KvellPeople extends LightningElement {
         return [{ key: `erase-${this.erased}` }];
     }
 
+    get departments() {
+        return (this._people?.page?.parts ?? []).map(({ Id: id, Name }) => ({ id, name: Name ?? '' }));
+    }
+
     get findProblem() {
         return this._people?.findError ?? '';
     }
@@ -572,9 +576,9 @@ export default class KvellPeople extends LightningElement {
     }
 
     /** At the moment they were found, so a change since is refused; the door finds their department, and says nothing of it. */
-    erase(event: CustomEvent<{ change: { name: string, token: string } }>) {
+    erase(event: CustomEvent<{ change: { name: string, token: string, jobs?: Id[] } }>) {
         const { found } = this;
-        const { name, token } = event.detail.change;
+        const { name, token, jobs } = event.detail.change;
         if (!found?.id) return;
         if (this.sent) {
             this.eraseSaved = { token, ok: false, error: 'Something else is still being saved. Please try again in a moment. Nothing was erased.' };
@@ -582,7 +586,7 @@ export default class KvellPeople extends LightningElement {
         }
         this.quiet();
         this.sent = { token: ++tokens, about: 'erase', done: "Erased a person's details.", erasure: token };
-        this.work({ do: 'erase', token: this.sent.token, change: { erase: found.id, name, seen: found.now, elsewhere: true }, isThere: this.isThere });
+        this.work({ do: 'erase', token: this.sent.token, change: { erase: found.id, name, seen: found.now, elsewhere: true, ...(jobs ? { jobs } : {}) }, isThere: this.isThere });
     }
 
     get outside() {

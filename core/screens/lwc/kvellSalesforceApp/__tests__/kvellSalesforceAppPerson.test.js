@@ -38,9 +38,10 @@ const press = async (host, selector) => {
 };
 
 /** Kvell opened as `me` in one department, on Teachers, with this one's card. */
-async function open(me, location, name, { moved = true } = {}) {
+async function open(me, location, name, { moved = true, alter = () => {}, joined } = {}) {
     const kept = accessCenter(DAY, NOW);
-    const door = memoryDoor(recordsOfLocations(kept.data), { start: NOW, me, users: kept.users, ...(moved ? { saved: { access: kept.access }, emails: kept.emails } : {}) });
+    alter(kept);
+    const door = memoryDoor(recordsOfLocations(kept.data), { start: NOW, me, users: kept.users, ...(moved ? { saved: { access: kept.access, ...(joined ? { joined } : {}) }, emails: kept.emails } : {}) });
     const host = kvellHost(door, { me });
     const by = { loadCenter, applyChange, changesSince };
     for (const [method, mock] of Object.entries(by)) mock.mockImplementation((params) => host.call(`KvellController.${method}`, params ?? {}));
@@ -217,5 +218,64 @@ describe('SHOW-850 to SHOW-853 one person in two departments, from the card', ()
         await press(card(el), '[data-fold="also"]');
         expect($(also(el), '[data-also]')).toBeNull();
         expect(also(el).shadowRoot.textContent).not.toMatch(/Fitness|one person since/i);
+    });
+});
+
+describe('TEACH-669 DATA-82 erasing someone with a job in another department too, from their card', () => {
+    const joined = ['early-erin', 'camp-erin'].map((Job) => ({ Person: 'p1', Job, By: 'alex', At: '2026-12-01T15:00:00.000Z', Number: '70' }));
+    /** Erin, inactive in Early childhood and as `more` in Camp, with Morgan, a super admin, let in to these. */
+    const erin = (opens, more = {}) => ({ access, data }) => {
+        for (const [id, own] of [['early', {}], ['camp', more]]) data.find((d) => d.id === id).data.teachers.push({ id: `${id}-erin`, name: 'Erin Example', role: 'lead', active: false, employeeNumber: '70', ...own });
+        access.letIns = opens.map((Part) => ({ Id: `in-${Part}`, User: 'morgan', Part, From: '2026-11-01', To: null }));
+    };
+    const names = (door) => ['early-erin', 'camp-erin'].map((id) => door.records.teachers.find((t) => t.Id === id).Name);
+    async function ask(section, name = 'Erin Example') {
+        await press(section(), '[data-action="erase"]');
+        const box = $(section(), '[data-field="erase-name"]');
+        box.value = name;
+        box.dispatchEvent(new CustomEvent('input'));
+        await settle();
+    }
+
+    test.each([['Teachers', false], ['their week', true]])('from %s: the other is named, and both are erased', async (_, isWeek) => {
+        const { el, door } = await open('morgan', 'early', 'Erin Example', { alter: erin(['early', 'camp']), joined });
+        if (isWeek) {
+            await press(card(el), '[data-fold="week"]');
+            await press(card(el), '[data-action="week"]');
+        }
+        const where = () => (isWeek ? $(el, 'c-kvell-app', 'c-kvell-teacher-week', 'c-kvell-teacher-card') : card(el));
+        expect(Boolean($(where(), '[data-fold="also"]'))).toBe(!isWeek);
+        await press(where(), '[data-fold="erase"]');
+        const section = () => $(where(), 'c-kvell-erase-person');
+        await ask(section);
+        expect($(section(), '[data-part="elsewhere"]').textContent).toBe('They also work in Camp. Erasing takes their details away there too.');
+        await press(section(), '[data-action="erase-yes"]');
+        expect(names(door)).toEqual(['Former teacher', 'Former teacher']);
+    });
+
+    test('refused for the other, and put right there: the next try goes through', async () => {
+        const { el, door } = await open('morgan', 'early', 'Erin Example', { alter: erin(['early', 'camp'], { active: true }), joined });
+        await press(card(el), '[data-fold="erase"]');
+        const section = () => $(card(el), 'c-kvell-erase-person');
+        await ask(section);
+        await press(section(), '[data-action="erase-yes"]');
+        expect($(section(), '[data-erase-status]').textContent).toBe('Erin Example is still active at Camp. Make them inactive there first. Nothing was erased.');
+        personJobs.mockClear();
+        expect(door.apply({ label: 'x', seen: door.now(), location: 'camp', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 'camp-erin', fields: { Active__c: false } }] }, { by: 'casey' }).ok).toBe(true);
+        await press(section(), '[data-action="erase-yes"]'); // as shown before it was put right
+        expect($(section(), '[data-erase-status]').textContent).toBe('Something about this person changed since you opened it. Nothing was erased.');
+        expect(personJobs).toHaveBeenCalled();
+        await press(section(), '[data-action="erase-yes"]');
+        expect(names(door)).toEqual(['Former teacher', 'Former teacher']);
+    });
+
+    test('whoever opens only one of them sees nothing of another, and is told what anyone is', async () => {
+        const { el, door } = await open('morgan', 'early', 'Erin Example', { alter: erin(['early', 'after']), joined });
+        await press(card(el), '[data-fold="erase"]');
+        const section = () => $(card(el), 'c-kvell-erase-person');
+        await ask(section);
+        expect(section().shadowRoot.textContent).not.toMatch(/also work|Camp/);
+        await press(section(), '[data-action="erase-yes"]');
+        expect(names(door)).toEqual(['Former teacher', 'Former teacher']);
     });
 });

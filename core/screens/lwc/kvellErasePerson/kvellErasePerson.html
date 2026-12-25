@@ -17,6 +17,11 @@
             <p data-part="hours">{hoursFirst}</p>
             <p lwc:if={notice} class="kv-warning" data-part="name-left">{notice}</p>
             <p lwc:if={places} class="kv-warning" data-part="places">{places}</p>
+            <div role="status">
+                <p lwc:if={isLoading} class="kv-label" data-part="loading">Loading…</p>
+                <p lwc:if={elsewhere} class="kv-warning" data-part="elsewhere">{elsewhere}</p>
+            </div>
+            <p lwc:if={unreadWhy} class="kv-warning" role="alert" data-part="unread">{unreadWhy}</p>
             <label class="kv-field erase-name">
                 <span>{typeLabel}</span>
                 <input class="kv-input" data-field="erase-name" autocomplete="off" value={typed} oninput={type} onkeydown={nameKey} />

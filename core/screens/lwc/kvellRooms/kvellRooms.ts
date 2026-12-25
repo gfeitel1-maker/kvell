@@ -24,6 +24,7 @@ import type { Asking } from 'c/kvellAskFirst';
 import type { Values } from 'c/kvellDraft';
 import type { CenterWords } from 'c/kvellWords';
 import type { RoomDraft, AgeGroupDraft } from 'c/kvellRoomFacts';
+import type { Person } from 'c/kvellPersonDesk';
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
@@ -106,6 +107,7 @@ export default class KvellRooms extends LightningElement {
     @api today: DateText | undefined;
     /** TEACH-58, TEACH-662: a new school year's first day while one is prepared, for the teacher's card (D225). */
     @api from: DateText | '' = '';
+    @api person: Person | null | undefined; // DATA-82: the open teacher's jobs elsewhere (kvellPersonDesk), for their card
     _saved: Answer | undefined;
 
     records: Records | undefined;

@@ -1,5 +1,6 @@
 // "Erase this person" (D282, D291). Every name here is invented.
 import KvellErasePerson, { inTheWay, nameLeft, sameName, namesEqual, placesLine, placesHolding, MAY_REMAIN, isInactive, erasedLine } from 'c/kvellErasePerson';
+import { NOBODY_YET } from 'c/kvellPersonDesk';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
@@ -261,6 +262,87 @@ describe('TEACH-669 the warning, the name typed, and one erasure sent', () => {
             expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="erase"]'));
         }
         expect(sent).toEqual([]);
+    });
+});
+
+describe('DATA-82 someone with a job in another department too', () => {
+    const departments = { here: 'early', all: [{ id: 'early', name: 'Early childhood' }, { id: 'camp', name: 'Camp' }, { id: 'fit', name: 'Fitness' }] };
+    const job = (id, location) => ({ id, location, by: 'Dana Example', at: '2026-12-01T15:00:00.000Z', number: '' });
+    const TWO = [job('t-erin', 'early'), job('c-erin', 'camp')];
+    const held = (more) => ({ ...NOBODY_YET, job: 't-erin', ...more });
+    /** The question open for whoever opens several departments, and what it asked for. */
+    async function asked(props = {}) {
+        const el = render({ data: center({ departments }), person: NOBODY_YET, ...props });
+        const work = [];
+        el.addEventListener('personwork', (e) => work.push(e.detail));
+        expect(work).toEqual([]);
+        await open(el);
+        return { el, work };
+    }
+    const yes = (el) => $(el, '[data-action="erase-yes"]');
+    const elsewhere = (el) => $(el, '[data-part="elsewhere"]')?.textContent ?? null;
+    const give = async (el, person) => {
+        el.person = person;
+        await flush();
+    };
+
+    test('TEACH-669 DATA-82 their jobs are asked for as the question opens, nothing can be erased until they are read, the warning names the others, and every job shown is sent', async () => {
+        const { el, work } = await asked();
+        expect(work).toEqual([{ do: 'jobs', job: 't-erin' }]);
+        await type(el, 'Erin Leftwood');
+        expect([yes(el).disabled, $(el, '[data-part="loading"]').textContent, elsewhere(el)]).toEqual([true, 'Loading…', null]);
+        await give(el, held({ job: 't-ana', jobs: TWO })); // another card's
+        expect([yes(el).disabled, elsewhere(el)]).toEqual([true, null]);
+        await give(el, held({ jobs: TWO }));
+        expect([yes(el).disabled, $(el, '[data-part="loading"]'), elsewhere(el)]).toEqual([false, null, 'They also work in Camp. Erasing takes their details away there too.']);
+        yes(el).click();
+        expect(sent).toEqual([{ type: 'erase', teacherId: 't-erin', name: 'Erin Leftwood', token: expect.any(String), jobs: ['t-erin', 'c-erin'] }]);
+    });
+
+    test('TEACH-669 DATA-82 with three, both others are named', async () => {
+        const { el } = await asked({ person: held({ jobs: [...TWO, job('f-erin', 'fit')] }) });
+        expect(elsewhere(el)).toBe('They also work in Camp and Fitness. Erasing takes their details away there too.');
+    });
+
+    test('TEACH-669 DATA-82 where the door gives none, nothing is said and none are sent, whoever it is', async () => {
+        const { el } = await asked({ person: held({ jobs: [] }) });
+        await type(el, 'Erin Leftwood');
+        expect([yes(el).disabled, elsewhere(el)]).toEqual([false, null]);
+        yes(el).click();
+        expect(sent[0]).not.toHaveProperty('jobs');
+    });
+
+    test('TEACH-669 whoever opens one department has nothing asked for, waited for or said', async () => {
+        const { el, work } = await asked({ data: center() });
+        await type(el, 'Erin Leftwood');
+        expect([work, yes(el).disabled, $(el, '[data-part="loading"]'), elsewhere(el)]).toEqual([[], false, null, null]);
+    });
+
+    test('TEACH-669 DATA-82 after any refusal, and with new records, they are asked for again, and nothing can be erased until they are read', async () => {
+        const { el, work } = await asked({ person: held({ jobs: TWO }) });
+        await type(el, 'Erin Leftwood');
+        yes(el).click();
+        el.data = center({ departments }); // read again before the answer is given
+        expect(work).toHaveLength(1);
+        el.saved = { token: sent[0].token, ok: false, error: "This person's details can't be erased yet. Nothing was erased." };
+        expect(work).toHaveLength(2);
+        await give(el, held({ jobs: TWO, reading: true }));
+        expect([yes(el).disabled, elsewhere(el)]).toEqual([true, null]);
+        await give(el, held({ jobs: [] }));
+        expect([yes(el).disabled, elsewhere(el)]).toEqual([false, null]);
+        el.data = center({ departments });
+        expect(work).toHaveLength(3);
+    });
+
+    test('TEACH-669 when they can\'t be read it says why, erases nothing, and opening the question again asks again', async () => {
+        const { el, work } = await asked();
+        await give(el, held({ jobs: null, error: 'No answer.' }));
+        await type(el, 'Erin Leftwood');
+        expect([yes(el).disabled, $(el, '[data-part="unread"]').textContent, $(el, '[data-part="loading"]')]).toEqual([true, 'No answer.', null]);
+        $(el, '[data-action="erase-keep"]').click();
+        await flush();
+        await open(el);
+        expect(work).toHaveLength(2);
     });
 });
 
