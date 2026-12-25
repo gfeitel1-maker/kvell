@@ -13,7 +13,8 @@
  *   same everywhere the table says it again, and a history entry's (`e1`) is only looked for;
  * - someone the table has as `left` has no Kvell Admin. Two keep it and are frozen: the one who makes the call, since without it
  *   Salesforce would refuse them before Kvell is asked, and one the access records don't list, since without it nothing would say
- *   they were ever Kvell's. `overseers` hold today's all-locations permission too;
+ *   they were ever Kvell's. Someone the access records say is removed has none either, as a removal takes it, unless they make the
+ *   call. `overseers` hold today's all-locations permission too;
  * - a record of a teacher who isn't there is not made, nor looked for in a load, as Salesforce can't hold one; one that names no
  *   location is made at the only one; and what Salesforce requires and the table leaves out (NEEDED) is filled in;
  * - before the move, Salesforce shares as the table's old settings say. In a center moved over everyone the question opens a
@@ -57,6 +58,13 @@ private class KvellAccessDoorCasesTest {
     /** The `seen` of a screen that read before anything here was saved. */
     private static final String LONG_AGO = '2000-01-01T00:00:00.000Z';
 
+    /**
+     * The bases whose people's accounts are made once, for every case; a base whose people are all among one of these takes them, and
+     * any other makes its own. None is given a permission set there, and none is frozen: a case does both itself, for its own
+     * people alone, so whoever holds Kvell Admin here is of that case.
+     */
+    private static final List<String> MADE_ONCE = new List<String>{ 'Oak', 'Ash', 'Rowan, names to erase', 'Yew, people removed' };
+
     private static Map<String, String> ids = new Map<String, String>(); // a table id -> the Salesforce Id, or the id Kvell made, it stands for
     private static Map<String, User> people = new Map<String, User>(); // by table id
     private static String lastEntry; // the history entry the last earlier change made
@@ -71,32 +79,80 @@ private class KvellAccessDoorCasesTest {
         return value == null ? new List<Object>() : (List<Object>) value;
     }
 
+    @TestSetup
+    static void accountsMadeOnce() {
+        Map<String, Object> bases = mapOf(table().get('bases'));
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            List<User> all = new List<User>();
+            for (Integer i = 0; i < MADE_ONCE.size(); i++) {
+                Assert.isTrue(bases.containsKey(MADE_ONCE[i]), 'the table has no base ' + MADE_ONCE[i]);
+                all.addAll(accountsOf(mapOf(bases.get(MADE_ONCE[i])), 'base' + i).values());
+            }
+            insert all;
+        }
+    }
+
+    /** An account for each of the base's users, by table id and in the base's order, not saved yet; `tag` tells one base's from another's. */
+    private static Map<String, User> accountsOf(Map<String, Object> base, String tag) {
+        Map<String, Object> names = mapOf(base.get('users'));
+        Id standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1].Id;
+        Map<String, User> accounts = new Map<String, User>();
+        for (String who : names.keySet()) {
+            String name = (String) names.get(who);
+            accounts.put(who, new User(
+                Alias = who.left(8), Email = emailOf(base, who), EmailEncodingKey = 'UTF-8', FirstName = name.substringBefore(' '),
+                LastName = name.substringAfter(' '), LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US', ProfileId = standard,
+                TimeZoneSidKey = 'America/New_York', Username = 'kvell.access.cases.' + tag + '.' + who + '.' + Crypto.getRandomInteger() + '@example.invalid'
+            ));
+        }
+        return accounts;
+    }
+
+    /** The email the table says, where it says one. */
+    private static String emailOf(Map<String, Object> base, String who) {
+        Map<String, Object> emails = mapOf(base.get('emails'));
+        return emails.containsKey(who) ? (String) emails.get(who) : 'kvell.' + who + '@example.invalid';
+    }
+
+    /** Accounts made once for all of the base's users, each of the same name and email, their ids in the base's order; null when no base in MADE_ONCE has them all. */
+    private static Map<String, User> foundFor(Map<String, Object> base) {
+        Map<String, Object> names = mapOf(base.get('users'));
+        List<String> wanted = new List<String>(names.keySet());
+        List<User> all = [SELECT Id, FirstName, LastName, Email, Username FROM User WHERE Username LIKE 'kvell.access.cases.base%' ORDER BY Id];
+        for (Integer i = 0; i < MADE_ONCE.size(); i++) {
+            Map<String, User> found = new Map<String, User>();
+            for (User u : all) {
+                if (found.size() == wanted.size()) break;
+                String who = wanted[found.size()];
+                if (u.Username.startsWith('kvell.access.cases.base' + i + '.' + who + '.') && (u.FirstName + ' ' + u.LastName).equals((String) names.get(who))
+                    && emailOf(base, who).equals(u.Email)) found.put(who, u);
+            }
+            if (found.size() == wanted.size()) return found;
+        }
+        return null;
+    }
+
     /** An account for each of the base's users, `asker` the one who makes the call, made before any Kvell record (MIXED_DML). */
     private static void makePeople(Map<String, Object> base, String asker) {
-        Map<String, Object> names = mapOf(base.get('users'));
-        Map<String, Object> emails = mapOf(base.get('emails')); // only where the table says them
         List<Object> left = listOf(base.get('left'));
         List<Object> overseers = listOf(base.get('overseers'));
         Set<String> frozen = new Set<String>(); // by table id
         for (Object one : left) if ((String) one == asker || isUnlisted(base, (String) one)) frozen.add((String) one);
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            Id standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1].Id;
             Map<String, Id> sets = new Map<String, Id>();
             for (PermissionSet s : [SELECT Id, Name FROM PermissionSet WHERE Name IN ('Kvell_Admin', 'Kvell_Overseer')]) sets.put(s.Name, s.Id);
             Assert.areEqual(2, sets.size(), 'missing permission set');
-            for (String who : names.keySet()) {
-                String name = (String) names.get(who);
-                people.put(who, new User(
-                    Alias = who.left(8), Email = emails.containsKey(who) ? (String) emails.get(who) : 'kvell.' + who + '@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = name.substringBefore(' '),
-                    LastName = name.substringAfter(' '), LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US', ProfileId = standard,
-                    TimeZoneSidKey = 'America/New_York', Username = 'kvell.access.cases.' + who + '.' + Crypto.getRandomInteger() + '@example.invalid'
-                ));
+            Map<String, User> madeOnce = foundFor(base);
+            if (madeOnce != null) {
+                people = madeOnce;
+            } else {
+                people = accountsOf(base, 'own');
+                insert people.values();
             }
-            insert people.values();
             List<PermissionSetAssignment> given = new List<PermissionSetAssignment>();
             for (String who : people.keySet()) {
                 ids.put(who, String.valueOf(people.get(who).Id));
-                if (left.contains(who) && !frozen.contains(who)) continue;
+                if ((left.contains(who) && !frozen.contains(who)) || (who != asker && isRemoved(base, who))) continue;
                 given.add(new PermissionSetAssignment(AssigneeId = people.get(who).Id, PermissionSetId = sets.get('Kvell_Admin')));
                 if (overseers.contains(who)) given.add(new PermissionSetAssignment(AssigneeId = people.get(who).Id, PermissionSetId = sets.get('Kvell_Overseer')));
             }
@@ -116,6 +172,14 @@ private class KvellAccessDoorCasesTest {
         if (!(access instanceof Map<String, Object>)) return false;
         for (Map<String, Object> user : KvellMay.records(((Map<String, Object>) access).get('users'))) if (who.equals(KvellMay.idOf(user.get('Id')))) return false;
         return true;
+    }
+
+    /** Whether the access records of a center moved over list this person as removed. */
+    private static Boolean isRemoved(Map<String, Object> base, String who) {
+        Object access = mapOf(base.get('state')).get('access');
+        if (!(access instanceof Map<String, Object>)) return false;
+        for (Map<String, Object> user : KvellMay.records(((Map<String, Object>) access).get('users'))) if (who.equals(KvellMay.idOf(user.get('Id')))) return user.get('Removed') == true;
+        return false;
     }
 
     /** These fields, with what Salesforce requires of the object that they leave out. */
