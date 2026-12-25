@@ -169,7 +169,7 @@ describe('the access door\'s shared cases are each played in Apex, or listed wit
 
     test('what Salesforce requires and the table leaves out is filled in by the test', () => {
         const needed = Object.fromEntries([...constant('NEEDED').matchAll(/'(Kvell_\w+)' => new Map<String, Object>\{([^}]*)\}/g)].map((m) => [m[1], [...m[2].matchAll(/'(\w+__c)' =>/g)].map((f) => f[1])]));
-        expect(Object.keys(needed)).toEqual(['Kvell_Center__c', 'Kvell_Room__c']);
+        expect(Object.keys(needed)).toEqual(['Kvell_Center__c', 'Kvell_Room__c', 'Kvell_Request__c']);
         const objectOf = Object.fromEntries([...constant('OBJECT_OF').matchAll(/'(\w+)' => '(Kvell_\w+)'/g)].map((m) => [m[1], m[2]]));
         const plays = new Set(played.map(([, i]) => i));
         const missing = new Set();

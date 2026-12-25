@@ -303,7 +303,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 **Played: 431**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
-A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
+A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children, where a request came from). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
 - In a base moved over, a location keeps the owner, the box and the shares it had, and whoever the question lets in is shown it too. So Salesforce shows people more than the question opens, and the question alone refuses them.
 - Every change to access, an earlier one too, is made by `KvellPeople.change`. The shares an earlier one took are then put back, so that the question alone refuses what follows; `KvellPeopleTest` proves they go. The second save of a removal comes once a case's calls are over.
@@ -327,7 +327,7 @@ A test clock gives the case's time. A case with an unreadable access writes that
 | 295, 296, 297 | one job joined twice, which Salesforce refuses to save |
 | 351, 409, 410 | a day off with one of its two times alone, which Salesforce refuses to save |
 | 407 | a usual time moved to another teacher, which Salesforce doesn't allow |
-| 423 | who changed another job and when, which Salesforce says by a first name and its own clock (`KvellAccessSavesTest` has it) |
+| 423 | who changed another job and when, which Salesforce says by a first name and its own clock (KvellAccessSavesTest has it) |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 
