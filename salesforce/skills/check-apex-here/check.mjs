@@ -136,5 +136,5 @@ try {
 const drawn = new Set(baseline.map(known));
 const errors = found.filter((e) => !drawn.has(known(e)) && !BLIND.some((b) => b.test(e.message)));
 for (const e of errors) console.log(`${e.file}:${e.line} ${e.message}`);
-console.log(`${errors.length} Apex error(s); ${found.length - errors.length} left out as this tool's own (compared with ${base.slice(0, 8)}). Not a dry run: see SKILL.md.`);
+console.log(`${errors.length} Apex error(s); ${found.length - errors.length} left out as this tool's own (${ROOT}, compared with ${base.slice(0, 8)}). Not a dry run: see SKILL.md.`);
 process.exitCode = errors.length ? 1 : 0;

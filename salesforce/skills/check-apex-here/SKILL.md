@@ -14,8 +14,10 @@ check, **never a stand-in for the dry run** ([deploy-to-org](../deploy-to-org/SK
 It needs, already on this computer: the **Salesforce Apex** extension for VS Code, Java 11 or newer, and the
 repository's `origin/main`. Without one it says **NOT CHECKED** and exits 2, which is not a pass.
 
-1. From the repository's folder: `node salesforce/skills/check-apex-here/check.mjs`. It holds one Java process of about
-   half a gigabyte at a time.
+1. From the repository's folder: `node salesforce/skills/check-apex-here/check.mjs <commit>`, the commit being the last
+   one this branch holds that passed a dry run. On a branch cut from `main` leave it out. On work built on another
+   branch, comparing with `main` calls valid Apex wrong (about 40 lines when it was tried). The script checks the folder
+   it is in, not the one you run it from, and says which. It holds one Java process of about half a gigabyte at a time.
 2. **Exit 0:** no new error. **Exit 1:** errors, one a line, as `file:line message`. Fix each and run it again.
    **Exit 2:** not checked; report it as that.
 3. An error that names something Salesforce has and Kvell did not use before may be this tool's own (below). If it is,
@@ -34,8 +36,8 @@ lines on Apex that Salesforce compiles). So the script also compiles the Apex as
   exceptions;
 - `Cannot lock rows for an SObject type…` (`FOR UPDATE`), which the stand-ins for Kvell's objects can't answer.
 
-So a real mistake worded like one of those is not shown. To compare with another commit that compiled, name it:
-`check.mjs <commit>` (the script uses where it and this branch last agreed).
+So a real mistake worded like one of those is not shown. With a commit named (step 1), the script compares with where
+it and this branch last agreed.
 
 ## What it can't catch
 
