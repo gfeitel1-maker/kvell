@@ -360,3 +360,4 @@ Choices the other pages leave open. None changes who may do what.
 5. **A frozen account, or one without Kvell Admin, is turned off.** Neither can use Kvell, so neither counts as a second super admin.
 6. **Locations are made, restored and deleted only through Kvell** once a center is moved over, so access comes and goes with them. A stray with no part may still be deleted when empty.
 7. **On a first day someone gets in once the hourly job has run,** within the hour after midnight. Loading a screen never writes the missing share: DATA-5 stands (the loader only reads). If the job has stopped, People and access says so.
+8. **What one job tells another's department goes back 400 days.** Nothing of an older day is told, kept or counted, and where more people are joined at one department than a call has room for, those who need the most are left out ([when another job takes someone](access-taken.md), "On Salesforce"). The other doors have neither limit.

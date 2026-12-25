@@ -135,6 +135,22 @@ private class KvellTakenTest {
         Assert.areEqual(fresh, KvellTaken.putOn(null, KvellTaken.read(fresh)).toText(), 'and so where nothing was kept');
     }
 
+    // DATA-78: Salesforce keeps a year and a little of days gone by.
+    @IsTest
+    static void whatIsOlderThanADayGoesAndTheRestSaysTheSame() {
+        KvellTaken.Kept whole = KvellTaken.read(form(
+            stretch('2025-01-01', '2025-06-30', week('07:00', '08:00')) + ',' + stretch('2025-07-01', null, week('09:00', '12:00') + ',' + NONE + ',' + week('13:00', '15:00')),
+            single('2025-11-12', '[]') + ',' + single('2025-11-20', '[]')
+        ));
+        Integer day = KvellTaken.dayOf('2025-11-15'); // a Saturday, in the middle of its weeks
+        KvellTaken.Kept rest = whole.since(day);
+        Assert.areEqual(day, rest.firstDay(), 'from that day');
+        Assert.isFalse(rest.toText().contains('2025-11-12') || rest.toText().contains('07:00'), 'nothing of before: ' + rest.toText());
+        for (Integer i = 0; i < 60; i++) Assert.areEqual(said(whole.timesOn(day + i)), said(rest.timesOn(day + i)), KvellTaken.dayText(day + i));
+        Assert.areEqual(rest.toText(), KvellTaken.read(rest.toText()).toText(), 'and it is a form as any is');
+        Assert.areEqual(whole.toText(), whole.since(KvellTaken.dayOf('2024-12-31')).toText(), 'one that begins later is as it was');
+    }
+
     /** The days two forms don't say the same of, as "2026-12-23 on, 2027-01-05 to 2027-01-05". */
     private static String runs(KvellTaken.Kept one, KvellTaken.Kept other) {
         List<String> found = new List<String>();

@@ -133,6 +133,10 @@ public class KvellTaken {
 
     // ---------- what is kept ----------
 
+    private static Integer mondayOf(Integer day) {
+        return day - Math.mod(Math.mod(day + 3, 7) + 7, 7); // January 1, 1970 was a Thursday
+    }
+
     /** Weeks that repeat, from one day to another, or on and on when `last` is null. */
     private class Weeks {
         Integer first;
@@ -144,7 +148,15 @@ public class KvellTaken {
             this.first = first;
             this.last = last;
             this.days = days;
-            monday = first - Math.mod(Math.mod(first + 3, 7) + 7, 7); // January 1, 1970 was a Thursday
+            monday = mondayOf(first);
+        }
+
+        /** The same weeks, said from a later day on. */
+        Weeks since(Integer day) {
+            Integer gone = Math.mod(mondayOf(day) - monday, days.size());
+            List<List<Integer>> turned = new List<List<Integer>>();
+            for (Integer i = 0; i < days.size(); i++) turned.add(days[Math.mod(i + gone, days.size())]);
+            return new Weeks(day, last, turned);
         }
 
         List<Integer> timesOn(Integer day) {
@@ -196,6 +208,16 @@ public class KvellTaken {
         /** The first day it says anything of. */
         public Integer firstDay() {
             return stretches[0].first;
+        }
+
+        /** What it says of this day and those after it, alone. */
+        public Kept since(Integer day) {
+            if (firstDay() >= day) return this;
+            Kept found = new Kept();
+            found.version = version;
+            for (Weeks s : stretches) if (s.last == null || s.last >= day) found.stretches.add(s.first >= day ? s : s.since(day));
+            for (Integer one : single.keySet()) if (one >= day) found.single.put(one, single.get(one));
+            return found;
         }
 
         /** The day each of its stretches begins on. */

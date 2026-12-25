@@ -1356,7 +1356,7 @@ describe('Salesforce files', () => {
         expect(jobs.slice(jobs.indexOf(' putTogether('))).toMatch(/if \(was != null\) \{[^}]*\}\);\s+row\.Before__c = JSON\.serialize\(before\);[\s\S]*moved\.add\(row\);\s+continue;/);
         expect(saying(/\bBefore__c/).filter((f) => saying(/\bKvell_Person_Job__c\b/).includes(f))).toEqual(['KvellPersonJobs.cls']); // a message has a field of the same name
         const elsewhere = bare(fs.readFileSync(path.join(root, 'classes/KvellElsewhere.cls'), 'utf8'));
-        expect(elsewhere).toMatch(/if \(all\.size > mostRead \|\| all\.stretches > mostTold\) isRoomForAll = false;[\s\S]*one\.isRead = isRoomForAll \|\| size <= mostRead \/ among;\s+one\.isTold = isRoomForAll \|\| \(one\.isRead && stretches - .* <= mostTold \/ among\);/);
+        expect(elsewhere).toMatch(/\+ sizes\.get\(person\) > mostRead \|\| .* \+ places\.get\(place\) > mostTold\) isRoom = false;/);
         // Whoever saves or clears the times says beside them how much they are, and of which version of the rules.
         expect(jobs).toMatch(/row\.Taken__c = null;\s+row\.Length__c = null;\s+row\.Stretches__c = null;\s+row\.Version__c = null;/);
         expect(elsewhere).toMatch(/change\.Taken__c = one\.kept\.toText\(\);\s+change\.Length__c = change\.Taken__c\.length\(\);\s+change\.Stretches__c = one\.kept\.mostInALoad\(\);\s+change\.Version__c = KvellTaken\.RULES_VERSION;/);
