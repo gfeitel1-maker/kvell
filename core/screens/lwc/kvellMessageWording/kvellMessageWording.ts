@@ -3,7 +3,7 @@ import { word, Word, AWord } from 'c/kvellWords';
 import { sheetOf } from 'c/kvellKinds';
 import { longDate, shortDate } from 'c/kvellDateTime';
 import {
-    FIELDS, KIND_FIELDS, kvellWording, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues
+    FIELDS, KIND_FIELDS, kvellWording, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues, fieldLabel
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
 import { start, isWaiting, notSaved, heldReason, lineWords, SAVED } from 'c/kvellAutosave';
@@ -500,7 +500,10 @@ export default class KvellMessageWording extends LightningElement {
         const kind = this.chosen?.kind;
         if (!kind) return [];
         const own = kind === 'own' ? ownFields(this.draft?.fields) : [];
-        return [...KIND_FIELDS[kind], ...own].map((label) => ({ key: label, label, token: `{${label}}`, aria: `Put in the fill-in field ${label}` }));
+        return [...KIND_FIELDS[kind], ...own].map((field) => {
+            const label = fieldLabel(field, this.data?.words);
+            return { key: field, label, token: `{${field}}`, aria: `Put in the fill-in field ${label}` };
+        });
     }
 
     get chipsLabel() {

@@ -172,7 +172,7 @@ export const SCREENS = [
     { name: 'teachers-cycle', center: 'cycle', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Bo Fennelbrook/); await settle();
         sr('c-kvell-teacher-card').querySelector('[data-action=by-day]').click(); await settle();
         sr('c-kvell-teacher-card').querySelector('[data-action=change][data-id=ub-0124]').click(); await settle(); blurAll();` },
-    { name: 'calendar-cycle', center: 'cycle', wide: `nav('Calendar'); await settle(); clickText('c-kvell-meetings', /^Lead check-in/); await settle(); blurAll();` },
+    { name: 'calendar-cycle', center: 'cycle', wide: `nav('Calendar'); await settle(); clickText('c-kvell-meetings', new RegExp('^' + named('Lead check-in'))); await settle(); blurAll();` },
     // D206, SHOW-602: the menu folded to icons, its counts as badges on them, at a computer's size only. The fold
     // is then forgotten, so the pictures after it open the menu as it always opens.
     { name: 'menu-folded', sizes: ['1440'], wide: `nav('Coverage'); await settle(); view('rooms'); await settle();
@@ -195,11 +195,11 @@ export const SCREENS = [
         const gone = sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row'); if (!gone) throw new Error('no one inactive'); gone.click(); await settle();
         const who = sr('c-kvell-teacher-card').querySelector('[data-editor-title]').textContent.trim();
         nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
-        const name = sr('c-kvell-rooms').querySelector('input[data-field=name]'); name.value = who + ' Room';
+        const name = sr('c-kvell-rooms').querySelector('input[data-field=name]'); name.value = who + ' ' + named('Room');
         name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new Event('change', { bubbles: true })); await settle(); await settle();
         ${eraseWarning}
         const said = sr('c-kvell-erase-person').querySelector('[data-part=places]');
-        const want = 'Their name is in the room ' + who + ' Room, so it will stay there until you rename it in Rooms. Messages and history that mention it keep the old name.';
+        const rooms = sheetSaid('rooms', 'rooms'); const want = 'Their name is in the ' + sheetSaid('room', 'room') + ' ' + who + ' ' + named('Room') + ', so it will stay there until you rename it in ' + rooms[0].toUpperCase() + rooms.slice(1) + '. Messages and history that mention it keep the old name.';
         if (!said || said.textContent.trim() !== want) throw new Error('TEACH-669: the room holding their name is not said as ' + JSON.stringify(want) + ': ' + (said && said.textContent));
         blurAll();` },
     // TEACH-670: their name typed and the erasure sent: the card reads "Former teacher", one line under it saying so (which
@@ -278,7 +278,7 @@ export const SCREENS = [
         if (!card.querySelector('[data-field=firstDay]') || !card.querySelector('[data-field=lastDay]')) throw new Error('SHOW-854: no first and last day');` },
     { name: 'person-erase', center: 'joined-both', sizes: ['1440', '375'], wide: `${goneFromBoth} nav('Teachers'); await settle(); sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row').click(); await settle();
         sr('c-kvell-teacher-card').querySelector('[data-fold=erase]').click(); await settle(); clickText('c-kvell-erase-person', /^Erase this person$/); await settle();
-        ${namesOther('/^They also work in After school\\./')}` },
+        ${namesOther("new RegExp('^They also work in ' + named('After school') + '[.]')")}` },
     { name: 'person-erase-people', center: 'joined-both', sizes: ['1440', '375'], wide: `${goneFromBoth} ${findToErase('Carmen Reedwell')}
         ${namesOther('/^They work in .+ and .+\\. Erasing takes their details away in both\\.$/')}` },
     // The move to it (docs/engineering/access-move.md), in made-up centers: an ordinary one, one where everything needs an answer, before the

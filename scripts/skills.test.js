@@ -130,10 +130,14 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     const [halves, whole] = job.split('\n  screen-check:\n');
     expect(halves).not.toMatch(/^ {4}name: Screen check$/m);
     expect(whole).toMatch(/^ {4}name: Screen check$/m);
-    expect(whole).toMatch(/^ {4}needs: screens$/m);
+    expect(whole).toMatch(/^ {4}needs: \[screens, words\]$/m);
     expect(whole).toMatch(/^ {4}if: always\(\)$/m);
     expect(whole).toContain('HALVES: ${{ needs.screens.result }}');
     expect(whole).toMatch(/^ {10}test "\$HALVES" = success$/m);
+    // The words check on a strange sheet (KIND-15) is merged behind the same name.
+    expect(ci).toMatch(/^ {6}- run: npm run -s words$/m);
+    expect(whole).toContain('WORDS: ${{ needs.words.result }}');
+    expect(whole).toMatch(/^ {10}test "\$WORDS" = success$/m);
     // Pinned, not ubuntu-latest: when GitHub moves "latest", every open pull request's required check would fail at once.
     expect(job).toMatch(/^ {4}runs-on: ubuntu-26\.04$/m);
     expect(job).toContain('approved/chrome-version.txt');

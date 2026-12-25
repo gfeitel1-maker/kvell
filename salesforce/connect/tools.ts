@@ -71,6 +71,8 @@ export interface Tool {
 // The labels are looked up by a request's status or source, which may be missing: that finds no label, and the code says the usual one (a cast at each use).
 const STATUS_LABELS: Record<string, string | undefined> = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced', notApproved: 'Not approved' };
 const SOURCE_LABELS: Record<string, string | undefined> = { email: 'forwarded by email', paste: 'pasted', upload: 'from a file', form: 'the teacher form' };
+/** The form's name in the center's word (KIND-13); the history's own lines keep "the teacher form". */
+const sourceText = (source: string, words: CenterData['words']) => (source === 'form' ? `the ${word('teacher', words)} form` : SOURCE_LABELS[source] ?? 'pasted');
 
 /** A refusal the connector makes before anything is sent, in plain words. */
 export class Refusal extends Error {}
@@ -328,7 +330,7 @@ async function readTimeOff(session: KvellSession, args: Args): Promise<Result> {
     const found = (data.requests ?? []).filter(SHOWS[show]).sort((a, b) => String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || compareNames(whoOf(a, data), whoOf(b, data)));
     const lines = [heading(session, today), `Time off ${word('requests', data.words)}, ${show}: ${found.length}`];
     for (const r of found) {
-        lines.push(`- ${whoOf(r, data)}: ${datesText(r.startDate, r.endDate)}, ${timesText(r.start, r.end)}. ${STATUS_LABELS[r.status as string] ?? 'New'}, ${SOURCE_LABELS[r.source as string] ?? 'pasted'}${r.replacesId ? '. It changes an earlier request' : ''}.`);
+        lines.push(`- ${whoOf(r, data)}: ${datesText(r.startDate, r.endDate)}, ${timesText(r.start, r.end)}. ${STATUS_LABELS[r.status as string] ?? 'New'}, ${sourceText(r.source as string, data.words)}${r.replacesId ? '. It changes an earlier request' : ''}.`);
     }
     lines.push('', `This is each ${word('request', data.words)}'s ${word('teacher', data.words)}, days, times and status. It is not the ${word('request', data.words)}'s own words or any ${word('absence', data.words)} ${word('reason', data.words)}: those stay on Kvell's Time off screen.`);
     return { text: lines.join('\n') };

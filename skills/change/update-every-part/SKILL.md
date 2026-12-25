@@ -64,7 +64,8 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
    - "Screen check", on GitHub's Linux machine: pictures of the main screens against the approved ones. A failure
      is read and accepted from the run's pictures ([screen-check](../../test/screen-check/SKILL.md)).
 
-   To try them before pushing, run `mac-checks`: the commands in `.mac-checks`, which are the first two
+   GitHub's run decides, and takes about 8 minutes. On a computer other work shares, run only the test files you
+   touched and push. Where GitHub can't be used, `mac-checks` runs them here: the commands in `.mac-checks`, which are the first two
    jobs' (the Rust ones from `core/engine`, with its pinned Rust). It leaves out the screen check
    ([screen-check](../../test/screen-check/SKILL.md) says how to run that here). Or run one command at
    a time, Jest always with `--maxWorkers=2`. The comparison runs on Node's official build of the

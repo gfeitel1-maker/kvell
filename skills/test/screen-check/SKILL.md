@@ -1,6 +1,6 @@
 ---
 name: screen-check
-description: The screen check (D164). It takes pictures of each main screen in Kvell's preview at computer, laptop and phone sizes and under a Salesforce-like header, scrolled top, middle and bottom where long, and compares them with the approved pictures kept in the repository. Use to run the check, to read a failure, or to accept new pictures after a change that is meant to look different. GitHub runs it on every pull request (D168).
+description: The screen check (D164). It takes pictures of each main screen in Kvell's preview at computer, laptop and phone sizes and under a Salesforce-like header, scrolled top, middle and bottom where long, and compares them with the approved pictures kept in the repository; and the words check, which reads every screen on a made-up department's sheet for words that don't ask the sheet. Use to run the check, to read a failure, or to accept new pictures after a change that is meant to look different. GitHub runs it on every pull request (D168).
 ---
 
 # The screen check
@@ -218,3 +218,30 @@ won't match its own computer's. Pick one, and write the choice in the copy's `OU
 4. To take it on paper too, add a line to `PRINTS`: its `name`, the `steps` that open it at a computer's size, and
    `pages` only if it must print to that many Letter pages (with `spare` for the room left at the foot), `text` for
    words that must show on paper. Push, and accept its `print-letter-` picture the same way.
+
+## 5. The words check (a strange sheet)
+
+A screen can read right for early childhood and still not ask the department's sheet for its words. This check
+finds that (KIND-15). It builds its own copy of the preview over a made-up department whose every word is
+nonsense (`scripts/lib/strangeSheet.js`), retells the example centers in made-up words (`retell.js`), opens
+every screen of `screens.mjs` and its printed pages, with the further pop-ups and forms of `words-screens.mjs`,
+and reads what each shows or has read out. It takes no pictures, and the copy it builds is under `.screen-check/`,
+never in any part's build.
+
+1. Run `npm run words` (about five and a half minutes; GitHub runs it on every pull request, and "Screen check" needs it).
+   On a shared computer run it alone. `-- --only more-write,rooms` opens only those; `--all` goes on past a
+   screen that fails to open.
+2. It prints each text still holding an early childhood word, with the component and where it was opened, and
+   how many screens, pop-ups and printed pages it opened (also in `.screen-check/strange/report.txt`).
+3. For each: ask the sheet for the word (`kvellWords`). Only where that word must stay, add it to
+   `words-left.json` with why and, in `in`, the components that show it (and, in `openings`, the only openings it
+   may stand in, where the same component says it rightly elsewhere). A listed text ends where its words
+   end. An entry no longer found in one of its components fails, so the list only gets shorter.
+4. A new screen in `screens.mjs` needs a line in `SHOWS` (`words-screens.mjs`): what the opening itself
+   brings (`component >> selector`), never the screen that holds it; the check fails if it was showing
+   before the last click. One that is the screen already there goes in `ALREADY_THERE`. Count it in `OPENED`. A new component with words that nothing opens fails until an opening is added, or it is listed in
+   `NOT_OPENED` with why. Steps find a screen by its key, and ask the sheet for a word (`sheetSaid`) or a
+   made-up name (`named`), never writing either in English.
+
+Door answers, connector answers and messages Kvell words are held to the same by Jest
+(`scripts/strangeAnswers.test.js`).

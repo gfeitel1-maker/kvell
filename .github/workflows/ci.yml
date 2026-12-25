@@ -160,6 +160,36 @@ jobs:
         working-directory: .
         run: node --no-warnings core/door/compare/twin.mjs --seeds 1,2,3 --wasm
 
+  words:
+    # The words check (skills/test/screen-check, section 5; KIND-15): the preview over a made-up department whose
+    # every word is nonsense, opened screen by screen and read, never pictured, so no approved picture and no Chrome
+    # version to match. The job of the screen check's required name needs it too.
+    name: Words on a strange sheet
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install the pinned Chrome for Testing
+        run: |
+          version="$(sed 's#^.*/##' skills/test/screen-check/approved/chrome-version.txt)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then echo "Not a Chrome version: $version"; exit 1; fi
+          out="$(node_modules/.bin/browsers install "chrome@$version" --path "$RUNNER_TEMP/chrome")"
+          echo "$out"
+          chrome="$(printf '%s\n' "$out" | tail -n 1 | cut -d' ' -f2-)"
+          test -x "$chrome"
+          echo "KVELL_CHROME=$chrome" >> "$GITHUB_ENV"
+      # Ubuntu (since 24.04) stops programs making the private spaces Chrome's sandbox runs in.
+      - name: Let Chrome use its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run -s words
+
   screens:
     # The screen check (D164) on GitHub's Linux machine (its Mac was often not given, so the check never
     # ran), with Chrome held at the version the approved pictures were taken with
@@ -217,17 +247,19 @@ jobs:
           if-no-files-found: ignore
 
   screen-check:
-    # The one check branch protection requires, by this name: it passes only when both halves did. It always
+    # The one check branch protection requires, by this name: it passes only when both halves and the words check did. It always
     # runs, since GitHub counts a required check that was skipped as passed.
     name: Screen check
-    needs: screens
+    needs: [screens, words]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both halves passed
+      - name: Both halves and the words check passed
         env:
           HALVES: ${{ needs.screens.result }}
+          WORDS: ${{ needs.words.result }}
         run: |
-          echo "The halves: $HALVES"
+          echo "The halves: $HALVES; the words: $WORDS"
           test "$HALVES" = success
+          test "$WORDS" = success

@@ -1,5 +1,5 @@
 import { planDay, specialDayDates, programDayDates, dayStatus, usualRoomBlocks, blockAppliesOn, isAvailability, choosable, weekOfCycle, cycleWeeks } from 'c/kvellRules';
-import { word, aWord } from 'c/kvellWords';
+import { word, Word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
 import { programPlaceText } from 'c/kvellGrid';
@@ -659,6 +659,17 @@ const SIGNED = `\n\nThank you,\n{${FIELDS.center}}`;
 
 /** MSG-502: the center's word for a room inside Kvell's wording, where { and } mean a fill-in field, so without them. */
 const roomIn: (words: CenterWords) => string = (words) => word('room', words).replace(/[{}]/g, '').trim() || word('room');
+
+/**
+ * A fill-in field as its button and box name it, in the center's words (KIND-14). What is written into a text keeps
+ * the stored name ("{Center}"), which centers' own saved wording holds.
+ */
+export function fieldLabel(field: string, words?: CenterWords): string {
+    if (field === FIELDS.center) return Word('center', words);
+    if (field === FIELDS.company) return `Covers in their ${roomIn(words)}`;
+    if (field === FIELDS.contact) return `${Word('center', words)} contact`;
+    return field;
+}
 
 /**
  * Kvell's own wording for each kind (MSG-8), in the center's words: what a draft starts from until the

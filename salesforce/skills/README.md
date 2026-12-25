@@ -63,6 +63,7 @@ First read [the rules for every part](../../MENU.md#rules-for-every-part).
 | Skill | Use it to |
 |---|---|
 | [deploy-to-org](deploy-to-org/SKILL.md) | Put Kvell in a Salesforce org, with its email and form |
+| [check-apex-here](check-apex-here/SKILL.md) | Catch Apex compile mistakes on this computer, with no org |
 | [load-demo-center](load-demo-center/SKILL.md) | Fill an empty org with a made-up center |
 | [private-locations](private-locations/SKILL.md) | Once, for an older org: make its locations private |
 | [add-locations](add-locations/SKILL.md) | Once, for an older org: sort its records into locations |
