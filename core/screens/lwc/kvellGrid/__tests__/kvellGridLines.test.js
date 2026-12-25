@@ -1,5 +1,5 @@
 // SHOW-810: what a room needs, said with need lines (R64). The plans are the rules' own, so the words are
-// checked against what the rules answer. A made-up summer camp: July 15, 2026 is a Wednesday.
+// checked against what the rules answer. Made-up records: July 15, 2026 is a Wednesday.
 import { needsText, coverageColumn, timeRange } from 'c/kvellGrid';
 import { dailyPlan } from 'c/kvellPrintDay';
 import { planDay } from 'kvell-test/testRules';
