@@ -167,7 +167,7 @@ function listen() {
     app.addEventListener('shown', (e) => {
         if (e.detail.screen !== 'locations') return;
         app.overview = center.locations().map(({ id, name }) => {
-            const answer = door.load(null, null, id);
+            const answer = center.load(id);
             return { id, name, counts: atAGlance({ data: { ...toCenterData(answer.records), ...(answer.notHere ? { notHere: answer.notHere } : {}) }, today: TODAY }) };
         });
     });

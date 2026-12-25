@@ -5,6 +5,9 @@
  */
 import { toCenterData } from 'c/kvellRecords';
 import { previewCenter } from '../core/preview/previewCenter';
+import { personDesk } from 'c/kvellPersonDesk';
+import { plannedAway } from 'c/kvellWhere';
+import { heldDay } from 'c/coverageHeld';
 import { recordsOf } from '../core/preview/asRecords';
 import { EXAMPLE_CENTERS, exampleCenter } from '../core/preview/centers';
 import { smallCenter, programCenter, MONDAY } from '../core/preview/testCenters';
@@ -310,5 +313,43 @@ describe('the preview\'s people with a job in two departments (centers/joined.js
 
     test('SHOW-823 someone who opens both is told whose times may have changed', () => {
         expect(made('joined-both').mayHaveChanged.length).toBeGreaterThan(0);
+    });
+});
+
+describe('one person in two departments, from the joining to the other one\'s Coverage (centers/access.js)', () => {
+    const { accessCenter } = require('../core/preview/centers/access.js');
+
+    test('SHOW-855 SHOW-820 SHOW-854 joined on their card, they are not available where the other department has them, until their last day there', async () => {
+        const { data, users, emails, access } = accessCenter(MONDAY, AT);
+        const center = previewCenter(data, { me: 'sam', users, emails, access, today: MONDAY, at: AT });
+        center.open('camp');
+        const theirs = center.data().teachers.find((t) => t.name === 'Jordan Thimbleton');
+        const away = (day) => plannedAway(heldDay(center.data(), day).plan, center.data()).map((p) => p.teacherId);
+        expect(away(MONDAY)).toEqual([]);
+        center.open('early');
+        const mine = center.data().teachers.find((t) => t.name === 'Jordan Lindenmoss');
+
+        let person;
+        const desk = personDesk(center.person, (p) => (person = p), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+        await desk({ do: 'jobs', job: mine.id });
+        await desk({ do: 'cards', job: mine.id, location: 'camp' });
+        await desk({ do: 'compare', job: mine.id, other: theirs.id });
+        expect(await desk({ do: 'join', job: mine.id, other: theirs.id, keep: mine.id })).toMatchObject({ ok: true });
+        await new Promise((done) => setTimeout(done)); // the other department, worked out with nobody waiting
+        expect(person.jobs.map((j) => j.location).sort()).toEqual(['camp', 'early']);
+        expect(center.door.state().joined.map((r) => [Boolean(r.Taken), r.Redo])).toEqual([[true, undefined], [true, undefined]]);
+
+        center.open('camp');
+        expect(away(MONDAY)).toContain(theirs.id);
+        expect(away('2026-12-08')).toContain(theirs.id);
+
+        // Their last day in Early childhood is today, so Camp has them from tomorrow.
+        center.open('early');
+        const saved = await center.saver.save({ type: 'saveRecord', kind: 'teacher', record: { id: mine.id, inactiveFrom: '2026-12-08' } });
+        expect(saved).toMatchObject({ ok: true });
+        center.open('camp');
+        expect(away(MONDAY)).toContain(theirs.id);
+        expect(away('2026-12-08')).not.toContain(theirs.id);
+        expect(center.data().mayHaveChanged).toBeUndefined();
     });
 });
