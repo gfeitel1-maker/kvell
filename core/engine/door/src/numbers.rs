@@ -15,7 +15,6 @@ use crate::{Door, Host, Step, refused};
 pub(crate) const NUMBER: &str = "Employee_Number__c";
 /// DATA-64: the last number is at most 15 digits (the Salesforce field's room); one more is never made.
 pub(crate) const LAST_MAX: f64 = 999_999_999_999_999.0;
-const NEEDS_A_NUMBER: &str = "Every teacher needs an ID number.";
 const NO_MORE: &str = "Kvell can't make another ID number. Type one instead. Nothing was saved.";
 
 /// An ID number as text, spaces at either end left out: a JSON number reads as its digits.
@@ -122,9 +121,11 @@ impl<H: Host> Door<H> {
             .find(|c| c.get("Id").same(&other.get("Center__c")));
         let who = match center {
             _ if self.access.is_some() && !self.opens_record("teachers", &other) => {
-                "Another teacher".to_string()
+                format!("Another {}", self.word("teacher", "teacher"))
             }
-            Some(c) if !self.opens(&self.actor, c) => "Another teacher".to_string(),
+            Some(c) if !self.opens(&self.actor, c) => {
+                format!("Another {}", self.word("teacher", "teacher"))
+            }
             _ => self.name_of("teachers", &other.get("Id")),
         };
         // `other` may not have it yet (DATA-81).
@@ -141,7 +142,10 @@ impl<H: Host> Door<H> {
         }
         let v = number_text(value);
         if v.is_empty() {
-            return refused(NEEDS_A_NUMBER);
+            return refused(format!(
+                "Every {} needs an ID number.",
+                self.word("teacher", "teacher")
+            ));
         }
         if !same(&v, &number_text(current)) {
             self.not_held(&v, id)?;

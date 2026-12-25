@@ -19,6 +19,7 @@ use crate::change::{entry, obj};
 use crate::kept::{LISTS, list_of};
 use crate::numbers::{NUMBER, number_text};
 use crate::place::{names_many, names_one};
+use crate::words::with_a;
 use crate::{Door, Host, Step, Stop, changed, refused};
 
 /// What an erased person is called everywhere.
@@ -238,7 +239,7 @@ struct Known {
 
 /// What an erasure left at one of a person's departments, for its answer, and the names it looked for there.
 struct Left {
-    left: &'static str,
+    left: String,
     still_in: Vec<Place>,
     kept: Kept,
     names: Vec<(Words, Vec<Words>)>,
@@ -256,7 +257,7 @@ struct Look {
     addresses: Vec<String>,
     address_chars: Vec<Vec<char>>,
     mobiles: Vec<Vec<char>>,
-    left: &'static str,
+    left: String,
     still_in: Vec<Place>,
     kept: Kept,
 }
@@ -276,7 +277,7 @@ const PLACES: [(&str, &str, &str); 3] = [
     ("ageGroups", "Kvell_Age_Group__c", "ageGroup"),
 ];
 
-/// HIST-34: what an erasure knowingly leaves (memoryDoor's `kept`), each said by KEPT.
+/// HIST-34: what an erasure knowingly leaves (memoryDoor's `kept`), each said by `kept_said`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Kept {
     earlier_name: bool,
@@ -286,17 +287,36 @@ struct Kept {
     other_form: bool,
 }
 
-/// HIST-34: what an erasure knowingly leaves, in the answer's words and this order (memoryDoor's `KEPT`).
-const KEPT: [&str; 5] = [
-    "a name they had before",
-    "their name in what a room, program or age group was called before",
-    "an email address or mobile another teacher also has",
-    "requests from senders Kvell can't link to them",
-    "their mobile written another way",
-];
+/// HIST-34: what an erasure knowingly leaves, in the answer's words and this order (memoryDoor's `KEPT`), in the center's words
+/// (KIND-13).
+fn kept_said(word: &dyn Fn(&str, &str) -> String) -> [String; 5] {
+    [
+        "a name they had before".to_string(),
+        format!(
+            "their name in what {} was called before",
+            a_place_said(word)
+        ),
+        format!(
+            "an email address or mobile another {} also has",
+            word("teacher", "teacher")
+        ),
+        "requests from senders Kvell can't link to them".to_string(),
+        "their mobile written another way".to_string(),
+    ]
+}
+
+/// "a room, program or age group", in the center's words.
+fn a_place_said(word: &dyn Fn(&str, &str) -> String) -> String {
+    format!(
+        "{}, {} or {}",
+        with_a(&word("room", "room")),
+        word("program", "program"),
+        word("ageGroup", "age group")
+    )
+}
 
 impl Kept {
-    /// Each of what is knowingly left, in KEPT's order.
+    /// Each of what is knowingly left, in `kept_said`'s order.
     fn each(&self) -> [bool; 5] {
         [
             self.earlier_name,
@@ -332,7 +352,7 @@ pub(crate) fn capitalized(s: &str) -> String {
 /// HIST-30, HIST-34: what an erasure's answer says after "Erased a person's details." (memoryDoor's `leftSaid`):
 /// why their name was left (`left`), the rooms, programs and age groups whose name still holds it
 /// (`still_in`, three named in the center's words, then "and N more"), with the screen each is renamed
-/// in, and one sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is
+/// in, and one sentence of what else was knowingly left (`kept`, `kept_said`'s order). `word(key, fallback)` is
 /// the center's word for a key. `elsewhere`, in a department whoever erased may not open, nothing is said
 /// of who or what else is there: no place is named, and all else left is one sentence, whatever it is.
 fn left_said(
@@ -383,11 +403,11 @@ fn left_said(
             }
         ));
     }
-    let phrases: Vec<String> = KEPT
-        .iter()
+    let phrases: Vec<String> = kept_said(word)
+        .into_iter()
         .zip(kept.each())
         .filter(|&(_, on)| on)
-        .map(|(words, _)| (*words).to_string())
+        .map(|(words, _)| words)
         .collect();
     if elsewhere {
         if !left.is_empty() || !phrases.is_empty() {
@@ -512,20 +532,22 @@ fn name_left_because(
     other_before: &[String],
     places_now: &[String],
     places_before: &[String],
-) -> &'static str {
+    word: &dyn Fn(&str, &str) -> String,
+) -> String {
     let same = |list: &[String]| list.iter().any(|o| names_equal(name, o));
+    let teacher = || word("teacher", "teacher");
     if name_words(name).len() < 2 {
-        "Kvell can't tell a name of one word from other people's"
+        "Kvell can't tell a name of one word from other people's".to_string()
     } else if same(other_now) {
-        "another teacher here has the same name"
+        format!("another {} here has the same name", teacher())
     } else if same(other_before) {
-        "another teacher here had the same name"
+        format!("another {} here had the same name", teacher())
     } else if same(places_now) {
-        "a room, program or age group here has the same name"
+        format!("{} here has the same name", a_place_said(word))
     } else if same(places_before) {
-        "a room, program or age group here had the same name"
+        format!("{} here had the same name", a_place_said(word))
     } else {
-        ""
+        String::new()
     }
 }
 
@@ -888,6 +910,8 @@ impl<H: Host> Door<H> {
         };
         let count =
             |l: &str, keep: &dyn Fn(&Value) -> bool| rows(l).iter().filter(|r| keep(r)).count();
+        let a_block = format!("{} block", self.a_word("usualSchedule", "usual schedule"));
+        let blocks = format!("{} blocks", self.word("usualSchedule", "usual schedule"));
         let found: Vec<String> = [
             (
                 count("covers", &|c| {
@@ -901,8 +925,8 @@ impl<H: Host> Door<H> {
                 count("usualBlocks", &|b| {
                     b.get("Teacher__c").same(&id) && up_to(b)
                 }),
-                "a usual schedule block",
-                "usual schedule blocks",
+                &a_block,
+                &blocks,
             ),
             (
                 count("requests", &|r| {
@@ -956,6 +980,7 @@ impl<H: Host> Door<H> {
         others: &[Value],
         places: &[Place],
         entries: &[HereEntry],
+        word: &dyn Fn(&str, &str) -> String,
     ) -> Look {
         let other_now: Vec<String> = others
             .iter()
@@ -1041,6 +1066,7 @@ impl<H: Host> Door<H> {
                 &other_before,
                 &places_now,
                 &places_before,
+                word,
             ),
             still_in,
             kept,
@@ -1375,7 +1401,7 @@ impl<H: Host> Door<H> {
         is_told: bool,
     ) -> Vec<String> {
         let word = |k: &str, f: &str| self.word(k, f);
-        let of = |l: &Left| left_said(l.left, &l.still_in, &l.kept, &word, elsewhere);
+        let of = |l: &Left| left_said(&l.left, &l.still_in, &l.kept, &word, elsewhere);
         let mut said = Vec::new();
         let mut is_more = false;
         for (i, l) in lefts.iter().enumerate() {
@@ -1431,8 +1457,9 @@ impl<H: Host> Door<H> {
             })
             .filter(|p| !p.name.is_empty())
             .collect();
-        let look = Self::look_for(t, known, &others, &places, entries);
-        let own_look = own.map(|own| Self::look_for(t, own, &others, &places, entries));
+        let word = |key: &str, fallback: &str| self.word(key, fallback);
+        let look = Self::look_for(t, known, &others, &places, entries, &word);
+        let own_look = own.map(|own| Self::look_for(t, own, &others, &places, entries, &word));
         // HIST-34: what is knowingly left besides what `look_for` tells: a request from a sender not
         // theirs that named them, their mobile written another way.
         let other_form = Cell::new(false);
@@ -1854,6 +1881,11 @@ mod tests {
         }
     }
 
+    /// No renames.
+    fn own(_: &str, fallback: &str) -> String {
+        fallback.to_string()
+    }
+
     /// The center's words: "classroom" for a room, Kvell's for the rest.
     fn word(key: &str, fallback: &str) -> String {
         match key {
@@ -1935,7 +1967,7 @@ mod tests {
             "Erased a person's details. Their name was left in messages, notes and history lines: another teacher here had the same name. \
              Their name is still in the classroom Ana Example Room, the classroom Ana Example Annex, the special program Ana Example Club and 2 more. \
              Rename them in Classrooms and Calendar. Messages and history that mention them keep the old names. Some of their details may still be in other text: a name they had before, \
-             their name in what a room, program or age group was called before, an email address or mobile another teacher also has, \
+             their name in what a classroom, program or age group was called before, an email address or mobile another teacher also has, \
              requests from senders Kvell can't link to them and their mobile written another way."
         );
         let two = Kept {
@@ -2002,7 +2034,7 @@ mod tests {
     fn a_name_a_place_had_is_said_after_one_it_has() {
         let s = |xs: &[&str]| xs.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
         assert_eq!(
-            name_left_because("Ana Example", &[], &[], &[], &s(&["ana  example"])),
+            name_left_because("Ana Example", &[], &[], &[], &s(&["ana  example"]), &own),
             "a room, program or age group here had the same name"
         );
         assert_eq!(
@@ -2011,12 +2043,20 @@ mod tests {
                 &[],
                 &[],
                 &s(&["Ana Example"]),
-                &s(&["Ana Example"])
+                &s(&["Ana Example"]),
+                &own
             ),
             "a room, program or age group here has the same name"
         );
         assert_eq!(
-            name_left_because("Ana Example", &[], &[], &[], &s(&["Ana Example Room"])),
+            name_left_because(
+                "Ana Example",
+                &[],
+                &[],
+                &[],
+                &s(&["Ana Example Room"]),
+                &own
+            ),
             ""
         );
     }

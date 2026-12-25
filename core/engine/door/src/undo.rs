@@ -86,15 +86,23 @@ impl<H: Host> Door<H> {
         };
         match (added("Kvell_Teacher__c"), added("Kvell_Room__c")) {
             (true, true) => {
-                return refused(
-                    "Adding teachers or rooms can't be undone. Make them inactive instead.",
-                );
+                return refused(format!(
+                    "Adding {} or {} can't be undone. Make them inactive instead.",
+                    self.word("teachers", "teachers"),
+                    self.word("rooms", "rooms")
+                ));
             }
             (true, false) => {
-                return refused("Adding a teacher can't be undone. Make them inactive instead.");
+                return refused(format!(
+                    "Adding {} can't be undone. Make them inactive instead.",
+                    self.a_word("teacher", "teacher")
+                ));
             }
             (false, true) => {
-                return refused("Adding a room can't be undone. Make it inactive instead.");
+                return refused(format!(
+                    "Adding {} can't be undone. Make it inactive instead.",
+                    self.a_word("room", "room")
+                ));
             }
             _ => {}
         }

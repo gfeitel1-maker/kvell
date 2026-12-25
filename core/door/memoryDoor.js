@@ -184,11 +184,39 @@ class Answer extends Error {
 }
 const refused = (message) => new Answer('refused', message);
 /** ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce. */
-export const NOT_REMOVED = "Teachers and rooms can't be removed. Make them inactive instead.";
+export const notRemoved = (word) => `${capital(word('teachers', 'teachers'))} and ${word('rooms', 'rooms')} can't be removed. Make them inactive instead.`;
+// ---------- a center's words (KIND-13) ----------
+/** The singular each plural the door says is made from. */
+const SINGULAR_OF = { teachers: 'teacher', rooms: 'room', locations: 'location', messages: 'message' };
+const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+/** A word in the plural by English spelling, as kvellWords' pluralOf. */
+const pluralOf = (term) => (/(s|x|z|ch|sh)$/i.test(term) ? `${term}es` : /[^aeiou]y$/i.test(term) ? `${term.slice(0, -1)}ies` : `${term}s`);
+/** Starts said like "you" or "won", which take "a" though spelled with a vowel (kvellWords' A_BEFORE). */
+const A_BEFORE = /^(unani|uni|usu|use|usa|ute|uti|uran|ure|euro|eu|ewe|uk|once|one)/i;
+/**
+ * The words the door says its sentences with, as the screens have them (KIND-3): the center's own, else for a plural one made from its own
+ * singular, else `fallback`; `aWord` puts "a" or "an" before it. `held()` is the words the screen sent with the change under way, which hold
+ * a department's sheet's where it differs. A word is the center's own text: it is read and written out, never taken for a pattern.
+ */
+export function sayer(held) {
+    const own = (key) => {
+        const words = held();
+        return typeof words?.[key] === 'string' && words[key].trim() ? words[key].trim() : '';
+    };
+    const word = (key, fallback) => own(key) || (Object.hasOwn(SINGULAR_OF, key) && own(SINGULAR_OF[key]) ? pluralOf(own(SINGULAR_OF[key])) : fallback);
+    const aWord = (key, fallback) => {
+        const w = word(key, fallback);
+        return `${/^[aeiou]/i.test(w) && !A_BEFORE.test(w) ? 'an' : 'a'} ${w}`;
+    };
+    return { word, aWord };
+}
+/** "a room, program or age group", in the center's words. */
+const aPlaceSaid = (word, aWord) => `${aWord('room', 'room')}, ${word('program', 'program')} or ${word('ageGroup', 'age group')}`;
+
 /** HIST-8 (D288): Undo of an add would remove a teacher or a room, so every keeper refuses it in these words. */
-const ADDED_TEACHER = "Adding a teacher can't be undone. Make them inactive instead.";
-const ADDED_ROOM = "Adding a room can't be undone. Make it inactive instead.";
-const ADDED_BOTH = "Adding teachers or rooms can't be undone. Make them inactive instead.";
+const addedTeacherSaid = (aWord) => `Adding ${aWord('teacher', 'teacher')} can't be undone. Make them inactive instead.`;
+const addedRoomSaid = (aWord) => `Adding ${aWord('room', 'room')} can't be undone. Make it inactive instead.`;
+const addedBothSaid = (word) => `Adding ${word('teachers', 'teachers')} or ${word('rooms', 'rooms')} can't be undone. Make them inactive instead.`;
 /** ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48 says). */
 const NEVER_REMOVED = new Set(['Kvell_Teacher__c', 'Kvell_Room__c']);
 const FIVE = 'Times must be on 5-minute marks.';
@@ -246,7 +274,7 @@ export function salesforceRefuses(o, r) {
 }
 /** DATA-63 to DATA-66 (D235, D280): a teacher's ID number is `Employee_Number__c`; the center's last one Kvell made is kept with the door's state (`idLast`), apart from the location records. */
 const NUMBER = 'Employee_Number__c';
-export const NEEDS_A_NUMBER = 'Every teacher needs an ID number.';
+export const needsANumber = (word) => `Every ${word('teacher', 'teacher')} needs an ID number.`;
 /** DATA-64: the last number is at most 15 digits (the Salesforce field's room); one more is never made. */
 export const LAST_MAX = 999999999999999;
 const NO_MORE = 'Kvell can\'t make another ID number. Type one instead. Nothing was saved.';
@@ -389,12 +417,12 @@ function heldBy(teacherId, field, now, entries) {
 /** DATA-82: every name, address and mobile a person has or had at each of their jobs (`[record, that location's entries]`), each once. */
 const knownOf = (jobs) => Object.fromEntries(['Name', 'Email__c', 'Mobile__c'].map((field) => [field, [...new Set(jobs.flatMap(([t, entries]) => heldBy(t.Id, field, t[field], entries)))]]));
 /** HIST-30: why a person's name isn't looked for, in the answer's words, or '' when it is. */
-function nameLeftBecause(name, { otherNow, otherBefore, placesNow, placesBefore }) {
+function nameLeftBecause(name, { otherNow, otherBefore, placesNow, placesBefore }, { word, aWord }) {
     if (nameWords(name).length < 2) return "Kvell can't tell a name of one word from other people's";
-    if (otherNow.some((o) => namesEqual(name, o))) return 'another teacher here has the same name';
-    if (otherBefore.some((o) => namesEqual(name, o))) return 'another teacher here had the same name';
-    if (placesNow.some((p) => namesEqual(name, p))) return 'a room, program or age group here has the same name';
-    if (placesBefore.some((p) => namesEqual(name, p))) return 'a room, program or age group here had the same name';
+    if (otherNow.some((o) => namesEqual(name, o))) return `another ${word('teacher', 'teacher')} here has the same name`;
+    if (otherBefore.some((o) => namesEqual(name, o))) return `another ${word('teacher', 'teacher')} here had the same name`;
+    if (placesNow.some((p) => namesEqual(name, p))) return `${aPlaceSaid(word, aWord)} here has the same name`;
+    if (placesBefore.some((p) => namesEqual(name, p))) return `${aPlaceSaid(word, aWord)} here had the same name`;
     return '';
 }
 /** HIST-34: the records whose name may hold a person's (rooms, programs, age groups), in the order the answer names them: list, object, the word for one. */
@@ -414,11 +442,11 @@ function placeNamesBefore(entries) {
  * any of their jobs (`known`, as knownOf gives it; of this record alone, unless given) and the location's other teachers (now and before, `others`), rooms, programs and age groups (now, `places`,
  * each { kind, name } in PLACES order; before, from `entries`): each of their full names used (nameUsable) with the longer
  * names that hold it as its shields; their addresses and mobiles (mobileUsable) that no other teacher here has or had.
- * `left` is why their name now isn't used ('' when it is); `stillIn`, the places whose name now holds a name used; `kept`,
+ * `left` is why their name now isn't used ('' when it is), in the words of `said` (sayer's); `stillIn`, the places whose name now holds a name used; `kept`,
  * what is knowingly left: an earlier name of theirs not used, an earlier place name holding a name used, an address or
  * mobile of theirs another teacher here has or had.
  */
-export function lookFor(person, { others, places, entries, known = knownOf([[person, entries]]) }) {
+export function lookFor(person, { others, places, entries, known = knownOf([[person, entries]]), said = sayer(() => null) }) {
     const otherNow = others.map((o) => numberText(o.Name)).filter(Boolean);
     const otherBefore = others.flatMap((o) => heldBy(o.Id, 'Name', null, entries));
     const placesNow = places.map((p) => p.name);
@@ -440,7 +468,7 @@ export function lookFor(person, { others, places, entries, known = knownOf([[per
         shared: addresses.length < allAddresses.length || mobiles.length < allMobiles.length
     };
     const stillIn = places.filter((p) => holdsOne(p.name));
-    return { names, addresses, mobiles, left: nameLeftBecause(current, { otherNow, otherBefore, placesNow, placesBefore }), stillIn, kept };
+    return { names, addresses, mobiles, left: nameLeftBecause(current, { otherNow, otherBefore, placesNow, placesBefore }, said), stillIn, kept };
 }
 /** HIST-34: the digits 0 to 9 of `text`, all else left out. */
 const digitsOf = (text) => String(text ?? '').replace(/[^0-9]/g, '');
@@ -456,8 +484,8 @@ export function writtenAnotherWay(text, mobiles) {
 /** HIST-34: what an erasure knowingly leaves, in the answer's words and this order (the one sentence that says them). */
 export const KEPT = [
     ['earlierName', 'a name they had before'],
-    ['earlierPlace', 'their name in what a room, program or age group was called before'],
-    ['shared', 'an email address or mobile another teacher also has'],
+    ['earlierPlace', ({ word, aWord }) => `their name in what ${aPlaceSaid(word, aWord)} was called before`],
+    ['shared', ({ word }) => `an email address or mobile another ${word('teacher', 'teacher')} also has`],
     ['unknownSender', "requests from senders Kvell can't link to them"],
     ['otherForm', 'their mobile written another way']
 ];
@@ -469,11 +497,11 @@ const NAMED_PLACES = 3;
  * HIST-30, HIST-34: what an erasure's answer says after "Erased a person's details.", '' for nothing: why their name was left (`left`), the rooms,
  * programs and age groups whose name still holds it (`stillIn`, three named in the center's words, then "and N more"),
  * with the screen each is renamed in (rooms and age groups in Rooms, in the center's word; programs in Calendar), and one
- * sentence of what else was knowingly left (`kept`, KEPT's order). `word(key, fallback)` is the center's word for a key.
+ * sentence of what else was knowingly left (`kept`, KEPT's order). `word` and `aWord` are the center's words (sayer's).
  * `elsewhere`, in a department whoever erased may not open, nothing is said of who or what else is there: no place is named, and
  * all else left is one sentence, whatever it is.
  */
-function leftSaid({ left, stillIn, kept }, word, elsewhere) {
+function leftSaid({ left, stillIn, kept }, { word, aWord }, elsewhere) {
     const said = [];
     if (left && !elsewhere) said.push(`Their name was left in messages, notes and history lines: ${left}.`);
     if (stillIn.length && elsewhere) {
@@ -488,14 +516,14 @@ function leftSaid({ left, stillIn, kept }, word, elsewhere) {
         if (stillIn.some((p) => p.kind === 'program')) screens.push('Calendar');
         said.push(`Their name is still in ${listed(named)}. Rename ${stillIn.length === 1 ? 'it' : 'them'} in ${listed(screens)}. ${stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
     }
-    const phrases = KEPT.filter(([key]) => kept[key]).map(([, words]) => words);
+    const phrases = KEPT.filter(([key]) => kept[key]).map(([, words]) => (typeof words === 'string' ? words : words({ word, aWord })));
     if (elsewhere) {
         if (left || phrases.length) said.push('Their name or some of their details may still be in other text there. Someone who opens that department can look.');
     } else if (phrases.length) said.push(`Some of their details may still be in other text: ${listed(phrases)}.`);
     return said.join(' ');
 }
 /** An erasure's whole answer, of someone with one job. */
-export const erasedSaid = (look, word, elsewhere = false) => [`${ERASE_LABEL}.`, leftSaid(look, word, elsewhere)].filter(Boolean).join(' ');
+export const erasedSaid = (look, said, elsewhere = false) => [`${ERASE_LABEL}.`, leftSaid(look, said, elsewhere)].filter(Boolean).join(' ');
 /** Why someone found from People and access isn't erased, whatever the reason: each would tell something of a department's schedule. */
 const NOT_YET = `This person can't be erased yet. Their department has to make them inactive and clear what is still planned. ${NOTHING_ERASED}`;
 const NOT_YET_HERE = `This person's details can't be erased yet. ${NOTHING_ERASED}`;
@@ -799,7 +827,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         // Of one person's jobs, the one this admin can open, so nothing says there is another.
         const other = jobsWith(first.Id).map((r) => find('Kvell_Teacher__c', r.Job)).find((t) => t && opensHolderOf('teachers', t)) ?? first;
         const c = records.centers.find((x) => x.Id === other.Center__c);
-        const who = (movedOver ? opensHolderOf('teachers', other) : !c || opens(actor, c)) ? nameOf('Kvell_Teacher__c', other.Id) : 'Another teacher';
+        const who = (movedOver ? opensHolderOf('teachers', other) : !c || opens(actor, c)) ? nameOf('Kvell_Teacher__c', other.Id) : `Another ${word('teacher', 'teacher')}`;
         throw refused(`${who} already has ID number ${numberText(first[NUMBER])}.`); // `other` may not have it yet (DATA-81)
     }
     /** DATA-72: while someone has several jobs, the number of one of them isn't changed by itself, nor by Undo. */
@@ -810,7 +838,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function numberSet(value, id, current) {
         if (!changesEveryJob(id)) numberStays(value, id, current, 'Nothing was saved.');
         const v = numberText(value);
-        if (v === '') throw refused(NEEDS_A_NUMBER);
+        if (v === '') throw refused(needsANumber(word));
         if (!sameNumber(v, current)) notHeld(v, id);
         return v;
     }
@@ -828,7 +856,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     // R45: a teacher's center, in the rules' words, for the weeks of its cycle.
     const centerOf = (teacherId) => ruleCenter(find('Kvell_Center__c', find('Kvell_Teacher__c', teacherId)?.Center__c) ?? find('Kvell_Center__c', here));
     const modified = (r) => touchedAt.get(r?.Id)?.at ?? 0;
-    const word = (key, fallback) => (typeof words[key] === 'string' && words[key].trim() ? words[key].trim() : fallback);
+    const { word, aWord } = sayer(() => words);
     // A name saved as a number reads as its digits, as the Rust keeper holds it (as text).
     const nameText = (record) => (record?.Name == null ? null : String(record.Name));
     const nameOf = (o, id) => (nameText(find(o, id)) ?? '').trim() || '(no name)';
@@ -1373,20 +1401,20 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     /** ACT-7, ACCESS-38, HIST-4, HIST-16: a cover checked, then checked against what changed since. */
     function cover(step, seen, made) {
         const { teacherId, roomId, programId, date } = step;
-        if (!teacherId) throw refused('Choose a teacher.');
-        if (roomId && programId) throw refused('Choose a room or a special program, not both.');
-        if (!roomId && !programId) throw refused('Choose a room.');
+        if (!teacherId) throw refused(`Choose ${aWord('teacher', 'teacher')}.`);
+        if (roomId && programId) throw refused(`Choose ${aWord('room', 'room')} or ${aWord('program', 'special program')}, not both.`);
+        if (!roomId && !programId) throw refused(`Choose ${aWord('room', 'room')}.`);
         if (!date) throw refused('Choose a date.');
         if (!step.start) throw refused('Choose a start time.');
         if (!step.end) throw refused('Choose an end time.');
         const start = wallClock(step.start);
         const end = wallClock(step.end);
         const teacher = find('Kvell_Teacher__c', teacherId);
-        if (!teacher) throw refused('That teacher is no longer available.');
+        if (!teacher) throw refused(`That ${word('teacher', 'teacher')} is no longer available.`);
         // ACT-76 (D163): a stand-in names the absent teacher whose place they take: someone still there, and not themselves.
         const standsInFor = step.standsInFor ?? null;
         if (standsInFor && standsInFor === teacherId) throw refused(`Choose someone other than ${teacher.Name} to put in their place.`);
-        if (standsInFor && !find('Kvell_Teacher__c', standsInFor)) throw refused('That teacher is no longer available.');
+        if (standsInFor && !find('Kvell_Teacher__c', standsInFor)) throw refused(`That ${word('teacher', 'teacher')} is no longer available.`);
         if (standsInFor) standInStillAbsent(standsInFor, date, seen, step.standInBlocks);
         // ACT-82 (D175): nobody is put in their place for a time someone already stands in for them.
         const held = standsInFor && standInHeld(standsInFor, date, start, end);
@@ -1395,7 +1423,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         const o = programId ? 'Kvell_Program__c' : 'Kvell_Room__c';
         const place = find(o, programId ?? roomId);
-        if (!place) throw refused(programId ? 'That special program is no longer available.' : 'That room is no longer available.');
+        if (!place) throw refused(`That ${programId ? word('program', 'special program') : word('room', 'room')} is no longer available.`);
         if (modified(place) > seen) throw changed(changedText(place, place.Name));
         if (programId) programDaysUnchanged(programId, place.Name, seen);
         const overlaps = (s, e) => minutes(s) < minutes(end) && minutes(e) > minutes(start);
@@ -1639,7 +1667,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (modified(current) > seen) throw changed(changedText(current, label));
         const copy = untouchedFromFile(step.id);
         if (!copy && ['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
-            throw refused("This location still has teachers, rooms or time-off requests, so it can't be removed.");
+            throw refused(`This ${word('location', 'location')} still has ${word('teachers', 'teachers')}, ${word('rooms', 'rooms')} or time-off requests, so it can't be removed.`);
         }
         if (movedOver) partRemoved(step.id, current.Name);
         for (const list of Object.keys(records).filter((l) => l !== 'centers')) {
@@ -1660,7 +1688,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const label = step.name || o;
         const current = held(o, step.id, label);
         if (modified(current) > seen) throw changed(changedText(current, label));
-        if (NEVER_REMOVED.has(o)) throw refused(NOT_REMOVED); // ACCESS-3 (D232, D288): made inactive instead
+        if (NEVER_REMOVED.has(o)) throw refused(notRemoved(word)); // ACCESS-3 (D232, D288): made inactive instead
         const out = [];
         if (o === 'Kvell_Program__c') {
             // ACT-68: never a program a cover staffs; its days go with it.
@@ -1838,7 +1866,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const upTo = (r) => !r.Effective_Until__c || r.Effective_Until__c >= today;
         const found = [
             [records.covers.filter((c) => (c.Teacher__c === t.Id || c.Stands_In_For__c === t.Id) && c.Date__c >= today).length, 'a cover from today on', 'covers from today on'],
-            [records.usualBlocks.filter((b) => b.Teacher__c === t.Id && upTo(b)).length, 'a usual schedule block', 'usual schedule blocks'],
+            [records.usualBlocks.filter((b) => b.Teacher__c === t.Id && upTo(b)).length, `${aWord('usualSchedule', 'usual schedule')} block`, `${word('usualSchedule', 'usual schedule')} blocks`],
             [records.requests.filter((r) => r.Teacher__c === t.Id && r.Status__c === 'New').length, 'an open time-off request', 'open time-off requests'],
             [records.meetings.filter((m) => m.Teacher__c === t.Id && upTo(m)).length, 'a meeting place', 'meeting places'],
             [records.dayChanges.filter((d) => d.Teacher__c === t.Id && d.Date__c >= today).length, 'a one-day change', 'one-day changes']
@@ -1968,7 +1996,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
      * `elsewhere`, of the first in the words for one that may not be open.
      */
     function saidOf(lefts, elsewhere, isTold) {
-        const [own, ...others] = lefts.map((l) => ({ place: l.place, said: leftSaid(l, word, elsewhere) }));
+        const [own, ...others] = lefts.map((l) => ({ place: l.place, said: leftSaid(l, { word, aWord }, elsewhere) }));
         const more = others.filter((l) => l.said).map((l) => (isTold ? `${nameOf('Kvell_Center__c', l.place)}: ${l.said}` : LEFT_ELSEWHERE));
         if (lefts[0].isMore) more.push(LEFT_ELSEWHERE);
         return [own.said, ...new Set(more)].filter(Boolean);
@@ -1993,8 +2021,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const atHere = (list, r) => records.centers.length < 2 || locationOf(list, r) === here;
         const others = records.teachers.filter((o) => o.Id !== id && atHere('teachers', o));
         const places = PLACES.flatMap(([list, , kind]) => records[list].filter((r) => atHere(list, r)).map((r) => ({ kind, name: numberText(r.Name) }))).filter((p) => p.name);
-        const look = lookFor(t, { others, places, entries: entriesHere, known });
-        const ownLook = own && lookFor(t, { others, places, entries: entriesHere, known: own });
+        const look = lookFor(t, { others, places, entries: entriesHere, known, said: { word, aWord } });
+        const ownLook = own && lookFor(t, { others, places, entries: entriesHere, known: own, said: { word, aWord } });
         // HIST-34: what is knowingly left besides what lookFor tells: a request from a sender not theirs that named them, their mobile written another way.
         const kept = { ...look.kept, unknownSender: false, otherForm: false };
         const ownKept = ownLook && { ...ownLook.kept, unknownSender: false, otherForm: false };
@@ -2100,9 +2128,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Adding a ${word('location', 'location')} can't be undone. An empty one can be removed in Setup.`);
         const added = (o) => done.records.some((r) => r.o === o && r.op === 'create');
-        if (added('Kvell_Teacher__c') && added('Kvell_Room__c')) throw refused(ADDED_BOTH); // HIST-8 (D288)
-        if (added('Kvell_Teacher__c')) throw refused(ADDED_TEACHER);
-        if (added('Kvell_Room__c')) throw refused(ADDED_ROOM);
+        if (added('Kvell_Teacher__c') && added('Kvell_Room__c')) throw refused(addedBothSaid(word)); // HIST-8 (D288)
+        if (added('Kvell_Teacher__c')) throw refused(addedTeacherSaid(aWord));
+        if (added('Kvell_Room__c')) throw refused(addedRoomSaid(aWord));
         if (done.records.some((r) => r.op === 'whoOpens')) throw refused(movedOver ? `${IN_PEOPLE} Nothing was undone.` : 'That can\'t be undone here. You can change it in Setup.');
         stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);

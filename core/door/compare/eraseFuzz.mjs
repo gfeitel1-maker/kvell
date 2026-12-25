@@ -60,17 +60,19 @@ const OBJECT = {
     requests: 'Kvell_Request__c', messages: 'Kvell_Message__c', overrides: 'Kvell_Override__c', programs: 'Kvell_Program__c', meetings: 'Kvell_Meeting__c',
     calendarEvents: 'Kvell_Calendar_Event__c', messageTemplates: 'Kvell_Message_Template__c', specialDays: 'Kvell_Special_Day__c', dailyCounts: 'Kvell_Daily_Count__c'
 };
-const WHY = {
+const aPlace = (w) => `a ${w.room}, ${w.program} or ${w.ageGroup}`;
+/** HIST-34, KIND-13: why a name was left and what else was, in the center's words for a teacher, room, program and age group. */
+const whySaid = (w) => ({
     oneWord: "Kvell can't tell a name of one word from other people's",
-    otherNow: 'another teacher here has the same name',
-    otherBefore: 'another teacher here had the same name',
-    placeNow: 'a room, program or age group here has the same name',
-    placeBefore: 'a room, program or age group here had the same name'
-};
-const KEPT = [
+    otherNow: `another ${w.teacher} here has the same name`,
+    otherBefore: `another ${w.teacher} here had the same name`,
+    placeNow: `${aPlace(w)} here has the same name`,
+    placeBefore: `${aPlace(w)} here had the same name`
+});
+const keptSaid = (w) => [
     ['earlierName', 'a name they had before'],
-    ['earlierPlace', 'their name in what a room, program or age group was called before'],
-    ['shared', 'an email address or mobile another teacher also has'],
+    ['earlierPlace', `their name in what ${aPlace(w)} was called before`],
+    ['shared', `an email address or mobile another ${w.teacher} also has`],
     ['unknownSender', "requests from senders Kvell can't link to them"],
     ['otherForm', 'their mobile written another way']
 ];
@@ -121,7 +123,7 @@ function makeRun(seed, run) {
     const renamedRoom = r.chance(0.3) ? { was: r.chance(0.1) ? P : `${P} Hall`, now: 'Twos 3' } : null;
     const programs = ['Story Hour', ...(r.chance(0.4) ? [`Story Hour with ${P}`] : [])];
     const ageGroups = ['Toddlers', ...(r.chance(0.35) ? [`${P}'s Twos`] : [])];
-    const words = r.chance(0.3) ? { room: 'classroom', rooms: 'classrooms', program: 'event', ageGroup: 'class' } : null;
+    const words = r.chance(0.3) ? { teacher: 'educator', room: 'classroom', rooms: 'classrooms', program: 'event', ageGroup: 'class' } : null;
 
     const othersNow = others.map((o) => o.now);
     const othersBefore = others.filter((o) => o.before).map((o) => o.before);
@@ -373,7 +375,8 @@ export function play(make, seed, run, jobs = 1) {
 /** HIST-34: the answer the run's facts call for, in the protocol's words. */
 function saidFor(f) {
     const said = [`${ERASE_LABEL}.`];
-    if (f.why) said.push(`Their name was left in messages, notes and history lines: ${WHY[f.why]}.`);
+    const own = { teacher: 'teacher', room: 'room', program: 'program', ageGroup: 'age group', ...(f.words ?? {}) };
+    if (f.why) said.push(`Their name was left in messages, notes and history lines: ${whySaid(own)[f.why]}.`);
     if (f.stillIn.length) {
         const w = { room: 'room', rooms: 'rooms', program: 'special program', ageGroup: 'age group', ...(f.words ?? {}) };
         const named = f.stillIn.slice(0, 3).map((p) => `the ${w[p.kind]} ${p.name}`);
@@ -381,7 +384,7 @@ function saidFor(f) {
         const screens = [...(f.stillIn.some((p) => p.kind !== 'program') ? [w.rooms[0].toUpperCase() + w.rooms.slice(1)] : []), ...(f.stillIn.some((p) => p.kind === 'program') ? ['Calendar'] : [])];
         said.push(`Their name is still in ${and(named)}. Rename ${f.stillIn.length === 1 ? 'it' : 'them'} in ${and(screens)}. ${f.stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
     }
-    const kept = KEPT.filter(([k]) => f.kept[k]).map(([, words]) => words);
+    const kept = keptSaid(own).filter(([k]) => f.kept[k]).map(([, words]) => words);
     if (kept.length) said.push(`Some of their details may still be in other text: ${and(kept)}.`);
     return said.join(' ');
 }

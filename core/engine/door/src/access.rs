@@ -117,9 +117,12 @@ impl<H: Host> Door<H> {
                 .iter()
                 .any(|l| holds(self, l))
         {
-            return refused(
-                "This location still has teachers, rooms or time-off requests, so it can't be removed.",
-            );
+            return refused(format!(
+                "This {} still has {}, {} or time-off requests, so it can't be removed.",
+                self.word("location", "location"),
+                self.word("teachers", "teachers"),
+                self.word("rooms", "rooms")
+            ));
         }
         self.part_removed(&id, current.get("Name"))?;
         let names: Vec<String> = self

@@ -9,6 +9,7 @@ use kvell_rules::json::{parse, stringify};
 use kvell_rules::value::{Object, list, number, record, text};
 
 use crate::cascade::TakenOff;
+use crate::erase::capitalized;
 use crate::kept::list_of;
 use crate::people_and_access::IN_PEOPLE_AND_ACCESS;
 use crate::place::{OWN, names_one};
@@ -19,8 +20,6 @@ const REMOVED_SINCE: &str = "That was removed by someone else. Nothing was saved
 pub(crate) const NOTHING: &str = "Nothing was saved.";
 pub(crate) const COULDNT: &str = "That change couldn't be made. Nothing was saved.";
 pub(crate) const RELOAD: &str = "That didn't go through. Please reload the page and try again.";
-/// ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce.
-const NOT_REMOVED: &str = "Teachers and rooms can't be removed. Make them inactive instead.";
 /// ACCESS-3 (D232): what a removal never takes, only makes inactive (a location goes only as ACCESS-48
 /// says).
 const NEVER_REMOVED: [&str; 2] = ["Kvell_Teacher__c", "Kvell_Room__c"];
@@ -546,7 +545,12 @@ impl<H: Host> Door<H> {
         self.not_since(&current, &label.to_text(), seen)?;
         // ACCESS-3 (D232): made inactive instead, as Salesforce's permission set refuses it.
         if NEVER_REMOVED.contains(&o) {
-            return refused(NOT_REMOVED);
+            // ACCESS-3 (D232, D288): a removal on one computer or in the cloud never mentions Salesforce.
+            return refused(format!(
+                "{} and {} can't be removed. Make them inactive instead.",
+                capitalized(&self.word("teachers", "teachers")),
+                self.word("rooms", "rooms")
+            ));
         }
         let mut out = Vec::new();
         match o {

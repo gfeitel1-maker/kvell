@@ -36,6 +36,7 @@ mod taken;
 pub mod time;
 mod undo;
 mod validation;
+mod words;
 
 use kvell_rules::TextOrder;
 use kvell_rules::Value;
@@ -498,14 +499,32 @@ impl<H: Host> Door<H> {
         out
     }
 
-    /// The center's word for something, or Kvell's.
-    fn word(&self, key: &str, fallback: &str) -> String {
+    /// The word the center typed for `key`, trimmed, when it typed one.
+    fn own_word(&self, key: &str) -> Option<String> {
         match self.words.get(key) {
             Value::String(s) if !kvell_rules::value::trim(&s).is_empty() => {
-                kvell_rules::value::trim(&s).to_string()
+                Some(kvell_rules::value::trim(&s).to_string())
             }
-            _ => fallback.to_string(),
+            _ => None,
         }
+    }
+
+    /// The word for something as the screens have it (KIND-3, KIND-13): the center's own, else for a
+    /// plural one made from its own singular, else `fallback`. A department's sheet reaches the door in
+    /// the words a screen sends, which hold the sheet's where it differs from `fallback`.
+    fn word(&self, key: &str, fallback: &str) -> String {
+        self.own_word(key)
+            .or_else(|| {
+                words::singular_of(key)
+                    .and_then(|one| self.own_word(one))
+                    .map(|one| words::plural_of(&one))
+            })
+            .unwrap_or_else(|| fallback.to_string())
+    }
+
+    /// `word`, with "a" or "an" before it.
+    fn a_word(&self, key: &str, fallback: &str) -> String {
+        words::with_a(&self.word(key, fallback))
     }
 
     /// The name an admin goes by (memoryDoor's `users[id]`), when they have one.

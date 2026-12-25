@@ -1682,6 +1682,157 @@
             "change": { "undo": "$last" },
             "answer": { "ok": true },
             "fields": { "teachers": { "t1": { "First_Day__c": null } } }
+        },
+        {
+            "name": "ACT-7 KIND-13 a room removed outside Kvell is refused, in Kvell's own words",
+            "gone": ["r2"],
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "date": "2026-12-07", "start": "09:00", "end": "10:00", "roomId": "r2" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "That room is no longer available." }
+        },
+        {
+            "name": "ACT-7 KIND-13 a special program removed outside Kvell is refused, in Kvell's own words",
+            "gone": ["p3"],
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "date": "2026-12-07", "start": "09:00", "end": "10:00", "programId": "p3" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "That special program is no longer available." }
+        },
+        {
+            "name": "KIND-13 a studio that is gone is called a studio",
+            "gone": ["r2"],
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "date": "2026-12-07", "start": "09:00", "end": "10:00", "roomId": "r2" }], "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "That studio is no longer available." }
+        },
+        {
+            "name": "KIND-13 a special program the center calls a club is called a club",
+            "gone": ["p3"],
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "date": "2026-12-07", "start": "09:00", "end": "10:00", "programId": "p3" }], "words": { "program": "club" } },
+            "answer": { "ok": false, "kind": "refused", "message": "That club is no longer available." }
+        },
+        {
+            "name": "KIND-13 a teacher who is gone is called an educator",
+            "gone": ["t3"],
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t3", "roomId": "r1", "date": "2026-12-07", "start": "09:00", "end": "10:00" }], "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "That educator is no longer available." }
+        },
+        {
+            "name": "KIND-13 choosing nobody asks for an educator, with \"an\"",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "roomId": "r1", "date": "2026-12-10", "start": "10:00", "end": "11:00" }], "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose an educator." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "KIND-13 a room and a program at once are asked for in the center's words",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "programId": "p2", "date": "2026-12-10", "start": "10:00", "end": "11:00" }], "words": { "room": "studio", "program": "activity" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose a studio or an activity, not both." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "KIND-13 choosing no room asks for a studio",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "date": "2026-12-10", "start": "10:00", "end": "11:00" }], "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose a studio." }
+        },
+        {
+            "name": "KIND-13 a removal refused: the plurals are made from the center's singulars",
+            "change": { "label": "Removed Lee Example", "area": "Teachers", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Teacher__c", "id": "t3", "name": "Lee Example" }], "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Educators and studios can't be removed. Make them inactive instead." },
+            "keepers": { "salesforce": { "why": "ACCESS-3, D288: Salesforce refuses a removal by Kvell Admin's permissions (it has no delete right); Windows and the cloud have no Salesforce to name.", "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." } } },
+            "counts": { "teachers": 3 },
+            "history": []
+        },
+        {
+            "name": "KIND-13 a removal refused: a plural the center typed is said as typed",
+            "change": { "label": "Removed Twos 2", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Room__c", "id": "r2", "name": "Twos 2" }], "words": { "teacher": "educator", "teachers": "faculty", "room": "class" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Faculty and classes can't be removed. Make them inactive instead." },
+            "keepers": { "salesforce": { "why": "ACCESS-3, D288: Salesforce refuses a removal by Kvell Admin's permissions (it has no delete right); Windows and the cloud have no Salesforce to name.", "answer": { "ok": false, "kind": "refused", "message": "You don't have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set." } } },
+            "counts": { "rooms": 2 },
+            "history": []
+        },
+        {
+            "name": "KIND-13 Undo of adding one the center calls an educator says so",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }] } }],
+            "change": { "undo": "$last", "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Adding an educator can't be undone. Make them inactive instead." },
+            "counts": { "teachers": 4 },
+            "history": [{ "label": "Added Pat Test", "area": "Teachers", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Pat Test" }] }]
+        },
+        {
+            "name": "KIND-13 Undo of adding one the center calls a studio says so",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Threes 1", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Room__c", "name": "Threes 1", "fields": { "Name": "Threes 1", "Active__c": true, "Child_Count__c": 8 } }] } }],
+            "change": { "undo": "$last", "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Adding a studio can't be undone. Make it inactive instead." },
+            "counts": { "rooms": 3 },
+            "history": [{ "label": "Added Threes 1", "area": "Rooms", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Threes 1" }] }]
+        },
+        {
+            "name": "KIND-13 Undo of adding both says both in the plural",
+            "earlier": [{ "by": "u1", "change": { "label": "Added Pat Test and Threes 1", "area": "Teachers", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Teacher__c", "name": "Pat Test", "fields": { "Name": "Pat Test", "Role__c": "Assistant", "Active__c": true } }, { "op": "create", "o": "Kvell_Room__c", "name": "Threes 1", "fields": { "Name": "Threes 1", "Active__c": true, "Child_Count__c": 8 } }] } }],
+            "change": { "undo": "$last", "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Adding educators or studios can't be undone. Make them inactive instead." },
+            "counts": { "teachers": 4, "rooms": 3 },
+            "history": [{ "label": "Added Pat Test and Threes 1", "area": "Teachers", "action": "Added", "by": "Dana", "records": [{ "op": "create", "name": "Pat Test" }, { "op": "create", "name": "Threes 1" }] }]
+        },
+        {
+            "name": "KIND-13 an emptied ID number is refused in the center's word",
+            "change": { "label": "Changed Ana Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t1", "name": "Ana Example", "fields": { "Employee_Number__c": "   " } }], "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Every educator needs an ID number." },
+            "fields": { "teachers": { "t1": { "Employee_Number__c": "1" } } }
+        },
+        {
+            "name": "KIND-13 a usual schedule block in the way of an erasure is said in the center's word",
+            "overseers": ["u1"],
+            "set": { "teachers": { "t1": { "Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Added a block", "area": "Schedules", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Usual_Block__c", "ref": "b9", "name": "Block", "fields": { "Teacher__c": "t1", "Kind__c": "Room", "Room__c": "r2", "Repeats__c": "On Chosen Dates", "Dates__c": "2099-01-05", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" } }] } }, { "by": "u1", "change": { "label": "Added a request", "area": "Requests", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Request__c", "ref": "q9", "name": "Request", "fields": { "Source__c": "Paste", "Teacher__c": "t1", "Status__c": "New", "Start_Date__c": "2099-01-05", "End_Date__c": "2099-01-05", "Text__c": "Please" } }] } }, { "by": "u1", "change": { "label": "Added a change", "area": "Schedules", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Day_Change__c", "ref": "d9", "name": "Change", "fields": { "Teacher__c": "t1", "Date__c": "2099-01-05", "Kind__c": "Break", "Usual_Start_Time__c": "12:30:00.000Z", "Usual_End_Time__c": "13:00:00.000Z", "Start_Time__c": null, "End_Time__c": null } }] } }],
+            "change": { "erase": "t1", "name": "Ana Example", "location": "c1", "words": { "usualSchedule": "rota" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Ana Example still has a rota block, an open time-off request and a one-day change. Take those off first. Nothing was erased." },
+            "fields": { "teachers": { "t1": { "Name": "Ana Example" } } }
+        },
+        {
+            "name": "KIND-13 a name left because an educator here has it says educator",
+            "overseers": ["u1"],
+            "set": { "teachers": { "t1": { "Active__c": false, "Email__c": "ana@example.com", "Mobile__c": "555-0142", "Preferred_Channel__c": "Copy" }, "t3": { "Name": "Ana Example" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Wrote a message to Ana Example", "area": "Messages", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Message__c", "ref": "m0", "name": "A message to Ana Example", "fields": { "Teacher__c": "t1", "Date__c": "2020-01-06", "Status__c": "Draft", "Channel__c": "Copy", "Subject__c": "Cover for Ana Example", "Body__c": "Hello Ana Example, you are out.", "Kvell_Text__c": "Hello Ana Example", "Before__c": "Ana Example works 9 to 5" } }] } }],
+            "change": { "erase": "t1", "name": "Ana Example", "location": "c1", "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: another educator here has the same name." },
+            "fields": { "teachers": { "t1": { "Name": "Former teacher", "Erased__c": true }, "t3": { "Name": "Ana Example" } }, "messages": { "$made.m0": { "Body__c": null, "Subject__c": null } } },
+            "history": [{ "label": "Wrote a message to Ana Example" }, { "label": "Erased a person's details" }]
+        },
+        {
+            "name": "KIND-13 a name left because an educator here had it says educator",
+            "overseers": ["u1"],
+            "set": { "teachers": { "t1": { "Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142" }, "t2": { "Name": "Kim Sample" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Changed Kim Sample", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t2", "name": "Kim Sample", "fields": { "Name": "Cara Float" } }] } }, { "by": "u1", "change": { "label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": { "Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample at 9" } }] } }],
+            "change": { "erase": "t1", "name": "Kim Sample", "location": "c1", "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: another educator here had the same name." },
+            "fields": { "teachers": { "t1": { "Name": "Former teacher" }, "t2": { "Name": "Cara Float" } }, "overrides": { "$made.o0": { "Note__c": "Kim Sample at 9" } } },
+            "history": [{ "label": "Changed Kim Sample", "records": [{ "name": "Kim Sample", "before": { "Name": "Kim Sample" }, "after": { "Name": "Cara Float" } }] }, { "label": "Noted a room on Mon, Jan 6" }, { "label": "Erased a person's details" }]
+        },
+        {
+            "name": "KIND-13 a name left because a studio, club or class here has it says so",
+            "overseers": ["u1"],
+            "set": { "rooms": { "r2": { "Name": "Kim Sample" } }, "teachers": { "t1": { "Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Noted Kim Sample on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Kim Sample note", "fields": { "Room__c": "r2", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample at 9, kim@example.com" } }] } }],
+            "change": { "erase": "t1", "name": "Kim Sample", "location": "c1", "words": { "room": "studio", "program": "club", "ageGroup": "class" } },
+            "answer": { "ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: a studio, club or class here has the same name." },
+            "fields": { "teachers": { "t1": { "Name": "Former teacher" } }, "rooms": { "r2": { "Name": "Kim Sample" } }, "overrides": { "$made.o0": { "Note__c": "Kim Sample at 9, (removed)" } } },
+            "history": [{ "label": "Noted Kim Sample on Mon, Jan 6", "records": [{ "name": "Kim Sample note" }] }, { "label": "Erased a person's details" }]
+        },
+        {
+            "name": "KIND-13 a name left because a studio, club or class here had it says so",
+            "overseers": ["u1"],
+            "set": { "rooms": { "r2": { "Name": "Kim Sample" } }, "teachers": { "t1": { "Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Renamed Kim Sample to Twos 2", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Kim Sample", "fields": { "Name": "Twos 2" } }] } }, { "by": "u1", "change": { "label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": { "Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample at 9" } }] } }],
+            "change": { "erase": "t1", "name": "Kim Sample", "location": "c1", "words": { "room": "studio", "program": "club", "ageGroup": "class" } },
+            "answer": { "ok": true, "said": "Erased a person's details. Their name was left in messages, notes and history lines: a studio, club or class here had the same name." },
+            "fields": { "rooms": { "r2": { "Name": "Twos 2" } }, "overrides": { "$made.o0": { "Note__c": "Kim Sample at 9" } } }
+        },
+        {
+            "name": "KIND-13 an earlier name of a studio, club or class is said in those words",
+            "overseers": ["u1"],
+            "set": { "rooms": { "r2": { "Name": "Kim Sample Room" } }, "teachers": { "t1": { "Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Renamed Kim Sample Room to Twos 2", "area": "Rooms", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Room__c", "id": "r2", "name": "Kim Sample Room", "fields": { "Name": "Twos 2" } }] } }, { "by": "u1", "change": { "label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": { "Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample read in Kim Sample Room" } }] } }],
+            "change": { "erase": "t1", "name": "Kim Sample", "location": "c1", "words": { "room": "studio", "program": "club", "ageGroup": "class" } },
+            "answer": { "ok": true, "said": "Erased a person's details. Some of their details may still be in other text: their name in what a studio, club or class was called before." },
+            "fields": { "rooms": { "r2": { "Name": "Twos 2" } }, "overrides": { "$made.o0": { "Note__c": "Former teacher read in Kim Sample Room" } } },
+            "history": [{ "label": "Renamed Kim Sample Room to Twos 2", "records": [{ "name": "Kim Sample Room", "before": { "Name": "Kim Sample Room" }, "after": { "Name": "Twos 2" } }] }, { "label": "Noted a room on Mon, Jan 6" }, { "label": "Erased a person's details" }]
         }
     ],
     "fieldCases": [

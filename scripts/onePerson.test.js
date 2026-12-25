@@ -223,6 +223,9 @@ describe('DATA-73 what waits while someone is joined', () => {
         expect(door.history.filter((e) => e.location === c)).toHaveLength(lines);
         expect(removable()).toBe(false);
         expect(remove()).toMatchObject({ ok: false, message: "This location still has teachers, rooms or time-off requests, so it can't be removed." });
+        // KIND-13: the same in the location's own words.
+        const inTheirWords = door.apply({ label: 'Removed', seen: door.now(), location: c, words: { location: 'site', teacher: 'educator', room: 'studio' }, steps: [{ op: 'removeLocation', id: c, name: 'Birch' }] }, HANA);
+        expect(inTheirWords).toMatchObject({ ok: false, message: "This site still has educators, studios or time-off requests, so it can't be removed." });
         expect(door.records.centers.some((x) => x.Id === c)).toBe(true);
     });
 
