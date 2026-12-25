@@ -171,13 +171,12 @@ const DEPARTMENTS = new RegExp(Object.keys(KINDS).map((k) => k.replace(/([A-Z])/
  * Where a department is still named, each with why. It only gets shorter: one that is gone comes off, and MOST_NAMED
  * goes down with it. MOST_NAMED never goes up.
  */
-const MOST_NAMED = 6;
+const MOST_NAMED = 5;
 const STILL_NAMED = {
     'core/engine/rules/src/early_childhood.rs': 'the file of the ratio\'s rules, which gets a name of its own',
     'core/engine/rules/src/lib.rs': 'that file, asked',
     'core/engine/rules/src/plan/mod.rs': 'that file, asked',
     'package.json': 'what Kvell is, for whoever finds the code',
-    'salesforce/connect/rules.ts': 'the connector\'s opening line',
     'salesforce/force-app/main/default/applications/Kvell.app-meta.xml': 'what the app is, in Salesforce\'s own list'
 };
 const withoutComments = (text) => text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, '');

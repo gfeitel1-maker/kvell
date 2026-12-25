@@ -132,6 +132,20 @@ describe('TEACH-660 the teacher\'s card', () => {
         expect(number.closest('label').querySelector('.kv-error').textContent).toBe('Jordan Lee already has ID number 12.');
     });
 
+    test('TEACH-667 KIND-13 the refusal goes under the box in the center\'s word too, whatever characters it holds', async () => {
+        const el = render();
+        const sent = listen(el, 'save');
+        await choose(el, 't-ana');
+        await click(el, '[data-fold="role"]');
+        const number = $(el, '[data-field="employeeNumber"]');
+        number.value = '12';
+        number.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        el.saved = { token: changes(sent).at(-1).token, ok: false, error: 'Every guide (.*) needs an ID number.' };
+        await flush();
+        expect(number.closest('label').querySelector('.kv-error').textContent).toBe('Every guide (.*) needs an ID number.');
+    });
+
     test('TEACH-660 each section opens and closes from its heading; choosing another teacher starts as before', async () => {
         const el = render();
         await choose(el, 't-ana');

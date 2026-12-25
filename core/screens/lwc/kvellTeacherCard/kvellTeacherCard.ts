@@ -55,8 +55,11 @@ const NOT_A_DAY = 'Write a date, such as Sep 1, or leave it blank.';
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 // The order of the teacher's fields and a block's, for focus on the first in error.
-/** TEACH-667, DATA-65, DATA-72: the door's words when an ID number is refused. */
-const ID_NUMBER_REFUSAL = /( already has ID number .+\.|^Every teacher needs an ID number\.|^This ID number can't be changed here\. Nothing was saved\.)$/;
+/**
+ * TEACH-667, DATA-65, DATA-72: the door's words when an ID number is refused. The center's own word for a teacher may stand in the
+ * second (KIND-13), so anything may: the word is never put into the pattern.
+ */
+const ID_NUMBER_REFUSAL = /( already has ID number .+\.|^Every .+ needs an ID number\.|^This ID number can't be changed here\. Nothing was saved\.)$/;
 const TEACHER_ORDER = ['name', 'role', 'employeeNumber', 'firstDay', 'lastDay', 'email', 'mobile'];
 const BLOCK_ORDER = ['weekday', 'kind', 'roomId', 'times', 'repeats', 'dates', 'weeks'];
 // A block's start and end share one error, "times". Choosing how it repeats shows what that choice

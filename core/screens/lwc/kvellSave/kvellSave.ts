@@ -133,7 +133,7 @@ export function saveSequence(door: Door, { now = () => Date.now() }: { now?: () 
         } else if (change.type === 'erase') {
             // HIST-25 (D282, D291): a person's details erased, the door's own change { erase, name, seen } (the adapter
             // adds the location), with the `jobs` a screen showed of someone with several, if it did (DATA-82); never offered to Undo (HIST-28), and nothing to draft, since no one's day moves.
-            answer = await door.apply({ erase: change['teacherId'], name: change['name'], seen: await seenFor(seen, held), ...(change['jobs'] ? { jobs: change['jobs'] } : {}) }, options);
+            answer = await door.apply({ erase: change['teacherId'], name: change['name'], seen: await seenFor(seen, held), ...(change['jobs'] ? { jobs: change['jobs'] } : {}), words }, options);
         } else {
             let steps;
             try {

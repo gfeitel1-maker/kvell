@@ -211,7 +211,8 @@ describe('HIST-25 HIST-28 erasing a person goes through the same sequence', () =
         const { door, calls } = adapter({ answers: [{ ok: true, entryId: 'e-erase', said: "Erased a person's details." }] });
         const saver = saveSequence(door);
         const result = await saver.save({ type: 'erase', teacherId: 't-erin', name: 'erin leftwood', token: 'erase-1' });
-        expect(door.apply.mock.calls[0][0]).toEqual({ erase: 't-erin', name: 'erin leftwood', seen: '2026-12-07T14:00:00.000Z' });
+        // KIND-13: with the words on screen, which the door says its answer in.
+        expect(door.apply.mock.calls[0][0]).toEqual({ erase: 't-erin', name: 'erin leftwood', seen: '2026-12-07T14:00:00.000Z', words: {} });
         expect(result).toMatchObject({ ok: true, said: "Erased a person's details.", entryIds: ['e-erase'], drafted: [] });
         expect(calls.filter(([what]) => what === 'apply')).toHaveLength(1);
         expect(saver.undoable()).toBeNull();

@@ -351,7 +351,7 @@ async function readMessages(session: KvellSession): Promise<Result> {
     const drafts = draftsOf(data);
     const lines = [heading(session, session.today()), `${Word('messages', words)} waiting in To send: ${drafts.length}`];
     for (const m of drafts) {
-        const tags = [m.kind === 'update' ? 'Update' : '', m.kind === 'room' ? 'About who is in their room' : '', m.kind === 'timeOff' ? 'About their time off' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
+        const tags = [m.kind === 'update' ? 'Update' : '', m.kind === 'room' ? `About who is in their ${word('room', words)}` : '', m.kind === 'timeOff' ? 'About their time off' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
         lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));
     }
     const failed = (data.messages ?? []).filter((m) => m.status === 'failed');
