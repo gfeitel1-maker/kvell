@@ -60,6 +60,15 @@ const move = `nav('Setup'); await settle(); sr('c-kvell-setup').querySelector('[
 // People and access open, its page read.
 const people = `nav('People and access'); await settle(); if (!sr('c-kvell-people').querySelector('section')) throw new Error('People and access shows nothing'); blurAll();`;
 
+// The preschool with people who have a second job (?center=joined): Tuesday in Coverage; Twos 1's pop-up there with Bea chosen, and no
+// other department named anywhere on the page; and Ana's week.
+const awayDay = `nav('Coverage'); await settle(); view('rooms'); await settle(); sr('c-kvell-app').querySelector('[data-nav=next]').click(); await settle(); blurAll();`;
+const awayPopUp = `${awayDay} sr('c-kvell-daily-view').querySelector('button.kv-mark-under').click(); await settle(); const pop = () => sr('c-kvell-room-popup');
+    const box = pop().querySelector('input.search'); box.value = 'c'; box.dispatchEvent(new Event('input', { bubbles: true })); await settle();
+    [...pop().querySelectorAll('.card')].find((c) => /^Bea/.test(c.textContent.trim())).click(); await settle(); blurAll();
+    if (!/Not available then, so this won't count/.test(pop().textContent)) throw new Error("SHOW-822: it doesn't say it won't count");`;
+const awayWeek = `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ana Fernsby/); await settle(); clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();`;
+
 // SHOW-763 (D239): one spacing rule. On every screen in the frame, at every size, the top bar's left edge and the cards'
 // under it start in one place: the bar's own edge wider than 900px, the start of its words in the title row at 900px
 // and narrower (on a phone the bar runs edge to edge, its words one space in). The cards' edge is the leftmost card
@@ -217,6 +226,20 @@ export const SCREENS = [
     { name: 'people-to-see', center: 'access-named', sizes: ['1440', '375'], wide: `${people} if (!sr('c-kvell-people').querySelector('[data-to-see] [data-action=seen]')) throw new Error('nothing to say was seen');` },
     { name: 'people-ask', center: 'access-casey', sizes: ['1440', '375'], wide: `${people}
         const other = /After school|Fitness|Maple Community|Early childhood/.exec(deep(sr('c-kvell-people'), '*').map((e) => e.textContent).join(' ')); if (other) throw new Error('another department is named: ' + other[0]);` },
+    // "Not available" (SHOW-820), in the made-up preschool where three people have a second job: Tuesday in Coverage, its pop-up with someone
+    // chosen who isn't available, Wednesday's stand-ins, a person's week, and the times that may have changed as whoever opens both is told.
+    { name: 'away-day', center: 'joined', sizes: ['1440', '375'], wide: awayDay },
+    { name: 'away-pop-up', center: 'joined', sizes: ['1440', '375'], wide: awayPopUp },
+    { name: 'away-stand-in', center: 'joined', sizes: ['1440', '375'], wide: `${today} const r = sr('c-kvell-home'); r.querySelector('[data-count=timeOff]').click(); await settle();
+        [...r.querySelectorAll('button.out-name')].find((b) => /^Jo /.test(b.textContent)).click(); await settle(); blurAll();` },
+    { name: 'away-out', center: 'joined', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=timeOff]').click(); await settle(); blurAll();` },
+    { name: 'away-teacher-week', center: 'joined', sizes: ['1440', '375'], wide: awayWeek },
+    { name: 'away-card', center: 'joined', sizes: ['1440', '375'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Carmen Reedwell/); await settle();
+        const fold = sr('c-kvell-teacher-card').querySelector('[data-fold="week"]'); if (fold.getAttribute('aria-expanded') !== 'true') fold.click(); await settle(); blurAll();` },
+    { name: 'away-coverage-week', center: 'joined', sizes: ['1440', '375'], wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
+    { name: 'away-hours', center: 'joined', sizes: ['1440', '375'], wide: `nav('Time off'); await settle(); clickText('c-kvell-leave', /^Hours/); await settle(); const h = sr('c-kvell-payroll-hours'); [...h.querySelectorAll('[data-action=open]')].find((b) => /^Ana/.test(b.textContent)).click(); await settle(); blurAll();` },
+    { name: 'away-older', center: 'joined-both', sizes: ['1440', '375'], wide: awayWeek },
+    { name: 'away-older-pop-up', center: 'joined-both', sizes: ['1440', '375'], wide: awayPopUp },
     // The move to it (docs/engineering/access-move.md), in made-up centers: an ordinary one, one where everything needs an answer, before the
     // yes and ready for it, and the check after it; then the two quiet lines of Setup, the move's and the one of a center one person runs.
     { name: 'move-ordinary', center: 'move-ordinary', sizes: ['1440', '375'], wide: move },
@@ -262,6 +285,8 @@ export const PRINTS = [
     { name: 'today', steps: today },
     // PRINT-7: the browser's Print on the Day view prints the Daily summary for the date shown.
     { name: 'coverage-day', steps: `nav('Coverage'); await settle(); view('rooms'); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, pages: 1, spare: 48 },
+    // SETUP-820: the Daily summary of a day with someone planned who isn't available says so, and no more.
+    { name: 'away-summary', center: 'joined', steps: `${awayDay} window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Not available', 'Ana Fernsby'], pages: 1 },
     { name: 'coverage-week', steps: `nav('Coverage'); await settle(); view('week'); await settle();` },
     { name: 'coverage-month', steps: `nav('Coverage'); await settle(); view('month'); await settle();` },
     { name: 'calendar', steps: `nav('Calendar'); await settle();` },
