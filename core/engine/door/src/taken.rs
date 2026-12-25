@@ -62,6 +62,16 @@ struct Kept {
     days: Vec<(i64, Vec<Time>)>,
 }
 
+/// The start and the end of some time out, each as a minute of its day; none where it has none.
+type Clock = (Option<i64>, Option<i64>);
+
+/// What one job says of when its person is taken, read once for however many days are looked at.
+struct Busy {
+    kept: Option<Kept>,
+    /// The days of its time out that counts (R5), each with its start and its end.
+    away: Vec<(i64, Clock)>,
+}
+
 /// A stretch of a day, in minutes from 1970 on the wall.
 type OnWall = (i64, i64);
 /// Days from one to another, from 1970.
@@ -310,6 +320,19 @@ fn around(day: i64) -> Days {
     (day - 2, day + 2)
 }
 
+/// The days of these ranges, each day once: in order, those that meet as one.
+fn each_day_once(mut days: Vec<Days>) -> Vec<Days> {
+    days.sort_unstable();
+    days.dedup_by(|next, last| {
+        let meets = next.0 <= last.1 + 1;
+        if meets {
+            last.1 = last.1.max(next.1);
+        }
+        meets
+    });
+    days
+}
+
 /// Whether someone's job is there on a date (R5).
 fn is_active_on(teacher: &Value, date: &Value) -> bool {
     let (last, first) = (
@@ -450,7 +473,8 @@ impl<H: Host> Door<H> {
     }
 
     /// The other departments of these people told now, each only where what it is told isn't what it was
-    /// before the change under way (DATA-79).
+    /// before the change under way (DATA-79). The department of the change is told too where its own time
+    /// zone moved, since its list moved with its clock.
     pub(crate) fn tell_others(&mut self, may_differ: &[(Value, Vec<Days>)], place: &Value) {
         if may_differ.is_empty() {
             return;
@@ -458,16 +482,30 @@ impl<H: Host> Door<H> {
         let rows = |door: &Self| door.job_rows().unwrap_or_default().to_vec();
         let (had, mut after) = (self.before(rows), rows(self));
         let rows = after.clone();
+        let is_theirs = |r: &Value| {
+            may_differ
+                .iter()
+                .any(|(person, _)| person.same(r.get_ref("Person")))
+        };
+        let busy = self.busy(&rows, is_theirs);
+        let was_busy = self.before(|door| door.busy(&had, is_theirs));
         let now = text(&self.now().unwrap_or_default());
         for r in &mut after {
             let theirs = may_differ
                 .iter()
                 .filter(|(person, _)| person.same(r.get_ref("Person")));
-            let differs = !self.place_of_job(r.get_ref("Job")).same(place)
-                && theirs.flat_map(|(_, days)| days).any(|(from, to)| {
-                    self.on_wall_at(&rows, r, *from, *to)
-                        != self.before(|door| door.on_wall_at(&had, r, *from, *to))
-                });
+            let days = each_day_once(theirs.flat_map(|(_, days)| days).copied().collect());
+            if days.is_empty() {
+                continue;
+            }
+            let at = self.place_of_job(r.get_ref("Job"));
+            if at.same(place) && self.zone_at(&at) == self.before(|door| door.zone_at(&at)) {
+                continue;
+            }
+            let differs = days.into_iter().any(|(from, to)| {
+                self.on_wall_at(&rows, &busy, r, from, to)
+                    != self.before(|door| door.on_wall_at(&had, &was_busy, r, from, to))
+            });
             if differs {
                 *r = r.with("Told", now.clone());
             }
@@ -635,9 +673,47 @@ impl<H: Host> Door<H> {
         Ok(())
     }
 
+    /// What each job of these people says of when they are taken, by its teacher, the absences gone
+    /// through once.
+    fn busy(&self, rows: &[Value], is_asked: impl Fn(&Value) -> bool) -> HashMap<String, Busy> {
+        let mut out: HashMap<String, Busy> = HashMap::new();
+        let mut teachers: HashMap<String, Value> = HashMap::new();
+        for r in rows.iter().filter(|r| is_asked(r)) {
+            let job = r.get_ref("Job").to_text();
+            let teacher = self.find("teachers", r.get_ref("Job")).unwrap_or_default();
+            teachers.insert(job.clone(), teacher);
+            let kept = Kept::read(r.get_ref("Taken"));
+            out.insert(job, Busy { kept, away: vec![] });
+        }
+        for a in self.kept.records.get("absences") {
+            let Some(job) = a.get_ref("Teacher__c").as_str() else {
+                continue;
+            };
+            let (Some(busy), Some(teacher)) = (out.get_mut(job), teachers.get(job)) else {
+                continue;
+            };
+            let Some(day) = day_of(a.get_ref("Date__c")) else {
+                continue;
+            };
+            if is_active_on(teacher, a.get_ref("Date__c")) {
+                let start = clock_of(a.get_ref("Start_Time__c"));
+                let end = clock_of(a.get_ref("End_Time__c"));
+                busy.away.push((day, (start, end)));
+            }
+        }
+        out
+    }
+
     /// When someone can't be at this job, for work or time out at their others, as one list, in this
     /// location's own time.
-    fn on_wall_at(&self, rows: &[Value], own: &Value, from: i64, to: i64) -> Vec<OnWall> {
+    fn on_wall_at(
+        &self,
+        rows: &[Value],
+        busy: &HashMap<String, Busy>,
+        own: &Value,
+        from: i64,
+        to: i64,
+    ) -> Vec<OnWall> {
         let zone = self.zone_at(&self.place_of_job(own.get_ref("Job")));
         let mut all: Vec<OnWall> = Vec::new();
         for other in rows {
@@ -663,8 +739,11 @@ impl<H: Host> Door<H> {
                 .zip(there.as_deref())
                 .filter(|(here, there)| here != there);
             let more = if zones.is_some() { 2 } else { 0 };
+            let Some(said) = busy.get(&other.get_ref("Job").to_text()) else {
+                continue;
+            };
             let mut opened: Vec<OnWall> = Vec::new();
-            if let Some(kept) = Kept::read(other.get_ref("Taken")) {
+            if let Some(kept) = &said.kept {
                 kept.opened(first - more, to + more, &mut opened);
             }
             // Time out without a start or an end runs from or to midnight here, so that no odd hour says
@@ -672,22 +751,7 @@ impl<H: Host> Door<H> {
             let sides = |(start, end): OnWall| (Some(start), Some(end));
             let mut times: Vec<(Option<i64>, Option<i64>)> =
                 opened.into_iter().map(sides).collect();
-            let teacher = self
-                .find("teachers", other.get_ref("Job"))
-                .unwrap_or_default();
-            for a in self.kept.records.get("absences") {
-                let Some(day) = day_of(a.get_ref("Date__c")) else {
-                    continue;
-                };
-                if !a.get_ref("Teacher__c").same(other.get_ref("Job"))
-                    || !is_active_on(&teacher, a.get_ref("Date__c"))
-                {
-                    continue;
-                }
-                let clock = (
-                    clock_of(a.get_ref("Start_Time__c")),
-                    clock_of(a.get_ref("End_Time__c")),
-                );
+            for &(day, clock) in &said.away {
                 let is_time = clock.0.unwrap_or(0) < clock.1.unwrap_or(DAY);
                 let is_whole = clock == (None, None);
                 let day_is_in = |more: i64| day >= first - more && day <= to + more;
@@ -735,7 +799,14 @@ impl<H: Host> Door<H> {
     }
 
     /// The same as it is told: `{ teacherId, date, start, end }`, each with its day.
-    fn not_here_at(&self, rows: &[Value], own: &Value, from: i64, to: i64) -> Vec<(i64, Value)> {
+    fn not_here_at(
+        &self,
+        rows: &[Value],
+        busy: &HashMap<String, Busy>,
+        own: &Value,
+        from: i64,
+        to: i64,
+    ) -> Vec<(i64, Value)> {
         let told = |(start, end): OnWall| {
             let day = start.div_euclid(DAY);
             let one = record(vec![
@@ -746,7 +817,7 @@ impl<H: Host> Door<H> {
             ]);
             (day, one)
         };
-        let times = self.on_wall_at(rows, own, from, to);
+        let times = self.on_wall_at(rows, busy, own, from, to);
         times.into_iter().map(told).collect()
     }
 
@@ -764,14 +835,17 @@ impl<H: Host> Door<H> {
             return vec![];
         };
         let (mut not_here, mut changed, mut redo) = (vec![], vec![], vec![]);
-        for own in rows {
+        let at_place = |r: &&Value| self.place_of_job(r.get_ref("Job")).same(place);
+        let here: Vec<&Value> = rows.iter().filter(at_place).collect();
+        let busy = self.busy(rows, |r| {
+            here.iter()
+                .any(|own| own.get_ref("Person").same(r.get_ref("Person")))
+        });
+        for own in here.iter().copied() {
             let job = own.get_ref("Job");
-            if !self.place_of_job(job).same(place) {
-                continue;
-            }
-            let mut days = self.not_here_at(rows, own, from, to);
+            let mut days = self.not_here_at(rows, &busy, own, from, to);
             if let Some(first) = first_day {
-                let month = self.not_here_at(rows, own, first, first + FIRST_DAY_COVERS);
+                let month = self.not_here_at(rows, &busy, own, first, first + FIRST_DAY_COVERS);
                 days.extend(month.into_iter().filter(|d| d.0 < from || d.0 > to));
             }
             not_here.extend(days.into_iter().map(|d| d.1));

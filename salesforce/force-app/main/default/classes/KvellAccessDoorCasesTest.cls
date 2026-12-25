@@ -45,22 +45,24 @@ private class KvellAccessDoorCasesTest {
         'a `record` that isn\'t a list; here it is records' => new List<Integer>{ 120 },
         'who is joined kept as text; here it is records' => new List<Integer>{ 292, 293, 294 },
         'one job joined twice, which Salesforce refuses to save' => new List<Integer>{ 295, 296, 297 },
-        'a day off with one of its two times alone, which Salesforce refuses to save' => new List<Integer>{ 351, 409, 410 },
-        'a usual time moved to another teacher, which Salesforce doesn\'t allow' => new List<Integer>{ 407 },
-        'who changed another job and when, which Salesforce says by a first name and its own clock (KvellAccessSavesTest has it)' => new List<Integer>{ 423 }
+        'a day off with one of its two times alone, which Salesforce refuses to save' => new List<Integer>{ 351, 411, 412 },
+        'a usual time moved to another teacher, which Salesforce doesn\'t allow' => new List<Integer>{ 409 },
+        'who changed another job and when, which Salesforce says by a first name and its own clock (KvellAccessSavesTest has it)' => new List<Integer>{ 425 }
     };
     /** The cases whose earlier calls are refused, every one of them: what a refusal leaves is what they show. */
     private static final Set<Integer> REFUSED_BEFORE = new Set<Integer>{ 23, 24, 185, 186 };
     /** The cases about something changed since it was read: the call says it read when the table says, before anything here was saved, and not just now. */
     private static final Set<Integer> READ_BEFORE = new Set<Integer>{ 284, 328, 336, 387 };
     /** The cases where a teacher's times elsewhere changed since the call's records were read. */
-    private static final Set<Integer> TOLD_SINCE = new Set<Integer>{ 388, 389, 391 };
+    private static final Set<Integer> TOLD_SINCE = new Set<Integer>{ 388, 389, 391, 406 };
+    /** The cases where the earlier calls tell nobody: a call here says it read a minute from now, so its being saved alone wouldn't show it. */
+    private static final Set<Integer> TOLD_NOBODY = new Set<Integer>{ 407 };
     /** The cases where what an earlier call changed is what changed since the call's records were read. */
-    private static final Set<Integer> READ_BETWEEN = new Set<Integer>{ 435, 436, 437, 455, 456, 457 };
+    private static final Set<Integer> READ_BETWEEN = new Set<Integer>{ 437, 438, 439, 457, 458, 459 };
     /** The cases that undo the newest line of the Undo's own department: the one an earlier call left there, whether or not it was made there. */
-    private static final Set<Integer> UNDOES_THE_OTHER = new Set<Integer>{ 448, 460 };
+    private static final Set<Integer> UNDOES_THE_OTHER = new Set<Integer>{ 450, 462 };
     /** The cases of so many calls that their first two are made before the test's own count of queries starts. */
-    private static final Set<Integer> STARTS_LATER = new Set<Integer>{ 448, 460 };
+    private static final Set<Integer> STARTS_LATER = new Set<Integer>{ 450, 462 };
 
     /** The table's lists, in the order their records can be made, and the object each holds. */
     private static final List<String> LISTS = new List<String>{ 'centers', 'rooms', 'teachers', 'usualBlocks', 'absences', 'covers', 'dayChanges', 'requests', 'calendarEvents' };
@@ -307,11 +309,14 @@ private class KvellAccessDoorCasesTest {
             Map<String, Object> held = (Map<String, Object>) translated(raw);
             String person = (String) held.get('Person');
             ids.put(person, person);
+            Object version = held.get('Taken') instanceof Map<String, Object> ? ((Map<String, Object>) held.get('Taken')).get('version') : null;
             String taken = held.get('Taken') == null || held.get('Taken') instanceof String ? (String) held.get('Taken') : JSON.serialize(held.get('Taken'));
+            KvellTaken.Kept kept = taken == null ? null : KvellTaken.read(taken);
             rows.add(new Kvell_Person_Job__c(
                 Person__c = person, Job__c = (String) held.get('Job'), By__c = (String) held.get('By'), At__c = (String) held.get('At'), Number__c = (String) held.get('Number'),
                 Before__c = held.get('Before') == null ? null : JSON.serialize(held.get('Before')),
-                Taken__c = taken, Length__c = taken == null ? null : taken.length(), Redo__c = (String) held.get('Redo'), Told__c = (String) held.get('Told')
+                Taken__c = taken, Length__c = taken == null ? null : taken.length(),
+                Stretches__c = kept == null ? null : kept.mostInALoad(), Version__c = version instanceof Integer ? (Integer) version : null, Redo__c = (String) held.get('Redo'), Told__c = (String) held.get('Told')
             ));
         }
         if (!rows.isEmpty()) KvellTestAccess.past('insert', rows);
@@ -582,7 +587,7 @@ private class KvellAccessDoorCasesTest {
             [SELECT Id, Name, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c ORDER BY Id], [SELECT Id, UserOrGroupId FROM Kvell_Center__Share ORDER BY Id],
             [SELECT Id, Name FROM Kvell_Room__c ORDER BY Id], [SELECT Id, Name, Role__c, Employee_Number__c, Erased__c FROM Kvell_Teacher__c ORDER BY Id],
             [SELECT Id FROM Kvell_Change__c ORDER BY Id], [SELECT Last__c FROM Kvell_Id_Series__c],
-            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Before__c, Taken__c, Length__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
+            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Before__c, Taken__c, Length__c, Stretches__c, Version__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
         });
     }
 
@@ -656,6 +661,7 @@ private class KvellAccessDoorCasesTest {
         }
         if (called <= startsAt) Test.startTest();
         if (TOLD_SINCE.contains(index)) tellLater(name);
+        if (TOLD_NOBODY.contains(index)) Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c WHERE Told__c != null], name + ': an earlier call told someone');
         String before = c.get('unchanged') == true ? everything() : null;
         Map<String, Object> call = (Map<String, Object>) c.get('call');
         readBefore = READ_BEFORE.contains(index);
@@ -684,10 +690,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(463, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(465, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(18, listed.size(), 'the 445 others have a method each');
+        Assert.areEqual(18, listed.size(), 'the 447 others have a method each');
     }
 
     @IsTest
@@ -2656,18 +2662,18 @@ private class KvellAccessDoorCasesTest {
     }
 
     @IsTest
+    static void case407() {
+        play(407);
+    }
+
+    @IsTest
     static void case408() {
         play(408);
     }
 
     @IsTest
-    static void case411() {
-        play(411);
-    }
-
-    @IsTest
-    static void case412() {
-        play(412);
+    static void case410() {
+        play(410);
     }
 
     @IsTest
@@ -2721,13 +2727,13 @@ private class KvellAccessDoorCasesTest {
     }
 
     @IsTest
-    static void case424() {
-        play(424);
+    static void case423() {
+        play(423);
     }
 
     @IsTest
-    static void case425() {
-        play(425);
+    static void case424() {
+        play(424);
     }
 
     @IsTest
@@ -2913,5 +2919,15 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case462() {
         play(462);
+    }
+
+    @IsTest
+    static void case463() {
+        play(463);
+    }
+
+    @IsTest
+    static void case464() {
+        play(464);
     }
 }

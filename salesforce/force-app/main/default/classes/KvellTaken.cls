@@ -157,16 +157,40 @@ public class KvellTaken {
         private Decimal version;
         private List<Weeks> stretches = new List<Weeks>();
         private Map<Integer, List<Integer>> single = new Map<Integer, List<Integer>>(); // the days that differ, in order
-        private Integer most = 0; // stretches in one day
 
         /** Whether this version's rules made it. */
         public Boolean isCurrent() {
             return version == RULES_VERSION;
         }
 
-        /** How many stretches its fullest day has. */
-        public Integer busiest() {
-            return most;
+        /**
+         * The most stretches one load can tell of it, whichever dates it is of: a load is of nine weeks at most and a new school year's first
+         * 32 days, so no day of the week comes more than 14 times, each as in the fullest of its weeks; and the days that differ, where most are close together.
+         */
+        public Integer mostInALoad() {
+            List<Integer> fullest = new List<Integer>{ 0, 0, 0, 0, 0, 0, 0 };
+            for (Weeks s : stretches) for (Integer i = 0; i < s.days.size(); i++) fullest[Math.mod(i, 7)] = Math.max(fullest[Math.mod(i, 7)], s.days[i].size());
+            Integer found = mostWithin(63) + mostWithin(32);
+            for (Integer times : fullest) found += 14 * times;
+            return found;
+        }
+
+        /** The most stretches the days that differ have in so many days one after another. */
+        private Integer mostWithin(Integer howMany) {
+            List<Integer> days = new List<Integer>(single.keySet());
+            days.sort();
+            Integer found = 0;
+            Integer now = 0;
+            Integer oldest = 0;
+            for (Integer day : days) {
+                now += single.get(day).size();
+                while (days[oldest] <= day - howMany) {
+                    now -= single.get(days[oldest]).size();
+                    oldest++;
+                }
+                found = Math.max(found, now);
+            }
+            return found;
         }
 
         /** The first day it says anything of. */
@@ -288,7 +312,6 @@ public class KvellTaken {
             if (isLast ? !one.containsKey('to') || one.get('to') != null : lastDay == null || lastDay < firstDay) return null;
             List<List<Integer>> days = daysOfWeeks(one.get('weeks'));
             if (days == null) return null;
-            for (List<Integer> times : days) found.most = Math.max(found.most, times.size());
             found.stretches.add(new Weeks(firstDay, lastDay, days));
             next = isLast ? null : lastDay + 1;
         }
@@ -298,7 +321,6 @@ public class KvellTaken {
             Integer day = dayOf(((Map<String, Object>) raw).get('date'));
             List<Integer> times = timesIn(((Map<String, Object>) raw).get('times'));
             if (times == null || day == null || day <= before) return null;
-            found.most = Math.max(found.most, times.size());
             found.single.put(day, times);
             before = day;
         }
@@ -358,7 +380,6 @@ public class KvellTaken {
         for (Integer i = isOne ? 1 : 0; i < made.stretches.size(); i++) whole.stretches.add(made.stretches[i]);
         for (Integer day : had.single.keySet()) if (day < firstDay) whole.single.put(day, had.single.get(day));
         whole.single.putAll(made.single);
-        whole.most = Math.max(had.most, made.most);
         return whole.toText().length() > LONGEST ? made : whole;
     }
 

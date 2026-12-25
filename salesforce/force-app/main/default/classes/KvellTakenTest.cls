@@ -153,13 +153,23 @@ private class KvellTakenTest {
         Assert.areEqual('2027-08-30 on', runs(nextYear, usual), 'whichever is first');
         KvellTaken.Kept twice = KvellTaken.read(form(stretch('2026-12-01', null, week('09:00', '12:00') + ',' + week('09:00', '12:00')), single('2027-01-05', '[]')));
         Assert.areEqual('', runs(usual, twice), 'two weeks alike are one');
-        KvellTaken.Kept second = KvellTaken.read(form(stretch('2026-12-01', null, week('09:00', '12:00') + ',' + NONE), ''));
-        Assert.areEqual('2026-12-01 on, 2027-01-05 to 2027-01-05', runs(usual, second), 'every other week, and a day that differs');
+        KvellTaken.Kept second = KvellTaken.read(form(stretch('2026-12-01', null, week('09:00', '12:00') + ',' + NONE), single('2027-01-12', '[]')));
+        Assert.areEqual('2026-12-01 on, 2027-01-12 to 2027-01-12', runs(usual, second), 'every other week, and a day that differs; January 5, in a week without any, is none in both');
         KvellTaken.Kept later = KvellTaken.read(form(stretch('2026-12-23', null, week('09:00', '12:00')), single('2027-01-05', '[]')));
         Assert.areEqual('2026-12-01 to 2026-12-22', runs(usual, later), 'before the other says anything');
         Assert.areEqual('2027-02-01 on', runs(null, KvellTaken.read(form(stretch('2026-12-01', '2027-01-31', NONE) + ',' + stretch('2027-02-01', null, week('09:00', '10:00')), single('2026-12-24', '[]')))), 'beside nothing: where there is any time');
-        Assert.areEqual(1, usual.busiest(), 'one stretch in its fullest day');
-        Assert.areEqual(2, KvellTaken.read(form(stretch('2026-12-01', null, NONE), single('2027-02-02', '[{"start":"07:00","end":"08:00"},{"start":"09:15","end":"10:00"}]'))).busiest(), 'a single day counts too');
+    }
+
+    // DATA-75
+    @IsTest
+    static void howManyStretchesALoadCanTellIsNeverFewerThanItDoes() {
+        Assert.areEqual(70, KvellTaken.read(form(stretch('2026-12-01', null, week('09:00', '12:00')), '')).mostInALoad(), 'five in a week, and 14 weeks');
+        Assert.areEqual(70, KvellTaken.read(form(stretch('2026-12-01', '2027-08-29', week('09:00', '12:00') + ',' + NONE) + ',' + stretch('2027-08-30', null, week('08:00', '12:00')), '')).mostInALoad(), 'the fullest weeks, not all of them');
+        String two = '[{"start":"07:00","end":"08:00"},{"start":"09:15","end":"10:00"}]';
+        // The first three are within nine weeks and the first two within 32 days; the last is by itself.
+        String days = String.join(new List<String>{ single('2026-12-02', two), single('2026-12-24', two), single('2027-02-02', two), single('2027-09-01', two) }, ',');
+        Assert.areEqual(10, KvellTaken.read(form(stretch('2026-12-01', null, NONE), days)).mostInALoad(), 'the days that differ where most are close together');
+        Assert.areEqual(0, KvellTaken.read(form(stretch('2026-12-01', null, NONE), single('2026-12-24', '[]'))).mostInALoad(), 'none of none');
     }
 
     // DATA-79

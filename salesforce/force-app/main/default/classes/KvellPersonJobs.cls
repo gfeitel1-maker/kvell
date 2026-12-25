@@ -8,7 +8,7 @@
  * They are read once, by one query, and by none in a center not moved over, where nobody is joined. What was read is kept until forget(): a
  * change forgets it as it begins, and asks only once it holds what everyone who joins or takes apart holds (the access lock), or
  * what they wait for next (the teacher, then the ID numbers' record). When each job takes them can be long, so it is read apart, for
- * those KvellElsewhere asks about alone, never more of it than one call has room for, and held first where it is to be changed.
+ * those KvellElsewhere says there is room for alone, and held first where it is to be changed.
  */
 public without sharing class KvellPersonJobs {
     @TestVisible
@@ -25,13 +25,6 @@ public without sharing class KvellPersonJobs {
     /** Lets a test, and nothing else, past the trigger (KvellTestAccess.past); it counts only while a test runs. Nothing here sets it. */
     @TestVisible
     private static Boolean openInTest = false;
-    /**
-     * The most one call reads of when jobs take people, in characters. Salesforce ends a call that holds 6,000,000 bytes, and nothing
-     * can catch that: so one location's times, however long someone there made them, never keep another from opening.
-     */
-    @TestVisible
-    private static Integer mostRead = 800000;
-
     /** What is asked next is asked of them as they are saved by then. */
     public static void forget() {
         held = null;
@@ -42,7 +35,7 @@ public without sharing class KvellPersonJobs {
     private static List<Kvell_Person_Job__c> all() {
         if (held == null) {
             held = new List<Kvell_Person_Job__c>();
-            if (KvellAccessStore.movedOver()) held = [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Before__c, Redo__c, Told__c, Marks__c, Length__c FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id];
+            if (KvellAccessStore.movedOver()) held = [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Before__c, Redo__c, Told__c, Marks__c, Length__c, Stretches__c, Version__c FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id];
         }
         return held;
     }
@@ -247,44 +240,17 @@ public without sharing class KvellPersonJobs {
         return teachers;
     }
 
-    /** Every record of these people with when its job takes them, or without where there is no room for it (isUnread). */
-    public static List<Kvell_Person_Job__c> whole(Set<String> people) {
-        List<Kvell_Person_Job__c> theirs = new List<Kvell_Person_Job__c>();
-        for (Kvell_Person_Job__c one : all()) if (people.contains(one.Person__c)) theirs.add(one.clone(true));
-        readTimes(theirs);
-        return theirs;
-    }
-
-    /** Every record of these people, as whole gives them, and of these jobs, without when they take anyone; all as saved by now, and held until this change ends. */
+    /** Every record of these people, and of these jobs, but for when each job takes them; all as saved by now, and held until this change ends. */
     public static List<Kvell_Person_Job__c> hold(Set<String> people, Set<String> jobs) {
-        List<Kvell_Person_Job__c> rows = [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Redo__c, Told__c, Marks__c, Length__c FROM Kvell_Person_Job__c WHERE Person__c IN :people OR Job__c IN :jobs WITH SYSTEM_MODE FOR UPDATE];
-        List<Kvell_Person_Job__c> theirs = new List<Kvell_Person_Job__c>();
-        for (Kvell_Person_Job__c one : rows) if (people.contains(one.Person__c)) theirs.add(one);
-        readTimes(theirs);
-        return rows;
+        return [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Redo__c, Told__c, Marks__c, Length__c, Stretches__c, Version__c FROM Kvell_Person_Job__c WHERE Person__c IN :people OR Job__c IN :jobs WITH SYSTEM_MODE FOR UPDATE];
     }
 
-    /** Puts on these when their jobs take them: the shortest first, while all of it together is no more than one call reads. */
-    private static void readTimes(List<Kvell_Person_Job__c> rows) {
-        if (rows.isEmpty()) return;
-        Map<Integer, List<Id>> byLength = new Map<Integer, List<Id>>();
-        for (Kvell_Person_Job__c one : rows) {
-            Integer size = lengthOf(one);
-            if (!byLength.containsKey(size)) byLength.put(size, new List<Id>());
-            byLength.get(size).add(one.Id);
-        }
-        List<Integer> sizes = new List<Integer>(byLength.keySet());
-        sizes.sort();
-        Set<Id> chosen = new Set<Id>();
-        Integer room = mostRead;
-        for (Integer size : sizes) {
-            for (Id one : byLength.get(size)) {
-                room -= size;
-                if (room >= 0) chosen.add(one);
-            }
-        }
-        Map<Id, Kvell_Person_Job__c> found = new Map<Id, Kvell_Person_Job__c>([SELECT Id, Taken__c FROM Kvell_Person_Job__c WHERE Id IN :chosen WITH SYSTEM_MODE]);
-        for (Kvell_Person_Job__c one : rows) one.Taken__c = found.containsKey(one.Id) ? found.get(one.Id).Taken__c : null;
+    /** When these jobs take them, as kept. Whoever asks has made sure there is room: Salesforce ends a call that holds too much, and nothing can catch that. */
+    public static Map<Id, String> timesOf(Set<Id> chosen) {
+        Map<Id, String> found = new Map<Id, String>();
+        if (chosen.isEmpty()) return found;
+        for (Kvell_Person_Job__c one : [SELECT Id, Taken__c FROM Kvell_Person_Job__c WHERE Id IN :chosen WITH SYSTEM_MODE]) found.put(one.Id, one.Taken__c);
+        return found;
     }
 
     /** How long what is kept of when this job takes them is; 0 when it was never worked out. */
@@ -292,9 +258,9 @@ public without sharing class KvellPersonJobs {
         return row.Length__c == null ? 0 : row.Length__c.intValue();
     }
 
-    /** Whether this one, of whole's or hold's, has times that there was no room to read. */
-    public static Boolean isUnread(Kvell_Person_Job__c row) {
-        return lengthOf(row) > 0 && String.isBlank(row.Taken__c);
+    /** The most stretches one load can tell of when this job takes them; 0 when it was never worked out. */
+    public static Integer stretchesOf(Kvell_Person_Job__c row) {
+        return row.Stretches__c == null ? 0 : row.Stretches__c.intValue();
     }
 
     /** How many times a change marked when this job takes them, so a browser's answer to an earlier mark is known for one. */
@@ -339,6 +305,8 @@ public without sharing class KvellPersonJobs {
                 // Worked out anew for who it is one of now (DATA-76).
                 row.Taken__c = null;
                 row.Length__c = null;
+                row.Stretches__c = null;
+                row.Version__c = null;
                 row.Redo__c = null;
                 row.Told__c = null;
                 moved.add(row);

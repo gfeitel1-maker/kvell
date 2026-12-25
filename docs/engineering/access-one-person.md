@@ -121,7 +121,7 @@ One erasure takes every job, whichever they are erased from (DATA-82).
 
 | Here | There |
 |---|---|
-| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, `Before__c` (long text, `Before` as JSON, blank until it is needed), and `Taken__c`, `Redo__c`, `Told__c`, `Marks__c` and `Length__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
+| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, `Before__c` (long text, `Before` as JSON, blank until it is needed), and `Taken__c`, `Redo__c`, `Told__c`, `Marks__c`, `Length__c`, `Stretches__c` and `Version__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
 | `changePerson`, `jobsOf` | `KvellOnePerson.change`, `KvellOnePerson.jobsOf` |
 | what reads and keeps `joined` | `KvellPersonJobs`, alone |
 
