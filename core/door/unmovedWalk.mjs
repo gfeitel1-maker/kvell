@@ -5,6 +5,7 @@
  * Every name is invented.
  */
 import fs from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -113,4 +114,7 @@ async function walk(records) {
     return found;
 }
 
-process.stdout.write(JSON.stringify(mode === 'make' ? await make() : await walk(JSON.parse(fs.readFileSync(0, 'utf8')))));
+/** What was piped in, read as it comes: reading it at once fails when the pipe has nothing yet (EAGAIN). */
+const given = async () => JSON.parse(Buffer.concat(await process.stdin.toArray()).toString('utf8'));
+
+process.stdout.write(JSON.stringify(mode === 'make' ? await make() : await walk(await given())));
