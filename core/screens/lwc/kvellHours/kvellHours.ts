@@ -11,6 +11,7 @@
  */
 import { addDays, weekLabel, fullDate } from 'c/kvellDateTime';
 import { dayHours, compareNames } from 'c/kvellRules';
+import { Word } from 'c/kvellWords';
 import type { Records, DateText, Id, Center, PayPeriod, DayHours } from 'kvell/types';
 import type { WriteSheet, WriteCell } from 'c/kvellSheets';
 
@@ -180,7 +181,7 @@ export const LOST_NOTE = 'Break lost: the minutes of a scheduled break that a co
  * @param pulled when it was pulled, as a person reads it
  * @param person the center's word for a teacher
  */
-export function hoursSheets(hours: Hours, pulled: string, person: string = 'Teacher'): WriteSheet[] {
+export function hoursSheets(hours: Hours, pulled: string, person: string = Word('teacher')): WriteSheet[] {
     const { reasons, period } = hours;
     const note = `Hours for ${weekLabel(period.from, period.to)}, pulled ${pulled}. Worked out from Kvell's records as they stood then; a later change to a day changes its hours.`;
     const col: (header: string, width?: number) => { header: string, width: number } = (header, width = 14) => ({ header, width });

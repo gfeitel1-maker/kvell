@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { word } from 'c/kvellWords';
+import { word, aWord, plural } from 'c/kvellWords';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { PART } from 'c/kvellPart';
 import type { Records, Id, DateText, Teacher } from 'kvell/types';
@@ -45,7 +45,7 @@ export function inTheWay(data: Records, t: Teacher, today: DateText): string[] {
     const upTo: (r: { effectiveUntil?: DateText | null }) => boolean = (r) => !r.effectiveUntil || r.effectiveUntil >= today;
     const found = ([
         [(data.covers ?? []).filter((c) => (c.teacherId === t.id || c.standsInFor === t.id) && c.date >= today).length, 'a cover from today on', 'covers from today on'],
-        [(data.usualBlocks ?? []).filter((b) => b.teacherId === t.id && upTo(b)).length, 'a usual schedule block', 'usual schedule blocks'],
+        [(data.usualBlocks ?? []).filter((b) => b.teacherId === t.id && upTo(b)).length, `${aWord('usualSchedule', data.words)} block`, `${word('usualSchedule', data.words)} blocks`],
         [(data.requests ?? []).filter((r) => r.teacherId === t.id && r.status === 'new').length, 'an open time-off request', 'open time-off requests'],
         [(data.meetings ?? []).filter((m) => m.teacherId === t.id && upTo(m)).length, 'a meeting place', 'meeting places'],
         [(data.dayChanges ?? []).filter((d) => d.teacherId === t.id && d.date >= today).length, 'a one-day change', 'one-day changes']
@@ -147,10 +147,10 @@ export function nameLeft(data: Records, t: Teacher): string {
     if (nameWords(t.name).length < 2) return `This name is one word, ${tail}`;
     const has: (list: { name?: string | null }[] | undefined) => boolean = (list) => (list ?? []).some((r) => namesEqual(r.name, t.name));
     const same = [
-        (data.teachers ?? []).some((o) => o.id !== t.id && namesEqual(o.name, t.name)) ? 'another teacher' : '',
-        has(data.rooms) ? 'a room' : '',
+        (data.teachers ?? []).some((o) => o.id !== t.id && namesEqual(o.name, t.name)) ? `another ${word('teacher', data.words)}` : '',
+        has(data.rooms) ? aWord('room', data.words) : '',
         has(data.programs) ? 'a program' : '',
-        has(data.ageGroups) ? 'an age group' : ''
+        has(data.ageGroups) ? aWord('ageGroup', data.words) : ''
     ].filter(Boolean);
     if (!same.length) return '';
     const who = listed(same);
@@ -360,7 +360,7 @@ export default class KvellErasePerson extends LightningElement {
     }
 
     get stays() {
-        return `Their schedule, covers and time out dates stay, so past weeks and ratios still add up, shown as "${FORMER}".`;
+        return `Their schedule, covers and time out dates stay, so past weeks and ${plural('ratio', this.data?.words)} still add up, shown as "${FORMER}".`;
     }
 
     get unreached() {

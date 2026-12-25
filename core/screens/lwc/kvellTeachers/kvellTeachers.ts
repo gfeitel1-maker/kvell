@@ -3,7 +3,8 @@ import { openWeekdays, repeatOf, everyFewWeeks, hasLeft, startsOn, teachersAsOf 
 import { NO_NAME } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, longDate, isDate } from 'c/kvellDateTime';
-import { word, Word, count } from 'c/kvellWords';
+import { word, Word, count, Plural, yearWord } from 'c/kvellWords';
+import { sheetOf, hasPiece } from 'c/kvellKinds';
 import { currentBlocks } from 'c/kvellUsualSchedule';
 import { keptKeys } from 'c/kvellDraft';
 import { teachersSummary, listed } from 'c/kvellSummary';
@@ -276,6 +277,9 @@ export function buildView(state: State) {
     // Teachers whose changes are kept, not saved yet (D108): marked on their row.
     const keptIds = new Set(keptKeys('teachers:teacher:').map((k) => k.slice('teachers:teacher:'.length)));
     const words = data?.words;
+    // KIND-12: who is called in, and whether there is a "Qualified as lead", are the department's.
+    const sheet = sheetOf(data?.center);
+    const calledIn = sheet.roles.filter((r) => r.calledIn).map((r) => r.value as string);
     const teachers = data?.teachers ?? [];
     const rooms = data?.rooms ?? [];
     const roomsById = new Map(rooms.map((r) => [r.id, r]));
@@ -304,7 +308,7 @@ export function buildView(state: State) {
             const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
                 .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
             const where = roomNames.length ? roomNames.join(', ') : `No ${word('room', words)}`;
-            const qualified = t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
+            const qualified = hasPiece(sheet, 'lead') && t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
             // TEACH-59: a stop planned for a later day is said.
             const stops = !hasLeft(t, today) && isDate(t.inactiveFrom) ? `, inactive from ${monthDay(t.inactiveFrom)}` : '';
             // TEACH-672: so is a first day still to come; they are in their usual group, never among the inactive.
@@ -318,9 +322,8 @@ export function buildView(state: State) {
                 // R5: as of the day the screen works from (a new school year's first day, TEACH-58).
                 active: !hasLeft(t, today),
                 placed,
-                substitute: t.role === 'substitute',
-                // TEACH-61 (D163): an admin is called in when needed, with no usual week, as a substitute is.
-                admin: t.role === 'admin',
+                // The role, when those in it are called in: a substitute, or an admin (TEACH-61, D163), with no usual week.
+                calledIn: calledIn.includes(t.role as string) ? (t.role as string) : null,
                 pressed: String(chosen),
                 unsaved: keptIds.has(t.id),
                 className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
@@ -331,11 +334,10 @@ export function buildView(state: State) {
     const group = <R>(key: string, title: string, list: R[]) => ({ key, title, rows: list, count: String(list.length), spoken: `${title}, ${count(list.length, 'teacher', words)}` });
     const groups = [
         // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
-        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.admin && r.placed)),
-        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.admin && !r.placed)),
+        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.calledIn && r.placed)),
+        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.calledIn && !r.placed)),
         // Substitutes are called in to cover, so they need no usual week and are never "not placed" (TEACH-50); admins too (TEACH-61).
-        group('substitutes', Word('substitutes', words), rows.filter((r) => r.active && r.substitute)),
-        group('admins', Word('admins', words), rows.filter((r) => r.active && r.admin)),
+        ...calledIn.map((role) => group(`${role}s`, Plural(role, words), rows.filter((r) => r.active && r.calledIn === role))),
         group('inactive', 'Inactive', rows.filter((r) => !r.active))
     ].filter((g) => g.rows.length);
 
@@ -360,7 +362,7 @@ export function buildView(state: State) {
         summary: card.open ? null : summaryView(teachersAsOf(data as Records, today as DateText), today as DateText, allRows, words),
         // TEACH-58: while a new school year is prepared, said above everything else on the screen.
         newYear: today && state.realToday && today !== state.realToday
-            ? `For the new school year, from ${longDate(today, state.realToday)}: ${word('teachers', words)} show as they will be then, and a change to a ${word('usualSchedule', words)} starts that day. Today's coverage stays as it is.`
+            ? `For the new ${yearWord(sheetOf(data?.center), words)}, from ${longDate(today, state.realToday)}: ${word('teachers', words)} show as they will be then, and a change to a ${word('usualSchedule', words)} starts that day. Today's coverage stays as it is.`
             : ''
     };
 }
@@ -371,8 +373,8 @@ export function buildView(state: State) {
  * or 4 weeks (TEACH-62), the rooms with no lead on their usual
  * schedule today, and who has no way to be messaged (teachersSummary). A teacher's name opens them.
  */
-function summaryView(data: Readonly<Records> | null | undefined, today: DateText, rows: { id: Id, name: string, active: boolean, substitute: boolean, admin: boolean, placed: boolean }[], words: CenterWords) {
-    const unplaced = rows.filter((r) => r.active && !r.substitute && !r.admin && !r.placed).map((r) => ({ id: r.id, text: r.name }));
+function summaryView(data: Readonly<Records> | null | undefined, today: DateText, rows: { id: Id, name: string, active: boolean, calledIn: string | null, placed: boolean }[], words: CenterWords) {
+    const unplaced = rows.filter((r) => r.active && !r.calledIn && !r.placed).map((r) => ({ id: r.id, text: r.name }));
     // TEACH-62 (D163): whoever has a block still on the schedule set to every 2, 3 or 4 weeks, which counts on no day until changed.
     const old = new Set(currentBlocks(data, null, today, true).filter((b) => everyFewWeeks(b)).map((b) => b.teacherId));
     const oldRepeats = rows.filter((r) => old.has(r.id)).map((r) => ({ id: r.id, text: r.name }));

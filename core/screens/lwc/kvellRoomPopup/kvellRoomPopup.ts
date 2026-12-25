@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word, aWord } from 'c/kvellWords';
+import { word, Word, aWord, plural } from 'c/kvellWords';
 import { couldGoIn, coverFor, compareNames, blockAppliesOn } from 'c/kvellRules';
 import { toMinutes, toTime, clock, checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
@@ -121,13 +121,13 @@ export function factText(option: CouldGoIn | Frozen<CouldGoIn>, placeName: (id: 
             said = NOT_AVAILABLE;
             break;
         case 'here':
-            said = `Already in ${room || 'this room'}`;
+            said = `Already in ${room || `this ${word('room', words)}`}`;
             break;
         case 'short':
             said = `${room} would be ${fact.short} short`;
             break;
         case 'onlyLead':
-            said = `${room}'s only lead`;
+            said = `${room}'s only ${word('lead', words)}`;
             break;
         case 'meeting':
             // R44: in a meeting then, so not free to go in.
@@ -435,7 +435,7 @@ export default class KvellRoomPopup extends LightningElement {
         const noLead = this.gaps.some((g) => g.noLead);
         for (let k = 0; k < most + (noLead ? 1 : 0); k++) {
             const lead = k === most;
-            const name = lead ? 'No lead' : 'Short';
+            const name = lead ? `No ${word('lead', this.words)}` : 'Short';
             const bars = this.gaps
                 .filter((g) => (lead ? g.noLead : g.short > k))
                 .map((g) => {
@@ -545,7 +545,7 @@ export default class KvellRoomPopup extends LightningElement {
 
     /** "Marked fine by Dana until 10:15 AM." */
     get fineText() {
-        return this.fine ? `${fineWords(this.fine)}.` : '';
+        return this.fine ? `${fineWords(this.fine, this.words)}.` : '';
     }
 
     get fineNote() {
@@ -562,7 +562,17 @@ export default class KvellRoomPopup extends LightningElement {
     }
 
     get markTitle() {
-        return `Mark ${this.roomName} fine: fewer children`;
+        return `Mark ${this.roomName} fine: fewer ${plural('child', this.words)}`;
+    }
+
+    get fineOffer() {
+        return `It's fine: fewer ${plural('child', this.words)}`;
+    }
+
+    /** Under the mark's note: whose names to leave out of it. */
+    get noteHint() {
+        const children = plural('child', this.words);
+        return `For example, a field trip. Please leave out ${children}${children.endsWith('s') ? "'" : "'s"} names.`;
     }
 
     get fineInvalid() {
@@ -711,14 +721,14 @@ export default class KvellRoomPopup extends LightningElement {
             // time it would take (SHOW-86).
             const cover = this.coverOption(who, gap);
             for (const e of cover?.effects ?? []) {
-                lines.push(e.kind === 'noLead' ? `${this.placeName(e.roomId)} has no lead ${spoken(e.start, e.end)}` : `${this.placeName(e.roomId)} goes ${e.short} short ${spoken(e.start, e.end)}`);
+                lines.push(e.kind === 'noLead' ? `${this.placeName(e.roomId)} has no ${word('lead', this.words)} ${spoken(e.start, e.end)}` : `${this.placeName(e.roomId)} goes ${e.short} short ${spoken(e.start, e.end)}`);
             }
             for (const l of lostTimes(cover?.facts, this.words as CenterWords)) lines.push(`${l.text}${l.when}${l.after}`);
             // SHOW-27: someone absent then fills nothing (R3).
             const absent = absentText(cover?.facts, this.words as CenterWords);
             if (absent) lines.push(absent);
         } else if (option.fact.kind === 'spare') {
-            lines.push(`${this.placeName(option.fact.roomId)} keeps its ratio`);
+            lines.push(`${this.placeName(option.fact.roomId)} keeps its ${word('ratio', this.words)}`);
         }
         return { lines, message: `Drafts a message to ${option.name}`, put: this.over ? '' : `Put in, ${times.map((x) => spoken(x.start, x.end)).join(', ')}` };
     }

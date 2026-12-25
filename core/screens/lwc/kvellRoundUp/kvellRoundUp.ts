@@ -187,7 +187,7 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
                 id: `ratio-${g.id}`,
                 mark: 'kv-mark-unknown',
                 title: g.name?.trim() || NO_NAME,
-                detail: `Children per ${w('teacher')} must be 1 or more`,
+                detail: `${Word('children', words)} per ${w('teacher')} must be 1 or more`,
                 tag: 'Setup',
                 actions: [fixInRooms({ ageGroupId: g.id })]
             });

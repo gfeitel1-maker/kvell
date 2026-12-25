@@ -135,14 +135,14 @@
                     <label class="kv-field">
                         <span>Note (optional)</span>
                         <input class="kv-input" type="text" data-fine-field="note" value={fineDraft.note} oninput={fineInput} />
-                        <span class="kv-label">For example, a field trip. Please leave out children's names.</span>
+                        <span class="kv-label">{noteHint}</span>
                     </label>
                     <div class="kv-actions">
                         <button type="submit" class="kv-button kv-button_small kv-focus" data-action="save-fine">Mark it fine</button>
                         <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cancel-fine" onclick={cancelFine}>Cancel</button>
                     </div>
                 </form>
-                <button lwc:else class="mark-fine kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-fine" onclick={markFine}>It's fine: fewer children</button>
+                <button lwc:else class="mark-fine kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-fine" onclick={markFine}>{fineOffer}</button>
             </template>
             <!-- Who is covering here then, each taken out after asking first (ACT-18, ACT-77). -->
             <template lwc:if={hasCovers}>
