@@ -917,8 +917,14 @@ export default class KvellFirstSetup extends LightningElement {
         return `${list} ${names.length === 1 ? 'is' : 'are'} short. Coverage will show ${names.length === 1 ? 'it' : 'them'}.`;
     }
 
+    /** What Coverage waits for, counting the cards there are: the sheet's first steps (KIND-10). */
+    get coverageWaits() {
+        const many = this.cardsNow.length;
+        return many === 1 ? 'the card is done' : `the ${['two', 'three', 'four'][many - 2]} cards are done`;
+    }
+
     get coverageName() {
-        return this.allDone ? 'Open Coverage' : 'Coverage, opens once the four cards are done';
+        return this.allDone ? 'Open Coverage' : `Coverage, opens once ${this.coverageWaits}`;
     }
 
     finish() {

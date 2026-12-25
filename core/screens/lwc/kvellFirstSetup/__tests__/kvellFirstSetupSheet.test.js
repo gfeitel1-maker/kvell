@@ -113,6 +113,17 @@ describe('KIND-10 the first setup on another sheet', () => {
         expect(steps()).toEqual(['center', 'teachers']);
     });
 
+    test.each([[1, 'the card is done'], [2, 'the two cards are done'], [3, 'the three cards are done'], [4, 'the four cards are done']])('KIND-10 Coverage counts the cards it waits for (first steps: %i)', async (many, waits) => {
+        clearPage();
+        sheetOf.mockReturnValue({ ...STRANGE, steps: STRANGE.steps.slice(0, many) });
+        // A center with no time zone isn't done, so Coverage waits even when the center's card is the only one.
+        el = mount('c-kvell-first-setup', KvellFirstSetup, { data: { ...data(), center: { ...center, timeZone: '' } }, today: MONDAY });
+        await flush();
+        expect($$('.setup-card')).toHaveLength(many);
+        expect($('.coverage-card .kv-label').textContent).toBe(`Opens once ${waits}`);
+        expect($('.coverage-card').getAttribute('aria-label')).toBe(`Coverage, opens once ${waits}`);
+    });
+
     test('KIND-6 with no zorps yet, the schedules ask for some', async () => {
         clearPage();
         el = mount('c-kvell-first-setup', KvellFirstSetup, { data: { ...data(), teachers: [] }, today: MONDAY });
