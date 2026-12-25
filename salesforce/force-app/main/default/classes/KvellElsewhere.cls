@@ -1,0 +1,760 @@
+/**
+ * What each location is told of someone who has another job (docs/engineering/access-taken.md): when they can't be there, by a date, a
+ * start and an end alone, and never where they are, why, or for how many jobs. When a job takes someone is worked out by the rules in a
+ * browser and kept with who is joined (KvellTaken, KvellPersonJobs); this says which times a change marks, gives them out with a load,
+ * takes them in when they come, and keeps when a location was last told something else. KvellDoor, KvellController and KvellOnePerson
+ * ask it, each once it has asked who may.
+ *
+ * It reads every job of a person wherever it is, past what whoever is signed in can open, so what it answers holds nothing else of
+ * another location. In a center not moved over it asks Salesforce nothing, and where nobody is joined only whether anyone is.
+ */
+public without sharing class KvellElsewhere {
+    /** One person's own plans: they move nobody else. */
+    private static final Set<String> PLANS = new Set<String>{ 'Kvell_Cover__c', 'Kvell_Day_Change__c', 'Kvell_Usual_Block__c', 'Kvell_Meeting__c' };
+    private static final Set<String> OF_ONE_DAY = new Set<String>{ 'Kvell_Cover__c', 'Kvell_Day_Change__c' };
+    /** A change to one of these moves nobody; to anything else, everyone at the location may be moved. */
+    private static final Set<String> MOVES_NOBODY = new Set<String>{
+        'Kvell_Override__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Message_Template__c', 'Kvell_Daily_Count__c', 'Kvell_Calendar_Event__c'
+    };
+    private static final Integer FIRST_DAY_COVERS = 31; // DATA-43, as KvellController reads them
+
+    /** Whose a plan or a day off is, and its day, as it is now: read when a change to it doesn't say. */
+    private class Fact {
+        Id teacher;
+        Date day;
+    }
+    /** What the change under way needed so. */
+    private static Map<Id, Fact> facts = new Map<Id, Fact>();
+
+    /** What is asked next is asked of the records as they are by then. */
+    public static void forget() {
+        facts.clear();
+        KvellPersonJobs.forget();
+    }
+
+    // ---------- a job, as it stood at one moment ----------
+
+    private class DayOff {
+        String teacher;
+        Integer day;
+        Integer startAt; // null when it has none, in minutes
+        Integer endAt;
+    }
+
+    /** What a teacher's card and its location say of when a job is there. */
+    private class Card {
+        String place;
+        String zone; // the location's, when Salesforce knows it; else null
+        Boolean isActive;
+        Integer firstDay;
+        Integer inactiveFrom;
+    }
+
+    private class Job {
+        Kvell_Person_Job__c row;
+        Card card;
+        String id;
+        String place;
+        String zone;
+        Datetime joinedAt; // null when its record doesn't say
+        KvellTaken.Kept kept; // null when there is none to read
+        List<DayOff> daysOff = new List<DayOff>();
+        private Map<String, Integer> joinedOn = new Map<String, Integer>();
+
+        Job(Kvell_Person_Job__c row, Card card) {
+            this.row = row;
+            this.card = card;
+            id = row.Job__c;
+            place = card.place;
+            zone = card.zone;
+            joinedAt = momentIn(row.At__c);
+            kept = KvellTaken.read(row.Taken__c);
+        }
+
+        Boolean isActiveOn(Integer day) {
+            return card.isActive && !(card.inactiveFrom != null && card.inactiveFrom <= day) && !(card.firstDay != null && card.firstDay > day);
+        }
+
+        /** The day it was joined, where it is; null when its record doesn't say. */
+        Integer joinedDay() {
+            return joinedAt == null ? null : dayAt(joinedAt, zone);
+        }
+
+        /** The day, here, from which this and another job are both one person's: nothing before it is ever told. */
+        Integer joinedWith(Job other) {
+            if (joinedAt == null || other.joinedAt == null) return null;
+            if (!joinedOn.containsKey(other.id)) joinedOn.put(other.id, dayAt(joinedAt > other.joinedAt ? joinedAt : other.joinedAt, zone));
+            return joinedOn.get(other.id);
+        }
+
+        /** The day from which its times are to be worked out, again or at all; null when what is kept stands. */
+        Integer redoFrom() {
+            Integer joinedOnDay = joinedDay();
+            if (joinedOnDay == null || kept == null) return joinedOnDay;
+            Integer first = null;
+            if (String.isNotBlank(row.Redo__c)) {
+                first = KvellTaken.dayOf(row.Redo__c);
+                if (first == null) first = joinedOnDay;
+            }
+            if (!kept.isCurrent()) first = earliest(first, dayAt(KvellAccessNow.moment(), zone));
+            return first == null ? null : Math.max(first, joinedOnDay);
+        }
+    }
+
+    /** The jobs of these records, each person's together; a teacher who isn't there has none. */
+    private static Map<String, List<Job>> jobsOf(List<Kvell_Person_Job__c> rows, Map<String, Card> cards) {
+        Map<String, List<Job>> found = new Map<String, List<Job>>();
+        for (Kvell_Person_Job__c row : rows) {
+            if (!cards.containsKey(row.Job__c)) continue;
+            if (!found.containsKey(row.Person__c)) found.put(row.Person__c, new List<Job>());
+            found.get(row.Person__c).add(new Job(row, cards.get(row.Job__c)));
+        }
+        return found;
+    }
+
+    private static void giveDaysOff(Map<String, List<Job>> people, Map<String, DayOff> daysOff) {
+        Map<String, Job> jobs = new Map<String, Job>();
+        for (List<Job> theirs : people.values()) for (Job one : theirs) jobs.put(one.id, one);
+        for (DayOff off : daysOff.values()) if (off.day != null && jobs.containsKey(off.teacher)) jobs.get(off.teacher).daysOff.add(off);
+    }
+
+    /** Their time out from one day to another (null: whatever comes after), by its own id. */
+    private static Map<String, DayOff> daysOffOf(Set<String> jobs, Integer firstDay, Integer lastDay) {
+        Set<Id> teachers = new Set<Id>();
+        for (String job : jobs) teachers.add((Id) job);
+        Date since = KvellTaken.dateOf(firstDay);
+        Date until = lastDay == null ? Date.newInstance(4000, 12, 31) : KvellTaken.dateOf(lastDay);
+        Map<String, DayOff> found = new Map<String, DayOff>();
+        for (Kvell_Absence__c a : [
+            SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Absence__c
+            WHERE Teacher__c IN :teachers AND Date__c >= :since AND Date__c <= :until WITH SYSTEM_MODE
+        ]) {
+            DayOff off = new DayOff();
+            off.teacher = (String) a.Teacher__c;
+            off.day = KvellTaken.dayOn(a.Date__c);
+            off.startAt = minuteOf(a.Start_Time__c);
+            off.endAt = minuteOf(a.End_Time__c);
+            found.put((String) a.Id, off);
+        }
+        return found;
+    }
+
+    // ---------- when someone can't be at a job ----------
+
+    /**
+     * When someone can't be at this job, for work or time out at their others, from one day to another: each day there is any, and its
+     * stretches as one list, in this location's own time.
+     */
+    private static Map<Integer, List<Integer>> notHereAt(List<Job> theirs, Job own, Integer firstDay, Integer lastDay) {
+        Map<Integer, List<Integer>> all = new Map<Integer, List<Integer>>();
+        for (Job other : theirs) {
+            if (other.id.equals(own.id)) continue;
+            Integer joinedOn = own.joinedWith(other);
+            if (joinedOn == null || joinedOn > lastDay) continue;
+            Integer first = Math.max(firstDay, joinedOn);
+            Boolean isApart = own.zone != null && other.zone != null && !own.zone.equals(other.zone);
+            Integer begins = isApart ? first - 2 : first;
+            Integer ends = isApart ? lastDay + 2 : lastDay;
+            Map<Integer, List<Integer>> found = new Map<Integer, List<Integer>>();
+            if (other.kept != null) {
+                for (Integer day = begins; day <= ends; day++) {
+                    for (Integer one : other.kept.timesOn(day)) {
+                        if (isApart) KvellTaken.addAcross(found, day, KvellTaken.startMinute(one), KvellTaken.endMinute(one), other.zone, own.zone);
+                        else KvellTaken.add(found, day, one);
+                    }
+                }
+            }
+            for (DayOff off : other.daysOff) {
+                if (off.day < begins || off.day > ends || !other.isActiveOn(off.day)) continue;
+                Integer startAt = off.startAt == null ? 0 : off.startAt;
+                Integer endAt = off.endAt == null ? KvellTaken.WHOLE_DAY : off.endAt;
+                if (startAt >= endAt) continue;
+                // A whole day out is that whole date everywhere.
+                if (isApart && (off.startAt != null || off.endAt != null)) KvellTaken.addAcross(found, off.day, off.startAt, off.endAt, other.zone, own.zone);
+                else KvellTaken.add(found, off.day, KvellTaken.asOne(startAt, endAt));
+            }
+            for (Integer day : found.keySet()) {
+                if (day < first || day > lastDay) continue;
+                if (all.containsKey(day)) all.get(day).addAll(found.get(day));
+                else all.put(day, found.get(day));
+            }
+        }
+        for (Integer day : all.keySet()) all.put(day, KvellTaken.merged(all.get(day)));
+        return all;
+    }
+
+    /**
+     * What a load of this location adds for its own people with several jobs, each only when there is any: when they can't be here
+     * (`notHere`), whose times elsewhere may have changed, for someone who opens all their departments (`mayHaveChanged`; `open` are those
+     * they open), and what working out their times here again needs (`redo`, DATA-76). With `firstDay`, a new school year's covers are read too, so their days are.
+     * `records` are those the load read: what they leave out as over before `fromDate`, and working their times out needs, is put in.
+     */
+    public static Map<String, Object> toldIn(Map<String, List<SObject>> records, Id place, Date fromDate, Date toDate, Date firstDay, Set<Id> open) {
+        Map<String, Object> added = new Map<String, Object>();
+        Set<String> people = new Set<String>();
+        for (Kvell_Person_Job__c row : joinedAt(place)) people.add(row.Person__c);
+        if (people.isEmpty()) return added;
+        Map<String, List<Job>> jobs = jobsOf(KvellPersonJobs.whole(people), cardsNow());
+        Integer first = KvellTaken.dayOn(fromDate);
+        Integer last = KvellTaken.dayOn(toDate);
+        Integer newFirst = KvellTaken.dayOn(firstDay);
+        Integer newLast = firstDay == null ? null : newFirst + FIRST_DAY_COVERS;
+        giveDaysOff(jobs, daysOffOf(idsOf(jobs), (newFirst == null ? first : Math.min(first, newFirst)) - 2, (newLast == null ? last : Math.max(last, newLast)) + 2));
+        List<Object> notHere = new List<Object>();
+        List<String> mayHaveChanged = new List<String>();
+        List<Object> toRedo = new List<Object>();
+        Map<Id, Integer> redoFrom = new Map<Id, Integer>();
+        for (List<Job> theirs : jobs.values()) {
+            for (Job own : theirs) {
+                if (!own.place.equals((String) place)) continue;
+                addTo(notHere, own.id, notHereAt(theirs, own, first, last), first, last);
+                if (newFirst != null) {
+                    // Those days not among the dates asked for.
+                    Map<Integer, List<Integer>> later = notHereAt(theirs, own, newFirst, newLast);
+                    addTo(notHere, own.id, later, newFirst, Math.min(newLast, first - 1));
+                    addTo(notHere, own.id, later, Math.max(newFirst, last + 1), newLast);
+                }
+                Boolean opensAll = true;
+                Boolean isOtherWaiting = false;
+                for (Job one : theirs) {
+                    if (!open.contains((Id) one.place)) opensAll = false;
+                    if (!one.id.equals(own.id) && one.redoFrom() != null) isOtherWaiting = true;
+                }
+                if (opensAll && isOtherWaiting) mayHaveChanged.add(own.id);
+                Integer day = own.redoFrom();
+                if (day == null) continue;
+                redoFrom.put((Id) own.id, day);
+                toRedo.add(new Map<String, Object>{ 'teacherId' => own.id, 'from' => KvellTaken.dayText(day) });
+            }
+        }
+        if (!notHere.isEmpty()) added.put('notHere', notHere);
+        if (!mayHaveChanged.isEmpty()) added.put('mayHaveChanged', mayHaveChanged);
+        if (!toRedo.isEmpty()) {
+            added.put('redo', new Map<String, Object>{ 'jobs' => toRedo, 'covers' => coversOf(redoFrom), 'dayChanges' => dayChangesOf(redoFrom) });
+            if (earliestDay(redoFrom) < fromDate) addOver(records, redoFrom.keySet(), earliestDay(redoFrom), fromDate);
+        }
+        return added;
+    }
+
+    private static void addTo(List<Object> notHere, String teacher, Map<Integer, List<Integer>> days, Integer firstDay, Integer lastDay) {
+        for (Integer day = firstDay; day <= lastDay; day++) {
+            if (!days.containsKey(day)) continue;
+            for (Integer one : days.get(day)) {
+                notHere.add(new Map<String, Object>{ 'teacherId' => teacher, 'date' => KvellTaken.dayText(day), 'start' => KvellTaken.startOf(one), 'end' => KvellTaken.endOf(one) });
+            }
+        }
+    }
+
+    // This location's own, of the teachers whose times are to be worked out again, as a load reads them: as whoever is signed in.
+    private static List<Kvell_Cover__c> coversOf(Map<Id, Integer> redoFrom) {
+        Set<Id> teachers = redoFrom.keySet();
+        Date since = earliestDay(redoFrom);
+        List<Kvell_Cover__c> found = new List<Kvell_Cover__c>();
+        for (Kvell_Cover__c c : [
+            SELECT Id, Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c, Stands_In_For__c FROM Kvell_Cover__c
+            WHERE Teacher__c IN :teachers AND Date__c >= :since WITH USER_MODE ORDER BY Id
+        ]) if (KvellTaken.dayOn(c.Date__c) >= redoFrom.get(c.Teacher__c)) found.add(c);
+        return found;
+    }
+
+    private static List<Kvell_Day_Change__c> dayChangesOf(Map<Id, Integer> redoFrom) {
+        Set<Id> teachers = redoFrom.keySet();
+        Date since = earliestDay(redoFrom);
+        List<Kvell_Day_Change__c> found = new List<Kvell_Day_Change__c>();
+        for (Kvell_Day_Change__c d : [
+            SELECT Id, Teacher__c, Date__c, Kind__c, Usual_Start_Time__c, Usual_End_Time__c, Start_Time__c, End_Time__c, Switch_Key__c FROM Kvell_Day_Change__c
+            WHERE Teacher__c IN :teachers AND Date__c >= :since WITH USER_MODE ORDER BY Id
+        ]) if (KvellTaken.dayOn(d.Date__c) >= redoFrom.get(d.Teacher__c)) found.add(d);
+        return found;
+    }
+
+    /** What repeats and was over between these two days: a load leaves it out, and the rules would take it for never there. */
+    private static void addOver(Map<String, List<SObject>> records, Set<Id> teachers, Date since, Date until) {
+        for (Kvell_Usual_Block__c b : [
+            SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c, Repeats__c, Dates__c, Weeks__c
+            FROM Kvell_Usual_Block__c WHERE Teacher__c IN :teachers AND Effective_Until__c >= :since AND Effective_Until__c < :until WITH USER_MODE ORDER BY Id
+        ]) records.get('usualBlocks').add(b);
+        for (Kvell_Meeting__c m : [
+            SELECT Id, Teacher__c, Label__c, Meeting_Key__c, Repeats__c, Weekday__c, Dates__c, Weeks__c, Start_Time__c, End_Time__c, Effective_From__c, Effective_Until__c
+            FROM Kvell_Meeting__c WHERE Teacher__c IN :teachers AND Effective_Until__c >= :since AND Effective_Until__c < :until WITH USER_MODE ORDER BY Id
+        ]) records.get('meetings').add(m);
+    }
+
+    private static Date earliestDay(Map<Id, Integer> days) {
+        Integer first = null;
+        for (Integer day : days.values()) first = earliest(first, day);
+        return KvellTaken.dateOf(first);
+    }
+
+    // ---------- when a location was last told something else (DATA-79) ----------
+
+    /** When what this location is told of its people last changed, if it did after `since`; else null. */
+    public static String toldSince(Id place, Datetime since) {
+        Datetime last = null;
+        List<Kvell_Person_Job__c> own = joinedAt(place);
+        Map<String, Datetime> told = own.isEmpty() ? null : toldTimes();
+        for (Kvell_Person_Job__c row : own) last = latest(last, told.get(row.Job__c));
+        return last != null && last > since ? KvellAccessNow.written(last) : null;
+    }
+
+    /** Whom this change plans though their times elsewhere changed after `seen`, by name; null when there is nobody. */
+    public static String toldOf(List<Map<String, Object>> touched, Datetime seen) {
+        List<Map<String, Object>> planned = new List<Map<String, Object>>();
+        for (Map<String, Object> e : touched) if (PLANS.contains((String) e.get('o')) && !'delete'.equals(e.get('op'))) planned.add(e);
+        if (planned.isEmpty() || KvellPersonJobs.everyJob().isEmpty() || !KvellPersonJobs.areReadable()) return null;
+        findFacts(planned);
+        Map<String, Datetime> told = toldTimes();
+        for (Map<String, Object> e : planned) {
+            for (String teacher : teachersOf(e)) if (told.get(teacher) != null && told.get(teacher) > seen) return KvellPersonJobs.teachersOfJobs().get(teacher).Name;
+        }
+        return null;
+    }
+
+    /** For each job, when what its location is told of its person last changed: what it was told, or a job of theirs joined. */
+    private static Map<String, Datetime> toldTimes() {
+        Map<String, Datetime> joined = new Map<String, Datetime>(); // a person, and when the last of their jobs was joined
+        for (Kvell_Person_Job__c row : KvellPersonJobs.everyJob()) joined.put(row.Person__c, latest(joined.get(row.Person__c), momentIn(row.At__c)));
+        Map<String, Datetime> found = new Map<String, Datetime>();
+        for (Kvell_Person_Job__c row : KvellPersonJobs.everyJob()) found.put(row.Job__c, latest(joined.get(row.Person__c), momentIn(row.Told__c)));
+        return found;
+    }
+
+    // ---------- what a change marks (DATA-76, DATA-77) ----------
+
+    /**
+     * In the same save as a change at this location, once its records are saved: which jobs here are to be worked out again and from which
+     * day (everyone joined here when in doubt), and which of these people's other locations are told something else now.
+     */
+    public static void mark(Id here, List<Map<String, Object>> touched) {
+        List<Map<String, Object>> moving = new List<Map<String, Object>>();
+        for (Map<String, Object> e : touched) if (!MOVES_NOBODY.contains((String) e.get('o')) && !isNumberAlone(e)) moving.add(e);
+        if (moving.isEmpty()) return;
+        Map<String, Kvell_Person_Job__c> own = new Map<String, Kvell_Person_Job__c>();
+        for (Kvell_Person_Job__c row : joinedAt(here)) own.put(row.Job__c, row);
+        if (own.isEmpty()) return;
+        findFacts(moving);
+
+        Integer today = null;
+        for (String job : own.keySet()) today = dayAt(KvellAccessNow.moment(), KvellTaken.zoneIn(KvellPersonJobs.teachersOfJobs().get(job).Center__r.Time_Zone__c));
+        Map<String, Integer> redo = new Map<String, Integer>(); // a job, and the earliest day a change to it touches
+        Map<String, List<Integer>> days = new Map<String, List<Integer>>(); // a person, and the days what is told of them may differ on
+        Set<String> jobsMoved = new Set<String>(); // whose own first or last day here changed, which every day off of theirs hangs on
+        Boolean isZoneChanged = false;
+        for (Map<String, Object> e : moving) {
+            String o = (String) e.get('o');
+            Boolean isDayOff = 'Kvell_Absence__c'.equals(o);
+            Set<String> theirs = whose(e, own.keySet());
+            if (theirs.isEmpty()) continue;
+            Fact fact = facts.get((Id) e.get('id'));
+            List<Integer> dates = datesIn(e);
+            if ((isDayOff || OF_ONE_DAY.contains(o)) && fact != null && fact.day != null) dates.add(KvellTaken.dayOn(fact.day));
+            if (isDayOff) {
+                for (String job : theirs) {
+                    String person = own.get(job).Person__c;
+                    if (!days.containsKey(person)) days.put(person, new List<Integer>());
+                    days.get(person).addAll(dates);
+                }
+                continue; // when a job takes them is worked out without days off
+            }
+            if ('Kvell_Teacher__c'.equals(o) && (alters(e, 'Active__c') || alters(e, 'Inactive_From__c') || alters(e, 'First_Day__c'))) jobsMoved.addAll(theirs);
+            if ('Kvell_Center__c'.equals(o) && alters(e, 'Time_Zone__c')) isZoneChanged = true;
+            if (!OF_ONE_DAY.contains(o) || dates.isEmpty()) dates.add(today);
+            Integer first = null;
+            for (Integer day : dates) first = earliest(first, day);
+            for (String job : theirs) redo.put(job, earliest(first, redo.get(job)));
+        }
+
+        Set<String> people = days.keySet().clone();
+        for (String job : own.keySet()) if (isZoneChanged || jobsMoved.contains(job)) people.add(own.get(job).Person__c);
+        if (people.isEmpty() && redo.isEmpty()) return; // it is about people with one job
+        // Held, so that times coming in at this moment, or a change at their other location, wait for this one, and it for them.
+        List<Kvell_Person_Job__c> rows = KvellPersonJobs.hold(people, redo.keySet());
+        Map<Id, Kvell_Person_Job__c> changed = new Map<Id, Kvell_Person_Job__c>();
+        for (Kvell_Person_Job__c row : rows) {
+            Integer first = redo.get(row.Job__c);
+            if (first == null || String.isBlank(row.Taken__c)) continue; // not worked out once yet: it is to be, whole
+            Integer already = KvellTaken.dayOf(row.Redo__c);
+            if (String.isNotBlank(row.Redo__c) && (already == null || already <= first)) continue;
+            changeTo(row.Id, changed).Redo__c = KvellTaken.dayText(first);
+        }
+        if (!people.isEmpty()) tellOfDaysOff(here, touched, rows, people, days, jobsMoved, isZoneChanged, changed);
+        KvellPersonJobs.keep(changed.values());
+    }
+
+    /** The other locations of these people told now, each only where what it is told isn't what it was before the change. */
+    private static void tellOfDaysOff(Id here, List<Map<String, Object>> touched, List<Kvell_Person_Job__c> rows, Set<String> people, Map<String, List<Integer>> days, Set<String> jobsMoved, Boolean isZoneChanged, Map<Id, Kvell_Person_Job__c> changed) {
+        List<Kvell_Person_Job__c> theirs = new List<Kvell_Person_Job__c>();
+        for (Kvell_Person_Job__c row : rows) if (people.contains(row.Person__c)) theirs.add(row);
+        Map<String, List<Job>> now = jobsOf(theirs, cardsNow());
+        Map<String, List<Job>> had = jobsOf(theirs, cardsBefore(touched));
+        // Nothing of a day before they were joined is ever told, so no day off before it is read.
+        Integer since = null;
+        for (List<Job> jobs : now.values()) for (Job one : jobs) if (one.joinedAt != null) since = earliest(since, one.joinedDay());
+        if (since == null) return;
+        Map<String, DayOff> daysOff = daysOffOf(idsOf(now), since - 3, null);
+        giveDaysOff(now, daysOff);
+        giveDaysOff(had, daysOffBefore(daysOff, touched));
+        for (String person : now.keySet()) {
+            List<Long> windows = new List<Long>();
+            if (days.containsKey(person)) for (Integer day : days.get(person)) windows.add(around(day));
+            for (Job one : now.get(person)) {
+                if (!one.place.equals((String) here)) continue;
+                if (jobsMoved.contains(one.id)) for (DayOff off : one.daysOff) windows.add(around(off.day));
+                if (isZoneChanged && one.joinedAt != null) windows.addAll(daysOf(now.get(person), had.get(person), one.joinedDay()));
+            }
+            tell(now.get(person), had.get(person), windows, here, changed);
+        }
+    }
+
+    /** What is changed of this record, and nothing else of it. */
+    private static Kvell_Person_Job__c changeTo(Id row, Map<Id, Kvell_Person_Job__c> changed) {
+        if (!changed.containsKey(row)) changed.put(row, KvellPersonJobs.sayingNothing(row));
+        return changed.get(row);
+    }
+
+    /** `Told` for each of this person's jobs but the one at `butNot`, where what its location is told of any of these days differs. */
+    private static void tell(List<Job> now, List<Job> had, List<Long> windows, Id butNot, Map<Id, Kvell_Person_Job__c> changed) {
+        List<List<Integer>> stretches = joined(windows);
+        for (Job own : now) {
+            if (own.place.equals((String) butNot)) continue;
+            Job was = null;
+            for (Job one : had) if (one.id.equals(own.id)) was = one;
+            if (was == null || !differs(now, own, had, was, stretches)) continue;
+            changeTo(own.row.Id, changed).Told__c = KvellAccessNow.at();
+        }
+    }
+
+    private static Boolean differs(List<Job> now, Job own, List<Job> had, Job was, List<List<Integer>> stretches) {
+        for (List<Integer> stretch : stretches) {
+            // Four weeks at a time, since most that differ do so at once.
+            for (Integer first = stretch[0]; first <= stretch[1]; first += 28) {
+                Integer last = Math.min(first + 27, stretch[1]);
+                if (!isSame(notHereAt(now, own, first, last), notHereAt(had, was, first, last))) return true;
+            }
+        }
+        return false;
+    }
+
+    private static Boolean isSame(Map<Integer, List<Integer>> one, Map<Integer, List<Integer>> other) {
+        if (one.size() != other.size()) return false;
+        for (Integer day : one.keySet()) if (!other.containsKey(day) || !one.get(day).equals(other.get(day))) return false;
+        return true;
+    }
+
+    /**
+     * Every day from one on that what is told of someone may differ on: the days named, and from each day their weeks begin, until weeks of
+     * any two cycles have met and the clocks have changed both ways. After that they repeat.
+     */
+    private static List<Long> daysOf(List<Job> now, List<Job> had, Integer firstDay) {
+        List<Long> windows = new List<Long>{ onward(firstDay) };
+        for (List<Job> theirs : new List<List<Job>>{ now, had }) {
+            for (Job one : theirs) {
+                if (one.kept != null) {
+                    for (Integer day : one.kept.begins()) if (day > firstDay) windows.add(onward(day));
+                    for (Integer day : one.kept.singleDays()) if (day >= firstDay) windows.add(around(day));
+                }
+                for (DayOff off : one.daysOff) if (off.day >= firstDay) windows.add(around(off.day));
+            }
+        }
+        return windows;
+    }
+
+    // Days from one to another as one whole number, so that sorting them puts them in order.
+    private static final Long APART = 10000000L;
+
+    private static Long onward(Integer day) {
+        return (day - 2) * APART + day + 28 * 14 + 25; // fifteen times four weeks
+    }
+
+    /** A day, with the days another time zone may move it to. */
+    private static Long around(Integer day) {
+        Integer known = Math.max(day, 2); // nobody was joined before 1970
+        return (known - 2) * APART + known + 2;
+    }
+
+    /** These days, each once: [first, last] of each run of them, in order. */
+    private static List<List<Integer>> joined(List<Long> windows) {
+        List<List<Integer>> found = new List<List<Integer>>();
+        List<Long> sorted = windows.clone();
+        sorted.sort();
+        for (Long window : sorted) {
+            Integer first = (window / APART).intValue();
+            Integer last = Math.mod(window, APART).intValue();
+            if (!found.isEmpty() && first <= found[found.size() - 1][1] + 1) found[found.size() - 1][1] = Math.max(found[found.size() - 1][1], last);
+            else found.add(new List<Integer>{ first, last });
+        }
+        return found;
+    }
+
+    // ---------- times worked out again (DATA-76) ----------
+
+    /**
+     * The times of jobs marked here, as a browser worked them out, kept from the day each was asked from: false when any of them can't be,
+     * and then none may be. KvellDoor asks, with these records held, that nothing here changed since they were worked out.
+     */
+    public static Boolean keep(Id here, Object taken) {
+        List<Object> given = taken instanceof List<Object> ? (List<Object>) taken : new List<Object>();
+        Map<String, Kvell_Person_Job__c> own = new Map<String, Kvell_Person_Job__c>();
+        for (Kvell_Person_Job__c row : joinedAt(here)) own.put(row.Job__c, row);
+        Map<String, KvellTaken.Kept> made = new Map<String, KvellTaken.Kept>();
+        Set<String> people = new Set<String>();
+        for (Object raw : given) {
+            Object job = raw instanceof Map<String, Object> ? ((Map<String, Object>) raw).get('teacherId') : null;
+            if (!(job instanceof String) || !own.containsKey((String) job) || made.containsKey((String) job)) return false;
+            KvellTaken.Kept kept = KvellTaken.made(raw);
+            if (kept == null || !kept.isCurrent()) return false;
+            made.put((String) job, kept);
+            people.add(own.get((String) job).Person__c);
+        }
+        if (made.isEmpty()) return false;
+
+        List<Kvell_Person_Job__c> rows = KvellPersonJobs.hold(people, new Set<String>());
+        Map<String, Card> cards = cardsNow();
+        Map<String, List<Job>> had = jobsOf(rows, cards);
+        Map<String, List<Job>> now = jobsOf(rows, cards);
+        Map<Id, Kvell_Person_Job__c> changed = new Map<Id, Kvell_Person_Job__c>();
+        Map<String, Integer> news = new Map<String, Integer>(); // people, and the first day what is kept of them differs on
+        for (String person : now.keySet()) {
+            for (Job one : now.get(person)) {
+                KvellTaken.Kept coming = made.remove(one.id);
+                if (coming == null) continue;
+                if (one.redoFrom() != coming.firstDay()) return false;
+                KvellTaken.Kept before = one.kept;
+                one.kept = KvellTaken.putOn(before, coming);
+                Kvell_Person_Job__c change = changeTo(one.row.Id, changed);
+                change.Taken__c = one.kept.toText();
+                change.Redo__c = null;
+                if (one.kept.saysTheSame(before)) continue;
+                // Where what came is all that is kept, the days before it are gone too.
+                news.put(person, before != null && one.kept.firstDay() == coming.firstDay() ? Math.min(before.firstDay(), coming.firstDay()) : coming.firstDay());
+            }
+        }
+        if (!made.isEmpty()) return false; // taken apart since
+        if (!news.isEmpty()) {
+            Integer since = null;
+            for (Integer day : news.values()) since = earliest(since, day);
+            Map<String, DayOff> daysOff = daysOffOf(idsOf(now), since - 3, null);
+            giveDaysOff(had, daysOff);
+            giveDaysOff(now, daysOff);
+            for (String person : news.keySet()) tell(now.get(person), had.get(person), daysOf(now.get(person), had.get(person), news.get(person)), here, changed);
+        }
+        KvellPersonJobs.keep(changed.values());
+        return true;
+    }
+
+    /** Just before this job is taken apart from two others or more: their locations are told, where what they were told of it goes. */
+    public static void leaving(Kvell_Person_Job__c own) {
+        Map<String, Card> cards = cardsNow();
+        List<Kvell_Person_Job__c> rows = KvellPersonJobs.hold(new Set<String>{ own.Person__c }, new Set<String>());
+        List<Kvell_Person_Job__c> staying = new List<Kvell_Person_Job__c>();
+        Job gone = null;
+        for (Kvell_Person_Job__c row : rows) {
+            if (row.Id != own.Id) staying.add(row);
+            else if (cards.containsKey(row.Job__c)) gone = new Job(row, cards.get(row.Job__c));
+        }
+        if (gone == null || gone.joinedAt == null) return;
+        List<Job> had = jobsOf(rows, cards).get(own.Person__c);
+        List<Job> now = jobsOf(staying, cards).get(own.Person__c);
+        if (now == null) return;
+        Map<String, DayOff> daysOff = daysOffOf(idsOf(new Map<String, List<Job>>{ own.Person__c => had }), gone.joinedDay() - 3, null);
+        giveDaysOff(new Map<String, List<Job>>{ own.Person__c => had }, daysOff);
+        giveDaysOff(new Map<String, List<Job>>{ own.Person__c => now }, daysOff);
+        Map<Id, Kvell_Person_Job__c> changed = new Map<Id, Kvell_Person_Job__c>();
+        tell(now, had, daysOf(now, had, gone.joinedDay()), null, changed);
+        KvellPersonJobs.keep(changed.values());
+    }
+
+    // ---------- what a change says of itself, and how things were before it ----------
+
+    /** The records of this location's own jobs; none when who is joined can't be read, or for no location. */
+    private static List<Kvell_Person_Job__c> joinedAt(Id place) {
+        List<Kvell_Person_Job__c> found = new List<Kvell_Person_Job__c>();
+        if (place == null || KvellPersonJobs.everyJob().isEmpty() || !KvellPersonJobs.areReadable()) return found;
+        Map<String, Kvell_Teacher__c> teachers = KvellPersonJobs.teachersOfJobs();
+        for (Kvell_Person_Job__c row : KvellPersonJobs.everyJob()) if (teachers.get(row.Job__c).Center__c == place) found.add(row);
+        return found;
+    }
+
+    /** Those of these jobs an entry of a change is about: a teacher's own, whoever a plan or a day off is of, else all of them. */
+    private static Set<String> whose(Map<String, Object> e, Set<String> jobs) {
+        String o = (String) e.get('o');
+        Set<String> named = new Set<String>();
+        if ('Kvell_Teacher__c'.equals(o)) named.add(String.valueOf(e.get('id')));
+        else if ('Kvell_Absence__c'.equals(o) || PLANS.contains(o)) named = teachersOf(e);
+        Set<String> found = new Set<String>();
+        for (String job : jobs) if (named.isEmpty() || named.contains(job)) found.add(job);
+        return found;
+    }
+
+    /** The teachers whose own a plan or a day off is, before the change and after it. */
+    private static Set<String> teachersOf(Map<String, Object> e) {
+        Set<String> found = new Set<String>();
+        for (Object side : new List<Object>{ e.get('before'), e.get('after') }) {
+            Object teacher = side instanceof Map<String, Object> ? ((Map<String, Object>) side).get('Teacher__c') : null;
+            if (teacher != null) found.add(String.valueOf(teacher));
+        }
+        Fact fact = facts.get((Id) e.get('id'));
+        if (fact != null && fact.teacher != null) found.add((String) fact.teacher);
+        return found;
+    }
+
+    /** Whose each plan and day off in these is, and its day, where the entry doesn't say: one query for each kind there is of them. */
+    private static void findFacts(List<Map<String, Object>> touched) {
+        Map<String, Set<Id>> asked = new Map<String, Set<Id>>();
+        for (Map<String, Object> e : touched) {
+            String o = (String) e.get('o');
+            Boolean hasDay = OF_ONE_DAY.contains(o) || 'Kvell_Absence__c'.equals(o);
+            if ((!PLANS.contains(o) && !hasDay) || 'delete'.equals(e.get('op'))) continue;
+            Object after = e.get('after');
+            Map<String, Object> said = after instanceof Map<String, Object> ? (Map<String, Object>) after : new Map<String, Object>();
+            if ((said.get('Teacher__c') != null && (!hasDay || said.get('Date__c') != null)) || facts.containsKey((Id) e.get('id'))) continue;
+            if (!asked.containsKey(o)) asked.put(o, new Set<Id>());
+            asked.get(o).add((Id) e.get('id'));
+        }
+        for (String o : asked.keySet()) {
+            Boolean hasDay = OF_ONE_DAY.contains(o) || 'Kvell_Absence__c'.equals(o);
+            for (SObject r : Database.queryWithBinds(
+                'SELECT Id, Teacher__c' + (hasDay ? ', Date__c' : '') + ' FROM ' + o + ' WHERE Id IN :ids', new Map<String, Object>{ 'ids' => asked.get(o) }, AccessLevel.SYSTEM_MODE
+            )) {
+                Fact fact = new Fact();
+                fact.teacher = (Id) r.get('Teacher__c');
+                if (hasDay) fact.day = (Date) r.get('Date__c');
+                facts.put(r.Id, fact);
+            }
+        }
+    }
+
+    /** Every date in what an entry says a record was and is. */
+    private static List<Integer> datesIn(Map<String, Object> e) {
+        List<Integer> found = new List<Integer>();
+        for (Object side : new List<Object>{ e.get('before'), e.get('after') }) {
+            if (!(side instanceof Map<String, Object>)) continue;
+            for (Object value : ((Map<String, Object>) side).values()) if (value instanceof String) found.addAll(KvellTaken.daysIn((String) value));
+        }
+        return found;
+    }
+
+    /** Whether an entry says a teacher's ID number was changed and nothing else, or says nothing at all: neither moves anyone. */
+    private static Boolean isNumberAlone(Map<String, Object> e) {
+        if (!'Kvell_Teacher__c'.equals(e.get('o'))) return false;
+        for (Object side : new List<Object>{ e.get('before'), e.get('after') }) {
+            if (!(side instanceof Map<String, Object>)) continue;
+            for (String field : ((Map<String, Object>) side).keySet()) if (!'Employee_Number__c'.equals(field)) return false;
+        }
+        return true;
+    }
+
+    private static Boolean alters(Map<String, Object> e, String field) {
+        Object before = e.get('before') instanceof Map<String, Object> ? ((Map<String, Object>) e.get('before')).get(field) : null;
+        Object after = e.get('after') instanceof Map<String, Object> ? ((Map<String, Object>) e.get('after')).get(field) : null;
+        if (before == null || after == null) return before != after;
+        return !String.valueOf(before).equals(String.valueOf(after));
+    }
+
+    /** What the cards of the teachers joined say now, by id. */
+    private static Map<String, Card> cardsNow() {
+        Map<String, Card> found = new Map<String, Card>();
+        for (Kvell_Teacher__c t : KvellPersonJobs.teachersOfJobs().values()) {
+            Card card = new Card();
+            card.place = (String) t.Center__c;
+            card.zone = KvellTaken.zoneIn(t.Center__r.Time_Zone__c);
+            card.isActive = t.Active__c == true;
+            card.firstDay = KvellTaken.dayOn(t.First_Day__c);
+            card.inactiveFrom = KvellTaken.dayOn(t.Inactive_From__c);
+            found.put((String) t.Id, card);
+        }
+        return found;
+    }
+
+    /** The same, as they were before what these entries say was done to them and to their location. */
+    private static Map<String, Card> cardsBefore(List<Map<String, Object>> touched) {
+        Map<String, Card> found = cardsNow();
+        for (Integer i = touched.size() - 1; i >= 0; i--) { // the last undone first
+            if (!(touched[i].get('before') instanceof Map<String, Object>)) continue;
+            Map<String, Object> before = (Map<String, Object>) touched[i].get('before');
+            String id = String.valueOf(touched[i].get('id'));
+            if ('Kvell_Center__c'.equals(touched[i].get('o')) && before.containsKey('Time_Zone__c')) {
+                for (Card one : found.values()) if (id.equals(one.place)) one.zone = KvellTaken.zoneIn((String) before.get('Time_Zone__c'));
+            }
+            if (!'Kvell_Teacher__c'.equals(touched[i].get('o')) || !found.containsKey(id)) continue;
+            Card card = found.get(id);
+            if (before.containsKey('Active__c')) card.isActive = before.get('Active__c') == true;
+            if (before.containsKey('First_Day__c')) card.firstDay = KvellTaken.dayOf(before.get('First_Day__c'));
+            if (before.containsKey('Inactive_From__c')) card.inactiveFrom = KvellTaken.dayOf(before.get('Inactive_From__c'));
+        }
+        return found;
+    }
+
+    /** Their days off, as they were before what these entries say was done. */
+    private static Map<String, DayOff> daysOffBefore(Map<String, DayOff> now, List<Map<String, Object>> touched) {
+        Map<String, DayOff> found = now.clone();
+        for (Integer i = touched.size() - 1; i >= 0; i--) {
+            if (!'Kvell_Absence__c'.equals(touched[i].get('o'))) continue;
+            String id = String.valueOf(touched[i].get('id'));
+            if ('create'.equals(touched[i].get('op'))) {
+                found.remove(id);
+                continue;
+            }
+            if (!(touched[i].get('before') instanceof Map<String, Object>)) continue;
+            Map<String, Object> before = (Map<String, Object>) touched[i].get('before');
+            DayOff was = new DayOff();
+            DayOff off = found.get(id);
+            if (off != null) {
+                was.teacher = off.teacher;
+                was.day = off.day;
+                was.startAt = off.startAt;
+                was.endAt = off.endAt;
+            } else if (facts.containsKey((Id) id)) {
+                was.teacher = (String) facts.get((Id) id).teacher; // on a day too long ago to have been read
+                was.day = KvellTaken.dayOn(facts.get((Id) id).day);
+            }
+            if (before.containsKey('Teacher__c')) was.teacher = String.valueOf(before.get('Teacher__c'));
+            if (before.containsKey('Date__c')) was.day = KvellTaken.dayOf(before.get('Date__c'));
+            if (before.containsKey('Start_Time__c')) was.startAt = minuteIn(before.get('Start_Time__c'));
+            if (before.containsKey('End_Time__c')) was.endAt = minuteIn(before.get('End_Time__c'));
+            found.put(id, was);
+        }
+        return found;
+    }
+
+    // ---------- small things ----------
+
+    private static Set<String> idsOf(Map<String, List<Job>> people) {
+        Set<String> found = new Set<String>();
+        for (List<Job> theirs : people.values()) for (Job one : theirs) found.add(one.id);
+        return found;
+    }
+
+    private static Integer earliest(Integer one, Integer other) {
+        return one == null ? other : other == null ? one : Math.min(one, other);
+    }
+
+    private static Datetime latest(Datetime one, Datetime other) {
+        return one == null ? other : other == null || one > other ? one : other;
+    }
+
+    private static Integer dayAt(Datetime moment, String zone) {
+        return KvellTaken.dayOf(moment.format('yyyy-MM-dd', zone == null ? 'GMT' : zone));
+    }
+
+    /** A moment as KvellAccessNow writes one; null for anything else. */
+    private static Datetime momentIn(String text) {
+        if (text == null || !Pattern.matches('\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z', text)) return null;
+        try {
+            Datetime moment = (Datetime) JSON.deserialize('"' + text + '"', Datetime.class);
+            return text.equals(KvellAccessNow.written(moment)) ? moment : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Integer minuteOf(Time t) {
+        return t == null ? null : t.hour() * 60 + t.minute();
+    }
+
+    /** A time as the history keeps it ("09:30:00.000Z"), in minutes; null for none. */
+    private static Integer minuteIn(Object value) {
+        String text = value == null ? '' : String.valueOf(value);
+        return text.length() < 5 ? null : Integer.valueOf(text.substring(0, 2)) * 60 + Integer.valueOf(text.substring(3, 5));
+    }
+}

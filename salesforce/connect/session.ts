@@ -15,12 +15,20 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { toCenterData } from 'c/kvellRecords';
 import { addDays, todayIn } from 'c/kvellDateTime';
+import { takenFrom } from 'c/kvellRules';
 import { windowAround, centeredOn, saveSequence } from 'c/kvellSave';
 import type { Answer, Api } from './salesforce.ts';
 import type { Records } from 'kvell/types';
 
 /** The records a session holds: one location's, read around a date, with the range they cover and the center they always have (toCenterData). */
 export type Held = Records & { center: NonNullable<Records['center']>; range: NonNullable<Records['range']> };
+
+/** What working out when jobs here take their people needs (DATA-76): whose, from which day, and every one-day record of theirs from it on. */
+interface Redo {
+    jobs: { teacherId: string; from: string }[];
+    covers: unknown[];
+    dayChanges: unknown[];
+}
 
 /** What the save sequence answers once a change was tried (kvellSave's answers, read for what the connector says of them). */
 interface Tried {
@@ -61,6 +69,7 @@ export class KvellSession {
     declare now: () => number;
     declare data: Held | null;
     declare seen: string | null;
+    declare redo: Redo | null;
     declare me: string | null;
     declare named: string | null;
     declare here: string | null;
@@ -72,6 +81,7 @@ export class KvellSession {
         this.now = now;
         this.data = null;
         this.seen = null;
+        this.redo = null; // from the newest read, until it is sent
         this.me = null;
         this.named = null; // the location the tool call under way names, or null (API-26)
         this.here = null; // its id, once read
@@ -84,7 +94,8 @@ export class KvellSession {
                 reload: (date, again, around) => this.read(date ?? windowOf(around ?? this.data)),
                 held: () => ({ data: this.data, seen: this.seen }),
                 since: (seen) => this.since(seen),
-                today: () => this.today()
+                today: () => this.today(),
+                redo: () => this.redoTaken()
             },
             { now }
         );
@@ -106,6 +117,7 @@ export class KvellSession {
         this.here = null;
         this.data = null;
         this.seen = null;
+        this.redo = null;
     }
 
     get atNamed() {
@@ -158,11 +170,34 @@ export class KvellSession {
         const answer = await this.api.get('center', { from, to, ...this.atNamed });
         if (!answer?.ok) throw new KvellAnswer(answer);
         // Casts: Kvell's own answer is the lists as Salesforce names them, and what toCenterData gives is read as Records, as kvellSalesforceApp reads it (it always has its center).
-        this.data = { ...(toCenterData((answer.records ?? {}) as Parameters<typeof toCenterData>[0]) as Records & { center: NonNullable<Records['center']> }), range: { from, to } };
+        this.data = { ...(toCenterData((answer.records ?? {}) as Parameters<typeof toCenterData>[0]) as Records & { center: NonNullable<Records['center']> }), range: { from, to }, ...(answer['notHere'] ? { notHere: answer['notHere'] as Records['notHere'] } : {}) };
+        this.redo = (answer['redo'] as Redo | undefined) ?? null;
         this.seen = answer.now ?? null;
         this.me = answer.me ?? null;
         this.here = answer.location ?? null;
         return this.data;
+    }
+
+    /**
+     * API-502: when each person marked here is taken, worked out from the records just read and sent for the door to keep for their
+     * other jobs, as the screens do after a save. What isn't kept stays marked, for the next to open the location in Kvell. The door
+     * keeps what it is sent whole or not at all, so what it refuses is sent again person by person: one never holds up the rest.
+     */
+    async redoTaken() {
+        const { redo, data, seen } = this;
+        this.redo = null;
+        if (!redo || !data) return;
+        const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges } as Parameters<typeof toCenterData>[0]) as Records;
+        const taken = redo.jobs.flatMap(({ teacherId, from }) => {
+            try {
+                return takenFrom({ ...data, covers, dayChanges }, [teacherId], from);
+            } catch {
+                return []; // still marked
+            }
+        });
+        if (!taken.length) return;
+        const { ok } = await this.post({ action: 'taken', taken, seen });
+        if (!ok && taken.length > 1) for (const one of taken) await this.post({ action: 'taken', taken: [one], seen });
     }
 
     /**
@@ -199,7 +234,8 @@ export class KvellSession {
     /**
      * The history entries saved since `seen` (each with its id), read from the history of the days
      * from then to now on the center's clock; null when that can't be told for sure (more than a
-     * day apart, a history too long to show whole, or a read that failed).
+     * day apart, a history too long to show whole, or a read that failed), or when someone here can't
+     * be was changed at their other job (DATA-79).
      */
     async since(seen: string) {
         const from = Math.floor(Date.parse(seen) / 1000) * 1000;
@@ -216,8 +252,8 @@ export class KvellSession {
         if (last > addDays(first, 1)) return null;
         const entries = [];
         for (const day of first === last ? [first] : [first, last]) {
-            const answer = await this.api.get('history', { day, ...this.atNamed });
-            if (!answer?.ok || answer.more) return null;
+            const answer = await this.api.get('history', { day, since: seen, ...this.atNamed });
+            if (!answer?.ok || answer.more || answer['told']) return null;
             const at = (e: { at?: unknown }) => Date.parse(String(e.at ?? '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
             // An entry whose time can't be read is kept, so it counts as not this session's own.
             entries.push(...(answer.entries ?? []).filter((e) => !(at(e) < from)));

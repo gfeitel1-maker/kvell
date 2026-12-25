@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Taken__c</fullName>
+    <description>When this job takes the person, as Kvell&apos;s rules worked it out and as text: from which day, their usual weeks as start and end times, and the single days that differ. No room, reason or absence. Blank until it is worked out the first time (DATA-76).</description>
+    <externalId>false</externalId>
+    <inlineHelpText>When this job takes them. Kvell works it out; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Taken</label>
+    <length>131072</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

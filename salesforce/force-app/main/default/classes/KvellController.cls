@@ -24,7 +24,8 @@ public with sharing class KvellController {
      * `locations` every one the admin can open, { id, name }, by name. Salesforce's time is read first, then the records, so every
      * record saved after `now` is one the admin hasn't seen; a change made from these records carries
      * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin. A center moved over has one field
-     * more, `peopleAndAccess`: what they may see of that screen (KvellAccessStore.peopleAndAccess).
+     * more, `peopleAndAccess`: what they may see of that screen (KvellAccessStore.peopleAndAccess), and, for people with a job at
+     * another location too, `notHere`, `mayHaveChanged` and `redo` when there is any (KvellElsewhere.toldIn).
      */
     @AuraEnabled(cacheable=false)
     public static Map<String, Object> loadCenter(Date fromDate, Date toDate, String locationId, Date firstDay) {
@@ -32,6 +33,7 @@ public with sharing class KvellController {
             throw refusal('Choose a date range of up to two months.');
         }
         Map<String, Object> stamp = changesSince(null, null);
+        KvellElsewhere.forget();
         List<Kvell_Center__c> all = KvellLocations.all();
         Id here = KvellLocations.toOpen(all, locationId)?.Id;
         List<Map<String, Object>> locations = new List<Map<String, Object>>();
@@ -43,6 +45,7 @@ public with sharing class KvellController {
             'canErase' => KvellAccess.canErase() // ACCESS-52: only an overseer is offered Erase
         };
         if (KvellAccessStore.movedOver()) answer.put('peopleAndAccess', KvellAccessStore.peopleAndAccess());
+        answer.putAll(KvellElsewhere.toldIn((Map<String, List<SObject>>) answer.get('records'), here, fromDate, toDate, firstDay, new Map<Id, Kvell_Center__c>(all).keySet())); // DATA-75
         if (KvellMove.isShown()) answer.put('move', true); // for whoever opened the center's move alone
         return answer;
     }
@@ -195,17 +198,20 @@ public with sharing class KvellController {
     /**
      * What changed at one location since `since` (an ISO date and time from an earlier answer), newest first, at most
      * 50, and the server's time now, which a screen hands back as `seen` with its next change and as
-     * `since` with its next ask (D93, HIST). Cheap: one query, and the few that ask whether the center is moved over and, if so, whether the location is theirs. With no `since`, only the time now.
+     * `since` with its next ask (D93, HIST). Cheap: one query, and the few that ask whether the center is moved over and, if so, whether the location is theirs, and whether anyone has several jobs. With no `since`, only the time now.
+     * `told` is there when what the location is told of someone's other job changed since, and says when, never who, what or where (DATA-79).
      */
     @AuraEnabled
     public static Map<String, Object> changesSince(String since, String locationId) {
         if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(KvellAnswers.NO_ACCESS);
         Datetime now = Datetime.now();
         List<Map<String, Object>> entries = new List<Map<String, Object>>();
+        String told = null;
         if (String.isNotBlank(since)) {
             Datetime after = whenGiven(since);
             Id here = String.isBlank(locationId) ? KvellLocations.toOpen(KvellLocations.all(), null)?.Id : KvellLocations.idOf(locationId);
             if (KvellLocations.isRefused(here)) here = null; // no entry belongs to none
+            told = KvellElsewhere.toldSince(here, after);
             // Whole seconds, as Salesforce keeps them, so an entry made in the same second is never
             // missed (the screen skips the ones it has already seen).
             Datetime fromAt = Datetime.newInstanceGmt(after.dateGmt(), Time.newInstance(after.hourGmt(), after.minuteGmt(), after.secondGmt(), 0));
@@ -216,7 +222,9 @@ public with sharing class KvellController {
                 entries.add(historyEntry(c, null));
             }
         }
-        return new Map<String, Object>{ 'now' => now, 'me' => UserInfo.getUserId(), 'entries' => entries };
+        Map<String, Object> answer = new Map<String, Object>{ 'now' => now, 'me' => UserInfo.getUserId(), 'entries' => entries };
+        if (told != null) answer.put('told', told);
+        return answer;
     }
 
     private static final Set<String> HISTORY_AREAS = new Set<String>{ 'Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages' };

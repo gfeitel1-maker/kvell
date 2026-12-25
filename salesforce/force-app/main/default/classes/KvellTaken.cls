@@ -1,0 +1,413 @@
+/**
+ * When one of a person's jobs takes them, as it is kept (docs/engineering/access-taken.md): worked out by the rules in a browser
+ * (`takenFrom`, R63), read here whole or not at all, opened out day by day, and put together from what was kept and what was worked
+ * out again. The doors in Rust and JavaScript do the same (core/engine/door/src/taken.rs, core/door/takenTimes.ts), held to it by the
+ * shared cases. Nothing here plans anything, asks Salesforce anything or knows whose times they are.
+ *
+ * A day is counted from January 1, 1970, and a time in minutes from its midnight, up to 1440. A stretch of a day is one whole number,
+ * its start times 10,000 and its end, so that sorting them puts them in order.
+ */
+public class KvellTaken {
+    /** The version of the rules' answers a kept form must carry (`TAKEN_VERSION` in core/engine/rules; metadata.test.js holds them together). */
+    public static final Integer RULES_VERSION = 1;
+    /** The longest a kept form may be, as JSON. */
+    public static final Integer LONGEST = 100000;
+    public static final Integer WHOLE_DAY = 1440;
+
+    private static final Integer MOST_WEEKS = 8; // R45: the longest cycle
+    private static final Integer APART = 10000;
+    private static final Date FIRST_DAY = Date.newInstance(1970, 1, 1);
+    private static final Pattern A_DAY = Pattern.compile('\\d{4}-\\d{2}-\\d{2}');
+    private static final Pattern A_TIME = Pattern.compile('\\d{2}:[0-5]\\d');
+
+    // Asked of the same few again and again; what they answer never changes.
+    private static Map<String, Integer> dayNumbers = new Map<String, Integer>();
+    private static Map<Integer, String> dayTexts = new Map<Integer, String>();
+    private static Map<String, Integer> minutes = new Map<String, Integer>();
+    private static Map<String, Integer> shifts = new Map<String, Integer>();
+
+    // ---------- days and times ----------
+
+    /** A real date written "YYYY-MM-DD", as a number; null for anything else. */
+    public static Integer dayOf(Object value) {
+        if (!(value instanceof String)) return null;
+        String text = (String) value;
+        if (!dayNumbers.containsKey(text)) {
+            Integer found = null;
+            if (A_DAY.matcher(text).matches()) {
+                Date made = Date.newInstance(Integer.valueOf(text.substring(0, 4)), Integer.valueOf(text.substring(5, 7)), Integer.valueOf(text.substring(8, 10)));
+                // February 30 becomes a day in March: no such date.
+                if (String.valueOf(made).left(10).equals(text)) found = dayOn(made);
+            }
+            dayNumbers.put(text, found);
+        }
+        return dayNumbers.get(text);
+    }
+
+    public static Integer dayOn(Date day) {
+        return day == null ? null : FIRST_DAY.daysBetween(day);
+    }
+
+    public static Date dateOf(Integer day) {
+        return FIRST_DAY.addDays(day);
+    }
+
+    public static String dayText(Integer day) {
+        if (!dayTexts.containsKey(day)) dayTexts.put(day, String.valueOf(dateOf(day)).left(10));
+        return dayTexts.get(day);
+    }
+
+    /** Every real date in this text: what a change says it is about. */
+    public static List<Integer> daysIn(String text) {
+        List<Integer> found = new List<Integer>();
+        Matcher dates = A_DAY.matcher(text);
+        while (dates.find()) {
+            Integer day = dayOf(dates.group());
+            if (day != null) found.add(day);
+        }
+        return found;
+    }
+
+    /** "HH:MM", up to 24:00, in minutes; null for anything else. */
+    private static Integer minutesOf(Object value) {
+        if (!(value instanceof String)) return null;
+        String text = (String) value;
+        if (!minutes.containsKey(text)) {
+            Integer total = A_TIME.matcher(text).matches() ? Integer.valueOf(text.substring(0, 2)) * 60 + Integer.valueOf(text.substring(3, 5)) : null;
+            minutes.put(text, total != null && total <= WHOLE_DAY ? total : null);
+        }
+        return minutes.get(text);
+    }
+
+    private static String timeText(Integer minute) {
+        return String.valueOf(minute / 60).leftPad(2, '0') + ':' + String.valueOf(Math.mod(minute, 60)).leftPad(2, '0');
+    }
+
+    /** A stretch of a day as one whole number, and its two times again, in minutes and as text. */
+    public static Integer asOne(Integer startAt, Integer endAt) {
+        return startAt * APART + endAt;
+    }
+
+    public static Integer startMinute(Integer one) {
+        return one / APART;
+    }
+
+    public static Integer endMinute(Integer one) {
+        return Math.mod(one, APART);
+    }
+
+    public static String startOf(Integer one) {
+        return timeText(startMinute(one));
+    }
+
+    public static String endOf(Integer one) {
+        return timeText(endMinute(one));
+    }
+
+    /** One list of what is in several of the same day: in order, joined where they meet, so nobody can tell what came from where. */
+    public static List<Integer> merged(List<Integer> all) {
+        if (all.size() < 2) return all;
+        List<Integer> sorted = all.clone();
+        sorted.sort();
+        List<Integer> joined = new List<Integer>();
+        Integer startAt = sorted[0] / APART;
+        Integer endAt = Math.mod(sorted[0], APART);
+        for (Integer i = 1; i < sorted.size(); i++) {
+            Integer nextStart = sorted[i] / APART;
+            Integer nextEnd = Math.mod(sorted[i], APART);
+            if (nextStart <= endAt) {
+                endAt = Math.max(endAt, nextEnd);
+                continue;
+            }
+            joined.add(asOne(startAt, endAt));
+            startAt = nextStart;
+            endAt = nextEnd;
+        }
+        joined.add(asOne(startAt, endAt));
+        return joined;
+    }
+
+    // ---------- what is kept ----------
+
+    /** Weeks that repeat, from one day to another, or on and on when `last` is null. */
+    private class Weeks {
+        Integer first;
+        Integer last;
+        Integer monday; // of the week `first` is in, which is the first of the weeks
+        List<List<Integer>> days; // the days of all its weeks, one after another, each with its stretches in order
+
+        Weeks(Integer first, Integer last, List<List<Integer>> days) {
+            this.first = first;
+            this.last = last;
+            this.days = days;
+            monday = first - Math.mod(Math.mod(first + 3, 7) + 7, 7); // January 1, 1970 was a Thursday
+        }
+
+        List<Integer> timesOn(Integer day) {
+            return days[Math.mod(day - monday, days.size())];
+        }
+    }
+
+    /** The whole of what is kept of one job. */
+    public class Kept {
+        private Decimal version;
+        private List<Weeks> stretches = new List<Weeks>();
+        private Map<Integer, List<Integer>> single = new Map<Integer, List<Integer>>(); // the days that differ, in order
+
+        /** Whether this version's rules made it. */
+        public Boolean isCurrent() {
+            return version == RULES_VERSION;
+        }
+
+        /** The first day it says anything of. */
+        public Integer firstDay() {
+            return stretches[0].first;
+        }
+
+        /** The day each of its stretches begins on. */
+        public List<Integer> begins() {
+            List<Integer> found = new List<Integer>();
+            for (Weeks s : stretches) found.add(s.first);
+            return found;
+        }
+
+        /** The days that differ from the weeks they are in. */
+        public Set<Integer> singleDays() {
+            return single.keySet();
+        }
+
+        /** The stretches of one day; a day before the first kept has none. */
+        public List<Integer> timesOn(Integer day) {
+            if (single.containsKey(day)) return single.get(day);
+            for (Integer i = stretches.size() - 1; i >= 0; i--) if (stretches[i].first <= day) return stretches[i].timesOn(day);
+            return new List<Integer>();
+        }
+
+        /** Whether the two say the same, whichever version made them. */
+        public Boolean saysTheSame(Kept other) {
+            return other != null && toText(false).equals(other.toText(false));
+        }
+
+        public String toText() {
+            return toText(true);
+        }
+
+        private String toText(Boolean isWhole) {
+            JSONGenerator text = JSON.createGenerator(false);
+            text.writeStartObject();
+            if (isWhole) text.writeNumberField('version', version);
+            text.writeFieldName('stretches');
+            text.writeStartArray();
+            for (Weeks s : stretches) {
+                text.writeStartObject();
+                text.writeStringField('from', dayText(s.first));
+                if (s.last == null) text.writeNullField('to');
+                else text.writeStringField('to', dayText(s.last));
+                text.writeFieldName('weeks');
+                text.writeStartArray();
+                for (Integer i = 0; i < s.days.size(); i++) {
+                    if (Math.mod(i, 7) == 0) text.writeStartArray();
+                    writeTimes(text, s.days[i]);
+                    if (Math.mod(i, 7) == 6) text.writeEndArray();
+                }
+                text.writeEndArray();
+                text.writeEndObject();
+            }
+            text.writeEndArray();
+            text.writeFieldName('days');
+            text.writeStartArray();
+            List<Integer> days = new List<Integer>(single.keySet());
+            days.sort();
+            for (Integer day : days) {
+                text.writeStartObject();
+                text.writeStringField('date', dayText(day));
+                text.writeFieldName('times');
+                writeTimes(text, single.get(day));
+                text.writeEndObject();
+            }
+            text.writeEndArray();
+            text.writeEndObject();
+            return text.getAsString();
+        }
+    }
+
+    private static void writeTimes(JSONGenerator text, List<Integer> stretches) {
+        text.writeStartArray();
+        for (Integer one : stretches) {
+            text.writeStartObject();
+            text.writeStringField('start', startOf(one));
+            text.writeStringField('end', endOf(one));
+            text.writeEndObject();
+        }
+        text.writeEndArray();
+    }
+
+    /** What a record keeps, read whole or not at all (null). */
+    public static Kept read(String text) {
+        if (String.isBlank(text)) return null;
+        Kept found;
+        try {
+            found = shaped(JSON.deserializeUntyped(text));
+        } catch (JSONException e) {
+            return null;
+        }
+        // Written again it is no longer than it was, so only a long one is measured.
+        return found == null || (text.length() > LONGEST && found.toText().length() > LONGEST) ? null : found;
+    }
+
+    /** What a browser worked out, read whole or not at all (null): only what the rules write, and nothing else it says. */
+    public static Kept made(Object given) {
+        Kept found = shaped(given);
+        return found == null || found.toText().length() > LONGEST ? null : found;
+    }
+
+    private static Kept shaped(Object value) {
+        if (!(value instanceof Map<String, Object>)) return null;
+        Map<String, Object> given = (Map<String, Object>) value;
+        Kept found = new Kept();
+        found.version = numberIn(given.get('version'));
+        if (found.version == null || !(given.get('stretches') instanceof List<Object>) || !(given.get('days') instanceof List<Object>)) return null;
+        List<Object> stretches = (List<Object>) given.get('stretches');
+        if (stretches.isEmpty()) return null;
+        Integer next = null; // the day the next one begins on
+        for (Integer i = 0; i < stretches.size(); i++) {
+            if (!(stretches[i] instanceof Map<String, Object>)) return null;
+            Map<String, Object> one = (Map<String, Object>) stretches[i];
+            Integer firstDay = dayOf(one.get('from'));
+            Integer lastDay = dayOf(one.get('to'));
+            if (firstDay == null || (next != null && firstDay != next)) return null;
+            // The last goes on and on, and says so; no other does.
+            Boolean isLast = i == stretches.size() - 1;
+            if (isLast ? !one.containsKey('to') || one.get('to') != null : lastDay == null || lastDay < firstDay) return null;
+            List<List<Integer>> days = daysOfWeeks(one.get('weeks'));
+            if (days == null) return null;
+            found.stretches.add(new Weeks(firstDay, lastDay, days));
+            next = isLast ? null : lastDay + 1;
+        }
+        Integer before = found.stretches[0].first - 1;
+        for (Object raw : (List<Object>) given.get('days')) {
+            if (!(raw instanceof Map<String, Object>)) return null;
+            Integer day = dayOf(((Map<String, Object>) raw).get('date'));
+            List<Integer> times = timesIn(((Map<String, Object>) raw).get('times'));
+            if (times == null || day == null || day <= before) return null;
+            found.single.put(day, times);
+            before = day;
+        }
+        return found;
+    }
+
+    private static Decimal numberIn(Object value) {
+        return value instanceof Integer || value instanceof Long || value instanceof Decimal || value instanceof Double ? Decimal.valueOf(String.valueOf(value)) : null;
+    }
+
+    /** The days of one week to eight, of seven days each; null for anything else. */
+    private static List<List<Integer>> daysOfWeeks(Object value) {
+        if (!(value instanceof List<Object>)) return null;
+        List<Object> weeks = (List<Object>) value;
+        if (weeks.isEmpty() || weeks.size() > MOST_WEEKS) return null;
+        List<List<Integer>> days = new List<List<Integer>>();
+        for (Object week : weeks) {
+            if (!(week instanceof List<Object>) || ((List<Object>) week).size() != 7) return null;
+            for (Object day : (List<Object>) week) {
+                List<Integer> times = timesIn(day);
+                if (times == null) return null;
+                days.add(times);
+            }
+        }
+        return days;
+    }
+
+    /** A day's stretches, in order and never meeting; null for anything else. */
+    private static List<Integer> timesIn(Object value) {
+        if (!(value instanceof List<Object>)) return null;
+        List<Integer> found = new List<Integer>();
+        Integer before = -1;
+        for (Object raw : (List<Object>) value) {
+            if (!(raw instanceof Map<String, Object>)) return null;
+            Integer startAt = minutesOf(((Map<String, Object>) raw).get('start'));
+            Integer endAt = minutesOf(((Map<String, Object>) raw).get('end'));
+            if (startAt == null || endAt == null || startAt >= endAt || startAt <= before) return null;
+            found.add(asOne(startAt, endAt));
+            before = endAt;
+        }
+        return found;
+    }
+
+    /** What was kept until the day `made` begins, and `made` from there on; `made` alone where the two would be too long to keep. */
+    public static Kept putOn(Kept had, Kept made) {
+        Integer firstDay = made.firstDay();
+        List<Weeks> before = new List<Weeks>();
+        if (had != null) for (Weeks s : had.stretches) if (s.first < firstDay) before.add(s);
+        if (before.isEmpty()) return made;
+        Kept whole = new Kept();
+        whole.version = made.version;
+        Weeks last = before.remove(before.size() - 1);
+        Weeks next = made.stretches[0];
+        whole.stretches.addAll(before);
+        Boolean isOne = goesOn(last, next);
+        whole.stretches.add(new Weeks(last.first, isOne ? next.last : firstDay - 1, last.days));
+        for (Integer i = isOne ? 1 : 0; i < made.stretches.size(); i++) whole.stretches.add(made.stretches[i]);
+        for (Integer day : had.single.keySet()) if (day < firstDay) whole.single.put(day, had.single.get(day));
+        whole.single.putAll(made.single);
+        return whole.toText().length() > LONGEST ? made : whole;
+    }
+
+    /** Whether a stretch goes on as `last` did, every day of it, so the two are one. */
+    private static Boolean goesOn(Weeks last, Weeks next) {
+        // Both cycles have met by then.
+        Integer finish = next.first + last.days.size() / 7 * next.days.size() - 1;
+        if (next.last != null) finish = Math.min(finish, next.last);
+        for (Integer day = next.first; day <= finish; day++) if (!last.timesOn(day).equals(next.timesOn(day))) return false;
+        return true;
+    }
+
+    // ---------- two time zones ----------
+
+    /** A location's time zone when Salesforce knows it by that very name; else null. Salesforce reads one it doesn't know as GMT. */
+    public static String zoneIn(String zone) {
+        return String.isBlank(zone) || !zone.equals(TimeZone.getTimeZone(zone).getID()) ? null : zone;
+    }
+
+    /**
+     * A stretch of a day in the zone `there`, put in `found` as the days and times it is in the zone `here`: two, when midnight falls in it
+     * here. Time out without a start or an end runs from or to midnight here, so that no odd hour says how far off the other zone is.
+     */
+    public static void addAcross(Map<Integer, List<Integer>> found, Integer day, Integer startAt, Integer endAt, String there, String here) {
+        Integer begun = startAt == null ? null : onOtherWall(day, startAt, there, here);
+        Integer ended = endAt == null ? null : onOtherWall(day, endAt, there, here);
+        Integer first = begun != null ? begun : ((ended != null ? ended : (day + 1) * WHOLE_DAY) - 1) / WHOLE_DAY * WHOLE_DAY;
+        Integer last = ended != null ? ended : (first / WHOLE_DAY + 1) * WHOLE_DAY;
+        for (Integer d = first / WHOLE_DAY; d * WHOLE_DAY < last; d++) {
+            Integer s = Math.max(first - d * WHOLE_DAY, 0);
+            Integer e = Math.min(last - d * WHOLE_DAY, WHOLE_DAY);
+            if (s < e) add(found, d, asOne(s, e));
+        }
+    }
+
+    public static void add(Map<Integer, List<Integer>> found, Integer day, Integer one) {
+        if (!found.containsKey(day)) found.put(day, new List<Integer>());
+        found.get(day).add(one);
+    }
+
+    /** A time on the wall in one zone, on the wall in another, in minutes from January 1, 1970. One the clocks skip is the time they show then. */
+    private static Integer onOtherWall(Integer day, Integer minute, String there, String here) {
+        Integer wall = day * WHOLE_DAY + minute;
+        String key = there + '|' + here + '|' + day;
+        if (!shifts.containsKey(key)) {
+            // The clocks of both the same a day before and a day after: so far apart all that day.
+            Integer thereAt = clockAhead(there, (day - 1) * WHOLE_DAY);
+            Integer hereAt = clockAhead(here, (day - 1) * WHOLE_DAY);
+            Boolean isEven = thereAt == clockAhead(there, (day + 2) * WHOLE_DAY) && hereAt == clockAhead(here, (day + 2) * WHOLE_DAY);
+            shifts.put(key, isEven ? hereAt - thereAt : null);
+        }
+        if (shifts.get(key) != null) return wall + shifts.get(key);
+        Integer near = wall - clockAhead(there, wall);
+        Integer moment = wall - clockAhead(there, near);
+        return moment + clockAhead(here, moment);
+    }
+
+    /** How many minutes the clocks of a zone are ahead of GMT at a moment. */
+    private static Integer clockAhead(String zone, Integer minute) {
+        return TimeZone.getTimeZone(zone).getOffset(Datetime.newInstance(minute * 60000L)) / 60000;
+    }
+}

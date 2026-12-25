@@ -39,7 +39,7 @@ public with sharing class KvellDoor {
     private static String hereZone; // its time zone, as arrive found it
     private static Set<Id> atHome = new Set<Id>(); // records already found to be there
 
-    /** One change from a screen, as JSON: { label, area, action, from, group, seen, words, steps }, { undo, words } or { erase, name, seen, location } (HIST-25). */
+    /** One change from a screen, as JSON: { label, area, action, from, group, seen, words, steps }, { undo, words }, { erase, name, seen, location } (HIST-25) or, in a center moved over, { taken, seen, location } (DATA-76). */
     public static Map<String, Object> apply(String changeJson) {
         Map<String, Object> change;
         try {
@@ -55,13 +55,14 @@ public with sharing class KvellDoor {
         here = null;
         atHome.clear();
         KvellIdNumbers.reset(); // what an earlier change read of the ID numbers is not this one's (DATA-64)
-        KvellPersonJobs.forget(); // nor of who has several jobs
+        KvellElsewhere.forget(); // nor of who has several jobs
         Savepoint sp = Database.setSavepoint();
         try {
             KvellAnswers.at(null);
             if (Test.isRunningTest() && failInTest) throw new NullPointerException();
             Map<String, Object> result = change.get('undo') != null ? undo((String) change.get('undo'), (String) change.get('location'))
-                : change.get('erase') != null ? erase(change) : run(change, label);
+                : change.get('erase') != null ? erase(change)
+                : change.get('taken') != null && KvellAccessStore.movedOver() ? keepTaken(change) : run(change, label);
             result.put('ok', true);
             return result;
         } catch (RefusalException e) {
@@ -175,11 +176,37 @@ public with sharing class KvellDoor {
         touched.addAll(doTogether(together, seen, made));
         stay(touched, 'Nothing was saved.'); // what the steps took with them, too
         KvellIdNumbers.flush(); // DATA-64: the last number made, kept in the series' record, never on a location
+        String told = KvellElsewhere.toldOf(touched, seen);
+        if (told != null) throw new ChangedSinceException('The times ' + told + ' can be here changed since you opened it. Nothing was saved.');
         Id entryId = log(here, label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null,
             change.get('from') instanceof String ? (String) change.get('from') : null);
         Map<String, Object> ids = new Map<String, Object>();
         for (String ref : made.keySet()) ids.put(ref, made.get(ref));
         return new Map<String, Object>{ 'entryId' => entryId, 'ids' => ids };
+    }
+
+    // ---------- when a job takes someone (DATA-76) ----------
+
+    /**
+     * The times of people joined here, worked out again by a browser from records read at `seen`: refused, all of them, when anything here
+     * changed since. It leaves no line in the history: nobody did anything.
+     */
+    private static Map<String, Object> keepTaken(Map<String, Object> change) {
+        Datetime seen = parseSeen(change.get('seen'));
+        arrive((String) change.get('location'), 'Nothing was saved.');
+        Boolean isKept;
+        try {
+            isKept = KvellElsewhere.keep(here, change.get('taken'));
+        } catch (QueryException e) {
+            if (!isBusy(e)) throw e;
+            isKept = false;
+        }
+        // Asked with those records held: a change that comes after this waits for them, then marks them again.
+        Id me = UserInfo.getUserId();
+        if (!isKept || ![
+            SELECT Id FROM Kvell_Change__c WHERE Center__c = :here AND (CreatedDate > :seen OR (CreatedDate = :seen AND CreatedById != :me)) WITH USER_MODE LIMIT 1
+        ].isEmpty()) throw new RefusalException('These times couldn\'t be kept. Nothing was saved.');
+        return new Map<String, Object>();
     }
 
     // ---------- one location (D126, HIST-21) ----------
@@ -2152,6 +2179,13 @@ public with sharing class KvellDoor {
             Undoes__c = undoes
         );
         insert as user entry;
+        // DATA-76: in the same save, whose times are to be worked out again, and which other locations are told something else.
+        try {
+            KvellElsewhere.mark(location, touched);
+        } catch (QueryException e) {
+            if (!isBusy(e)) throw e;
+            throw new RefusalException(busyText(undoes == null ? 'Nothing was saved.' : 'Nothing was undone.'));
+        }
         return entry.Id;
     }
 

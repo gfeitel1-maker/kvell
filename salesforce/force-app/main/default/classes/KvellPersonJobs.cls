@@ -7,16 +7,17 @@
  *
  * They are read once, by one query, and by none in a center not moved over, where nobody is joined. What was read is kept until forget(): a
  * change forgets it as it begins, and asks only once it holds what everyone who joins or takes apart holds (the access lock), or
- * what they wait for next (the teacher, then the ID numbers' record).
+ * what they wait for next (the teacher, then the ID numbers' record). When each job takes them can be long, so it is read apart, for
+ * those KvellElsewhere asks about alone, and held first where it is to be changed.
  */
 public without sharing class KvellPersonJobs {
     @TestVisible
     private static final String NOT_BY_HAND = 'Only Kvell itself says which jobs are one person\'s. Nothing was saved.';
 
-    /** Every one there is, those saved first being first; null until they are read. */
+    /** Every one there is, without when its job takes them, those saved first being first; null until they are read. */
     private static List<Kvell_Person_Job__c> held;
-    /** The department of each teacher they name, as text; null until they are looked up. */
-    private static Map<String, String> departments;
+    /** Each teacher they name, by id; null until they are looked up. */
+    private static Map<String, Kvell_Teacher__c> teachers;
     /** True only while this class writes, so the trigger lets that through. */
     private static Boolean saving = false;
     /** Lets a test, and nothing else, past the trigger (KvellTestAccess.past); it counts only while a test runs. Nothing here sets it. */
@@ -26,13 +27,13 @@ public without sharing class KvellPersonJobs {
     /** What is asked next is asked of them as they are saved by then. */
     public static void forget() {
         held = null;
-        departments = null;
+        teachers = null;
     }
 
     private static List<Kvell_Person_Job__c> all() {
         if (held == null) {
             held = new List<Kvell_Person_Job__c>();
-            if (KvellAccessStore.movedOver()) held = [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id];
+            if (KvellAccessStore.movedOver()) held = [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Redo__c, Told__c FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id];
         }
         return held;
     }
@@ -94,16 +95,57 @@ public without sharing class KvellPersonJobs {
 
     /** The department of each teacher they name, by the teacher's id; one that isn't there is left out. */
     public static Map<String, String> departmentsOfJobs() {
-        if (departments == null) {
-            Set<Id> teachers = new Set<Id>();
+        Map<String, String> departments = new Map<String, String>();
+        for (Kvell_Teacher__c t : teachersOfJobs().values()) departments.put((String) t.Id, (String) t.Center__c);
+        return departments;
+    }
+
+    // ---------- what KvellElsewhere asks ----------
+
+    /** Every one there is, but for when each job takes them. */
+    public static List<Kvell_Person_Job__c> everyJob() {
+        return all().clone();
+    }
+
+    /** Each teacher they name, by id, with what says when they work there and in which time zone; one that isn't there is left out. */
+    public static Map<String, Kvell_Teacher__c> teachersOfJobs() {
+        if (teachers == null) {
+            Set<Id> named = new Set<Id>();
             for (Kvell_Person_Job__c one : all()) {
                 Id job = KvellAccessNow.idIn(one.Job__c);
-                if (job != null) teachers.add(job);
+                if (job != null) named.add(job);
             }
-            departments = new Map<String, String>();
-            for (Kvell_Teacher__c t : [SELECT Id, Center__c FROM Kvell_Teacher__c WHERE Id IN :teachers WITH SYSTEM_MODE]) departments.put((String) t.Id, (String) t.Center__c);
+            teachers = new Map<String, Kvell_Teacher__c>();
+            for (Kvell_Teacher__c t : [SELECT Id, Name, Center__c, Center__r.Time_Zone__c, Active__c, First_Day__c, Inactive_From__c FROM Kvell_Teacher__c WHERE Id IN :named WITH SYSTEM_MODE]) teachers.put((String) t.Id, t);
         }
-        return departments;
+        return teachers;
+    }
+
+    /** Every record of these people, whole. */
+    public static List<Kvell_Person_Job__c> whole(Set<String> people) {
+        return [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Redo__c, Told__c FROM Kvell_Person_Job__c WHERE Person__c IN :people WITH SYSTEM_MODE ORDER BY At__c, Id];
+    }
+
+    /** Every record of these people, and of these jobs, whole and as saved by now, held until this change ends. */
+    public static List<Kvell_Person_Job__c> hold(Set<String> people, Set<String> jobs) {
+        return [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Redo__c, Told__c FROM Kvell_Person_Job__c WHERE Person__c IN :people OR Job__c IN :jobs WITH SYSTEM_MODE FOR UPDATE];
+    }
+
+    /** This record with nothing said yet, for what is to be changed of it to be put on it, then kept. */
+    public static Kvell_Person_Job__c sayingNothing(Id row) {
+        return new Kvell_Person_Job__c(Id = row);
+    }
+
+    /** Saves what these say of when a job takes someone, of records held already. */
+    public static void keep(List<Kvell_Person_Job__c> changed) {
+        if (changed.isEmpty()) return;
+        saving = true;
+        try {
+            update as system changed;
+        } finally {
+            saving = false;
+            forget();
+        }
     }
 
     // ---------- what KvellOnePerson saves, under the access lock ----------
@@ -117,6 +159,10 @@ public without sharing class KvellPersonJobs {
             Kvell_Person_Job__c row = new Kvell_Person_Job__c(Person__c = person, By__c = UserInfo.getUserId(), At__c = at);
             for (Kvell_Person_Job__c one : all()) if (job.equals(one.Job__c)) row.Id = one.Id;
             if (row.Id != null) {
+                // Worked out anew for who it is one of now (DATA-76).
+                row.Taken__c = null;
+                row.Redo__c = null;
+                row.Told__c = null;
                 moved.add(row);
                 continue;
             }

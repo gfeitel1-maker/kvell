@@ -138,6 +138,7 @@ public with sharing class KvellOnePerson {
         for (Kvell_Person_Job__c row : changing) if (idNumber == null && isFree(row.Number__c, jobs, cards)) idNumber = row.Number__c;
         if (idNumber == null) idNumber = KvellIdNumbers.make(null);
         mustBe(idNumber != null); // else there is no room for another
+        if (others.size() > 1) KvellElsewhere.leaving(own); // those still joined are told, where that changes what they are told (DATA-79)
         KvellPersonJobs.takeOut(others.size() > 1 ? new List<Kvell_Person_Job__c>{ own } : theirs); // one job alone is nobody joined
         giveNumber(jobs, cards, idNumber);
     }
