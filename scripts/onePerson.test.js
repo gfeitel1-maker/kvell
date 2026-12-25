@@ -279,6 +279,21 @@ describe('DATA-81 taken apart after their details went to every job', () => {
         join(door, 't1', 't2');
         expect(apart(door, 't1')).toEqual({ ok: true });
     });
+
+    test('nor where each has again what it had when joined, whichever way; but what one was given still is said', () => {
+        const DETAILS = "Holly, Ana's details"; // Ana Example and Anna Example
+        const back = at('Holly, Ana joined', (d) => {
+            update(d, 't1', 'kids', { Name: 'Zoe Quill', Mobile__c: '555-555-0143' });
+            update(d, 't2', 'camp', { Name: 'Ana Example', Mobile__c: null });
+        });
+        expect(apart(back, 't1')).toEqual({ ok: true });
+        const given = at(DETAILS, (d) => {
+            update(d, 't1', 'kids', { Name: 'Zoe Quill' });
+            update(d, 't1', 'kids', { Name: 'Ana Example' });
+        });
+        expect(given.records.teachers[1].Name).toBe('Ana Example');
+        expect(apart(given, 't1').said).toMatch(/^Their name was changed /); // Anna Example's card says Ana Example
+    });
 });
 
 describe('DATA-81 a name, email, mobile or ID number changed goes to every job', () => {
@@ -430,6 +445,42 @@ describe('DATA-82 erasing someone with several jobs', () => {
             const door = memoryDoor(b.records, { me: null, users: b.users, overseers: b.overseers, left: b.left, saved: b.state });
             expect(erase(door, 't1', 'Ana Example', more, 'robin').said).toMatch(/ Someone with this name was removed from Kvell\. /);
         }
+    });
+
+    test('HIST-34 from elsewhere too, of the department erased from only what it held itself is said', () => {
+        const said = (records, isJoined = true) => {
+            const door = holly({ base: "Holly, Ana's details", records, ...(isJoined ? {} : { joined: [] }) });
+            door.records.teachers[1].Name = 'Maria Jones';
+            return erase(door, 't1', 'Ana Example', ELSEWHERE).said;
+        };
+        const own = " Their name is still in the name of a room, program or age group. Someone who opens that department can rename it.";
+        expect(said(room('Maria Jones Room'))).toBe(`Erased a person's details.${GENERAL}`);
+        expect(said(room('Ana Example Room'))).toBe(`Erased a person's details.${own}`);
+        expect(said(room('Ana Example Room'), false)).toBe(`Erased a person's details.${own}`);
+    });
+
+    test('of another job still active, no time it changed or was joined can be found by trying one after another, by someone who opens one', () => {
+        for (const [more, by] of [[{ location: 'kids' }, 'robin'], [ELSEWHERE, 'robin'], [ELSEWHERE, 'dana']]) {
+            const door = holly({ base: 'Holly, Ana joined, still at camp' });
+            door.wait(3600000);
+            expect(update(door, 't2', 'camp', { Role__c: 'Float' }).ok).toBe(true);
+            const seen = ['2026-11-30T15:00:00.000Z', '2026-12-10T15:00:00.000Z', door.now(), '2026-12-30T15:00:00.000Z'];
+            const answers = seen.map((at) => JSON.stringify(door.apply({ erase: 't1', name: 'Ana Example', ...more, seen: at }, { by })));
+            expect(new Set(answers).size).toBe(1);
+        }
+    });
+
+    test('of three, someone who saw all and since when one was taken apart is refused, and reads them again', () => {
+        const door = holly({ base: "Holly, Ana's details at three" });
+        const saw = jobsIn(door, 't1');
+        expect(apart(door, 't3', HANA).ok).toBe(true);
+        const access = clone(door.state().access);
+        access.users.find((u) => u.Id === 'hana').Super = true;
+        const again = memoryDoor(clone(door.records), { me: null, users: table.bases.Holly.users, saved: { ...clone(door.state()), history: clone(door.history), access } });
+        const by = (jobs) => erase(again, 't1', 'Ana Example', { location: 'kids', jobs }, 'hana');
+        expect(by(saw)).toEqual({ ok: false, kind: 'changed', message: `Something about this person changed since you opened it. ${REMOVED_NOTHING}` });
+        expect(by(jobsIn(again, 't1')).ok).toBe(true);
+        expect(again.records.teachers.find((t) => t.Id === 't3').Erased__c).toBeUndefined();
     });
 
     test('someone else joined stays joined', () => {

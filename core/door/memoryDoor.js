@@ -1887,9 +1887,17 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!typed(change, t)) throw refused(`The name typed doesn't match. ${NOTHING_ERASED}`);
         // DATA-82: every job of theirs, this one first; what only another would say comes last of all.
         const theirs = jobsWith(id);
-        const isTold = !elsewhere && opensAll(theirs.map((r) => r.Job));
+        const ids = theirs.map((r) => r.Job);
+        const isOpen = opensAll(ids);
+        const isTold = !elsewhere && isOpen;
         const at = here;
+        // The jobs they saw: one taken apart since leaves no other sign. Someone who doesn't open them all is refused whatever they name.
+        const saw = Array.isArray(change.jobs) ? change.jobs : [];
+        const sawOthers = saw.some((job) => job !== id);
+        const since = () => changed(elsewhere ? CHANGED_ELSEWHERE : CHANGED_SINCE);
+        if (sawOthers && !(isOpen && saw.length === ids.length && ids.every((job) => saw.includes(job)))) throw since();
         const jobs = [t, ...(theirs.length ? othersToErase(id, theirs, elsewhere, isTold, seen) : [])];
+        if (theirs.length && isOpen && !sawOthers) throw since(); // they open them all, and weren't shown them
 
         // What they have or had at any of them is looked for at each, so all of it is read before anything is written.
         const histories = jobs.map((job) => {
@@ -1897,7 +1905,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             return { job, place, entries: history.filter((e) => e.location === place) };
         });
         const known = knownOf(histories.map(({ job, entries }) => [job, entries]));
-        const own = elsewhere || isTold ? null : knownOf([[t, histories[0].entries]]); // all that is said of this department to someone who doesn't open the others
+        const own = !theirs.length || isTold ? null : knownOf([[t, histories[0].entries]]); // all that is said of this department to someone who doesn't open the others
         const before = { history: history.slice(), rewritten: new Set(rewritten) };
         rollbackErase = () => {
             history.length = 0;
@@ -1932,14 +1940,14 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     /**
      * DATA-82: the person's other jobs, when each may be erased with this one. What keeps one from it is told only to someone who opens
-     * every department of theirs (`isTold`): to anyone else it is one sentence.
+     * every department of theirs (`isTold`): to anyone else it is one sentence, for one that changed since `seen` too.
      */
     function othersToErase(id, theirs, elsewhere, isTold, seen) {
         const notYet = elsewhere ? NOT_YET : NOT_YET_HERE;
         if (!jobRows()) throw refused(notYet);
         const read = new Date(seen).toISOString();
         const teacher = (r) => find('Kvell_Teacher__c', r.Job);
-        if (theirs.some((r) => modified(teacher(r)) > seen || r.At > read)) throw changed(elsewhere ? CHANGED_ELSEWHERE : CHANGED_SINCE);
+        if (theirs.some((r) => modified(teacher(r)) > seen || r.At > read)) throw isTold ? changed(CHANGED_SINCE) : refused(notYet); // said otherwise, trying one `seen` after another would find when
         const at = here;
         const others = theirs.filter((r) => r.Job !== id).map(teacher);
         for (const t of others) {
@@ -1957,14 +1965,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     /**
      * What is said of what was left (HIST-34): at the department erased from as of anyone; at another of theirs (DATA-82) by its name to
      * someone who opens them all, else that something may be, as of what only another job told of the first (`isMore`). From
-     * `elsewhere`, all of it as of one department.
+     * `elsewhere`, of the first in the words for one that may not be open.
      */
     function saidOf(lefts, elsewhere, isTold) {
-        if (elsewhere) {
-            const kept = Object.fromEntries(KEPT.map(([key]) => [key, lefts.some((l) => l.kept[key])]));
-            return [leftSaid({ left: lefts.some((l) => l.left), stillIn: lefts.flatMap((l) => l.stillIn), kept }, word, true)].filter(Boolean);
-        }
-        const [own, ...others] = lefts.map((l) => ({ place: l.place, said: leftSaid(l, word, false) }));
+        const [own, ...others] = lefts.map((l) => ({ place: l.place, said: leftSaid(l, word, elsewhere) }));
         const more = others.filter((l) => l.said).map((l) => (isTold ? `${nameOf('Kvell_Center__c', l.place)}: ${l.said}` : LEFT_ELSEWHERE));
         if (lefts[0].isMore) more.push(LEFT_ELSEWHERE);
         return [own.said, ...new Set(more)].filter(Boolean);
