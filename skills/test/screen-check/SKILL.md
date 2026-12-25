@@ -79,10 +79,12 @@ drawn in that machine's own fonts, so a picture taken on a Mac or Windows never 
 
 ## 1. Run it
 
-**On GitHub, the run that counts.** Every pull request's "Screen check" job (`.github/workflows/ci.yml`)
-installs that Chrome on GitHub's Linux machine and runs `npm run screens`. It must pass before the pull request
-merges. When it fails, the job keeps this run's `.screen-check/` folder as the artifact `screen-check` for
-seven days: go to section 2.
+**On GitHub, the run that counts.** Every pull request's two "Screens" jobs (`.github/workflows/ci.yml`)
+install that Chrome on GitHub's Linux machine and run `npm run screens -- --part 1/2` and `--part 2/2` side by
+side, about five minutes each: every picture belongs to exactly one half (`parts.mjs`). The check named
+"Screen check", which a merge needs, passes only when both did. When one fails, it keeps its `.screen-check/` folder as the artifact `screen-check-1` or
+`screen-check-2` for seven days: go to section 2. When a half comes near ten minutes, make it three parts, in the
+workflow and the tests that read it (`scripts/skills.test.js`).
 
 **On your own computer, before and after.** Your computer draws text in its own fonts, so its pictures
 never match the approved ones: compared with `approved/`, every picture would show as changed. Compare

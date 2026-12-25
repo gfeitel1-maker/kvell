@@ -118,7 +118,7 @@ test('the checks on GitHub run lint, the full Jest suite and the screen check', 
     const ci = read('.github', 'workflows', 'ci.yml');
     expect(ci).toMatch(/^\s*- run: npm run lint$/m);
     expect(ci).toMatch(/^\s*- run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2$/m);
-    expect(ci).toMatch(/^\s*run: npm run -s screens$/m);
+    expect(ci).toMatch(/^\s*run: npm run -s screens -- --part \$\{\{ matrix\.part \}\}\/2$/m);
 });
 
 // The screen check runs on GitHub's Linux machine, which is always given (its Mac often wasn't), with
@@ -126,7 +126,14 @@ test('the checks on GitHub run lint, the full Jest suite and the screen check', 
 test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, under its required name', () => {
     const ci = read('.github', 'workflows', 'ci.yml');
     const job = ci.slice(ci.indexOf('\n  screens:\n'));
-    expect(job).toMatch(/^ {4}name: Screen check$/m);
+    // The halves run side by side; the job of the required name passes only when both did, and is never skipped.
+    const [halves, whole] = job.split('\n  screen-check:\n');
+    expect(halves).not.toMatch(/^ {4}name: Screen check$/m);
+    expect(whole).toMatch(/^ {4}name: Screen check$/m);
+    expect(whole).toMatch(/^ {4}needs: screens$/m);
+    expect(whole).toMatch(/^ {4}if: always\(\)$/m);
+    expect(whole).toContain('HALVES: ${{ needs.screens.result }}');
+    expect(whole).toMatch(/^ {10}test "\$HALVES" = success$/m);
     // Pinned, not ubuntu-latest: when GitHub moves "latest", every open pull request's required check would fail at once.
     expect(job).toMatch(/^ {4}runs-on: ubuntu-26\.04$/m);
     expect(job).toContain('approved/chrome-version.txt');

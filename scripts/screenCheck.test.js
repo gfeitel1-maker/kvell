@@ -47,3 +47,37 @@ describe('the screen check takes pictures only into a folder of its own', () => 
         }
     });
 });
+
+describe('GitHub takes the pictures in parts side by side, and no picture is in none of them', () => {
+    const parts = (code) => {
+        const run = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `import * as p from './skills/test/screen-check/parts.mjs'; console.log(JSON.stringify(${code}));`], { cwd: root, encoding: 'utf8', timeout: 30000 });
+        return JSON.parse(run.stdout);
+    };
+    const ci = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+
+    test('every screen, page and approved picture belongs to exactly one part, and so does one whose screen is gone', () => {
+        const approved = fs.readdirSync(path.join(root, 'skills/test/screen-check/approved')).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4));
+        expect(approved.length).toBeGreaterThan(200);
+        const inHowMany = parts(`(() => {
+            const shares = [p.readPart('1/2'), p.readPart('2/2')];
+            const names = [...${JSON.stringify(approved)}, '1440-a-screen-there-was-top'];
+            return [new Set(p.ALL).size === p.ALL.length, p.ALL.filter((n) => shares.filter((s) => p.takes(s, n)).length !== 1), names.filter((n) => shares.filter((s) => p.looksAfter(s, n)).length !== 1)];
+        })()`);
+        expect(inHowMany).toEqual([true, [], []]);
+    });
+
+    test('GitHub runs every part there is, each keeping its own pictures', () => {
+        const [, listed] = /part: \[([^\]]+)\]/.exec(ci);
+        const [, of] = /npm run -s screens -- --part \$\{\{ matrix\.part \}\}\/(\d)/.exec(ci);
+        expect(listed.split(',').map(Number)).toEqual(Array.from({ length: Number(of) }, (_, i) => i + 1));
+        expect(ci).toContain('name: screen-check-${{ matrix.part }}');
+        expect(ci).toContain('fail-fast: false');
+    });
+
+    test('a part that is none is refused', () => {
+        for (const args of [['--part'], ['--part', '3/2'], ['--part', '0/2'], ['--part', '--accept']]) {
+            const run = check(...args);
+            expect([run.status, run.stdout]).toEqual([1, expect.stringContaining('--part needs which part of how many')]);
+        }
+    });
+});

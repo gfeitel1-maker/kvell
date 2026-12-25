@@ -4,7 +4,7 @@
 #
 # The screen check runs on GitHub's Linux machine with Chrome for Testing held at the version in
 # skills/test/screen-check/approved/chrome-version.txt. When it fails, this run's pictures (every one,
-# with the differences marked) are kept as the artifact "screen-check" for a week, for a builder to look
+# with the differences marked) are kept as the artifacts "screen-check-1" and "screen-check-2" for a week, for a builder to look
 # at and, when every change is meant, take as the new approved ones (skills/test/screen-check).
 name: CI
 on:
@@ -162,7 +162,13 @@ jobs:
     # ran), with Chrome held at the version the approved pictures were taken with
     # (approved/chrome-version.txt), so the same screens give the same pictures. Chrome there hides its
     # scroll bars (check.mjs starts it with --hide-scrollbars), so they take no room.
-    name: Screen check
+    # In two halves side by side: one run of them all takes about ten minutes, as long as a run may take. Every
+    # picture is in exactly one half (skills/test/screen-check/parts.mjs).
+    name: Screens (${{ matrix.part }} of 2)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     # Pinned rather than ubuntu-latest: when GitHub moves "latest" to a newer Ubuntu, its fonts change the
     # pictures, and every open pull request's required check would fail at once. Move it on purpose
     # (skills/test/screen-check, "When GitHub's Linux machine changes").
@@ -196,13 +202,29 @@ jobs:
         run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts/wordsFit.test.js scripts/panelFit.test.js
       - run: npm run -s preview:build
       - name: Compare the screens with the approved pictures
-        run: npm run -s screens
+        run: npm run -s screens -- --part ${{ matrix.part }}/2
       - name: Keep this run's pictures and differences
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screen-check
+          name: screen-check-${{ matrix.part }}
           path: .screen-check/
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: ignore
+
+  screen-check:
+    # The one check branch protection requires, by this name: it passes only when both halves did. It always
+    # runs, since GitHub counts a required check that was skipped as passed.
+    name: Screen check
+    needs: screens
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed
+        env:
+          HALVES: ${{ needs.screens.result }}
+        run: |
+          echo "The halves: $HALVES"
+          test "$HALVES" = success

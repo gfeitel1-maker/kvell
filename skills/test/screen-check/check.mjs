@@ -5,6 +5,7 @@
 //   node skills/test/screen-check/check.mjs            take and compare (GitHub's CI runs this)
 //   node skills/test/screen-check/check.mjs --accept   take them and make them the approved pictures
 //   ... --only today,rooms                              only the screens whose names start so
+//   ... --part 1/2                                    the first of two halves (GitHub runs both side by side)
 //   ... --against <folder>                             compare with (or, with --accept, take into) that
 //                                                      folder instead of approved/: a before-and-after on
 //                                                      one computer (the skill, section 1)
@@ -20,6 +21,7 @@ import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { startChrome, sleep, removeProfile } from '../../tools/browser.mjs';
 import { SCREENS, SIZES, LINE_UP, PRINTS, PAPER, PRINT_CLEAN } from './screens.mjs';
+import { looksAfter, readPart, takes } from './parts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -30,13 +32,19 @@ const outDir = join(root, '.screen-check');
 // one anti-aliased pixel through.
 const MAX_PIXELS = 20;
 const COLOUR = 0.1;
-// The whole run gives up after this long, whatever is waiting (a full run takes about three minutes).
+// The whole run gives up after this long, whatever is waiting (on GitHub a whole run takes about ten minutes, so it runs in two parts).
 const DEADLINE_MS = 10 * 60 * 1000;
 
 const args = process.argv.slice(2);
 const accept = args.includes('--accept');
 const onlyAt = args.indexOf('--only');
 const only = onlyAt >= 0 ? args[onlyAt + 1].split(',') : null;
+const partAt = args.indexOf('--part');
+const share = partAt >= 0 ? readPart(args[partAt + 1]) : { part: 1, of: 1 };
+if (!share) {
+    console.log('--part needs which part of how many: --part 1/2.');
+    process.exit(1);
+}
 const againstAt = args.indexOf('--against');
 const againstValue = againstAt >= 0 ? args[againstAt + 1] : null;
 if (againstAt >= 0 && (!againstValue || againstValue.startsWith('--'))) {
@@ -192,7 +200,7 @@ try {
     for (const size of SIZES) {
         await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: Boolean(size.phone) });
         await send('Emulation.setTouchEmulationEnabled', { enabled: Boolean(size.phone) });
-        const screens = SCREENS.filter((s) => (!size.only || size.only.includes(s.name)) && (!s.sizes || s.sizes.includes(size.key)) && (!only || only.some((o) => s.name.startsWith(o))));
+        const screens = SCREENS.filter((s) => (!size.only || size.only.includes(s.name)) && (!s.sizes || s.sizes.includes(size.key)) && takes(share, `${size.key}-${s.name}`) && (!only || only.some((o) => s.name.startsWith(o))));
         for (const screen of screens) {
             const where = `${size.key} ${screen.name}`;
             const steps = size.phone && screen.phone !== undefined ? screen.phone : screen.wide;
@@ -254,7 +262,7 @@ try {
     // D248: the key screens and both plans on paper (screens.mjs, PRINTS): opened at a computer's size, then laid out in
     // print media at a Letter page's size inside its margins; the picture is the first page.
     const motion = [{ name: 'prefers-reduced-motion', value: 'reduce' }];
-    for (const print of PRINTS.filter((p) => !only || only.some((o) => `print-${p.name}`.startsWith(o)))) {
+    for (const print of PRINTS.filter((p) => takes(share, `${PAPER.key}-${p.name}`) && (!only || only.some((o) => `print-${p.name}`.startsWith(o))))) {
         const where = `${PAPER.key} ${print.name}`;
         const errorsBefore = pageErrors.length;
         await send('Emulation.setEmulatedMedia', { media: 'screen', features: motion });
@@ -313,7 +321,7 @@ if (failed) {
     process.exit(1);
 }
 // An approved picture nobody takes any more is a change too (a screen or a scroll position went away).
-const gone = only ? [] : readdirSync(approvedDir).filter((f) => f.endsWith('.png') && !taken.includes(f.slice(0, -4))).map((f) => f.slice(0, -4));
+const gone = only ? [] : readdirSync(approvedDir).filter((f) => f.endsWith('.png') && !taken.includes(f.slice(0, -4))).map((f) => f.slice(0, -4)).filter((name) => looksAfter(share, name));
 gone.forEach((g) => changed.push(`${g}: no longer taken`));
 
 if (accept) {
