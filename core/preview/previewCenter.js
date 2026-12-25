@@ -108,10 +108,12 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         again: async () => read(),
         // SHOW-855: the preview works no times out as it goes, so this department's are done here too.
         workOut: async (locations) => {
+            let isAnySent = false;
             for (const location of locations) {
                 const answer = door.load(null, null, location);
-                if (answer.redo) await sendTaken(toCenterData(answer.records), answer.redo, answer.now, async (change) => door.apply({ ...change, location }));
+                if (answer.redo && await sendTaken(toCenterData(answer.records), answer.redo, answer.now, async (change) => door.apply({ ...change, location }))) isAnySent = true;
             }
+            return isAnySent;
         }
     };
 

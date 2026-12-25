@@ -1069,18 +1069,21 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /**
      * SHOW-855: after a join or a taking apart, the other departments concerned are read as opening them would, and their marked
-     * people's times worked out and kept, so each is told of the other at once. This department's own come with its next read.
+     * people's times worked out and kept, so each is told of the other at once. This department's own came with its read again just
+     * before, unless another was chosen meanwhile: then it isn't read again, so it is one of them.
      */
-    async workOut(locations: Id[], here: Here): Promise<void> {
-        for (const id of locations) {
-            if (id === here.id) continue;
+    async workOut(locations: Id[], here: Here): Promise<boolean> {
+        const isLeft = here !== this.here || this.leaving;
+        let isAnySent = false;
+        for (const id of [...(isLeft && here.id ? [here.id] : []), ...locations.filter((l) => l !== here.id)]) {
             try {
-                const { data, redo, now } = await this.readOne(id, () => {});
-                if (redo) await sendTaken(data, redo, now, (change) => this.door(change, { ...here, id }));
+                const { data, redo, now } = await within(READ_ONE_WITHIN, this.readOne(id, () => {}));
+                if (redo && await sendTaken(data, redo, now, (change) => this.door(change, { ...here, id }))) isAnySent = true;
             } catch {
                 // Still marked: whoever opens that department next works them out.
             }
         }
+        return isAnySent;
     }
 
     /** Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14). */

@@ -40,8 +40,8 @@ export type PersonCalls = {
     seen: (job: Id) => Promise<string | null>,
     /** the records on screen read again */
     again: () => Promise<unknown>,
-    /** SHOW-855: the times of these departments' marked people worked out and kept, each from its own records; never refused aloud */
-    workOut: (locations: Id[]) => Promise<unknown>
+    /** SHOW-855: the times of these departments' marked people worked out and kept, each from its own records; never refused aloud. Whether any was sent to be kept */
+    workOut: (locations: Id[]) => Promise<boolean>
 };
 
 /** the words of a refusal, and whether what failed may have gone through all the same */
@@ -67,8 +67,9 @@ export function departmentsOf(answer: { location?: Id | null, locations?: readon
  * DATA-76: when each person marked in a load is taken, worked out from its records and sent to that department's door, which
  * keeps it for their other jobs. Never said: what isn't kept stays marked, for the next to open that department. The door
  * keeps what it is sent whole or not at all, so what it refuses is sent again person by person: one never holds up the rest.
+ * Answers whether there was anything to send.
  */
-export async function sendTaken(data: Records, redo: Redo, seen: string | null, send: (change: { taken: unknown[], seen: string | null }) => Promise<{ ok?: boolean, unknown?: boolean }>): Promise<void> {
+export async function sendTaken(data: Records, redo: Redo, seen: string | null, send: (change: { taken: unknown[], seen: string | null }) => Promise<{ ok?: boolean, unknown?: boolean }>): Promise<boolean> {
     // Every one-day record of theirs, not only those of the dates read.
     const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges }) as Records;
     const taken = redo.jobs.flatMap(({ teacherId, from, mark }) => {
@@ -78,9 +79,10 @@ export async function sendTaken(data: Records, redo: Redo, seen: string | null, 
             return []; // still marked
         }
     });
-    if (!taken.length) return;
+    if (!taken.length) return false;
     const { ok, unknown } = await send({ taken, seen });
     if (!ok && !unknown && taken.length > 1) for (const one of taken) await send({ taken: [one], seen });
+    return true;
 }
 
 /** The earliest of these moments: a change is made on the oldest thing it was decided on. Null when one is missing. */
@@ -162,6 +164,10 @@ export function personDesk(calls: PersonCalls, show: (person: Person) => void, w
         else tell({ comparing: { other, jobs: theirs } });
     }
 
+    async function tellOthers(locations: Id[]): Promise<void> {
+        if (await calls.workOut(locations)) await calls.again();
+    }
+
     async function change(work: Extract<PersonWork, { do: 'join' | 'apart' }>): Promise<PersonAnswer> {
         const { job } = work;
         const { jobs, comparing, other } = held;
@@ -182,9 +188,9 @@ export function personDesk(calls: PersonCalls, show: (person: Person) => void, w
             isUnknown = words.isUnknown(e);
             answer = { did: work.do, ok: false, message: isUnknown ? words.unknown : words.of(e) };
         }
-        // SHOW-855: before the records on screen are read again, so that they already tell of the others.
-        if (answer.ok || isUnknown) await calls.workOut(concerned.filter((id, i) => concerned.indexOf(id) === i));
         await calls.again();
+        // SHOW-855: nobody waits for the other departments, however long they take; then the records on screen are read once more, to tell of them.
+        if (answer.ok || isUnknown) void tellOthers(concerned.filter((id, i) => concerned.indexOf(id) === i));
         if (held.job !== job) {
             tell({ sending: false });
             return answer;

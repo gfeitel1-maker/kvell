@@ -91,12 +91,13 @@ describe('SHOW-851 to SHOW-853 one person in several departments: the calls, mad
         expect(failed.last()).toMatchObject({ jobs: null, reading: false, error: 'No answer.' });
     });
 
-    test('SHOW-855 after a change that went through, or may have, every department of either is worked out before the records are read again', async () => {
+    test('SHOW-855 after a change that went through, or may have, every department of either is worked out once the records are read again, and they are read once more', async () => {
         const order = [];
         const mine = { jobs: jest.fn(async (job) => ({ ok: true, now: LATER, jobs: job === 'c1' ? [{ id: 'c1', location: 'camp' }, { id: 'f1', location: 'fit' }] : [] })) };
-        const d = await compared({ ...mine, workOut: jest.fn(async (l) => order.push(['workOut', ...l])), again: jest.fn(async () => order.push(['again'])) });
+        const d = await compared({ ...mine, workOut: jest.fn(async (l) => Boolean(order.push(['workOut', ...l]))), again: jest.fn(async () => order.push(['again'])) });
         await d.work({ do: 'join', job: 'e1', other: 'c1', keep: 'c1' });
-        expect(order).toEqual([['workOut', 'camp', 'fit'], ['again']]);
+        await Promise.resolve();
+        expect(order).toEqual([['again'], ['workOut', 'camp', 'fit'], ['again']]);
 
         const lost = await compared({ change: jest.fn(async () => { throw Object.assign(new Error('x'), { lost: true }); }) });
         await lost.work({ do: 'join', job: 'e1', other: 'c1', keep: 'c1' });
@@ -105,6 +106,17 @@ describe('SHOW-851 to SHOW-853 one person in several departments: the calls, mad
         const refused = await compared({ change: jest.fn(async () => ({ ok: false, message: 'No.' })) });
         await refused.work({ do: 'join', job: 'e1', other: 'c1', keep: 'c1' });
         expect(refused.calls.workOut).not.toHaveBeenCalled();
+    });
+
+    test('SHOW-855 the answer doesn\'t wait for the other departments, and with nothing to keep there the records aren\'t read once more', async () => {
+        const slow = later();
+        const d = await compared({ workOut: jest.fn(() => slow.promise) });
+        expect(await d.work({ do: 'join', job: 'e1', other: 'c1', keep: 'c1' })).toMatchObject({ did: 'join', ok: true });
+        expect(d.last().sending).toBe(false);
+        slow.answer(false);
+        await slow.promise;
+        await Promise.resolve();
+        expect(d.calls.again).toHaveBeenCalledTimes(1);
     });
 
     test('SHOW-852 asking for two more cards shows none of the last two while they are read', async () => {

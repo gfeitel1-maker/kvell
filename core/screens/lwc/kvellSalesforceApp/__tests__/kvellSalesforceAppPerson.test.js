@@ -101,6 +101,37 @@ describe('SHOW-850 to SHOW-853 one person in two departments, from the card', ()
         expect($(also(el), '[data-status]').textContent).toMatch(/^They are two people again\./);
     });
 
+    /** Compared, the one ID number chosen, and "Yes, one person" pressed, with nothing waited for. */
+    async function pressJoin(el) {
+        await toCompare(el, 'Jordan Thimbleton');
+        [...compare(el).shadowRoot.querySelectorAll('input')][1].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        $(compare(el), '[data-action="join"]').click();
+    }
+
+    test('SHOW-855 another department chosen while the join is still being saved: both are told, the one left too', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        await pressJoin(el);
+        $(el, 'c-kvell-app').dispatchEvent(new CustomEvent('switchlocation', { detail: { id: 'camp' } }));
+        await settle(150);
+        expect(door.state().joined.map((r) => [Boolean(r.Taken), r.Redo])).toEqual([[true, undefined], [true, undefined]]);
+    });
+
+    test('SHOW-855 a department that never answers holds nothing up, and is given up after 30 seconds', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        const real = loadCenter.getMockImplementation();
+        await toCompare(el, 'Jordan Thimbleton');
+        [...compare(el).shadowRoot.querySelectorAll('input')][1].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        const wait = jest.spyOn(window, 'setTimeout');
+        loadCenter.mockImplementation((p) => (p.locationId === 'camp' ? new Promise(() => {}) : real(p)));
+        await press(compare(el), '[data-action="join"]');
+        expect(compare(el)).toBeNull();
+        expect($(also(el), '[data-also]').textContent).toMatch(/^Also works in Camp/);
+        expect(door.state().joined).toHaveLength(2);
+        expect(wait.mock.calls.filter(([, ms]) => ms === 30000)).toHaveLength(1);
+    });
+
     test('SHOW-853 DATA-81 the details Salesforce can\'t tell of come through to the card, after what it says', async () => {
         const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
         await toCompare(el, 'Jordan Thimbleton');

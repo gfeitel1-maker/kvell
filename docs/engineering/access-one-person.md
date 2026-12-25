@@ -127,7 +127,7 @@ One erasure takes every job, whichever they are erased from (DATA-82).
 - In a center moved over with several departments, the card has First day and Last day for everyone (SHOW-850, SHOW-854). A load says `severalDepartments: true` to whoever opens only one of them, and nothing about which.
 - The frame gives the card `departments` with the records, those the load says this person opens, only when it also gives `peopleAndAccess` and they open more than one. Only then is there the section.
 - Only the Teachers screen passes a card what it needs for the section. A card opened from a room or a week has the two days, and not the section.
-- After a join or a taking apart, `kvellPersonDesk` has the part work out the other departments' times before the records on screen are read again (SHOW-855, [when another job takes someone](access-taken.md)).
+- After a join or a taking apart, `kvellPersonDesk` has the part work out the other departments' times once the records on screen are read again, with nobody waiting for it, then reads those once more to be told of them (SHOW-855, [when another job takes someone](access-taken.md)).
 
 ## On Salesforce
 
