@@ -367,8 +367,10 @@ export interface Records {
     meetings?: Meeting[];
     programs?: Program[];
     programDays?: ProgramDay[];
-    /** The center's renamed words (not read by the rules). */
+    /** The words to show: the center's own and its sheet's (kvellWords.wordsFor; not read by the rules). Never saved. */
     words?: Record<string, string>;
+    /** What the center typed as its own words, the only ones saved (KIND-4). None in records built by hand: `words` is. */
+    ownWords?: Record<string, string>;
     /** Time-off requests (Kvell_Request__c; not read by the rules). */
     requests?: LeaveRequest[];
     /** Messages to teachers (R18): drafts, and those sent or failed lately (not read by the rules). */
@@ -538,8 +540,10 @@ export type CalendarEventRead = {
 /** One location's records, every list there (empty when it has none), and the link records' own ids. */
 export type CenterData = {
     center: CenterRead;
-    /** The center's renamed words, as stored (kvellWords.parseWords). */
+    /** The words to show: the center's own and its sheet's (kvellWords.wordsFor). */
     words: Record<string, unknown>;
+    /** The center's own words, as stored (kvellWords.parseWords). */
+    ownWords: Record<string, unknown>;
     ageGroups: AgeGroupRead[];
     rooms: RoomRead[];
     teachers: TeacherRead[];

@@ -1,0 +1,83 @@
+import { earlyChildhood } from './earlyChildhood';
+
+/**
+ * The department sheets (docs/protocol/kinds.md): what one kind of department calls things and which
+ * of Kvell's choices it uses, one file a sheet. Screens ask the sheet; none knows a department itself.
+ *
+ * This file is the contract. It has no place for a rule, a number, a color or who may open what, and a
+ * sheet may ask only for what the lists below hold, which is what Kvell already does
+ * (scripts/kinds.test.js refuses anything else).
+ *
+ * Types: written in TypeScript (`npm run types`).
+ */
+
+/** The roles Kvell stores. A sheet names those it uses; it can't add one. */
+export const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'] as const;
+/** The ways to say how many staff a place needs. */
+export const NEEDS = ['ratio'] as const;
+/** What a department may have or not: a nap time, "Qualified as lead", a school year. */
+export const PIECES = ['nap', 'lead', 'schoolYear'] as const;
+/** The first setup's steps. */
+export const STEPS = ['center', 'rooms', 'teachers', 'schedules'] as const;
+
+export type RoleValue = typeof ROLES[number];
+export type NeedWay = typeof NEEDS[number];
+export type Piece = typeof PIECES[number];
+export type Step = typeof STEPS[number];
+
+/** The words a sheet says, by Kvell's own keys (kvellWords); `nap` only where there is one. */
+export type SheetWords = {
+    center: string, centers: string, room: string, rooms: string, teacher: string, teachers: string, ageGroup: string, ageGroups: string,
+    ratio: string, nap?: string, usualSchedule: string, planning: string, program: string, programs: string,
+    child: string, children: string, schoolYear: string,
+    /** whose calendar file it is: "the school's calendar" */
+    school: string
+};
+
+export type Role = {
+    /** as it is stored */
+    value: RoleValue,
+    word: string,
+    /** left out where it is made from the word by spelling */
+    plural?: string,
+    /** what a spreadsheet may call it, beside the center's own word */
+    names: readonly string[],
+    /** called in to cover, so with no usual week */
+    calledIn: boolean,
+    /** counts toward the need; the rules count everyone, so no sheet may say otherwise yet */
+    counts: true
+};
+
+export type Sheet = {
+    words: SheetWords,
+    roles: readonly Role[],
+    needs: readonly NeedWay[],
+    pieces: readonly Piece[],
+    steps: readonly Step[],
+    /** made-up names, for the spreadsheet template and the hints */
+    examples: { ageGroups: readonly string[], rooms: readonly string[] }
+};
+
+/** Every sheet, by its name. */
+export const KINDS: Readonly<Record<string, Sheet>> = Object.freeze({ earlyChildhood });
+
+/** The sheet Kvell's own words come from, where a department's sheet has none. */
+export const LAST_RESORT: Sheet = earlyChildhood;
+
+/** A location's sheet, from its center record. No record says which it is yet, so each has the first. */
+export const sheetOf: (center?: object | null) => Sheet = () => LAST_RESORT;
+
+/** Whether a sheet has a piece. */
+export function hasPiece(sheet: Sheet, piece: Piece): boolean {
+    return sheet.pieces.includes(piece);
+}
+
+/** Every word a sheet says, its roles' among them, by Kvell's keys ("room", "substitutes"). */
+export function sheetWords(sheet: Sheet): Record<string, string> {
+    const said: Record<string, string> = { ...sheet.words };
+    for (const role of sheet.roles) {
+        said[role.value] = role.word;
+        if (role.plural) said[`${role.value}s`] = role.plural;
+    }
+    return said;
+}

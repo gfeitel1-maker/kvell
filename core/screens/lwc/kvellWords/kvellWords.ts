@@ -1,3 +1,6 @@
+import { LAST_RESORT, sheetWords } from 'c/kvellKinds';
+import type { Sheet, SheetWords, RoleValue } from 'c/kvellKinds';
+
 /**
  * Kvell's default words (D48). Each center can rename any of them (D3); screens always ask here
  * instead of writing a term themselves.
@@ -7,29 +10,31 @@
 
 /** the center's renamed words; anything not a string is not a word */
 export type CenterWords = Readonly<Record<string, unknown>> | null | undefined;
+
+// The first sheet says every one of a sheet's words, and has every role Kvell stores (scripts/kinds.test.js) (the cast).
+const SAID = sheetWords(LAST_RESORT) as Required<SheetWords> & Record<RoleValue | 'substitutes' | 'admins', string>;
+/** Kvell's own words: a department's, read from the first sheet (kvellKinds), and those that are the same for every department. */
 export const DEFAULT_WORDS = Object.freeze({
-    // D265: what Kvell calls the whole place itself (a co-op, a collaborative), never its name.
-    center: 'center',
-    centers: 'centers',
-    room: 'room',
-    rooms: 'rooms',
-    ageGroup: 'age group',
-    ageGroups: 'age groups',
-    ratio: 'ratio',
-    nap: 'nap',
-    teacher: 'teacher',
-    teachers: 'teachers',
-    lead: 'lead',
-    assistant: 'assistant',
-    float: 'float',
-    substitute: 'substitute',
-    substitutes: 'substitutes',
-    // D163: a fifth role, an admin put in a room when needed (TEACH-61).
-    admin: 'admin',
-    admins: 'admins',
-    usualSchedule: 'usual schedule',
+    center: SAID.center,
+    centers: SAID.centers,
+    room: SAID.room,
+    rooms: SAID.rooms,
+    ageGroup: SAID.ageGroup,
+    ageGroups: SAID.ageGroups,
+    ratio: SAID.ratio,
+    nap: SAID.nap,
+    teacher: SAID.teacher,
+    teachers: SAID.teachers,
+    lead: SAID.lead,
+    assistant: SAID.assistant,
+    float: SAID.float,
+    substitute: SAID.substitute,
+    substitutes: SAID.substitutes,
+    admin: SAID.admin,
+    admins: SAID.admins,
+    usualSchedule: SAID.usualSchedule,
     break: 'break',
-    planning: 'planning time',
+    planning: SAID.planning,
     // D195 (R44): people out of their room together for a time.
     meeting: 'meeting',
     absence: 'absence',
@@ -44,14 +49,18 @@ export const DEFAULT_WORDS = Object.freeze({
     under: 'under',
     problem: 'problem',
     closedDay: 'closed day',
-    // D106: a program the center staffs now and then, placed on days (a weekend family gym).
-    program: 'special program',
-    programs: 'special programs',
+    program: SAID.program,
+    programs: SAID.programs,
     message: 'message',
     messages: 'messages',
     // D119: one of several sites, each with its own rooms, teachers and ratios.
     location: 'location',
-    locations: 'locations'
+    locations: 'locations',
+    // Said by the sheet, and not offered in Setup to rename (SETUP-3).
+    child: SAID.child,
+    children: SAID.children,
+    schoolYear: SAID.schoolYear,
+    school: SAID.school
 });
 
 // Each term with a plural of its own among Kvell's words: singular key to plural key.
@@ -66,7 +75,8 @@ const PLURAL_KEYS: Readonly<Record<string, string | undefined>> = Object.freeze(
     request: 'requests',
     program: 'programs',
     message: 'messages',
-    location: 'locations'
+    location: 'locations',
+    child: 'children'
 });
 const SINGULAR_KEYS: Readonly<Record<string, string | undefined>> = Object.freeze(Object.fromEntries(Object.entries(PLURAL_KEYS).map(([one, many]) => [many, one])));
 
@@ -107,6 +117,23 @@ export function word(key: string, centerWords?: CenterWords): string {
     if (singular) return pluralOf(singular);
     // Every key comes from Kvell's own code; one that isn't a word of Kvell's falls back to the key itself.
     return (DEFAULT_WORDS as Readonly<Record<string, string | undefined>>)[key] ?? key;
+}
+
+/**
+ * The words the screens ask with, for a center on a department's sheet (KIND-3): the center's own word,
+ * else a plural made from its own singular, else the sheet's word, else Kvell's. Only what `word` wouldn't
+ * find by itself is added to the center's own, so on the first sheet they are the center's own and no more.
+ * They are for showing: what is saved is the center's own (`ownWords`, KIND-4).
+ */
+export function wordsFor(ownWords: CenterWords, sheet: Sheet): Record<string, unknown> {
+    const said = sheetWords(sheet);
+    const words: Record<string, unknown> = { ...ownWords };
+    for (const key of Object.keys(DEFAULT_WORDS)) {
+        const singular = own(SINGULAR_KEYS[key], ownWords);
+        const wanted = own(key, ownWords) ?? (singular ? pluralOf(singular) : word(key, said));
+        if (word(key, words) !== wanted) words[key] = wanted;
+    }
+    return words;
 }
 
 /** Same, with the first letter capitalised, for headings and labels. */

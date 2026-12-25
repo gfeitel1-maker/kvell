@@ -147,6 +147,8 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
 - **Words are one JSON field, and absence reasons one text field, on the center record.** The
   spec said one field per term. With about twenty terms, one field is simpler to change, and
   Kvell's own Setup screen edits it, never the raw field.
+  Records are read with two lists: `words`, to show (the center's own and its sheet's), and
+  `ownWords`, what the center typed, the only one saved (`docs/protocol/kinds.md`).
 - **Children of a teacher, room or special day are master-detail.** Deleting the parent deletes
   them, and their sharing follows the parent.
 - **Lookups to rooms and age groups refuse deletion while in use.** Rooms are deactivated, not
