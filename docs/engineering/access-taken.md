@@ -1,0 +1,73 @@
+# When another job takes someone
+
+How Kvell's doors tell each department when one of its people can't be there because of their job in another, and nothing more (DATA-75 to DATA-80). It goes on from [one person with several jobs](access-one-person.md), and is for the Rust door (`core/engine/door/src/taken.rs`) and `memoryDoor.js` (with `core/door/takenTimes.ts`).
+**Salesforce's door doesn't do it yet.** Where nobody is joined, and in a center not moved over, no call answers anything it didn't before, and none is asked that wasn't.
+
+## What is kept
+
+When someone is taken by their work is worked out by the rules (R62), which only a browser that opens the department runs over its records. So it is kept, in the rules' own form (R63), in the job's row of `joined`, and each row may hold three things more. A row without them is one just joined.
+
+| Field | What it holds |
+|---|---|
+| `Taken` | `{ version, stretches, days }`: when this job takes the person, from the day they were joined |
+| `Redo` | A date: `Taken` is to be worked out again from this day. Not there when it stands |
+| `Told` | When what this job's department is told of the person last changed. Only the moment |
+
+Nothing else says any of it: not a record, a history line, a Kvell file or a message. Taken apart, the row goes, and the times with it.
+
+## Time out is read, never kept
+
+An absence is an absence of one department, and is read from its record each time, so it is never out of date. It counts while that job is there on that date (R5): an ended job's counts for nothing. When two departments both record a day and one takes theirs away, the other's still shows.
+A whole day out is the whole of that date in every department, whatever their time zones. One with only one of its two times (R39) is told to the end of the day, or from its beginning, since it needn't fall inside the work the rules give.
+
+## The mark
+
+**Every change and every Undo marks in its own save**, in the one place that writes the history, so no change can be kept without it.
+
+| What changed | Whose times | From |
+|---|---|---|
+| A cover, or a one-day change to breaks | Its teacher's, before and after | Its date, before and after |
+| A usual block, a meeting | Its teacher's, before and after | Today, or an earlier date the change names |
+| A teacher, but for the ID number alone | Theirs | The same |
+| An absence; a room marked fine for a day; a request, message, template, count or calendar event | Nobody's | |
+| Anything else (the department's hours, rooms, age groups, special days, programs), or a teacher who can't be told | Everyone joined there | Today, or an earlier date the change names |
+
+A mark goes back to the earliest day asked of it, and never before the join. Times never worked out, or that can't be read, are wanted from the day of the join; those of another version of the rules' answers (`TAKEN_VERSION`), from today.
+
+## Working them out again
+
+1. **`load`** gives `redo` when anyone of that department's own is marked: `{ jobs: [{ teacherId, from }], covers, dayChanges }`, the last two being every one of theirs from that day on, since a load holds only some weeks. It says to anyone who opens the department that the person has another job, as `notHere` does.
+2. The browser asks the rules' `takenFrom` for each, over the records it has just read.
+3. **`apply({ taken: [{ teacherId, version, stretches, days }], seen, location })`** keeps them, clears the mark, and answers `{ ok: true }`. It leaves no history line, since nobody did anything.
+
+The browser that saved does it, right after its records are read again and before messages are drafted (`redo` of `kvellSave`'s door). If it was closed first, the next to open the department does. It is tried once for each read and never said: what isn't kept stays marked.
+
+**What the door checks:** whoever sends them opens the department; each teacher is there, joined, and named once; it is marked, and from the very day asked; the version is this one; every date and time is one, in order, none meeting, over at most eight weeks that repeat and 100,000 characters; and no change was saved there since `seen`.
+Anything else is refused, all of it, "These times couldn't be kept. Nothing was saved." It can't check that the times are right, which would be planning: someone who may change that department's plan could give the wrong ones, as they could by changing the plan.
+
+What was kept of the days before `from` stays. Where the two together would be too long, only the new is kept.
+
+## What a department is told
+
+A `load` with real dates adds, beside `records` and each only when there is any:
+
+- **`notHere`**: `[{ teacherId, date, start, end }]`, for the dates asked and a new school year's first month. It is the times kept and the time out of all that person's other jobs, joined where they meet into one list, so that it doesn't say which is which, nor how many jobs there are. It is in this department's own time, a stretch over its midnight being two. It goes to the rules as it is (R61).
+  Everyone who opens the department is given the same. Of two jobs, only days since the later one was joined count.
+- **`mayHaveChanged`**: `[teacherId]`, those with a marked job elsewhere, so these times may be old. It is given only to someone who opens every department the person has a job in, since it says that a plan was changed there.
+
+Where who is joined can't be read, nothing is told.
+
+## When it changes meanwhile
+
+What a department is told changes when someone is joined, when a job elsewhere is taken out, when the times worked out again aren't what they were, when time out there is recorded, moved or taken away, when that job ends or begins, and when that department's time zone does. Its row's `Told` is then that moment.
+
+- **A save is refused once** when it adds or changes a cover, a usual block, a meeting or a one-day change of someone whose `Told` is after `seen`: "The times Ana Example can be here changed since you opened it. Nothing was saved." It is the same whatever changed. Recording that they are out, removing anything, and Undo aren't refused: they never put the person anywhere on the strength of what was told.
+  Someone who can't be there may still be planned there. That is the rules' to show, not the door's to refuse.
+- **The look for changes** (`file.look`, and `changesSince`) gives `told`, the moment, when it is after the one asked about, to someone who opens the department. The frame then reads its records again and says nothing. `kvellSave` takes it for a change not its own, so its `seen` stays as old as it was.
+- **No message is drafted for it.** `draftsFor` is given the records without `notHere`, before and after, so what happens in one department never writes to a teacher from another.
+
+**Accepted:** when the last two jobs are taken apart no row is left to hold `Told`, so an open screen shows the old times until its next read. Nothing is refused for it. And joining someone who already has several jobs to more begins the days told from that moment for the jobs that came in.
+
+## How it is held
+
+The last cases of `KvellAccessDoorCases.json`, in both doors; `scripts/takenAtDoor.test.js`, for the kept form against the rules' own and for what someone who opens one of two can find; `kvellSalesforceAppTaken.test.js`, through the frame; and the random twin run, with rows kept, marked, told and torn.

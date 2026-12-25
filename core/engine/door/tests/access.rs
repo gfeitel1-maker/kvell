@@ -64,6 +64,7 @@ fn play<H: Host>(door: &mut Door<H>, call: &Value) -> Value {
         "findToErase" => door.find_to_erase(&with.get("name"), &with.get("number"), Some(by)),
         "changePerson" => door.change_person(&with, Some(by)),
         "jobsOf" => door.jobs_of(&with.get("job"), Some(by)),
+        "look" => door.file_look(&with.get("location"), &with.get("since"), Some(by)),
         other => panic!("no call {other}"),
     };
     as_sent(&answer.unwrap_or_else(|why| record(vec![("throws", why.into())])))

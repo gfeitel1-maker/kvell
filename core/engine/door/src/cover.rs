@@ -71,7 +71,7 @@ pub(crate) fn spoken(start: &Value, end: &Value) -> String {
 }
 
 /// ACT-7: hours and minutes on a 24-hour clock, maybe with Salesforce's zero seconds; as a Salesforce Time.
-fn wall_clock(v: &Value) -> Step<String> {
+pub(crate) fn wall_clock(v: &Value) -> Step<String> {
     let fits = v.as_str().is_some_and(|s| {
         let b = s.as_bytes();
         let hour = matches!((b.first(), b.get(1)), (Some(b'0' | b'1'), Some(c)) if c.is_ascii_digit())

@@ -137,6 +137,30 @@ describe('HIST-1 HIST-3 the save sequence', () => {
     });
 });
 
+describe('DATA-76 DATA-80 people with a job elsewhere', () => {
+    test('DATA-76 the times marked are worked out after the records are read again; when that fails the change is saved all the same', async () => {
+        const { door, calls } = adapter();
+        door.redo = jest.fn(async () => {
+            calls.push(['redo']);
+            throw new Error('offline');
+        });
+        const result = await saveSequence(door).save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        expect(result).toMatchObject({ ok: true, draftProblem: '' });
+        expect(calls.map((c) => c[0])).toEqual(['apply', 'reload', 'redo']);
+    });
+
+    test('DATA-80 what changed at their other job never drafts a message here', async () => {
+        const block = { id: 'b1', teacherId: 't1', kind: 'room', roomId: 'r1', weekday: 1, start: '09:00', end: '12:00' };
+        const data = { ...DATA, center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5] }, teachers: [{ id: 't1', name: 'Ana Example', role: 'lead', active: true }], usualBlocks: [block], absences: [] };
+        const { door } = adapter();
+        door.held = () => ({ data, seen: '2026-12-07T14:00:00.000Z' });
+        door.reload = jest.fn(async () => ({ ...data, notHere: [{ teacherId: 't1', date: '2026-12-07', start: '00:00', end: '24:00' }] }));
+        const result = await saveSequence(door).save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        expect(result).toMatchObject({ ok: true, drafted: [] });
+        expect(door.apply).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('ACT-76 a stand-in through the save sequence', () => {
     test('ACT-76 one change, one door call with its cover steps and label, read again around its day, and offered to Undo as one', async () => {
         const data = { ...DATA, teachers: [{ id: 't1', name: 'Ana Example' }, { id: 't2', name: 'Ida Office' }] };

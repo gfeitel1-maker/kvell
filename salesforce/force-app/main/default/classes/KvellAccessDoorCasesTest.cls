@@ -34,7 +34,7 @@ private class KvellAccessDoorCasesTest {
         'a record that belongs to no location, which Salesforce doesn\'t allow' => new List<Integer>{ 73, 74, 77 },
         'a new id already in use, but Salesforce or chance picks them' => new List<Integer>{ 110, 111, 188 },
         'a `record` that isn\'t a list; here it is records' => new List<Integer>{ 120 },
-        'two teachers joined as one person, which Salesforce doesn\'t do yet' => new List<Integer>{ 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345 }
+        'two teachers joined as one person, which Salesforce doesn\'t do yet' => new List<Integer>{ 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397 }
     };
     /** The cases whose earlier calls are refused, every one of them: what a refusal leaves is what they show. */
     private static final Set<Integer> REFUSED_BEFORE = new Set<Integer>{ 23, 24, 185, 186 };
@@ -472,10 +472,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(346, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(398, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(88, listed.size(), 'the 258 others have a method each');
+        Assert.areEqual(140, listed.size(), 'the 258 others have a method each');
     }
 
     @IsTest

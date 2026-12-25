@@ -32,6 +32,7 @@ mod people_and_access;
 mod place;
 mod send;
 mod stand_in_undo;
+mod taken;
 pub mod time;
 mod undo;
 mod validation;

@@ -28,7 +28,7 @@ fn no<T>() -> Step<T> {
 
 impl<H: Host> Door<H> {
     /// The rows that say who has several jobs; none when they can't be read, all of them or nothing.
-    fn job_rows(&self) -> Option<&[Value]> {
+    pub(crate) fn job_rows(&self) -> Option<&[Value]> {
         let Some(joined) = &self.joined else {
             return Some(&[]);
         };
@@ -124,13 +124,13 @@ impl<H: Host> Door<H> {
         Ok(())
     }
 
-    fn place_of_job(&self, job: &Value) -> Value {
+    pub(crate) fn place_of_job(&self, job: &Value) -> Value {
         let teacher = self.find("teachers", job).unwrap_or_default();
         self.location_of("teachers", &teacher)
     }
 
     /// Whether whoever asks opens the department of every one of these jobs today.
-    fn opens_all(&self, jobs: &[Value]) -> bool {
+    pub(crate) fn opens_all(&self, jobs: &[Value]) -> bool {
         let opened = self.open();
         jobs.iter().all(|job| {
             let place = self.place_of_job(job);
@@ -304,7 +304,19 @@ impl<H: Host> Door<H> {
         let rows = self.all_jobs().filter(|r| {
             !r.get_ref("Job").same(&job) && (others.len() > 1 || !r.get_ref("Person").same(person))
         });
-        self.joined = Some(list(rows.cloned().collect()));
+        // Those still joined are told less now, if this job told them anything.
+        let absences = self.kept.records.get("absences");
+        let is_told = !row.get_ref("Taken").is_undefined()
+            || absences.iter().any(|a| a.get_ref("Teacher__c").same(&job));
+        let now = text(&self.now().map_err(Stop::Fault)?);
+        let after = rows.map(|r| {
+            if is_told && r.get_ref("Person").same(person) {
+                r.with("Told", now.clone())
+            } else {
+                r.clone()
+            }
+        });
+        self.joined = Some(list(after.collect()));
         self.give_number(&ids, &number)
     }
 

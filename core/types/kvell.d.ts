@@ -350,6 +350,14 @@ export interface NotHere {
     end: TimeText;
 }
 
+/** R63: when a person is taken from a date on, in a form to keep. */
+export interface TakenFrom {
+    teacherId: Id;
+    version: number;
+    stretches: { from: DateText; to: DateText | null; weeks: { start: TimeText; end: TimeText }[][][] }[];
+    days: { date: DateText; times: { start: TimeText; end: TimeText }[] }[];
+}
+
 /** A center's records, as the rules take them. A data set is never changed in place: a change makes a new one. */
 export interface Records {
     center?: Center;

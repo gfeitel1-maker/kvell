@@ -49,6 +49,7 @@
 import { change as accessAfter, isToSeeAbout, nameSuper, toSee } from './changeAccess.ts';
 import { chainOf, isBlank, isDate, isId, isRecord, may, onlyEntry, records as entriesOf, userWhoCounts } from './mayAccess.ts';
 import { move } from './moveAccess.ts';
+import { datesIn, inZone, isDay, merged, momentOf, opened, putOn, readKept, saysTheSame, TAKEN_VERSION } from './takenTimes.ts';
 import { escaped, halfText, nameWords, namesSomeone, pointAt, pointBefore, SPACE, wholeNameAt, wordy } from './wholeName.ts';
 
 const LISTS = {
@@ -586,6 +587,20 @@ const NOT_APART = "This can't be taken apart here. Nothing was saved.";
 const NUMBER_STAYS = "This ID number can't be changed here.";
 const NUMBER_CHANGED = 'ID number changed';
 const JOB_FIELDS = ['Person', 'Job', 'By', 'At', 'Number'];
+
+// ---------- when a job takes someone (docs/engineering/access-taken.md) ----------
+const NOT_KEPT = "These times couldn't be kept. Nothing was saved.";
+const PLANS = ['Kvell_Cover__c', 'Kvell_Day_Change__c', 'Kvell_Usual_Block__c', 'Kvell_Meeting__c']; // one person's own plans: they move nobody else
+const OF_ONE_DAY = ['Kvell_Cover__c', 'Kvell_Day_Change__c'];
+const MOVES_NOBODY = ['Kvell_Override__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Message_Template__c', 'Kvell_Daily_Count__c', 'Kvell_Calendar_Event__c'];
+const WHOLE_DAY = 1440;
+/** A time as a record holds it, in minutes; null for one blank or that isn't one. */
+const minutesAt = (v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:00(\.0{1,3})?Z?)?$/.test(v) ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) : null);
+const earliest = (dates) => dates.reduce((a, b) => (b < a ? b : a));
+/** Whether what changed in a record names this field. */
+const says = (e, field) => [e.before, e.after].some((side) => isRecord(side) && Object.hasOwn(side, field));
+/** Whether someone's job is there on a date (R5). */
+const activeOn = (t, date) => Boolean(t.Active__c) && !(t.Inactive_From__c && t.Inactive_From__c <= date) && !(t.First_Day__c && t.First_Day__c > date);
 
 // ---------- moving a center over (docs/engineering/access-move.md) ----------
 const MOVE_GROUP = 'peopleAndAccess';
@@ -1322,6 +1337,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         }
         stay(touched); // what the steps took with them, too
         keepLast();
+        notToldSince(touched, seen); // DATA-79
         const entryId = log(label, change.area, change.action, change.group, touched, null, change.from);
         return { ok: true, entryId, ids: made };
     }
@@ -2009,6 +2025,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     function log(label, area, action, group, touched, undoes, from) {
         const id = `e${++n}`;
+        markTaken(touched);
         history.push({ id, location: here, label: label || 'A change', area: area || 'Setup', action: action || 'Changed', group: group ?? null, records: clone(touched), byId: actor, by: users[actor] ?? null, at: now(), undoes, from: from ?? null });
         return id;
     }
@@ -2110,8 +2127,182 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         madeLast = 0;
         const number = changing.map((r) => r.Number).find((n) => isFree(n, ids)) ?? nextNumber();
         keepLast();
-        joined = joined.filter((r) => r.Job !== job && (others.length > 1 || r.Person !== own.Person));
+        // Those still joined are told less now, if this job told them anything.
+        const isTold = own.Taken !== undefined || records.absences.some((a) => a.Teacher__c === job);
+        joined = joined.filter((r) => r.Job !== job && (others.length > 1 || r.Person !== own.Person)).map((r) => (isTold && r.Person === own.Person ? { ...r, Told: now() } : r));
         giveNumber(ids, number);
+    }
+
+    // ---------- when a job takes someone, and what their other departments are told (docs/engineering/access-taken.md) ----------
+
+    const placeOf = (job) => locationOf('teachers', find('Kvell_Teacher__c', job));
+    /** The time zone of a location, when this computer knows it. */
+    function zoneAt(place) {
+        const zone = find('Kvell_Center__c', place)?.Time_Zone__c;
+        return isZone(zone) ? zone : null;
+    }
+    /** The day a job was joined, where it is; null when its row doesn't say. */
+    function joinedDay(r) {
+        const at = momentOf(r.At);
+        return at === null ? null : dayIn(zoneAt(placeOf(r.Job)) ?? 'UTC', at);
+    }
+    const dayAt = (place) => dayIn(zoneAt(place) ?? 'UTC', time);
+    /** The day from which a job's times are to be worked out, again or at all; null when what is kept stands. */
+    function redoFrom(r) {
+        const joinedOn = joinedDay(r);
+        const kept = joinedOn === null ? null : readKept(r.Taken);
+        if (!kept) return joinedOn;
+        const marked = r.Redo === undefined ? [] : [isDay(r.Redo) ? r.Redo : joinedOn];
+        const older = kept.version === TAKEN_VERSION ? [] : [dayAt(placeOf(r.Job))];
+        const days = [...marked, ...older];
+        if (!days.length) return null;
+        const first = earliest(days);
+        return first < joinedOn ? joinedOn : first;
+    }
+    /** The teachers whose own plan a record of one person is, before the change and after it. */
+    const teachersOf = (e) => [e.before?.Teacher__c, e.after?.Teacher__c, find(e.o, e.id)?.Teacher__c].filter(isId);
+
+    /**
+     * In the same save as a change: which jobs here are to be worked out again and from which day, and which people's other
+     * departments are told something else now. When in doubt, everyone joined here.
+     */
+    function markTaken(touched) {
+        const rows = jobRows() ?? [];
+        const own = rows.filter((r) => placeOf(r.Job) === here);
+        if (!own.length) return;
+        const today = dayAt(here);
+        const redo = new Map(); // a job, and the earliest day a change to it touches
+        const told = new Set(); // people, by their keys
+        for (const e of touched) {
+            if (MOVES_NOBODY.includes(e.o)) continue;
+            const isAbsence = e.o === 'Kvell_Absence__c';
+            const whose = e.o === 'Kvell_Teacher__c' ? [e.id] : isAbsence || PLANS.includes(e.o) ? teachersOf(e) : [];
+            const theirs = own.filter((r) => !whose.length || whose.includes(r.Job));
+            const isTold = isAbsence ? e.op !== 'update' || ['Teacher__c', 'Date__c', 'Start_Time__c', 'End_Time__c'].some((f) => says(e, f))
+                : e.o === 'Kvell_Teacher__c' ? ['Active__c', 'Inactive_From__c', 'First_Day__c'].some((f) => says(e, f))
+                    : e.o === 'Kvell_Center__c' && says(e, 'Time_Zone__c');
+            if (isTold) for (const r of theirs) told.add(r.Person);
+            const isNumberAlone = e.o === 'Kvell_Teacher__c' && [e.before, e.after].filter(isRecord).flatMap(Object.keys).every((f) => f === NUMBER);
+            if (isAbsence || isNumberAlone) continue;
+            const day = find(e.o, e.id)?.Date__c;
+            const also = !OF_ONE_DAY.includes(e.o) ? [today] : isDay(day) ? [day] : [];
+            const dates = [...datesIn(e.before), ...datesIn(e.after), ...also];
+            const first = dates.length ? earliest(dates) : today;
+            for (const r of theirs) redo.set(r.Job, earliest([first, redo.get(r.Job) ?? first]));
+        }
+        joined = joined.map((r) => {
+            if (!own.includes(r)) return told.has(r.Person) ? { ...r, Told: now() } : r;
+            const first = redo.get(r.Job);
+            if (first === undefined || r.Taken === undefined || (r.Redo !== undefined && !isDay(r.Redo))) return r;
+            return { ...r, Redo: earliest([first, r.Redo ?? first]) };
+        });
+    }
+
+    /** When what this job's department is told of its person last changed (ms). */
+    const toldAt = (rows, own) => Math.max(...rows.filter((r) => r.Person === own.Person).map((r) => momentOf(r.At) ?? 0), momentOf(own.Told) ?? 0);
+    /** When what this location is told last changed, if it did since; else null. */
+    function toldSince(place, since) {
+        const rows = jobRows() ?? [];
+        const own = rows.filter((r) => placeOf(r.Job) === place);
+        const at = new Date(Math.max(0, ...own.map((r) => toldAt(rows, r)))).toISOString();
+        return at > since ? at : null;
+    }
+    /** Refused when a change plans someone whose times elsewhere changed since it was worked out, in the same words whatever changed. */
+    function notToldSince(touched, seen) {
+        const rows = jobRows() ?? [];
+        if (!rows.length) return;
+        for (const e of touched) {
+            if (!PLANS.includes(e.o) || e.op === 'delete') continue;
+            for (const id of teachersOf(e)) {
+                const own = rows.find((r) => r.Job === id);
+                if (own && toldAt(rows, own) > seen) throw changed(`The times ${nameOf('Kvell_Teacher__c', id)} can be here changed since you opened it. Nothing was saved.`);
+            }
+        }
+    }
+
+    /** When someone can't be at this job, for work or time out at their others, as one list, in this location's own time. */
+    function notHereAt(rows, own, from, to) {
+        const zone = zoneAt(placeOf(own.Job));
+        const all = [];
+        for (const other of rows.filter((r) => r.Person === own.Person && r.Job !== own.Job)) {
+            const at = [momentOf(own.At), momentOf(other.At)];
+            if (at.includes(null)) continue;
+            const joinedOn = dayIn(zone ?? 'UTC', Math.max(...at));
+            const first = from < joinedOn ? joinedOn : from;
+            if (first > to) continue;
+            const there = zoneAt(placeOf(other.Job));
+            const isApart = zone !== null && there !== null && zone !== there;
+            const [begin, end] = isApart ? [plusDays(first, -2), plusDays(to, 2)] : [first, to];
+            const kept = readKept(other.Taken);
+            const times = kept ? opened(kept, begin, end) : [];
+            const whole = [];
+            const teacher = find('Kvell_Teacher__c', other.Job);
+            for (const a of records.absences) {
+                const date = a.Date__c;
+                if (a.Teacher__c !== other.Job || !isDay(date) || !activeOn(teacher, date)) continue;
+                const [s, e] = [minutesAt(a.Start_Time__c), minutesAt(a.End_Time__c)];
+                if (s === null && e === null) whole.push({ date, start: 0, end: WHOLE_DAY }); // a whole day is the whole day
+                else if ((s ?? 0) < (e ?? WHOLE_DAY) && date >= begin && date <= end) times.push({ date, start: s ?? 0, end: e ?? WHOLE_DAY });
+            }
+            const here = isApart ? times.flatMap((t) => inZone(t, there, zone)) : times;
+            all.push(...[...whole, ...here].filter((t) => t.date >= first && t.date <= to));
+        }
+        return merged(all);
+    }
+
+    /**
+     * What a load adds for this location's own people with several jobs, each only when there is any: when they can't be here
+     * (`notHere`), whose times may have changed, for someone who opens all their departments (`mayHaveChanged`), and what working
+     * out their times here again needs (`redo`).
+     */
+    function severalJobsAt(place, from, to, firstDay) {
+        const rows = jobRows() ?? [];
+        if (!rows.length || !isDay(from) || !isDay(to)) return {};
+        const [notHere, mayHaveChanged, jobs] = [[], [], []];
+        for (const own of rows.filter((r) => placeOf(r.Job) === place)) {
+            const days = notHereAt(rows, own, from, to);
+            if (isDay(firstDay)) days.push(...notHereAt(rows, own, firstDay, plusDays(firstDay, FIRST_DAY_COVERS)).filter((d) => d.date < from || d.date > to));
+            notHere.push(...days.map((d) => ({ teacherId: own.Job, ...d })));
+            const theirs = rows.filter((r) => r.Person === own.Person);
+            if (theirs.some((r) => r.Job !== own.Job && redoFrom(r) !== null) && opensAll(theirs.map((r) => r.Job))) mayHaveChanged.push(own.Job);
+            const redo = redoFrom(own);
+            if (redo !== null) jobs.push({ teacherId: own.Job, from: redo });
+        }
+        const asked = (list) => clone(records[list].filter((r) => jobs.some((j) => j.teacherId === r.Teacher__c && r.Date__c >= j.from)));
+        return {
+            ...(notHere.length ? { notHere } : {}),
+            ...(mayHaveChanged.length ? { mayHaveChanged } : {}),
+            ...(jobs.length ? { redo: { jobs, covers: asked('covers'), dayChanges: asked('dayChanges') } } : {})
+        };
+    }
+
+    /**
+     * { taken, seen, location }: the times of jobs marked here, worked out by a browser from a load read at `seen`, kept from the day
+     * each was asked from; refused, all of them, when anything here changed since. It leaves no history: nobody did anything.
+     */
+    function keepTaken({ taken, location }, seen) {
+        arrive(location, 'Nothing was saved.');
+        if (history.findLast((e) => e.location === here)?.at > new Date(seen).toISOString()) throw refused(NOT_KEPT);
+        const rows = jobRows() ?? [];
+        const made = new Map(); // a row, and what is made of it
+        for (const t of Array.isArray(taken) ? taken : []) {
+            const row = isRecord(t) ? rows.find((r) => r.Job === t.teacherId && placeOf(r.Job) === here) : undefined;
+            const kept = row && !made.has(row) ? readKept(t) : null;
+            if (!kept || kept.version !== TAKEN_VERSION || redoFrom(row) !== kept.stretches[0].from) throw refused(NOT_KEPT);
+            made.set(row, kept);
+        }
+        if (!made.size) throw refused(NOT_KEPT);
+        for (const [row, times] of made) {
+            const had = readKept(row.Taken);
+            const kept = putOn(had, times);
+            const isNews = !saysTheSame(had, kept);
+            joined = joined.map((r) => {
+                if (r !== row) return isNews && r.Person === row.Person ? { ...r, Told: now() } : r;
+                const { Redo, ...rest } = r; // eslint-disable-line no-unused-vars
+                return { ...rest, Taken: kept };
+            });
+        }
+        return { ok: true };
     }
 
     /** Runs `work` all or nothing: any refusal puts every list back as it was, and who may open each location. */
@@ -2183,7 +2374,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
                 const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
                 if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
-                return { now: at, me: by, location: mine, locations, canErase: movedOver ? asked(by, { do: 'erase' }) === 'yes' : overseers.includes(by), noneToOpen: shutOut(), records: out, ...(movedOver ? { peopleAndAccess: peopleAndAccess(by) } : {}) };
+                return { now: at, me: by, location: mine, locations, canErase: movedOver ? asked(by, { do: 'erase' }) === 'yes' : overseers.includes(by), noneToOpen: shutOut(), records: out, ...(movedOver ? { peopleAndAccess: peopleAndAccess(by) } : {}), ...severalJobsAt(mine, from, to, firstDay) };
             });
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
@@ -2196,7 +2387,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 return { records: entries.map((e) => ({ Id: e.id, Label__c: e.label, Area__c: e.area, Action__c: e.action, From_File__c: e.from, CreatedDate: e.at, CreatedBy: { Name: e.by } })), more: false };
             }),
             // Moved over, asking for entries says who asks; the time alone is anyone's.
-            look: async (location, since, { by = me } = {}) => ({ now: (tick(0), now()), entries: since && (!movedOver || as(by, () => open().some((c) => c.Id === location))) ? history.filter((e) => e.location === location && e.at > since) : [] }),
+            look: async (location, since, { by = me } = {}) => {
+                tick(0);
+                const isOpen = since && (!movedOver || as(by, () => open().some((c) => c.Id === location)));
+                const told = isOpen ? toldSince(location, since) : null; // when someone here can't be was changed elsewhere since, and nothing more of it
+                return { now: now(), entries: isOpen ? history.filter((e) => e.location === location && e.at > since) : [], ...(told ? { told } : {}) };
+            },
             soFar: async (group, { by = me } = {}) => asToday(by, () => {
                 const entries = history.filter((e) => e.group === group && e.byId === by && records.centers.some((c) => c.Id === e.location));
                 const location = entries.at(-1)?.location;
@@ -2434,6 +2630,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const seen = Date.parse(parsed.seen ?? '');
                 if (Number.isNaN(seen)) throw refused('That didn\'t go through. Please reload the page and try again.');
                 if (parsed.erase) return erase(parsed, Math.floor(seen / 1000) * 1000);
+                if (movedOver && parsed.taken) return keepTaken(parsed, seen);
                 return run(parsed, Math.floor(seen / 1000) * 1000);
             }));
         },

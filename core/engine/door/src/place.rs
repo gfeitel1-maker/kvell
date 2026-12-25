@@ -48,7 +48,7 @@ const NAMES_MANY: [&str; 2] = ["wanted", "standInBlocks"];
 /// Lists read only in the dates asked for (covers: also a new year's month, DATA-43).
 const DATED: [&str; 4] = ["absences", "covers", "overrides", "dayChanges"];
 /// DATA-43: a new school year's covers are read from its first day to this many days after.
-const FIRST_DAY_COVERS: i64 = 31;
+pub(crate) const FIRST_DAY_COVERS: i64 = 31;
 
 pub fn names_one(key: &str) -> bool {
     NAMES_ONE.contains(&key)
@@ -378,6 +378,7 @@ impl<H: Host> Door<H> {
                 locations.is_empty() && (!door.centers().is_empty() || door.is_no_user());
             let can_erase = door.may_erase(&by);
             let people_and_access = door.access.is_some().then(|| door.people_and_access(&by));
+            let several_jobs = door.several_jobs_at(&mine, [from, to, first_day]);
             let mut answer = vec![
                 ("now", text(&at)),
                 ("me", by),
@@ -400,6 +401,7 @@ impl<H: Host> Door<H> {
             if let Some(some) = people_and_access {
                 answer.push(("peopleAndAccess", some.into()));
             }
+            answer.extend(several_jobs); // DATA-75 to DATA-79, only where someone here is joined
             Ok(record(answer))
         })
     }

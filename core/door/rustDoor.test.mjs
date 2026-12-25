@@ -713,13 +713,14 @@ function playAccess(door, { by, do: name, with: given }) {
         if (name === 'findToErase') return clone(door.findToErase(given.name, given.number, as));
         if (name === 'changePerson') return clone(door.changePerson(given, as));
         if (name === 'jobsOf') return clone(door.jobsOf(given.job, as));
+        if (name === 'look') return door.file.look(given.location, given.since, as);
         return clone(name === 'changeAccess' ? door.changeAccess(given, as) : door.apply(given, as));
     } catch (e) {
         return { throws: e.message };
     }
 }
 
-test('the keeper in Rust, as built, answers every case of access at the door, and keeps what it says, read whole or as only what changed', () => {
+test('the keeper in Rust, as built, answers every case of access at the door, and keeps what it says, read whole or as only what changed', async () => {
     assert.ok(accessTable.cases.length > 0);
     for (const c of accessTable.cases) {
         for (const whole of [false, true]) {
@@ -728,7 +729,7 @@ test('the keeper in Rust, as built, answers every case of access at the door, an
             for (const call of c.earlier ?? []) playAccess(door, call);
             const kept = () => clone({ records: door.records, history: door.history, access: door.state().access ?? null, joined: door.state().joined ?? null });
             const before = kept();
-            assert.deepEqual(playAccess(door, c.call), c.answer, c.name);
+            assert.deepEqual(clone(await playAccess(door, c.call)), c.answer, c.name);
             if (c.access) assert.deepEqual(kept().access, c.access, c.name);
             if (c.keeps) {
                 const { records, history, joined } = kept();

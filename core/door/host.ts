@@ -249,7 +249,9 @@ export function kvellHost(
             const here = locationOf(locationId as string | undefined).id;
             const from = Math.floor(after / 1000) * 1000; // whole seconds, as Salesforce keeps them
             const entries = findHistory({ location: here, from, to: null, areas: null, most: 50 }).entries.map((e) => entryOf(e));
-            return { now, me, entries };
+            // DATA-79: asked only where someone is joined.
+            const told = door.state().joined === undefined ? undefined : (await door.file.look(here, new Date(after).toISOString(), as))['told'];
+            return { now, me, entries, ...(told ? { told } : {}) };
         },
         'KvellController.loadHistory': ({ day, area, locationId }) => {
             if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) throw refusal('Choose a day.');

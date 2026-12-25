@@ -29,8 +29,8 @@ import { moveDesk } from 'c/kvellMoveDesk';
 import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
 import { todayIn } from 'c/kvellDateTime';
-import { rulesReady } from 'c/kvellRules';
-import type { Records, Id, DateText, DateRange } from 'kvell/types';
+import { rulesReady, takenFrom } from 'c/kvellRules';
+import type { Records, Id, DateText, DateRange, NotHere } from 'kvell/types';
 import type { SalesforceLists } from 'c/kvellRecords';
 import type { Answer, Change } from 'c/kvellSave';
 import type { Work, Adapter } from 'c/kvellFile';
@@ -74,14 +74,17 @@ export type Access = { error?: string };
 /** the teacher form's link, as readLink and replaceLink answer it (only the screens read the rest) */
 export type FormLink = { state?: string, error?: string };
 
+/** the times of this location's own people with a job elsewhere to work out again: whose, from which day, and every one-day record of theirs from then on */
+export type Redo = { jobs: { teacherId: Id, from: DateText }[], covers: SalesforceLists[string], dayChanges: SalesforceLists[string] };
+
 /** loadCenter's answer */
-export type CenterAnswer = { now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, peopleAndAccess?: string, move?: boolean, records?: SalesforceLists };
+export type CenterAnswer = { now?: string | null, me?: Id, location?: Id | null, locations?: Place[], noneToOpen?: boolean, canErase?: boolean, peopleAndAccess?: string, move?: boolean, records?: SalesforceLists, notHere?: NotHere[], redo?: Redo };
 
 /** applyChange's answer (`more`: a location removed over several calls, FILE-10) */
 export type DoorAnswer = Answer & { ids?: Record<string, Id>, more?: boolean };
 
-/** changesSince's answer */
-export type ChangesAnswer = { now?: string, me?: Id, entries?: (Entry & { id: Id })[] };
+/** changesSince's answer (`told`: when someone here can't be was changed at their other job, and when; nothing more of it) */
+export type ChangesAnswer = { now?: string, me?: Id, told?: string, entries?: (Entry & { id: Id })[] };
 
 /** loadHistory's answer */
 export type HistoryAnswer = { entries?: unknown[], more?: boolean, me?: unknown };
@@ -125,6 +128,7 @@ export default class KvellSalesforceApp extends LightningElement {
     newest: Promise<void> | null = null; // the newest load's promise, so a save can wait for whichever load ends last
     failed: DateRange | null = null; // the dates the newest finished load asked for, when it failed
     seen: string | null = null; // when the records held were read, on Salesforce's clock: sent with every change (D93)
+    redo: Redo | null = null; // times to work out again (DATA-76), from the newest read, until they are sent
     since: string | null = null; // when this tab last looked for changes made elsewhere
     known: Set<Id> = new Set(); // history entries this tab made or has already been told about
     undoable: { label: string } | null = null; // what Undo would take back next: { label, entryId }, for the frame
@@ -181,7 +185,10 @@ export default class KvellSalesforceApp extends LightningElement {
             held: () => ({ data: this.data, seen: this.seen }),
             since: (seen) => this.changesSince(seen, here),
             // The first load sets today, before any screen (and so any change) can be there (the cast).
-            today: () => (this.today as DateText)
+            today: () => (this.today as DateText),
+            redo: async () => {
+                if (here === this.here) await this.redoTaken();
+            }
         });
     }
 
@@ -543,8 +550,11 @@ export default class KvellSalesforceApp extends LightningElement {
             this.today = this.centerToday(data.center.timeZone, data.words);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31); `canErase`:
             // whether they may erase a person's details, so the teacher's card offers it to nobody else (ACCESS-52, TEACH-668).
-            this.data = { ...data, me: USER_ID, canErase: answer?.canErase === true, ...(answer?.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(answer?.move === true ? { move: true } : {}), range: { from, to } };
+            this.data = { ...data, ...(answer?.notHere ? { notHere: answer.notHere } : {}), me: USER_ID, canErase: answer?.canErase === true, ...(answer?.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(answer?.move === true ? { move: true } : {}), range: { from, to } };
             this.seen = answer?.now ?? null;
+            // A save under way sees to it itself, in its turn (kvellSave).
+            this.redo = answer?.redo ?? null;
+            if (!this.saving) void this.redoTaken();
             this.since = this.seen;
             this.failed = null;
             // All locations, on screen meanwhile, held nothing or what couldn't be read (SHOW-141).
@@ -692,7 +702,7 @@ export default class KvellSalesforceApp extends LightningElement {
             follow(answer?.locations);
             if (answer?.location !== id) throw new Error('another location answered');
             // As in read: odd values passed through, taken as Records (the cast).
-            return { ...toCenterData(answer.records), range: { from, to } } as Records;
+            return { ...toCenterData(answer.records), ...(answer.notHere ? { notHere: answer.notHere } : {}), range: { from, to } } as Records;
         };
         let data = await read(todayIn(undefined, Date.now()));
         let today: DateText;
@@ -973,13 +983,32 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /**
      * The history entries saved since `seen` (HIST-11's own ask), for the save sequence to tell
-     * whether they were all this tab's; null when there may be more than the 50 it answers with.
+     * whether they were all this tab's; null when there may be more than the 50 it answers with, or
+     * when someone here can't be was changed at their other job (DATA-79).
      */
     async changesSince(seen: string, here: Here) {
         // Apex answers `unknown`; this method's answer is a ChangesAnswer.
         const answer = await changesSince({ since: seen, locationId: here.id }) as ChangesAnswer | null | undefined;
         const entries = answer?.entries ?? [];
-        return entries.length >= 50 ? null : entries;
+        return entries.length >= 50 || answer?.told ? null : entries;
+    }
+
+    /**
+     * DATA-76: when each person marked here is taken, worked out from the records held and sent to the door, which keeps it
+     * for their other jobs. Tried once for each read and never said: what isn't kept stays marked, for the next to open this.
+     */
+    async redoTaken(): Promise<void> {
+        const { redo, data, seen, here } = this;
+        this.redo = null;
+        if (!redo || !data) return;
+        try {
+            // Every one-day record of theirs, not only those of the dates on screen.
+            const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges }) as Records;
+            const taken = redo.jobs.flatMap(({ teacherId, from }) => takenFrom({ ...data, covers, dayChanges }, [teacherId], from));
+            await this.door({ taken, seen }, here);
+        } catch {
+            // Still marked.
+        }
     }
 
     /** Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14). */
@@ -1037,10 +1066,10 @@ export default class KvellSalesforceApp extends LightningElement {
             const elsewhere = (answer?.entries ?? []).filter((e) => !this.known.has(e.id));
             for (const e of elsewhere) this.known.add(e.id);
             this.since = answer?.now ?? this.since;
-            if (!elsewhere.length) return;
+            if (!elsewhere.length && !answer?.told) return;
             await this.load(this.centeredOn());
             await this.settled();
-            if (here !== this.here || this.shut) return;
+            if (!elsewhere.length || here !== this.here || this.shut) return; // a change at someone's other job is never said
             // Past the entries found, there was an answer (the cast).
             this.notice = { text: noticeOf(elsewhere, (answer as ChangesAnswer).me, this.data?.words) };
             if (this.access) void this.readAccess();

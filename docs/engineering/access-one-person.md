@@ -17,8 +17,10 @@ A door's saved state may hold `joined`, beside `access` and after it: a list wit
 | `By`, `At` | Who joined this job to the others, by id, and when |
 | `Number` | The ID number the job had before it was ever joined |
 
+A row may hold three things more, about when that job takes the person: [when another job takes someone](access-taken.md).
+
 - **It isn't there until the first two are joined,** and a door without it works exactly as before, in every answer and everything it keeps. Once there it stays, as an empty list when nobody is joined any more.
-- **It is never one of `records`' lists,** which `load` and a Kvell file read whole, nor a field of a teacher, which everyone who opens that department sees. A Kvell file, `load`, the history and the access record hold none of it.
+- **It is never one of `records`' lists,** which `load` and a Kvell file read whole, nor a field of a teacher, which everyone who opens that department sees. A Kvell file, the history and the access record hold none of it, and `load` only the times someone can't be there.
 - **All of it can be read, or none:** every row a record with those five as text, each job a teacher there, no job twice, and everyone with two jobs or more, each in another department. Otherwise nobody is told who is joined, what is kept stays as it is, and nobody is joined or taken apart until it is put right.
   Meanwhile whoever a row still names as a job is held as below: their ID number stays, they aren't erased, and their location isn't removed. A torn row never lets go of anyone, since what that let through would stay after the row is put right.
 - In a center not moved over nobody is joined, whatever is kept.

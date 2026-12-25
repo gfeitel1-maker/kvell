@@ -35,6 +35,7 @@ function play(door, { by, do: name, with: given }) {
     if (name === 'findToErase') return door.findToErase(given.name, given.number, as);
     if (name === 'changePerson') return door.changePerson(given, as);
     if (name === 'jobsOf') return door.jobsOf(given.job, as);
+    if (name === 'look') return door.file.look(given.location, given.since, as);
     return door.apply(given, as); // a change, an undo or an erasure
 }
 
@@ -49,11 +50,11 @@ test('the table names every case once, about a base it holds', () => {
     expect(table.cases.filter((c) => !Object.hasOwn(table.bases, c.base)).map((c) => c.name)).toEqual([]);
 });
 
-test.each(table.cases)('$name', (c) => {
+test.each(table.cases)('$name', async (c) => {
     const door = openOf(table.bases[c.base]);
     for (const call of c.earlier ?? []) play(door, call);
     const before = allKept(door);
-    expect(clone(play(door, c.call))).toEqual(c.answer);
+    expect(clone(await play(door, c.call))).toEqual(c.answer);
     if (c.access) expect(clone(door.state().access)).toEqual(c.access);
     if (c.keeps) expect(jobsKept(door)).toEqual(c.keeps);
     if (c.unchanged) expect(allKept(door)).toEqual(before);

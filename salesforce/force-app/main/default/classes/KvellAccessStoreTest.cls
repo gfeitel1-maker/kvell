@@ -939,16 +939,21 @@ private class KvellAccessStoreTest {
 
     @IsTest
     static void theDoorsCentersTurn0() {
-        playTurn('KvellAccessDoorCases', 'bases', 0, 3);
+        playTurn('KvellAccessDoorCases', 'bases', 0, 4);
     }
 
     @IsTest
     static void theDoorsCentersTurn1() {
-        playTurn('KvellAccessDoorCases', 'bases', 1, 3);
+        playTurn('KvellAccessDoorCases', 'bases', 1, 4);
     }
 
     @IsTest
     static void theDoorsCentersTurn2() {
-        playTurn('KvellAccessDoorCases', 'bases', 2, 3);
+        playTurn('KvellAccessDoorCases', 'bases', 2, 4);
+    }
+
+    @IsTest
+    static void theDoorsCentersTurn3() {
+        playTurn('KvellAccessDoorCases', 'bases', 3, 4);
     }
 }

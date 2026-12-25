@@ -16,7 +16,8 @@
  * Each run is made twice: over a center as every center is now, then over one moved over (`--moved`: only
  * those), whose saved state holds made-up access records, now and then broken, and whose calls are also
  * accessPage, changeAccess and findToErase (docs/engineering/access-door.md), nameSuperAdmin and triedToName, and
- * changePerson and jobsOf (docs/engineering/access-one-person.md), some with teachers joined from the start. Now and then a center is moved over in the middle of a
+ * changePerson and jobsOf (docs/engineering/access-one-person.md), some with teachers joined from the start, and the times a job takes
+ * someone, kept, marked and sent (docs/engineering/access-taken.md). Now and then a center is moved over in the middle of a
  * run (moveLook, moveOver, moveCheck: docs/engineering/access-move.md), with answers mostly to what is asked, and goes on so.
  *
  * Allowed: an error JavaScript throws by itself (a TypeError, a RangeError) may be any error in Rust, and
@@ -849,9 +850,45 @@ function addedAndRemoved(c) {
 function moreDepartments(r, records) {
     if (!records.centers.length) return;
     for (const Id of ['c8', 'c9'].slice(0, r.int(0, 2))) {
-        records.centers.push({ Id, Name: `Department ${Id}`, Time_Zone__c: 'America/New_York' });
+        records.centers.push({ Id, Name: `Department ${Id}`, Time_Zone__c: r.pick(['America/New_York', 'America/Los_Angeles']) });
         for (let i = 1; i <= r.int(1, 2); i++) records.teachers.push({ Id: `${Id}t${i}`, Name: r.pick(NAMES), Center__c: Id, Active__c: r.chance(0.5), Employee_Number__c: `${Id}${i}` });
     }
+}
+/** When someone is taken from a day on, as the rules write it (R63), now and then not quite. */
+function takenFor(r, from) {
+    const times = () => r.pick([[], [['09:00', '12:00']], [['09:00', '12:00'], ['13:00', '17:30']], [['00:00', '24:00']], [['00:00', '01:15'], ['22:45', '24:00']]]).map(([start, end]) => ({ start, end }));
+    const weeks = () => Array.from({ length: r.pick([1, 1, 2, 3]) }, () => Array.from({ length: 7 }, times));
+    const second = dayFrom(`${from}T00:00:00.000Z`, r.int(1, 20));
+    const stretches = r.chance(0.6) ? [{ from, to: null, weeks: weeks() }] : [{ from, to: dayFrom(`${second}T00:00:00.000Z`, -1), weeks: weeks() }, { from: second, to: null, weeks: weeks() }];
+    const days = [0, 3, 9].filter(() => r.chance(0.4)).map((n) => ({ date: dayFrom(`${from}T00:00:00.000Z`, n), times: times() }));
+    const kept = { version: 1, stretches, days };
+    if (r.chance(0.85)) return kept;
+    return r.pick([{ ...kept, version: r.pick([0, 2, '1', null]) }, { ...kept, stretches: [] }, { ...kept, days: null }, { ...kept, days: [...days, ...days] }, { ...kept, more: 1 }, null, 'odd', [],
+        { ...kept, stretches: [{ from, to: from, weeks: weeks() }] }, { ...kept, stretches: [{ from, to: null, weeks: [[[]]] }] }, { ...kept, stretches: [{ from, to: null, weeks: [Array(7).fill([{ start: r.pick(['9:00', '25:00', '12:00', '10:61']), end: '11:00' }])] }] }]);
+}
+/** What a row of someone joined holds of when that job takes them, and whether it is marked: often nothing yet. */
+function takenOf(r) {
+    if (r.chance(0.3)) return {};
+    return {
+        Taken: takenFor(r, r.pick(['2026-12-01', '2026-12-07', '2026-12-10'])),
+        ...(r.chance(0.4) ? { Redo: r.pick(['2026-11-20', '2026-12-08', '2026-12-09', '2026-12-15', '2026-02-30', '', null, 5]) } : {}),
+        ...(r.chance(0.4) ? { Told: r.pick(['2026-12-07T14:00:05.000Z', '2026-12-07T15:00:00.000Z', '2026-12-07', 'odd', null]) } : {})
+    };
+}
+/** The times worked out again, mostly the ones asked for and by someone who may, or a look at whether anything changed at the other job. */
+function takenCall(c) {
+    const { r, door } = c;
+    const rows = (Array.isArray(door.state().joined) ? door.state().joined : []).filter((x) => x && typeof x === 'object');
+    const place = door.records.teachers.find((t) => t.Id === (rows.length ? r.pick(rows).Job : null))?.Center__c ?? c.location();
+    const openers = Object.keys(PEOPLE).filter((who) => door.load(null, null, null, null, { by: who }).locations.some((l) => l.id === place));
+    const by = openers.length && r.chance(0.9) ? r.pick(openers) : c.by();
+    const today = dayFrom(door.now(), 0);
+    if (r.chance(0.25)) return { call: 'fileLook', by, args: [place, r.pick([door.now(), '2026-12-07T14:00:05.000Z', '2026-12-07T00:00:00.000Z', null])] };
+    if (r.chance(0.3)) return { call: 'load', by, args: [dayFrom(door.now(), -r.int(0, 9)), dayFrom(door.now(), r.int(0, 30)), place, r.pick([null, null, dayFrom(door.now(), 20)])] };
+    const asked = (by && door.load(today, today, place, null, { by }).redo?.jobs) || [];
+    const taken = (asked.length ? asked : [{ teacherId: r.pick(rows.concat({ Job: 'none' })).Job, from: today }]).filter(() => r.chance(0.9))
+        .map(({ teacherId, from }) => { const made = takenFor(r, r.chance(0.95) ? from : today); return made && typeof made === 'object' && !Array.isArray(made) ? { teacherId, ...made } : made; });
+    return { call: 'apply', by, args: [{ taken: r.chance(0.95) ? taken : r.pick(['odd', 5, {}, [...taken, ...taken]]), seen: r.chance(0.9) ? door.now() : c.seen(), location: r.chance(0.95) ? place : c.location() }] };
 }
 /** Teachers of different departments joined before the run, their number the same, now and then in a way that can't be read. */
 function joinedFor(r, records) {
@@ -860,7 +897,7 @@ function joinedFor(r, records) {
         const places = records.centers.map((x) => x.Id).filter(() => r.chance(0.7));
         const jobs = places.map((id) => r.pick(records.teachers.filter((t) => t.Center__c === id && !t.Erased__c && !rows.some((x) => x.Job === t.Id)).concat(null))).filter(Boolean);
         if (jobs.length < 2) continue;
-        rows.push(...jobs.map((t) => ({ Person, Job: t.Id, By: r.pick(Object.keys(PEOPLE)), At: r.pick(['2026-12-01T10:00:00.000Z', '2026-12-07T14:00:05.000Z']), Number: String(t.Employee_Number__c ?? 'x') })));
+        rows.push(...jobs.map((t) => ({ Person, Job: t.Id, By: r.pick(Object.keys(PEOPLE)), At: r.pick(['2026-12-01T10:00:00.000Z', '2026-12-07T14:00:05.000Z']), Number: String(t.Employee_Number__c ?? 'x'), ...takenOf(r) })));
         for (const t of jobs) t.Employee_Number__c = `j${Person}`;
     }
     if (r.chance(0.8)) return rows;
@@ -953,6 +990,7 @@ function accessCall(c) {
         [1, () => ({ call: 'changeAccess', by: c.by(), args: [r.pick([null, 'odd', 5, [], {}, { do: 'fly' }, { do: 'stepDown', '\uDC00': 1 }])] })],
         [10, () => personCall(c)],
         [3, () => numberCall(c)],
+        [10, () => takenCall(c)],
         [3, () => addedAndRemoved(c)]
     ];
     let roll = r.next() * makers.reduce((n, [w]) => n + w, 0);
@@ -1066,6 +1104,8 @@ async function run(rust, seed, n, moved, { calls, show }, tally) {
             const what = c.call === 'jobsOf' ? `jobs of ${js.answer?.jobs?.length ? 'told' : 'none'}` : `${c.args[0]?.do} ${js.answer?.ok ? 'saved' : 'refused'}`;
             tally.jobs = { ...tally.jobs, [what]: (tally.jobs?.[what] ?? 0) + 1 };
         }
+        for (const what of [c.args[0]?.taken && `times worked out again ${js.answer?.ok ? 'kept' : 'refused'}`, js.answer?.notHere && 'not here told', js.answer?.mayHaveChanged && 'may have changed told', js.answer?.redo && 'asked for again',
+            js.answer?.told && 'a look told', / can be here changed since /.test(js.answer?.message ?? '') && 'a stale save refused'].filter(Boolean)) tally.jobs = { ...tally.jobs, [what]: (tally.jobs?.[what] ?? 0) + 1 };
         if (/^This (ID number|person's details) can't be/.test(js.answer?.message ?? '')) tally.jobs = { ...tally.jobs, [js.answer.message]: (tally.jobs?.[js.answer.message] ?? 0) + 1 };
         if (c.call === 'moveOver') tally.moves = { ...tally.moves, [js.answer?.why ?? 'moved over']: (tally.moves?.[js.answer?.why ?? 'moved over'] ?? 0) + 1 };
         if (c.call === 'accessPage') [js, rs].forEach((x) => (x.answer = usersInOrder(x.answer)));
