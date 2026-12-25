@@ -10,6 +10,8 @@ import peopleOlder from '@salesforce/apex/KvellPeople.older';
 import peopleChange from '@salesforce/apex/KvellPeople.change';
 import peopleFinish from '@salesforce/apex/KvellPeople.finish';
 import peopleFindToErase from '@salesforce/apex/KvellPeople.findToErase';
+import personJobs from '@salesforce/apex/KvellOnePerson.jobsOf';
+import personChange from '@salesforce/apex/KvellOnePerson.save';
 import movePage from '@salesforce/apex/KvellMove.page';
 import moveChange from '@salesforce/apex/KvellMove.change';
 import readLink from '@salesforce/apex/KvellFormLink.readLink';
@@ -25,6 +27,7 @@ import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { atAGlance } from 'c/kvellRoundUp';
 import { fileWork } from 'c/kvellFile';
 import { peopleDesk } from 'c/kvellPeopleDesk';
+import { personDesk, departmentsOf, NOBODY_YET } from 'c/kvellPersonDesk';
 import { moveDesk } from 'c/kvellMoveDesk';
 import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
@@ -35,6 +38,7 @@ import type { SalesforceLists } from 'c/kvellRecords';
 import type { Answer, Change } from 'c/kvellSave';
 import type { Work, Adapter } from 'c/kvellFile';
 import type { People, PeopleWork } from 'c/kvellPeopleDesk';
+import type { Cards, Departments, Person, PersonWork } from 'c/kvellPersonDesk';
 import type { Move, MoveWork } from 'c/kvellMoveDesk';
 import type { Entry } from 'c/kvellChangeWords';
 import type { CenterWords } from 'c/kvellWords';
@@ -49,7 +53,7 @@ const AFTER_SAVE_UNREAD = "Who can open it couldn't be read again. Open this sec
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /** the records held, with the signed-in admin (`me`, MSG-31) and whether they may erase a person's details (`canErase`, ACCESS-52), and what of People and access is theirs, where the door says (`peopleAndAccess`), and whether the move to it is open and theirs (`move`) */
-export type Held = Records & { me?: Id, canErase?: boolean, peopleAndAccess?: string, move?: true };
+export type Held = Records & { me?: Id, canErase?: boolean, peopleAndAccess?: string, departments?: Departments, move?: true };
 
 /** the location shown (its id undefined until a load says) */
 export type Here = { id: Id | undefined, name?: string };
@@ -149,6 +153,7 @@ export default class KvellSalesforceApp extends LightningElement {
     rulesUp = false; // ACT-1: the rules can answer, so the screens may draw (none before: they ask them as they draw)
     access: Access | null = null; // who can open this location, once Setup asks (SETUP-100)
     people: People | null = null; // People and access: its page and how the last asking went, once that screen asks (kvellPeopleDesk)
+    person: Person | null = NOBODY_YET; // the open teacher's jobs in other departments, once their card asks (kvellPersonDesk)
     told: { said: string, closed: Id[] } | null = null; // what was done to one's own access, and the locations it closed, until what is shown after it is there
     peopleAlone = false; // no location opens, yet People and access is theirs: that screen alone
     move: Move | null = null; // the move to People and access: its page and how the last asking went, once it is opened (kvellMoveDesk)
@@ -169,6 +174,7 @@ export default class KvellSalesforceApp extends LightningElement {
     gone = false; // Kvell was closed: another may be showing now, so this one changes nothing they share
     saver = this.newSaver(this.here);
     desk = this.newDesk(this.here);
+    personAsk = this.newPersonAsk(this.here);
     mover = this.newMover();
 
     newSaver(here: Here) {
@@ -199,6 +205,25 @@ export default class KvellSalesforceApp extends LightningElement {
             },
             (people) => {
                 if (here === this.here) this.people = people;
+            },
+            { of: messageOf, isUnknown: outcomeUnknown, unknown: unknownWords() }
+        );
+    }
+
+    /** One person's jobs in several departments over Kvell's Apex, for as long as `here` is shown. */
+    newPersonAsk(here: Here) {
+        return personDesk(
+            {
+                jobs: (job) => personJobs({ job }), change: (change) => personChange({ change: JSON.stringify(change) }),
+                cards: (location) => this.cardsOf(location), seen: (job) => this.seenOnceSaved(job),
+                again: async () => {
+                    if (here !== this.here || this.leaving) return;
+                    await this.load(this.centeredOn());
+                    await this.settled(); // a newer read may have taken this one's place
+                }
+            },
+            (person) => {
+                if (here === this.here) this.person = person;
             },
             { of: messageOf, isUnknown: outcomeUnknown, unknown: unknownWords() }
         );
@@ -377,6 +402,8 @@ export default class KvellSalesforceApp extends LightningElement {
         this.people = null;
         this.told = null;
         this.desk = this.newDesk(this.here);
+        this.person = NOBODY_YET;
+        this.personAsk = this.newPersonAsk(this.here);
         this.formLink = null;
         this.overview = null;
         this.reading = null;
@@ -548,7 +575,7 @@ export default class KvellSalesforceApp extends LightningElement {
             this.today = this.centerToday(data.center.timeZone, data.words);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31); `canErase`:
             // whether they may erase a person's details, so the teacher's card offers it to nobody else (ACCESS-52, TEACH-668).
-            this.data = { ...data, ...(answer?.notHere ? { notHere: answer.notHere } : {}), me: USER_ID, canErase: answer?.canErase === true, ...(answer?.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(answer?.move === true ? { move: true } : {}), range: { from, to } };
+            this.data = { ...data, ...(answer?.notHere ? { notHere: answer.notHere } : {}), me: USER_ID, canErase: answer?.canErase === true, ...(answer?.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...departmentsOf(answer), ...(answer?.move === true ? { move: true } : {}), range: { from, to } };
             this.seen = answer?.now ?? null;
             // A save under way sees to it itself, in its turn (kvellSave).
             this.redo = answer?.redo ?? null;
@@ -823,6 +850,46 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.data && this.data.peopleAndAccess && !isTheirs(this.data.peopleAndAccess)) this.notice = { text: own.said };
         await drawn(); // given to the screen that stands in, if one does
         if (this.told === told && (this.shut || !this.failed)) this.told = null; // not read again yet: kept for when it is
+    }
+
+    // ---------- one person in several departments (docs/engineering/access-one-person.md) ----------
+
+    /** Their jobs or another department's cards read, or a change. On the way to another location a change is waited for, as any save is. */
+    async handlePersonWork(event: CustomEvent<PersonWork> & { currentTarget: { dataset?: { visit?: string } } }) {
+        if (this.isStale(event)) return;
+        const { here } = this;
+        const work = event.detail;
+        const asked = this.personAsk(work);
+        if (work.do === 'join' || work.do === 'apart') this.changingAccess = Promise.all([this.changingAccess, asked]);
+        const answer = await asked;
+        if (answer?.message && !answer.ok && this.leaving && here === this.here) this.refused(answer.message);
+    }
+
+    /** Another department's records over its own today alone, which the door gives only to someone who opens it. */
+    async cardsOf(location: Id): Promise<Cards> {
+        const day = todayIn(undefined, Date.now());
+        // Apex answers `unknown`; this method's answer is a CenterAnswer (docs/data.md).
+        const answer = await loadCenter({ fromDate: day, toDate: day, locationId: location }) as CenterAnswer | null | undefined;
+        const data = toCenterData(answer?.records ?? {}) as Records; // as in load (the cast)
+        let today = day;
+        try {
+            today = todayIn(data.center?.timeZone, Date.now());
+        } catch {
+            // Its time zone can't be used: said where that department is shown.
+        }
+        return { location: answer?.location, now: answer?.now ?? '', data, today };
+    }
+
+    /**
+     * When the records on screen were read, once every save before this is answered. The reload of one's own save doesn't make a
+     * decision newer than what it was made on: when it changed this teacher, the moment is the one before, and the door refuses.
+     */
+    async seenOnceSaved(job: Id): Promise<string | null> {
+        const { seen } = this;
+        const card = () => JSON.stringify(this.data?.teachers?.find((t) => t.id === job));
+        const shown = card();
+        await this.queue;
+        return card() === shown ? this.seen : seen;
     }
 
     // ---------- the move to People and access (docs/engineering/access-move.md) ----------

@@ -137,6 +137,10 @@ test('DESK-2 in a center moved over, a change to access that could not be writte
         const add = () => call(kvell, 'KvellPeople.change', { change: { do: 'addPosition', part: access.parts[0].Id, title: 'Director' } });
         assert.deepEqual((await add()).body.value, { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed." });
         assert.deepEqual(kvell.door().state().access, access);
+        // SHOW-853: joining two cards is answered as a change too, never thrown; whose jobs are whose is only read.
+        assert.deepEqual((await call(kvell, 'KvellOnePerson.save', { change: JSON.stringify({ do: 'join', one: 't1', other: 't2', keep: 't1', jobs: ['t1', 't2'], seen: null }) })).body.value,
+            { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed." });
+        assert.deepEqual((await call(kvell, 'KvellOnePerson.jobsOf', { job: 't1' })).body.value.jobs, []);
         failing = false;
         assert.equal((await add()).body.value.ok, true);
     } finally {

@@ -1,0 +1,111 @@
+// The card where someone may work in several departments (D320): their first and last day, and the way to their other card. Invented names only.
+import { createElement } from 'lwc';
+import KvellTeacherCard from 'c/kvellTeacherCard';
+import { NOBODY_YET } from 'c/kvellPersonDesk';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, resetPage, listen, changes } from 'kvell-test/testSupport';
+
+const DEPARTMENTS = { here: 'early', all: [{ id: 'early', name: 'Early childhood' }, { id: 'camp', name: 'Camp' }] };
+const center = (more = {}, teacher = {}) => {
+    const base = smallCenter();
+    return { ...base, teachers: base.teachers.map((t) => (t.id === 't-ana' ? { ...t, ...teacher } : t)), ...more };
+};
+async function render(data, more = {}) {
+    const el = createElement('c-kvell-teacher-card', { is: KvellTeacherCard });
+    Object.assign(el, { data, today: MONDAY, focusBack: () => null, ...more });
+    const save = listen(el, 'save');
+    document.body.appendChild(el);
+    el.open('t-ana');
+    await flush();
+    return { el, save };
+}
+const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+const heads = (el) => [...el.shadowRoot.querySelectorAll('.kv-fold-head')].map((h) => h.textContent);
+/** A date typed and left, as the date field gives it. */
+async function write(el, field, value) {
+    const box = $(el, `[data-field="${field}"]`);
+    box.value = value;
+    box.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+
+afterEach(() => resetPage());
+
+describe('SHOW-850 where it is there', () => {
+    test('SHOW-850 anywhere else the card is as it was', async () => {
+        const { el } = await render(center(), { person: NOBODY_YET });
+        expect([heads(el), $(el, '[data-field="firstDay"]'), $(el, '[data-field="lastDay"]')]).toEqual([['Week', 'Schedule', 'Contact', 'Role'], null, null]);
+    });
+
+    test('SHOW-851 the section is after Role, folded, asks nothing until opened, is never printed, and isn\'t on a card whose page can\'t compare two', async () => {
+        const { el } = await render(center({ departments: DEPARTMENTS }), { person: NOBODY_YET });
+        const asked = listen(el, 'personwork');
+        expect(heads(el)).toEqual(['Week', 'Schedule', 'Contact', 'Role', 'Also works in another department']);
+        const section = $(el, '[data-fold-section="also"]');
+        expect([section.classList.contains('kv-screen-only'), section.querySelector('.kv-fold-body').hidden, $(el, 'c-kvell-also-works')]).toEqual([true, true, null]);
+        expect(asked).not.toHaveBeenCalled();
+        $(el, '[data-fold="also"]').click();
+        await flush();
+        expect([section.querySelector('.kv-fold-body').hidden, asked.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ do: 'jobs', job: 't-ana' }]]);
+
+        const elsewhere = await render(center({ departments: DEPARTMENTS }));
+        expect(heads(elsewhere.el)).not.toContain('Also works in another department');
+    });
+
+    test('SHOW-851 a teacher being added has none yet, but has a first and a last day', async () => {
+        const { el } = await render(center({ departments: DEPARTMENTS }), { person: NOBODY_YET });
+        el.add();
+        await flush();
+        expect([heads(el).includes('Also works in another department'), Boolean($(el, '[data-field="firstDay"]'))]).toEqual([false, true]);
+    });
+});
+
+describe('SHOW-854 first and last day', () => {
+    test('SHOW-854 each is read as held, the last day the day before the one they are inactive from', async () => {
+        const { el } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2026-09-01', inactiveFrom: '2027-06-19' }));
+        expect([$(el, '[data-field="firstDay"]').value, $(el, '[data-field="lastDay"]').value]).toEqual(['2026-09-01', '2027-06-18']);
+    });
+
+    test('SHOW-854 each is written only when changed; a last day leaves Active and their usual week as they are', async () => {
+        const { el, save } = await render(center({ departments: DEPARTMENTS }));
+        await write(el, 'lastDay', '2027-06-18');
+        const [change] = changes(save);
+        expect(change).toMatchObject({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', active: true, inactiveFrom: '2027-06-19' } });
+        expect(change.record).not.toHaveProperty('firstDay');
+    });
+
+    test('SHOW-854 a first day is written, or taken away', async () => {
+        const { el, save } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2026-09-01' }));
+        await write(el, 'firstDay', '');
+        expect(changes(save)[0].record).toMatchObject({ firstDay: null });
+        expect(changes(save)[0].record).not.toHaveProperty('inactiveFrom');
+    });
+
+    test('SHOW-854 what isn\'t a date, and a last day before the first, are refused under the box and not sent', async () => {
+        const { el, save } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2026-09-01' }));
+        await write(el, 'lastDay', 'soon');
+        expect($(el, '[data-field="lastDay"]').error).toBe('Write a date, such as Sep 1, or leave it blank.');
+        await write(el, 'lastDay', '2026-08-31');
+        expect($(el, '[data-field="lastDay"]').error).toBe('The first day must be on or before the last day.');
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    test('SHOW-854 the same day is both their first and last', async () => {
+        const { el, save } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2027-01-04' }));
+        await write(el, 'lastDay', '2027-01-04');
+        expect(changes(save)[0].record).toMatchObject({ inactiveFrom: '2027-01-05' });
+    });
+});
+
+describe('DATA-72 the ID number of someone with several jobs', () => {
+    test('DATA-72 where it can\'t be changed here, the door\'s words are under its box, with no reason', async () => {
+        const { el, save } = await render(center({ departments: DEPARTMENTS }));
+        const number = $(el, '[data-field="employeeNumber"]');
+        number.value = '12';
+        number.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        el.saved = { token: changes(save).at(-1).token, ok: false, error: "This ID number can't be changed here. Nothing was saved." };
+        await flush();
+        expect(number.closest('label').querySelector('.kv-error').textContent).toBe("This ID number can't be changed here. Nothing was saved.");
+    });
+});

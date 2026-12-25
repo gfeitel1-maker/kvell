@@ -1,0 +1,43 @@
+@import 'c/kvellStyles';
+
+/* The two cards side by side, one above the other on a phone. */
+.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+}
+
+.two p {
+    margin: 0;
+}
+
+.two h3 {
+    overflow-wrap: anywhere;
+}
+
+/* What each card says: its name, then the fact, wrapped inside the card. */
+.fact {
+    display: grid;
+    grid-template-columns: calc(4 * var(--kv-space-5)) minmax(0, 1fr);
+    align-items: baseline;
+    overflow-wrap: anywhere;
+}
+
+.facts,
+.fact dd {
+    margin: 0;
+}
+
+.says {
+    max-width: var(--kv-measure);
+    margin: 0;
+}
+
+[data-hint] {
+    margin: 0;
+}
+
+@media (max-width: 599.98px) {
+    .two {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

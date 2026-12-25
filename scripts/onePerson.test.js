@@ -151,9 +151,9 @@ describe('DATA-69 nothing else joins or takes apart, whatever it says', () => {
         expect(door.records.joined).toBeUndefined();
     });
 
-    test('and no call of a screen or the connector reaches either', async () => {
+    test('and of the screens\' calls only the teacher\'s card\'s own two reach either', async () => {
         const host = kvellHost(holly(), { me: 'hana' });
-        expect(host.names.filter((n) => /join|apart|changePerson|jobsOf/i.test(n))).toEqual([]);
+        expect(host.names.filter((n) => /join|apart|person|jobsOf/i.test(n))).toEqual(['KvellOnePerson.jobsOf', 'KvellOnePerson.save']);
     });
 
     test('two teachers alike in name are said to be nothing, by a load or a refusal', () => {

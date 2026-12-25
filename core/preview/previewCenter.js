@@ -5,11 +5,12 @@
  * drafts messages, is kept in the history and is undone as in Salesforce. Nothing leaves the page.
  *
  * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), history(),
- * location(), locations(), open(id), people, peopleAlone() }. `access`, a center whose access Kvell keeps
+ * location(), locations(), open(id), people, person, peopleAlone() }. `access`, a center whose access Kvell keeps
  * itself (centers/access.js), is what `people` (People and access's calls) answers from. `move` opens the center's move to
  * it: a made-up Cloudflare setting ({ setting, old }), answered as Cloudflare answers it, or { calls }, played (centers/move.js).
  */
 import { toCenterData } from 'c/kvellRecords';
+import { departmentsOf } from 'c/kvellPersonDesk';
 import { saveSequence } from 'c/kvellSave';
 import { memoryDoor } from '../door/memoryDoor';
 import { moveDesk } from '../door/moveDesk.ts';
@@ -49,7 +50,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
         here = answer.location;
         locations = answer.locations;
         // ACCESS-52: whether the admin may erase a person's details, as Kvell in Salesforce carries it (TEACH-668).
-        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...(mover?.shows() ? { move: true } : {}) };
+        data = { ...toCenterData(answer.records), me, canErase: answer.canErase === true, ...(answer.peopleAndAccess ? { peopleAndAccess: answer.peopleAndAccess } : {}), ...departmentsOf(answer), ...(mover?.shows() ? { move: true } : {}) };
         alone = answer.noneToOpen === true && ['all', 'ask', 'one'].includes(answer.peopleAndAccess);
         seen = answer.now;
         return data;
@@ -93,6 +94,18 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
     // The page here always holds the whole record, so there is nothing older to ask for.
     const people = { page, older: async () => ({ from: null, record: [] }), change: async (change) => door.changeAccess(change), finish: async () => ({ ok: true }), find, erase: async (change) => apply(change) };
 
+    // One person with jobs in several departments, asked as Kvell in Salesforce asks it (c/kvellPersonDesk).
+    const person = {
+        jobs: async (job) => door.jobsOf(job),
+        cards: async (location) => {
+            const answer = door.load(null, null, location);
+            return { location: answer.location, now: answer.now, data: toCenterData(answer.records), today };
+        },
+        change: async (change) => door.changePerson(change),
+        seen: async () => seen,
+        again: async () => read()
+    };
+
     /** The page of the center's move, refused by throwing as People and access's is, and a change on it. */
     async function movePage() {
         await desk?.ready();
@@ -107,7 +120,7 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
 
     let saver = newSaver();
     read();
-    return { door, people, ...(mover ? { move: { page: movePage, change: changeMove, arrive: async (id) => { await desk?.ready(); desk?.arrive({ id, email: emails[id], name: users[id] }); } } } : {}), peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
+    return { door, people, person, ...(mover ? { move: { page: movePage, change: changeMove, arrive: async (id) => { await desk?.ready(); desk?.arrive({ id, email: emails[id], name: users[id] }); } } } : {}), peopleAlone: () => alone, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
 }
 
 /** The move's page over a door in memory: what Cloudflare keeps is held here, and gone with the page. */

@@ -1,0 +1,138 @@
+// One person in two departments, through the whole frame: the teacher's card finds the other card, joins the two and takes them apart
+// (docs/engineering/access-one-person.md). Every call is answered by the host the other parts use, over the in-memory door; every name is invented.
+import KvellSalesforceApp from 'c/kvellSalesforceApp';
+import loadCenter from '@salesforce/apex/KvellController.loadCenter';
+import applyChange from '@salesforce/apex/KvellController.applyChange';
+import changesSince from '@salesforce/apex/KvellController.changesSince';
+import personJobs from '@salesforce/apex/KvellOnePerson.jobsOf';
+import personChange from '@salesforce/apex/KvellOnePerson.save';
+import { kvellHost } from '../../../../door/host.ts';
+import { recordsOfLocations } from 'kvell-test/previewCenter';
+import { accessCenter } from 'kvell-test/centers/access';
+import { memoryDoor } from 'kvell-door/memoryDoor';
+import { flushTask, resetPage, mount } from 'kvell-test/testSupport';
+
+jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellController.applyChange', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellController.changesSince', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellController.loadHistory', () => ({ default: jest.fn(async () => ({ entries: [] })) }), { virtual: true });
+jest.mock('@salesforce/apex/KvellAccess.whoCanOpen', () => ({ default: jest.fn(async () => ({ people: [], canChange: true, limited: false })) }), { virtual: true });
+jest.mock('@salesforce/apex/KvellOnePerson.jobsOf', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellOnePerson.save', () => ({ default: jest.fn() }), { virtual: true });
+
+const DAY = '2026-12-07';
+const NOW = Date.parse('2026-12-07T17:00:00Z');
+const settle = async (turns = 40) => {
+    for (let i = 0; i < turns; i++) await flushTask();
+};
+const $ = (host, ...path) => path.reduce((e, selector) => e?.shadowRoot.querySelector(selector) ?? null, host);
+const teachers = (el) => $(el, 'c-kvell-app', 'c-kvell-teachers');
+const card = (el) => $(teachers(el), 'c-kvell-teacher-card');
+const also = (el) => $(card(el), 'c-kvell-also-works');
+const compare = (el) => $(teachers(el), 'c-kvell-one-person');
+const press = async (host, selector) => {
+    $(host, selector).click();
+    await settle();
+};
+
+/** Kvell opened as `me` in one department, on Teachers, with this one's card. */
+async function open(me, location, name, { moved = true } = {}) {
+    const kept = accessCenter(DAY, NOW);
+    const door = memoryDoor(recordsOfLocations(kept.data), { start: NOW, me, users: kept.users, ...(moved ? { saved: { access: kept.access }, emails: kept.emails } : {}) });
+    const host = kvellHost(door, { me });
+    const by = { loadCenter, applyChange, changesSince };
+    for (const [method, mock] of Object.entries(by)) mock.mockImplementation((params) => host.call(`KvellController.${method}`, params ?? {}));
+    personJobs.mockImplementation((params) => host.call('KvellOnePerson.jobsOf', params));
+    personChange.mockImplementation((params) => host.call('KvellOnePerson.save', params));
+    const el = mount('c-kvell-salesforce-app', KvellSalesforceApp, {});
+    await settle();
+    $(el, 'c-kvell-app').dispatchEvent(new CustomEvent('switchlocation', { detail: { id: location } }));
+    await settle();
+    $(el, 'c-kvell-app', 'c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+    await settle();
+    [...teachers(el).shadowRoot.querySelectorAll('button.kv-row')].find((b) => b.textContent.includes(name)).click();
+    await settle();
+    return { el, door };
+}
+/** The two cards side by side, of the open teacher and this one in Camp. */
+async function toCompare(el, name) {
+    await press(card(el), '[data-fold="also"]');
+    const select = $(also(el), 'select');
+    select.value = 'camp';
+    select.dispatchEvent(new CustomEvent('change'));
+    await settle();
+    const picker = $(also(el), 'c-kvell-teacher-picker');
+    const { id } = picker.options.find((o) => o.name === name);
+    picker.dispatchEvent(new CustomEvent('pick', { detail: { id } }));
+    await settle();
+    await press(also(el), '[data-action="see-both"]');
+    return id;
+}
+
+beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(NOW));
+afterEach(() => {
+    resetPage();
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+});
+
+describe('SHOW-850 to SHOW-853 one person in two departments, from the card', () => {
+    test('SHOW-852 SHOW-853 found, compared, joined with the ID number chosen, then taken apart', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        const other = await toCompare(el, 'Jordan Thimbleton');
+        expect($(teachers(el), '.teachers').hidden).toBe(true);
+        const number = door.records.teachers.find((t) => t.Id === other).Employee_Number__c;
+        [...compare(el).shadowRoot.querySelectorAll('input')][1].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        await press(compare(el), '[data-action="join"]');
+        expect(compare(el)).toBeNull();
+        expect($(also(el), '[data-also]').textContent).toMatch(/^Also works in CampOne person since Dec 7, 2026\. Joined by Sam Example\.$/);
+        const mine = door.records.teachers.find((t) => t.Name === 'Jordan Lindenmoss');
+        expect([mine.Employee_Number__c, door.state().joined.length]).toEqual([number, 2]);
+
+        await press(also(el), '[data-action="two-people"]');
+        await press(also(el), '[data-action="apart"]');
+        expect([$(also(el), '[data-also]'), door.state().joined]).toEqual([null, []]);
+        expect($(also(el), '[data-status]').textContent).toMatch(/^They are two people again\./);
+    });
+
+    test('SHOW-852 Cancel goes back to the card with what was chosen still there, and nothing saved', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        await toCompare(el, 'Jordan Thimbleton');
+        await press(compare(el), '[data-action="cancel"]');
+        expect([compare(el), $(teachers(el), '.teachers').hidden, $(also(el), 'c-kvell-teacher-picker').search]).toEqual([null, false, 'Jordan Thimbleton']);
+        expect([personChange.mock.calls.length, door.state().joined ?? []]).toEqual([0, []]);
+    });
+
+    test('SHOW-853 changed by someone else since it was read, it is refused in the door\'s words and nothing is joined', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        const other = await toCompare(el, 'Jordan Thimbleton');
+        Date.now.mockReturnValue(NOW + 60000);
+        door.apply({ label: 'x', seen: new Date(NOW + 60000).toISOString(), location: 'camp', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: other, fields: { Mobile__c: '555-0100' } }] }, { by: 'casey' });
+        [...compare(el).shadowRoot.querySelectorAll('input')][0].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        await press(compare(el), '[data-action="join"]');
+        expect($(compare(el), '[role="alert"]').textContent).toBe("These two can't be joined here. Nothing was saved.");
+        expect(door.state().joined ?? []).toEqual([]);
+    });
+
+    test.each([['who opens one department', 'casey', 'camp', 'Ari Kettlewren', {}], ['in a center not moved over', 'dana', 'early', 'Jordan Lindenmoss', { moved: false }]])('SHOW-850 someone %s sees the card as it was, and nothing is asked', async (_, me, location, name, how) => {
+        const { el } = await open(me, location, name, how);
+        expect([$(card(el), '[data-fold="also"]'), $(card(el), '[data-field="firstDay"]')]).toEqual([null, null]);
+        expect(personJobs).not.toHaveBeenCalled();
+    });
+
+    test('SHOW-853 someone with a job in a department whoever asks can\'t open is shown as anyone is, and named nowhere', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        const mine = door.records.teachers.find((t) => t.Name === 'Jordan Lindenmoss').Id;
+        // Joined past Sam, as someone who opens every one would: with a job in Fitness, which Sam doesn't open.
+        door.records.teachers.push({ ...door.records.teachers[0], Id: 'fit-1', Name: 'J Example', Center__c: 'fitness', Employee_Number__c: '900' });
+        const row = (Job) => ({ Person: 'new-900', Job, By: 'alex', At: '2026-12-01T15:00:00.000Z', Number: '1' });
+        const kept = memoryDoor(door.records, { start: NOW, me: 'sam', users: accessCenter(DAY, NOW).users, saved: { ...door.state(), joined: [row(mine), row('fit-1')] } });
+        expect(kept.jobsOf(mine, { by: 'alex' }).jobs).toHaveLength(2);
+        personJobs.mockImplementation(async ({ job }) => kept.jobsOf(job, { by: 'sam' }));
+        await press(card(el), '[data-fold="also"]');
+        expect($(also(el), '[data-also]')).toBeNull();
+        expect(also(el).shadowRoot.textContent).not.toMatch(/Fitness|one person since/i);
+    });
+});
