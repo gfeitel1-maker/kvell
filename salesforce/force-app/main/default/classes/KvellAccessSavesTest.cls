@@ -697,6 +697,31 @@ private class KvellAccessSavesTest {
         Assert.areEqual(1, requests('Teacher email'), 'someone else has the address too');
     }
 
+    // LEAVE-82 DATA-69: the day's limit is the person's, though each of their jobs has its own address.
+    @IsTest
+    static void theDaysLimitCountsJobsWithTheirOwnAddresses() {
+        moveOver();
+        update new Kvell_Center__c(Id = places.get('Birch'), Teachers_Email__c = true);
+        List<Kvell_Teacher__c> cards = new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Center__c = places.get('Maple'), Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana.work@example.invalid', Employee_Number__c = '1'),
+            new Kvell_Teacher__c(Center__c = places.get('Birch'), Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana.home@example.invalid', Employee_Number__c = '2')
+        };
+        insert cards;
+        join(cards);
+        List<Kvell_Request__c> atMaple = new List<Kvell_Request__c>();
+        for (Integer i = 0; i < KvellRequestEmail.PER_TEACHER_PER_DAY; i++) {
+            atMaple.add(new Kvell_Request__c(Center__c = places.get('Maple'), Teacher__c = cards[0].Id, Source__c = 'Teacher email', Status__c = 'New', Text__c = 'Out'));
+        }
+        insert atMaple;
+        Test.startTest(); // its own count of queries
+        mail('ana.home@example.invalid');
+        Assert.areEqual(0, requests('Teacher email'), 'the limit is reached at their other job');
+        delete atMaple;
+        mail('ana.home@example.invalid');
+        Test.stopTest();
+        Assert.areEqual(1, requests('Teacher email'), 'under the limit');
+    }
+
     // ---------- a center not moved over ----------
 
     // Who opens one is still changed in Setup there, by an overseer.

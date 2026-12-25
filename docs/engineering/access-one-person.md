@@ -147,7 +147,7 @@ None of this has run in an org yet: its tests' first run is the dry run.
 **A teacher's own email (LEAVE-82).** Only Salesforce takes one, so nothing in the other two doors matches an address among every location's. Their time-off form looks only at its own location's teachers (FORM-6), where a person has one job at most, so it links the right job already; a Rust test holds it.
 
 - `KvellRequestEmail.AsTeacher` finds the active teachers with the address among every location's. When there are several and every one is a job of one person (all rows readable), they count as one, and the request is for the job at the location whose address it came to, when that takes teachers' mail. More than 200 is no match.
-- Anyone else with the address among them, or rows that can't be read, and it is dropped. The reply is the same to everyone. The day's limit of 3 counts all of that person's jobs together. Who is joined is asked only when more than one teacher has the address.
+- Anyone else with the address among them, or rows that can't be read, and it is dropped. The reply is the same to everyone. The day's limit of 3 counts all of that person's jobs together, whether or not they have the same address, so who is joined is asked whenever the sender is a teacher there.
 
 ## Keeping it
 

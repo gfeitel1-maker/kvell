@@ -1414,6 +1414,11 @@ describe('Salesforce files', () => {
         // An Undo puts back one job's alone, and says so before its own line marks anything.
         inOrder(method(door, 'undo'), 'undoTogether(', 'staysAtOthers(', ' = log(');
         expect(door.match(/\bdetailsToEveryJob\(/g)).toHaveLength(2);
+        // LEAVE-82: the day's limit is the person's, so who is joined is asked however many teachers have the address.
+        const mail = apex('KvellRequestEmail');
+        const taken = mail.slice(mail.indexOf('class AsTeacher'));
+        inOrder(taken, 'KvellPersonJobs.sameAs(teacher.Id)', 'PER_TEACHER_PER_DAY');
+        expect(taken).not.toMatch(/found\.size\(\) > 1/);
         // No screen, no connector and no host may ask for either yet.
         for (const name of ['KvellOnePerson', 'KvellPersonJobs']) expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
         expect(saying(/\bKvellOnePerson\b/i, 'KvellOnePerson.cls')).toEqual([]);

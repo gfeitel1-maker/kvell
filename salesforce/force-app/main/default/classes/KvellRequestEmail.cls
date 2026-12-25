@@ -172,9 +172,9 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     /**
      * LEAVE-82: a teacher's own email, matched by address (compared without case) to exactly one active
      * teacher among every location's; saved only when that teacher is at the location whose address it came
-     * to (ACCESS-50), which takes teachers' mail, and they haven't reached the day's limit. Someone with several jobs (DATA-69) has one
-     * address at all of them (DATA-81) and is one teacher here: the request is for their job at that location, and the day's limit is for all
-     * their jobs. Who has several is asked only when more than one teacher has the address. Without sharing to find the teacher, never shown; saved as the user
+     * to (ACCESS-50), which takes teachers' mail, and they haven't reached the day's limit. Someone with several jobs (DATA-69) is one
+     * teacher here: the request is for their job at that location, and the day's limit is for all their jobs, whether or not those have the
+     * same address. Without sharing to find the teacher, never shown; saved as the user
      * the address runs as (user mode, ACCESS-5), or in system mode in a center moved over.
      */
     @TestVisible
@@ -200,12 +200,10 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             for (Kvell_Teacher__c t : found) if (t.Center__c == here) teacher = t;
             if (teacher == null || teacher.Center__r.Teachers_Email__c != true || found.size() == most) return;
             Set<Id> jobs = new Set<Id>{ teacher.Id };
-            if (found.size() > 1) {
-                KvellPersonJobs.forget();
-                if (!KvellPersonJobs.areReadable()) return;
-                jobs.addAll(KvellPersonJobs.sameAs(teacher.Id));
-                for (Kvell_Teacher__c t : found) if (!jobs.contains(t.Id)) return;
-            }
+            KvellPersonJobs.forget();
+            // Rows that can't be read join nobody.
+            if (KvellPersonJobs.areReadable()) jobs.addAll(KvellPersonJobs.sameAs(teacher.Id));
+            for (Kvell_Teacher__c t : found) if (!jobs.contains(t.Id)) return;
             Integer today = [
                 SELECT COUNT() FROM Kvell_Request__c WHERE Teacher__c IN :jobs AND Source__c = 'Teacher email' AND CreatedDate = TODAY WITH SYSTEM_MODE
             ];
