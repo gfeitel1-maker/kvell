@@ -427,41 +427,59 @@ impl<H: Host> Door<H> {
         Ok((!alike.is_empty()).then(|| stay_alike(&alike)))
     }
 
-    /// DATA-81: which of a name, email and mobile changed while this job was joined with the others and is the
-    /// same at both sides now, by what each is called. Kvell can't know whose it is, so it stays, and whoever takes
-    /// them apart is told.
+    /// DATA-81: which of a name, email and mobile are the same at both sides now, and at one of them not what
+    /// they were when the two were joined, by what each is called. Kvell can't know whose it is, so it stays, and
+    /// whoever takes them apart is told.
     fn still_alike(&self, own: &Value, others: &[&Value]) -> Vec<String> {
         let at = |r: &Value| r.get_ref("At").as_str().unwrap_or_default().to_string();
-        let mut changed = HashSet::new();
-        for r in others.iter().copied().chain([own]) {
-            let from = at(r).max(at(own));
-            let place = self.place_of_job(r.get_ref("Job"));
-            for e in self.history.iter() {
-                let is_since = e.get("at").as_str().is_some_and(|at| at > from.as_str());
-                if !is_since || !e.get("location").same(&place) {
-                    continue;
+        let mut alike = HashSet::new();
+        for other in others {
+            let from = at(own).max(at(other));
+            let sides = [own, *other].map(|r| {
+                let job = r.get_ref("Job");
+                let card = self.find("teachers", job).unwrap_or_default();
+                (card, self.when_joined(job, &from))
+            });
+            let [(one, _), (two, _)] = &sides;
+            for (field, _) in DETAILS {
+                let now = number_text(one.get_ref(field));
+                let is_other = |had: &String| *had != now;
+                if now == number_text(two.get_ref(field))
+                    && sides
+                        .iter()
+                        .any(|(_, had)| had.get(field).is_some_and(is_other))
+                {
+                    alike.insert(field);
                 }
-                let whole = e.whole();
-                let records = whole.get_ref("records").as_array().unwrap_or_default();
-                let theirs = records
-                    .iter()
-                    .filter(|x| x.get_ref("id").same(r.get_ref("Job")));
-                changed.extend(theirs.flat_map(changed_details).map(|(field, _)| field));
             }
         }
-        let card = |r: &Value| self.find("teachers", r.get_ref("Job")).unwrap_or_default();
-        let held = |t: &Value, field: &str| number_text(t.get_ref(field));
-        let (own, others) = (card(own), others.iter().map(|r| card(r)));
-        let others: Vec<Value> = others.collect();
         DETAILS
             .into_iter()
-            .filter(|(field, _)| {
-                *field != NUMBER
-                    && changed.contains(field)
-                    && others.iter().any(|t| held(t, field) == held(&own, field))
-            })
+            .filter(|(field, _)| *field != NUMBER && alike.contains(field))
             .map(|(_, word)| word.to_string())
             .collect()
+    }
+
+    /// What each detail of a job changed after `from` was before the first of those changes, as its department's
+    /// history has it.
+    fn when_joined(&self, job: &Value, from: &str) -> HashMap<&'static str, String> {
+        let place = self.place_of_job(job);
+        let mut had = HashMap::new();
+        for e in self.history.iter() {
+            let is_since = e.get("at").as_str().is_some_and(|at| at > from);
+            if !is_since || !e.get("location").same(&place) {
+                continue;
+            }
+            let whole = e.whole();
+            let records = whole.get_ref("records").as_array().unwrap_or_default();
+            for r in records.iter().filter(|r| r.get_ref("id").same(job)) {
+                for (field, _) in changed_details(r) {
+                    let before = || number_text(r.get_ref("before").get_ref(field));
+                    had.entry(field).or_insert_with(before);
+                }
+            }
+        }
+        had
     }
 
     /// Two teachers said to be one person, or one of a person's jobs taken apart from the others:

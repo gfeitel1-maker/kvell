@@ -2288,19 +2288,30 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return alike.length ? stayAlike(alike.map((f) => DETAILS[f])) : null;
     }
     /**
-     * DATA-81: which of a name, email and mobile changed while this job was joined with the others and is the same at both sides now. Kvell
-     * can't know whose it is, so it stays, and whoever takes them apart is told.
+     * DATA-81: which of a name, email and mobile are the same at both sides now, and at one of them not what they were when the two were
+     * joined. Kvell can't know whose it is, so it stays, and whoever takes them apart is told.
      */
     function stillAlike(own, others) {
-        const changedMeanwhile = new Set();
-        for (const r of [own, ...others]) {
-            const from = r.At > own.At ? r.At : own.At;
-            const place = placeOf(r.Job);
-            const theirs = history.filter((e) => e.at > from && e.location === place).flatMap((e) => e.records.filter((x) => x.id === r.Job));
-            for (const f of theirs.flatMap(changedDetails)) changedMeanwhile.add(f);
+        const alike = new Set();
+        for (const other of others) {
+            const from = other.At > own.At ? other.At : own.At;
+            const cards = [own, other].map((r) => find('Kvell_Teacher__c', r.Job));
+            const then = [own, other].map((r) => whenJoined(r.Job, from));
+            for (const f of Object.keys(DETAILS)) {
+                const [one, two] = cards.map((t) => numberText(t[f]));
+                if (one === two && then.some((had) => f in had && had[f] !== one)) alike.add(f);
+            }
         }
-        const [card, ...cards] = [own, ...others].map((r) => find('Kvell_Teacher__c', r.Job));
-        return Object.keys(DETAILS).filter((f) => f !== NUMBER && changedMeanwhile.has(f) && cards.some((t) => numberText(t[f]) === numberText(card[f])));
+        return Object.keys(DETAILS).filter((f) => f !== NUMBER && alike.has(f));
+    }
+    /** What each detail of a job changed after `from` was before the first of those changes, as its department's history has it. */
+    function whenJoined(job, from) {
+        const place = placeOf(job);
+        const had = {};
+        for (const x of history.filter((e) => e.at > from && e.location === place).flatMap((e) => e.records.filter((r) => r.id === job))) {
+            for (const f of changedDetails(x)) had[f] ??= numberText(x.before?.[f]);
+        }
+        return had;
     }
 
     // ---------- when a job takes someone, and what their other departments are told (docs/engineering/access-taken.md) ----------
