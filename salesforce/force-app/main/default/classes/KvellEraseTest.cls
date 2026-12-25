@@ -528,9 +528,15 @@ private class KvellEraseTest {
         Assert.areEqual('Hi\nFormer teacher', takeOut('Hi\nKIM\nross', 'Kim Ross', null, null));
         Assert.areEqual('Former teacher', takeOut('Kim Ro\u017F\u017F', 'Kim Ross', null, null));
         Assert.areEqual('Kim Rossi and Kimi Ross stay', takeOut('Kim Rossi and Kimi Ross stay', 'Kim Ross', null, null));
+        // In a text with a letter longer in small letters; for a name of letters that fold oddly; the second of two starts; and quotes of either kind.
+        Assert.areEqual('Ask \u0130zzet and Former teacher', takeOut('Ask \u0130zzet and Kim Ross', 'Kim Ross', null, null));
+        Assert.areEqual('Former teacher came', takeOut('\u039D\u0399\u039A\u039F\u03A3 \u03A1\u0391\u039B came', '\u039D\u03B9\u03BA\u03BF\u03C2 \u03A1\u03B1\u03BB', null, null));
+        Assert.areEqual('Kim Former teacher', takeOut('Kim Kim Ross', 'Kim Ross', null, null));
+        Assert.areEqual('Former teacher, Former teacher', takeOut('O\u2019NEIL JO, o\'neil  jo', 'O\'Neil Jo', null, null));
         // HIST-34: a mobile written another way is told by its digits alone.
         Assert.isTrue(KvellErase.writtenAnotherWay('call 1 555 0142', new List<String>{ '5550142' }));
         Assert.isFalse(KvellErase.writtenAnotherWay('call 555 0143 at 9', new List<String>{ '5550142' }));
+        Assert.isFalse(KvellErase.writtenAnotherWay('call 2410555', new List<String>{ '5550142' }), 'every digit, in another order');
         Assert.isFalse(KvellErase.writtenAnotherWay(null, new List<String>{ '5550142' }));
     }
 

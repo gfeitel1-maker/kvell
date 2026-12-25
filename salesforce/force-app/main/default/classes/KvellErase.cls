@@ -64,9 +64,11 @@
  *   records: every request in the history, and the person's absences and messages), the changed records outside the
  *   history (at most 2,000 of a kind) and rewritten entries before they are saved (200 or about a million characters).
  *   Past 70% of the heap the erasure stops in Kvell's words.
- * - CPU (10 s): the quick look is native string work (lower case, contains, and the digits of an entry while no mobile
- *   written another way has been found); only entries it can't rule out are parsed and matched by hand. Past 70% of the
- *   CPU time it stops in Kvell's words.
+ * - CPU (10 s): the quick look is native string work (lower case, contains, and the digits of an entry that has every digit
+ *   of a mobile, while none written another way has been found); only entries it can't rule out are parsed. A letter compared by
+ *   hand is what costs: a name or address is tried only where Salesforce's own search finds a piece of it (placeAfter), never at
+ *   every letter. KvellEraseElsewhereTest's threeJobsFitInOneErasure holds what three jobs take, and says it stage by stage.
+ *   Past 70% of the CPU time it stops in Kvell's words.
  * - Writes: at most MOST_REWRITTEN = 2,000 entries rewritten, MOST_OTHERS = 2,000 records of any other kind changed,
  *   MOST_WRITTEN = 9,000 rows in all (Salesforce allows 10,000), in saves of 200 entries or a million characters,
  *   refused when fewer than SAVES_KEPT = 20 of Salesforce's 150 saves would be left.
@@ -348,6 +350,7 @@ public with sharing class KvellErase {
             mayGoToo(jobs, days, elsewhere, isTold);
             if (isOpen && !sawAnother) throw new KvellDoor.ChangedSinceException(since); // they open them all, and weren't shown them
         }
+        ended('checks');
         // Everything outside the history is found and worked out first; nothing is written until all of it is.
         Eraser eraser = new Eraser(jobs, isJoined && !isTold);
         eraser.plan();
@@ -359,8 +362,10 @@ public with sharing class KvellErase {
         List<String> names = new List<String>{ t.Name };
         if (isTold) for (Kvell_Teacher__c job : jobs) names.add(job.Name);
         Boolean isOffered = KvellAccessStore.movedOver() && isNameOfSomeoneRemoved(outOfAccess(eraser.namesLookedFor()), names);
+        ended('access');
         KvellMove.takeNamesOut(eraser.namesLookedFor()); // the draft of a move not made yet; it holds one only when the center isn't moved over
         eraser.write();
+        ended('records saved');
         if (isJoined) KvellPersonJobs.takeOut(KvellPersonJobs.withJob((String) t.Id)); // and with them when each takes them
         Id entryId;
         if (elsewhere) {
@@ -793,6 +798,56 @@ public with sharing class KvellErase {
         return words;
     }
 
+    /**
+     * What a piece (Piece) is searched for in: `text` in small letters, the long s as the s it folds to. Null when a letter takes more or less
+     * room so (the capital I with a dot), since a place in it would then be another in `text`: that text is looked through letter by letter.
+     */
+    private static String searchable(String text) {
+        String plain = lower(text).replace(LONG_S, 's');
+        return plain.length() == text.length() ? plain : null;
+    }
+
+    /** The longest run of a name's first word, or of an address, that every match holds as it is in `searchable`; '' when there is none. */
+    private class Piece {
+        public String text = '';
+        /** How far into the match it stands. */
+        public Integer at = 0;
+
+        public Piece(List<Integer> points) {
+            List<String> run = new List<String>();
+            Integer place = 0;
+            Integer runAt = 0;
+            Integer longest = 0;
+            for (Integer c : points) {
+                if (isSearchable(c)) {
+                    if (run.isEmpty()) runAt = place;
+                    run.add(folded(c));
+                    if (run.size() > longest) {
+                        longest = run.size();
+                        text = String.join(run, '');
+                        at = runAt;
+                    }
+                } else {
+                    run = new List<String>();
+                }
+                place += widthOf(c);
+            }
+        }
+    }
+
+    /** Whether whatever matches this letter is the same letter once in small letters: no apostrophe, and none of those FOLD_TO is about (but s, as `searchable` has it). */
+    private static Boolean isSearchable(Integer c) {
+        if (c < 128) return c != 39;
+        return !APOSTROPHES.contains(c) && c != DOTTED_I && !FOLD_TO.containsKey(c) && !FOLD_TO.values().contains(folded(c).codePointAt(0));
+    }
+
+    /** The next place from `start` on where what `piece` is of may begin in `text`, whose `searchable` is `plain`; -1 when there is none. */
+    private static Integer placeAfter(String text, String plain, Piece piece, Integer start) {
+        if (plain == null || piece.text == '') return start < text.length() ? start : -1;
+        Integer found = plain.indexOf(piece.text, start + piece.at);
+        return found < 0 ? -1 : found - piece.at;
+    }
+
     /** Where the name of `words` ends when it starts at `start` (its words, any spaces between them), or -1. */
     private static Integer nameEndAt(String text, Integer start, List<List<Integer>> words) {
         Integer at = start;
@@ -831,19 +886,23 @@ public with sharing class KvellErase {
 
     /** HIST-30: where the name of `words` stands whole in `text`, as start and end pairs, first to last (wholeName.ts's wholeNameAt). */
     private static List<Integer> wholeNameAt(String text, List<List<Integer>> words) {
+        return text == null ? new List<Integer>() : wholeNameAt(text, searchable(text), words);
+    }
+
+    /** The same of a text whose `searchable` is `plain`, for one looked through for several names. */
+    private static List<Integer> wholeNameAt(String text, String plain, List<List<Integer>> words) {
         List<Integer> found = new List<Integer>();
-        if (text == null || words.isEmpty()) return found;
-        Integer n = text.length();
-        Integer i = 0;
-        while (i < n) {
+        if (words.isEmpty()) return found;
+        Piece piece = new Piece(words[0]);
+        Integer i = placeAfter(text, plain, piece, 0);
+        while (i >= 0) {
             Integer finish = nameEndAt(text, i, words);
-            if (finish >= 0 && standsWhole(text, i, finish)) {
+            Boolean isWhole = finish >= 0 && standsWhole(text, i, finish);
+            if (isWhole) {
                 found.add(i);
                 found.add(finish);
-                i = finish;
-            } else {
-                i++; // a whole one may start inside one that wasn't
             }
+            i = placeAfter(text, plain, piece, isWhole ? finish : i + 1); // a whole one may start inside one that wasn't
         }
         return found;
     }
@@ -883,20 +942,17 @@ public with sharing class KvellErase {
     /** HIST-30: two names are the same name: the one is the other whole, by the same matching (memoryDoor's namesEqual). */
     private static Boolean namesEqual(List<List<Integer>> a, String b) {
         String whole = numberText(b);
-        List<Integer> found = wholeNameAt(whole, a);
-        for (Integer i = 0; i < found.size(); i += 2) {
-            if (found[i] == 0 && found[i + 1] == whole.length()) return true;
-        }
-        return false;
+        return !a.isEmpty() && nameEndAt(whole, 0, a) == whole.length();
     }
 
-    /** HIST-32: where `address` (its code points, trimmed) is written whole in `text`, letter case ignored (memoryDoor's addressAt). */
-    private static List<Integer> addressAt(String text, List<Integer> address) {
+    /** HIST-32: where `address` (its code points, trimmed) is written whole in `text`, whose `searchable` is `plain`, letter case ignored (memoryDoor's addressAt). */
+    private static List<Integer> addressAt(String text, String plain, List<Integer> address) {
         List<Integer> found = new List<Integer>();
-        if (text == null || address.isEmpty()) return found;
+        if (address.isEmpty()) return found;
         Integer n = text.length();
-        Integer i = 0;
-        while (i < n) {
+        Piece piece = new Piece(address);
+        Integer i = placeAfter(text, plain, piece, 0);
+        while (i >= 0) {
             Integer at = i;
             Boolean matched = true;
             for (Integer c : address) {
@@ -917,11 +973,11 @@ public with sharing class KvellErase {
                 if (!joined) {
                     found.add(i);
                     found.add(at);
-                    i = at;
+                    i = placeAfter(text, plain, piece, at);
                     continue;
                 }
             }
-            i++;
+            i = placeAfter(text, plain, piece, i + 1);
         }
         return found;
     }
@@ -1004,7 +1060,7 @@ public with sharing class KvellErase {
 
     /** HIST-34: the digits 0 to 9 of `text`, all else left out (memoryDoor's digitsOf). */
     private static String digitsOf(String text) {
-        return text == null ? '' : text.replaceAll('[^0-9]', '');
+        return text == null ? '' : text.replaceAll('[^0-9]+', '');
     }
 
     /**
@@ -1013,8 +1069,21 @@ public with sharing class KvellErase {
      */
     @TestVisible
     private static Boolean writtenAnotherWay(String text, List<String> mobileDigits) {
-        if (String.isEmpty(text) || mobileDigits.isEmpty()) return false;
-        String digits = digitsOf(text);
+        return mayHaveDigits(text, mobileDigits) && holdsOneOf(digitsOf(text), mobileDigits);
+    }
+
+    /** Whether `text` has every digit of one of these mobiles, in any order: a quick look only, before its own digits are taken out of it. */
+    private static Boolean mayHaveDigits(String text, List<String> mobileDigits) {
+        if (String.isEmpty(text)) return false;
+        for (String d : mobileDigits) {
+            Boolean all = true;
+            for (Integer i = 0; all && i < d.length(); i++) all = text.contains(d.substring(i, i + 1));
+            if (all) return true;
+        }
+        return false;
+    }
+
+    private static Boolean holdsOneOf(String digits, List<String> mobileDigits) {
         for (String d : mobileDigits) if (digits.contains(d)) return true;
         return false;
     }
@@ -1171,11 +1240,12 @@ public with sharing class KvellErase {
     private static String takeOut(String text, Look look) {
         if (String.isEmpty(text)) return text;
         List<Hit> found = new List<Hit>();
+        String plain = searchable(text); // once, for everything looked for
         for (NameLook n : look.names) {
-            List<Integer> spans = wholeNameAt(text, n.words);
+            List<Integer> spans = wholeNameAt(text, plain, n.words);
             if (spans.isEmpty()) continue;
             List<Integer> guarded = new List<Integer>();
-            for (List<List<Integer>> s : n.shields) guarded.addAll(wholeNameAt(text, s));
+            for (List<List<Integer>> s : n.shields) guarded.addAll(wholeNameAt(text, plain, s));
             for (Integer i = 0; i < spans.size(); i += 2) {
                 Boolean shielded = false;
                 for (Integer j = 0; j < guarded.size(); j += 2) {
@@ -1184,7 +1254,7 @@ public with sharing class KvellErase {
                 if (!shielded) found.add(new Hit(spans[i], spans[i + 1], FORMER, found.size()));
             }
         }
-        for (List<Integer> a : look.addresses) addHits(found, addressAt(text, a), REMOVED);
+        for (List<Integer> a : look.addresses) addHits(found, addressAt(text, plain, a), REMOVED);
         for (String m : look.mobiles) addHits(found, mobileAt(text, m), REMOVED);
         if (found.isEmpty()) return text;
         found.sort();
@@ -1309,6 +1379,14 @@ public with sharing class KvellErase {
     @TestVisible
     private static Integer mostHeap = 0;
 
+    /** The processor time used by the end of each stage of an erasure, in milliseconds (a test says it). */
+    @TestVisible
+    private static List<String> stages = new List<String>();
+
+    private static void ended(String stage) {
+        stages.add(stage + ' ' + Limits.getCpuTime());
+    }
+
     /** Stops in Kvell's own words well before Salesforce would stop the save (HIST-31). */
     private static void guard() {
         mostHeap = Math.max(mostHeap, Limits.getHeapSize());
@@ -1319,6 +1397,18 @@ public with sharing class KvellErase {
 
     private static Boolean same(String a, String b) {
         return a == null ? b == null : a.equals(b);
+    }
+
+    /** The names, addresses and mobiles at one department that aren't the person's, now and before (Pile.othersHere). */
+    private class Others {
+        public List<String> now = new List<String>();
+        public List<String> before = new List<String>();
+        public Set<String> addresses = new Set<String>(); // in small letters
+        public Set<String> mobiles = new Set<String>();
+        public List<Place> places = new List<Place>();
+        public List<String> placeNames = new List<String>();
+        /** Teachers' names now, then before, then the places' now and before. */
+        public List<String> names = new List<String>();
     }
 
     /** What a look finds at one department: what is looked for there, and what is knowingly left (HIST-34). */
@@ -1486,13 +1576,35 @@ public with sharing class KvellErase {
 
         /** Works out what is looked for here, of all that is `known` of the person; `ownToo`, apart from it, of what this job alone held. */
         public void lookAt(Held known, Boolean ownToo) {
-            full = lookFrom(known);
+            Others here = othersHere();
+            full = lookFrom(known, here);
             if (ownToo) {
                 Held alone = new Held();
                 tell(alone);
-                own = lookFrom(alone);
+                own = lookFrom(alone, here);
             }
             looks = own == null ? new List<Found>{ full } : new List<Found>{ full, own };
+        }
+
+        /** What the other teachers here have and had, and the places here, gathered once for both looks. */
+        private Others othersHere() {
+            Others here = new Others();
+            for (Kvell_Teacher__c o : others) {
+                String name = numberText(o.Name);
+                if (name.length() > 0) here.now.add(name);
+                here.before.addAll(heldBy(o.Id, 'Name', null));
+                for (String a : heldBy(o.Id, 'Email__c', o.Email__c)) here.addresses.add(lower(a));
+                here.mobiles.addAll(heldBy(o.Id, 'Mobile__c', o.Mobile__c));
+            }
+            for (Kvell_Room__c r : rooms) addPlace(here.places, 'room', r.Name);
+            for (Kvell_Program__c p : programs) addPlace(here.places, 'program', p.Name);
+            for (Kvell_Age_Group__c g : ageGroups) addPlace(here.places, 'ageGroup', g.Name);
+            for (Place p : here.places) here.placeNames.add(p.name);
+            here.names.addAll(here.now);
+            here.names.addAll(here.before);
+            here.names.addAll(here.placeNames);
+            here.names.addAll(placesBefore);
+            return here;
         }
 
         private void addPlace(List<Place> places, String kind, String name) {
@@ -1504,37 +1616,21 @@ public with sharing class KvellErase {
          * lookFor: of what a person has or had (`known`), the names, addresses and mobiles to look for here, why their name now isn't (`left`),
          * the places whose name now holds a name looked for (`stillIn`) and what is knowingly left that the look alone tells (`kept`).
          */
-        private Found lookFrom(Held known) {
+        private Found lookFrom(Held known, Others here) {
             Found found = new Found();
-            List<String> otherNow = new List<String>();
-            List<String> otherBefore = new List<String>();
-            Set<String> otherAddresses = new Set<String>();
-            Set<String> otherMobiles = new Set<String>();
-            for (Kvell_Teacher__c o : others) {
-                String name = numberText(o.Name);
-                if (name.length() > 0) otherNow.add(name);
-                otherBefore.addAll(heldBy(o.Id, 'Name', null));
-                for (String a : heldBy(o.Id, 'Email__c', o.Email__c)) otherAddresses.add(lower(a));
-                otherMobiles.addAll(heldBy(o.Id, 'Mobile__c', o.Mobile__c));
-            }
-            List<Place> placesNow = new List<Place>();
-            for (Kvell_Room__c r : rooms) addPlace(placesNow, 'room', r.Name);
-            for (Kvell_Program__c p : programs) addPlace(placesNow, 'program', p.Name);
-            for (Kvell_Age_Group__c g : ageGroups) addPlace(placesNow, 'ageGroup', g.Name);
-            List<String> placeNames = new List<String>();
-            for (Place p : placesNow) placeNames.add(p.name);
-            List<String> theirs = new List<String>(otherNow);
-            theirs.addAll(otherBefore);
-            theirs.addAll(placeNames);
-            theirs.addAll(placesBefore);
+            List<String> otherNow = here.now;
+            List<String> otherBefore = here.before;
+            List<Place> placesNow = here.places;
+            List<String> placeNames = here.placeNames;
+            List<String> theirs = here.names;
             List<String> ownNames = known.names;
             List<String> allAddresses = known.emails;
             List<String> addresses = new List<String>();
-            for (String a : allAddresses) if (!otherAddresses.contains(lower(a))) addresses.add(a);
+            for (String a : allAddresses) if (!here.addresses.contains(lower(a))) addresses.add(a);
             List<String> allMobiles = new List<String>();
             for (String m : known.mobiles) if (mobileUsable(m)) allMobiles.add(m);
             List<String> mobiles = new List<String>();
-            for (String m : allMobiles) if (!otherMobiles.contains(m)) mobiles.add(m);
+            for (String m : allMobiles) if (!here.mobiles.contains(m)) mobiles.add(m);
             Look look = lookFor(ownNames, theirs, addresses, mobiles);
             String current = numberText(person.Name);
             found.look = look;
@@ -1624,8 +1720,20 @@ public with sharing class KvellErase {
         /** HIST-30, HIST-34: `text` as the erasure leaves it; a mobile of theirs it still holds written another way is noted. */
         private String take(String text) {
             String out = taken(text, full.look);
-            for (Found one : looks) if (!one.kept.contains('otherForm') && writtenAnotherWay(out, one.look.mobileDigits)) one.kept.add('otherForm');
+            for (Found one : otherFormIn(out)) one.kept.add('otherForm');
             return out;
+        }
+
+        /** HIST-34: the looks here, of those that have found none yet, that find a mobile written another way in `text`, whose digits are taken out of it once for both. */
+        private List<Found> otherFormIn(String text) {
+            List<Found> finding = new List<Found>();
+            String digits = null;
+            for (Found one : looks) {
+                if (one.kept.contains('otherForm') || !mayHaveDigits(text, one.look.mobileDigits)) continue;
+                if (digits == null) digits = digitsOf(text);
+                if (holdsOneOf(digits, one.look.mobileDigits)) finding.add(one);
+            }
+            return finding;
         }
 
         /** HIST-34: a request linked to nobody that isn't theirs named them in this text. */
@@ -1718,7 +1826,7 @@ public with sharing class KvellErase {
          */
         private Boolean mayChange(String raw) {
             if (raw.contains(p15) || raw.contains('\\u') || mayHold(raw, full.look)) return true;
-            for (Found one : looks) if (!one.kept.contains('otherForm') && writtenAnotherWay(raw, one.look.mobileDigits)) return true;
+            if (!otherFormIn(raw).isEmpty()) return true;
             if (owned.isEmpty() || !(raw.contains('Kvell_Absence__c') || raw.contains('Kvell_Request__c') || raw.contains('Kvell_Message__c'))) return false;
             return namesOneOf(raw, owned);
         }
@@ -1942,6 +2050,7 @@ public with sharing class KvellErase {
 
         public void plan() {
             learn();
+            ended('history read');
             Integer most = room() + 1;
             Integer read = 0;
             for (List<Kvell_Teacher__c> chunk : [
@@ -1977,9 +2086,11 @@ public with sharing class KvellErase {
             Held known = new Held();
             for (Pile p : piles) p.tell(known);
             for (Pile p : piles) p.lookAt(known, ownToo && p === piles[0]);
+            ended('what is looked for');
             likePatterns();
             gather();
             for (Pile p : piles) p.ownedRemoved();
+            ended('records looked through');
         }
 
         /**
@@ -2189,6 +2300,7 @@ public with sharing class KvellErase {
 
         public void write() {
             rewriteHistory();
+            ended('history rewritten');
             Integer written = 3 * piles.size(); // each job's record, its new entry and what says it is joined, and the records outside the history
             for (List<SObject> rows : changes.values()) written += rows.size();
             if (rewritten + written > MOST_WRITTEN || Limits.getDmlRows() + written > Limits.getLimitDmlRows()) throw new KvellDoor.RefusalException(TOO_MUCH);

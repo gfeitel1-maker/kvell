@@ -342,7 +342,8 @@ private class KvellEraseElsewhereTest {
         });
     }
 
-    // DATA-82 HIST-31: three jobs, whatever is at each, take well under Salesforce's 100 queries, since every one is of all three at once.
+    // DATA-82 HIST-31: three jobs, whatever is at each, take well under Salesforce's 100 queries, since every one is of all three at once, and
+    // no more than half the processor time a call may take. Its messages say the time used by the end of each stage.
     @IsTest
     static void threeJobsFitInOneErasure() {
         List<Id> jobs = threeJobs('2026-12-01T15:00:00.000Z', false);
@@ -351,12 +352,14 @@ private class KvellEraseElsewhereTest {
         Integer before = Limits.getQueries();
         Map<String, Object> answer = erase('Dana', jobs[0], fresh());
         Integer queries = Limits.getQueries() - before;
-        String used = queries + ' queries, ' + Limits.getDmlStatements() + ' saves, ' + Limits.getCpuTime() + ' ms, most heap ' + KvellErase.mostHeap;
+        Integer milliseconds = Limits.getCpuTime();
+        String used = queries + ' queries, ' + Limits.getDmlStatements() + ' saves, ' + milliseconds + ' ms (' + String.join(KvellErase.stages, ', ') + '), most heap ' + KvellErase.mostHeap;
         Test.stopTest();
         System.debug(LoggingLevel.WARN, 'KvellErase, one erasure of three jobs with 90 lines of history: ' + used);
         Assert.areEqual(true, answer.get('ok'), used + ' ' + answer);
         Assert.areEqual('Erased a person\'s details.', answer.get('said'), used);
         Assert.isTrue(queries < 80, used);
+        Assert.isTrue(milliseconds < 5000, used);
         String text = allText();
         for (String gone : new List<String>{ 'Ana Example', 'Zoe Quill', 'Anna Sample', 'ana@example.invalid', 'zoe@example.invalid', '555-01' }) Assert.isFalse(text.contains(gone), gone + ' is left');
         Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Id IN :jobs AND Erased__c = true AND Name = :KvellErase.FORMER], 'every job is erased');
