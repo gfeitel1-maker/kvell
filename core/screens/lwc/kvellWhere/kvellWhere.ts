@@ -1,6 +1,6 @@
 import { word, Word, aWord } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
-import type { Id, TimeText } from 'kvell/types';
+import type { DayPlan, Frozen, Id, Records, TimeText } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 
 /** a stretch of a teacher's day, or one of Assign cover's facts */
@@ -24,7 +24,7 @@ export type WhereWords = { kind: string, mark: string, label: string, text: stri
  */
 
 /** Every kind of place, each also the CSS mark's kind (`seg_<kind>`). */
-export const WHERE_KINDS = Object.freeze(['room', 'cover', 'break', 'planning', 'onShift', 'notScheduled', 'here', 'absent', 'conflict', 'meeting']);
+export const WHERE_KINDS = Object.freeze(['room', 'cover', 'break', 'planning', 'onShift', 'notScheduled', 'here', 'absent', 'notHere', 'conflict', 'meeting']);
 
 // Assign cover's facts (coverOptions' statuses) as kinds of place.
 const FROM_STATUS: Readonly<Record<string, string | undefined>> = Object.freeze({
@@ -37,6 +37,7 @@ const FROM_STATUS: Readonly<Record<string, string | undefined>> = Object.freeze(
     planning: 'planning',
     meeting: 'meeting',
     absent: 'absent',
+    notHere: 'notHere',
     doubleBooked: 'conflict'
 });
 
@@ -51,10 +52,15 @@ const MARKS: Readonly<Record<string, string>> = Object.freeze({
     meeting: 'kv-mark-break',
     onShift: 'kv-mark-shift',
     absent: 'kv-mark-absent',
+    // R61: nothing to fix by itself, so plain grey; planned then, a teacher's week draws the problem mark.
+    notHere: 'kv-mark-away',
     conflict: 'kv-mark-double',
     notScheduled: '',
     here: ''
 });
+
+/** SHOW-820: what is said of someone who can't be here (R61): never why, where, or whose they are then. */
+export const NOT_AVAILABLE = 'Not available';
 
 /** "a", "a and b", "a, b and c". */
 function listed(items: string[]): string {
@@ -74,6 +80,7 @@ export function whereKind(where: Where | null | undefined): string {
         case 'meeting':
         case 'onShift':
         case 'absent':
+        case 'notHere':
             // The case has just said what the place is.
             return ((where as Where).place as string);
         default:
@@ -120,6 +127,8 @@ export function whereWords(where: Where | null | undefined, words: CenterWords, 
             return texts(`Already in this ${here}`, `Already in this ${here}`, `already in this ${here}`);
         case 'absent':
             return texts(Word('absent', words), Word('absent', words), word('absent', words));
+        case 'notHere':
+            return texts(NOT_AVAILABLE, NOT_AVAILABLE, 'not available');
         default: {
             const names = listed((where?.roomIds ?? []).map(name));
             if (!names) return texts('Double-booked', 'Double-booked', 'double-booked');
@@ -155,6 +164,8 @@ export function toTeacher(where: Where | null | undefined, words: CenterWords, p
         }
         case 'absent':
             return `marked ${word('absent', words)}`;
+        case 'notHere':
+            return 'not available';
         default:
             // A place Kvell doesn't know passes through as it came, never quietly changed (DATA-2).
             if (where?.place !== 'conflict' && typeof where?.place === 'string') return where.place;
@@ -178,7 +189,8 @@ export function groupHeading(key: string, words: CenterWords, here?: string, mee
         elsewhere: `In another ${word('room', words)} then`,
         off: 'Not scheduled then',
         here: `Already in this ${here || word('room', words)} then`,
-        absent: `${Word('absent', words)} then`
+        absent: `${Word('absent', words)} then`,
+        notHere: `${NOT_AVAILABLE} then`
     } as Record<string, string | undefined>)[key];
 }
 
@@ -211,9 +223,37 @@ export function availableText(available: readonly { start: TimeText, end: TimeTe
     return `Available ${times.length > 1 ? `${times.slice(0, -1).join(', ')} and ${times[times.length - 1]}` : times[0]}`;
 }
 
-/** A cover during the teacher's absence fills nothing (R3): said when any of the facts is an absence, else ''. */
+/** A cover during the teacher's absence (R3), or while they aren't available (R61), fills nothing: said when any of the facts is one, else ''. */
 export function absentText(facts: readonly Where[] | null | undefined, words: CenterWords): string {
-    return (facts ?? []).some((f) => f.status === 'absent') ? `${Word('absent', words)} then, so this won't count` : '';
+    const then = (status: string): boolean => (facts ?? []).some((f) => f.status === status);
+    if (then('absent')) return `${Word('absent', words)} then, so this won't count`;
+    return then('notHere') ? `${NOT_AVAILABLE} then, so this won't count` : '';
+}
+
+/** A time a plan has someone while they aren't available (R61): the rooms and special programs, and the covers, that don't have them then. */
+export type PlannedAway = { teacherId: Id, start: TimeText, end: TimeText, roomIds: Id[], coverIds: Id[] };
+
+/**
+ * SHOW-820: each time a day's plan has someone while they aren't available, as the rules found them
+ * (R61's plannedNotHere), so no screen works it out itself; none where nobody has such a time.
+ */
+export function plannedAway(plan: Frozen<DayPlan> | DayPlan | null | undefined): PlannedAway[] {
+    // The rules name the teacher, the times, the rooms and the covers of each (docs/rules.md, "Problem kinds").
+    return (plan?.problems ?? []).filter((p) => p.kind === 'plannedNotHere') as unknown as PlannedAway[];
+}
+
+/** SHOW-820: such a time in a sentence: "Not available 1:00 PM to 4:00 PM, so their time in Twos 1 then doesn't count." */
+export function plannedAwayText(p: PlannedAway, name: (id: Id) => string): string {
+    const rooms = listed(p.roomIds.map(name));
+    return `${NOT_AVAILABLE} ${spoken(p.start, p.end)}, so their time ${rooms ? `in ${rooms} ` : ''}then doesn't count.`;
+}
+
+/**
+ * SHOW-823: a quiet note that the times someone isn't available may be a little old, for those the door
+ * names (`mayHaveChanged`, given only to a person who may know it); '' for anyone else.
+ */
+export function mayHaveChangedText(data: Records | null | undefined, teacherId: Id | null | undefined): string {
+    return data?.mayHaveChanged?.includes(teacherId as Id) ? `The times they aren't available may have changed.` : '';
 }
 
 /**

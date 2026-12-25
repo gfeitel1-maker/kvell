@@ -4,7 +4,7 @@ import { couldGoIn, coverFor, compareNames, blockAppliesOn } from 'c/kvellRules'
 import { toMinutes, toTime, clock, checkTimes } from 'c/kvellDateTime';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 import { plain } from 'c/kvellSearch';
-import { lostTimes, availableText, absentText } from 'c/kvellWhere';
+import { lostTimes, availableText, absentText, mayHaveChangedText, NOT_AVAILABLE } from 'c/kvellWhere';
 import { lengthOf } from 'c/kvellFieldErrors';
 import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
 import type { Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, CoverOption, Override, Frozen } from 'kvell/types';
@@ -21,7 +21,7 @@ export type GapBar = { key: string, start: TimeText, end: TimeText, className: s
 export type Dot = { key: string, className: string };
 export type Also = { label: string, rows: { key: string, start: TimeText, end: TimeText, label: string }[], allLabel: string | null };
 export type GapRow = { key: string, label: string, bars: GapBar[] };
-export type Card = { teacherId: Id, key: string, name: string, fact: string, available: string, className: string, pressed: string, ariaLabel: string };
+export type Card = { teacherId: Id, key: string, name: string, fact: string, available: string, older: string, className: string, pressed: string, ariaLabel: string };
 export type PopupCover = { id: Id, name?: string, start: TimeText, end: TimeText, standIn?: string, locked?: boolean };
 export type Drag = { teacherId: Id, x: number, y: number, height: number, moved: boolean, pointerId: number, rects: { key: string, rect: DOMRect }[], view: { left: number, right: number, top: number, bottom: number } | null, ghost: HTMLElement | null };
 /** a break or planning time placing would take (ACT-83): its times that day, its usual times, and the one-day change it comes from */
@@ -115,6 +115,10 @@ export function factText(option: CouldGoIn | Frozen<CouldGoIn>, placeName: (id: 
             break;
         case 'absent':
             said = 'Absent';
+            break;
+        case 'notHere':
+            // R61, SHOW-820: that alone, never why or where.
+            said = NOT_AVAILABLE;
             break;
         case 'here':
             said = `Already in ${room || 'this room'}`;
@@ -369,13 +373,22 @@ export default class KvellRoomPopup extends LightningElement {
                         const what = s.place === 'absent' ? 'absent' : s.place === 'break' ? word('break', this.words) : s.place === 'planning' ? word('planning', this.words) : meeting;
                         return [{ key: `${t.teacherId}-${s.start}`, className: `bar bar_away${s.place === 'absent' ? ' bar_absent' : ''}`, style: this.at(s.start, s.end), label: what, title: `${name(t.teacherId)}, ${when}: ${what}` }];
                     }
+                    if (s.place === 'notHere') {
+                        // R61, SHOW-822: drawn within the room's day, so a whole day's words are in view.
+                        const { start, end } = this.range;
+                        const from = Math.max(start, toMinutes(s.start));
+                        const to = Math.min(end, toMinutes(s.end));
+                        if (from >= to) return [];
+                        const said = s.start === '00:00' && s.end === '24:00' ? 'all day' : when;
+                        return [{ key: `${t.teacherId}-${s.start}`, className: 'bar bar_away', style: this.at(toTime(from), toTime(to)), label: 'not available', title: `${name(t.teacherId)}, ${said}: not available` }];
+                    }
                     if (s.roomId) return [{ key: `${t.teacherId}-${s.start}`, className: 'bar bar_away', style: this.at(s.start, s.end), label: this.placeName(s.roomId), title: `${name(t.teacherId)}, ${when}: in ${this.placeName(s.roomId)}` }];
                     return [];
                 });
                 // Away for the gap the list is about, said under their name (the clock shows when).
                 const gap = this.gap;
-                const away = home && gap ? t.segments.find((s) => s.place === 'absent' && s.start < gap.end && s.end > gap.start) : undefined;
-                return { key: t.teacherId, name: name(t.teacherId), sub: away ? Word('absent', this.words) : '', className: `row${home ? '' : ' row_guest'}`, bars };
+                const during = (place: string) => Boolean(home && gap && t.segments.some((s) => s.place === place && s.start < gap.end && s.end > gap.start));
+                return { key: t.teacherId, name: name(t.teacherId), sub: during('absent') ? Word('absent', this.words) : during('notHere') ? NOT_AVAILABLE : '', className: `row${home ? '' : ' row_guest'}`, bars };
             });
     }
 
@@ -642,15 +655,18 @@ export default class KvellRoomPopup extends LightningElement {
                     available = '';
                 }
                 const picked = this.picked === o.teacherId;
+                // SHOW-823: that their times may be a little old, for those the door names.
+                const older = mayHaveChangedText(this.data, o.teacherId);
                 return {
                     teacherId: o.teacherId,
                     key: o.teacherId,
                     name: o.name?.trim() || NO_NAME,
                     fact,
                     available,
+                    older,
                     className: `card kv-focus${picked ? ' card_picked' : ''}`,
                     pressed: String(picked),
-                    ariaLabel: `${o.name?.trim() || NO_NAME}: ${fact}.${available ? ` ${available}.` : ''} ${picked ? 'Chosen: now choose a gap.' : 'Choose, then choose a gap, or drag onto a gap.'}`
+                    ariaLabel: `${o.name?.trim() || NO_NAME}: ${fact}.${available ? ` ${available}.` : ''}${older ? ` ${older}` : ''} ${picked ? 'Chosen: now choose a gap.' : 'Choose, then choose a gap, or drag onto a gap.'}`
                 };
             });
     }

@@ -108,6 +108,7 @@
 }
 
 .option-text > [data-fact='uncovered'],
+.option-text > [data-fact='older'],
 .option-text > .details {
     flex-basis: 100%;
 }

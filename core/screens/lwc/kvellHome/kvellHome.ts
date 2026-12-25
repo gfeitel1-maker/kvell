@@ -382,6 +382,14 @@ export default class KvellHome extends LightningElement {
         this.leaveFor(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
     }
 
+    /**
+     * SHOW-826: their week, where the time is marked.
+     * @param event a name under Not available in Time off's pop-up (data-teacher-id)
+     */
+    openAwayWeek(event: { currentTarget: { dataset: { teacherId: Id } } }) {
+        this.leaveFor(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId: event.currentTarget.dataset.teacherId } }));
+    }
+
     /** A list's own link to another screen, or to a day: the pop-up closes and the frame goes there. */
     passOn(event: CustomEvent) {
         event.stopPropagation();
@@ -768,7 +776,7 @@ function emptyCounts(): Counts {
 
 /** This week before its records: nothing drawn. */
 function emptyWeek(): Week {
-    return { days: [], out: [], chosen: null, hasOut: false, label: '', from: '', to: '', roomsShort: 0, programsShort: 0 };
+    return { days: [], out: [], away: [], chosen: null, hasOut: false, hasAway: false, label: '', from: '', to: '', roomsShort: 0, programsShort: 0 };
 }
 
 /** The Monday of a date's week. */

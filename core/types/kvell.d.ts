@@ -389,6 +389,8 @@ export interface Records {
     absences?: Absence[];
     /** When a person can't be here (R61): they count nowhere then. */
     notHere?: NotHere[];
+    /** SHOW-823: whose `notHere` times may be a little old (from the door; not read by the rules). */
+    mayHaveChanged?: Id[];
     covers?: Cover[];
     /** One-day changes to breaks and planning time (R43). */
     dayChanges?: DayChange[];

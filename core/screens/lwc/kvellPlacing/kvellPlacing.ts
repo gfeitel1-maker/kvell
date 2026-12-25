@@ -192,14 +192,14 @@ function usualRoom(room: Room): Room {
 }
 
 /**
- * The records as a usual week: without the absences, covers and one-day changes of any single day, and
+ * The records as a usual week: without the absences, times not available (R61), covers and one-day changes of any single day, and
  * without what a room needs on some dates only (ROOMS-750), so the counts are who usually works where.
  * Kept per data set, so the rules hold it once.
  */
 export function usualOf(data: Records): Records {
     let usual = usualKept.get(data);
     if (!usual) {
-        usual = { ...data, ...(data.rooms ? { rooms: data.rooms.map(usualRoom) } : {}), absences: [], covers: [], dayChanges: [] };
+        usual = { ...data, ...(data.rooms ? { rooms: data.rooms.map(usualRoom) } : {}), absences: [], notHere: [], covers: [], dayChanges: [] };
         usualKept.set(data, usual);
     }
     return usual;

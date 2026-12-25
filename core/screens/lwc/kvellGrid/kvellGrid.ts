@@ -54,8 +54,8 @@ const TINY_PX = 24; // a stretch shorter than this shows its count only when poi
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
- * teacher working outside them (allowed, D39). Absences don't stretch it: a whole-day absence runs
- * midnight to midnight.
+ * teacher working outside them (allowed, D39). An absence, or a time someone isn't available (R61),
+ * doesn't stretch it: a whole day of either runs midnight to midnight.
  */
 export function timeRange(plan: { hours?: Frozen<import('kvell/types').Hours> | null, teachers?: readonly { segments: readonly Frozen<import('kvell/types').Segment>[] }[] } | null | undefined): Range {
     const hours = plan?.hours ?? DEFAULT_HOURS;
@@ -63,7 +63,7 @@ export function timeRange(plan: { hours?: Frozen<import('kvell/types').Hours> | 
     let end = toMinutes(hours.close);
     for (const t of plan?.teachers ?? []) {
         for (const s of t.segments) {
-            if (s.place !== 'absent') {
+            if (s.place !== 'absent' && s.place !== 'notHere') {
                 start = Math.min(start, toMinutes(s.start));
                 end = Math.max(end, toMinutes(s.end));
             }

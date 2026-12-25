@@ -204,3 +204,25 @@ test('DATA-75 with all locations shown, each line counts someone who is at their
     door.state().joined.length = 0; // and joined with nobody, she is there
     expect((await cover()).some).toBe(false);
 });
+
+test('SHOW-824 a cover refused because the times moved while it was planned says so, shows the new times and drafts nothing', async () => {
+    const el = await open();
+    expect(atCamp(out).ok).toBe(true);
+    await save(el, { type: 'addCover', cover: { teacherId: 't-ana', roomId: door.records.rooms[0].Id, date: '2026-12-09', start: '16:00', end: '17:00' }, token: 'one' });
+    const { ok, error } = app(el).saved;
+    expect(ok).toBe(false);
+    expect(error).toContain('The times Ana Example can be here changed since you opened it. Nothing was saved.');
+    expect(error).not.toMatch(/camp|sick|out/i);
+    expect(app(el).data.notHere).toContainEqual({ teacherId: 't-ana', date: MONDAY, start: '00:00', end: '24:00' });
+    expect(app(el).data.covers).toEqual([]);
+    expect(door.records.messages ?? []).toEqual([]);
+});
+
+test('SHOW-823 whose times may have changed reaches the screens only for someone who opens every department they work in', async () => {
+    door.state().joined[1].Redo = MONDAY;
+    applyChange.mockResolvedValue({ ok: false, kind: 'refused', message: 'No.' });
+    expect(app(await open()).data.mayHaveChanged).toBeUndefined();
+    resetPage();
+    door.state().access.letIns.push({ Id: 'lee-camp', User: 'lee', Part: 'camp', From: '2026-12-01', To: null });
+    expect(app(await open()).data.mayHaveChanged).toEqual(['t-ana']);
+});
