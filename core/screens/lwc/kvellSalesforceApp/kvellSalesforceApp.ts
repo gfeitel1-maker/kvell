@@ -122,7 +122,8 @@ export type SaveResult = { ok?: boolean, asked?: { message?: string }, nothing?:
 export default class KvellSalesforceApp extends LightningElement {
     data: Held | undefined;
     today: DateText | undefined;
-    error: string | undefined;
+    refusal: string | undefined; // what was last refused, or may not have saved: only a new change or another location takes it away, never a read
+    readError: string | undefined; // what the last read says of itself: that it failed, or what is wrong with what it read
     latest = 0; // the newest load; an older one finishing late is ignored
     loading: DateRange | null = null; // the range being loaded, so repeated clicks don't load it again
     saved: Saved | undefined; // the answer to the last change sent with a token: { token, ok, error, said? }
@@ -199,7 +200,7 @@ export default class KvellSalesforceApp extends LightningElement {
         return peopleDesk(
             {
                 page: () => peoplePage(), older: (before) => peopleOlder({ before }), change: (change) => peopleChange({ change: JSON.stringify(change) }), finish: (user) => peopleFinish({ user }),
-                find: (name, number) => peopleFindToErase({ name, idNumber: number }), jobs: (job) => personJobs({ job }), erase: (change) => applyChange({ change: JSON.stringify(change) })
+                find: (name, number) => peopleFindToErase({ name, idNumber: number }), jobs: (job) => personJobs({ job }), opensSeveral: () => this.locations.length > 1, erase: (change) => applyChange({ change: JSON.stringify(change) })
             },
             (people) => {
                 if (here === this.here) this.people = people;
@@ -337,11 +338,12 @@ export default class KvellSalesforceApp extends LightningElement {
      */
     async goTo(id: Id | undefined, why: string = '') {
         if (!id || this.leaving || this.gone || id === this.here.id) return;
-        const from = this.nameOf(this.here.id);
+        const from = this.nameOf(this.here.id) ?? this.here.name; // no longer in the list when it can't be opened any more
         const name = this.nameOf(id); // before a read on the way may say it can't be opened
         this.leaving = true;
-        this.error = undefined;
-        this.unsaid = [];
+        // Not the admin's choice when the one shown can't be opened any more, so what is said here goes along.
+        this.unsaid = this.lost && this.refusal ? [this.refusal] : [];
+        this.clearSaid();
         let last;
         let added;
         let changed;
@@ -365,8 +367,22 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** A refusal: shown at once, and on the way to another location said there too, since what shows here is going. */
     refused(words: string) {
-        this.error = words;
+        this.clearSaid();
+        if (words !== this.shut) this.refusal = words; // said as long as it is so
         if (this.leaving) this.unsaid = [...this.unsaid, words];
+    }
+
+    /**
+     * What the frame says is wrong: what was refused, then what the last read says of itself or, for as long as nothing more can be
+     * saved, why (ACCESS-47). They are held apart because a read may end at any moment, asked for by nobody.
+     */
+    get error(): string | undefined {
+        return [this.refusal, this.shut || this.readError].filter(Boolean).join(' ') || undefined;
+    }
+
+    clearSaid() {
+        this.refusal = undefined;
+        this.readError = undefined;
     }
 
     /** The location shown from now on, loaded from scratch. */
@@ -405,7 +421,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.formLink = null;
         this.overview = null;
         this.reading = null;
-        this.error = undefined;
+        this.clearSaid();
         this.notice = said ? { text: said } : null;
         this.announced = '';
         return this.openOnToday();
@@ -569,7 +585,7 @@ export default class KvellSalesforceApp extends LightningElement {
                 if (why) this.notice = { text: [why, this.notice?.text].filter(Boolean).join(' ') };
                 this.announced = `Now showing ${this.nameOf(arrived) ?? data.center.name}.`;
             }
-            this.error = undefined;
+            this.readError = undefined;
             this.today = this.centerToday(data.center.timeZone, data.words);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31); `canErase`:
             // whether they may erase a person's details, so the teacher's card offers it to nobody else (ACCESS-52, TEACH-668).
@@ -584,7 +600,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (back && this.reading) void this.readAll();
         } catch (e) {
             if (ticket === this.latest) {
-                this.error = messageOf(e);
+                this.readError = messageOf(e);
                 this.failed = { from, to };
             }
         } finally {
@@ -619,7 +635,6 @@ export default class KvellSalesforceApp extends LightningElement {
             this.shut = `${last ?? (this.data.center as NonNullable<Records['center']>).name} is no longer available. Changes can't be saved.`;
             // Only when it changed: the screens are given nothing new while they hold what couldn't be saved.
             if (this.data.peopleAndAccess && this.data.peopleAndAccess !== (may ?? 'none')) this.data = { ...this.data, peopleAndAccess: may ?? 'none' }; // that screen stays only while it is theirs
-            this.error = this.shut;
             this.failed = range;
             return;
         }
@@ -627,10 +642,10 @@ export default class KvellSalesforceApp extends LightningElement {
         this.moveAlone = moves;
         this.peopleAlone = theirs;
         if (theirs || moves) {
-            this.error = this.told ? undefined : this.notice?.text;
+            this.readError = this.told ? undefined : this.notice?.text;
             return;
         }
-        this.error = [this.told?.said, NONE_TO_OPEN, this.told ? '' : this.notice?.text].filter(Boolean).join(' ');
+        this.readError = [this.told?.said, NONE_TO_OPEN, this.told ? '' : this.notice?.text].filter(Boolean).join(' ');
     }
 
     /** Today at the center. A time zone Salesforce's browser doesn't know is shown, not hidden. */
@@ -638,7 +653,7 @@ export default class KvellSalesforceApp extends LightningElement {
         try {
             return todayIn(timeZone, Date.now());
         } catch {
-            this.error = `The ${word('center', words)}'s time zone isn't recognized, so today's date may be wrong. Please correct it in Setup.`;
+            this.readError = `The ${word('center', words)}'s time zone isn't recognized, so today's date may be wrong. Please correct it in Setup.`;
             return todayIn(undefined, Date.now());
         }
     }
@@ -839,7 +854,9 @@ export default class KvellSalesforceApp extends LightningElement {
         const work = event.detail;
         const isGone = this.leaving || ((work.do === 'change' || work.do === 'finish' || work.do === 'erase') && work.isThere?.() === false);
         if (answer?.message && !answer.ok && isGone && here === this.here) this.refused(answer.kind === 'warn' ? `${answer.message} Nothing was saved.` : answer.message);
-        if (!answer?.ok || (work.do !== 'change' && work.do !== 'erase') || here !== this.here || this.leaving) return;
+        // Refused as changed, what they open may have changed too, and that says whether someone's other jobs are asked for (DATA-82).
+        const isToRead = work.do === 'erase' ? answer?.ok || answer?.kind === 'changed' : work.do === 'change' && answer?.ok;
+        if (!isToRead || here !== this.here || this.leaving) return;
         // One's own access changed: what it closed says that, rather than that someone else took it away.
         const own = work.do === 'change' ? work.own : undefined;
         if (own) this.told = { said: own.said, closed: [...this.told?.closed ?? [], ...own.closed] };
@@ -953,7 +970,7 @@ export default class KvellSalesforceApp extends LightningElement {
      * A change from any screen, handed to the save sequence (kvellSave), which saves it only after
      * the one before it and its reloads are done, so a reload never lands in the middle of another
      * change. A change with a token is answered through `saved` { token, ok, error, said? } once it
-     * and its reloads are done. A refusal outlasts the reload, which would otherwise clear it. The
+     * and its reloads are done, and no later read takes its refusal away. The
      * change carries when the records it was worked out from were read, taken as it arrives, so a
      * change made elsewhere meanwhile is refused rather than written over (D93).
      */
@@ -995,7 +1012,7 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** A change's turn has come: what the last one said is cleared, and nothing is looked for meanwhile. */
     begin() {
-        this.error = undefined;
+        this.clearSaid();
         this.saving++;
     }
 
@@ -1026,9 +1043,9 @@ export default class KvellSalesforceApp extends LightningElement {
         if (result.draftProblem) {
             const { error } = this;
             this.refused(result.draftProblem);
-            if (error) this.error = `${error} ${result.draftProblem}`;
+            if (error) this.refusal = `${error} ${result.draftProblem}`;
         }
-        if (this.shut) this.error = this.shut;
+        if (this.shut) this.refusal = undefined; // what can't be saved any more says it all
         this.saving--;
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed, said: result.said };
     }
@@ -1111,7 +1128,7 @@ export default class KvellSalesforceApp extends LightningElement {
         else around = date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
         await this.load(around);
         await this.settled();
-        if (this.failed && !again) throw new Error(this.error);
+        if (this.failed && !again) throw new Error(this.shut || this.readError);
         return this.data;
     }
 
@@ -1131,7 +1148,6 @@ export default class KvellSalesforceApp extends LightningElement {
             if (this.shut) {
                 await this.load(this.centeredOn());
                 await this.settled();
-                if (this.shut) this.error = this.shut; // whatever the load said of itself
                 return;
             }
             // Apex answers `unknown`; this method's answer is a ChangesAnswer.

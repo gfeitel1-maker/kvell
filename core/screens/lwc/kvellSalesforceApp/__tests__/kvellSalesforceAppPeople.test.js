@@ -238,7 +238,7 @@ describe('a center whose access Kvell keeps', () => {
         const { el } = await open('morgan');
         const now = '2026-12-07T17:00:00.000Z';
         peopleFindToErase.mockResolvedValue({ ok: true, now, found: 'one', id: 'gone-1', name: 'Pat Example' });
-        personJobs.mockResolvedValue({ ok: true, now, jobs: [] });
+        personJobs.mockRejectedValue(new Error('No answer.')); // Morgan opens Camp alone, so it isn't asked (DATA-82)
         applyChange.mockResolvedValue({ ok: true, entryId: 'e1', ids: {}, said: "Erased a person's details." });
         await go(el, 'people');
         const screen = people(app(el));
@@ -247,7 +247,7 @@ describe('a center whose access Kvell keeps', () => {
         await settle();
         expect(peopleFindToErase).toHaveBeenCalledWith({ name: 'Pat Example', idNumber: '41' });
         expect(screen.people.found.id).toBe('gone-1');
-        expect(personJobs).toHaveBeenCalledWith({ job: 'gone-1' });
+        expect(personJobs).not.toHaveBeenCalled();
         const change = { erase: 'gone-1', name: 'Pat Example', seen: now, elsewhere: true };
         const loads = loadCenter.mock.calls.length;
         work({ do: 'erase', token: 1, change });
@@ -255,6 +255,12 @@ describe('a center whose access Kvell keeps', () => {
         expect(applyChange.mock.calls.map(([sent]) => JSON.parse(sent.change))).toEqual([change]);
         expect(loadCenter.mock.calls.length).toBeGreaterThan(loads);
         expect(people(app(el)).people.answer).toMatchObject({ token: 1, ok: true, said: "Erased a person's details." });
+        // Refused as changed, the records are read again too: what Morgan opens may be what changed.
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'changed', message: 'Find them again.' });
+        const before = loadCenter.mock.calls.length;
+        work({ do: 'erase', token: 2, change: { erase: 'gone-1' } });
+        await settle();
+        expect(loadCenter.mock.calls.length).toBe(before + 1);
     });
 
     test('stepping down that takes the screen with it is still said: on the start page, or where nothing opens at all', async () => {

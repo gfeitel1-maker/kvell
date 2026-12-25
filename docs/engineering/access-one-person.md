@@ -80,7 +80,7 @@ A name, email, mobile or ID number is the person's, so changed at one job it is 
 One erasure takes every job, whichever they are erased from (DATA-82).
 
 - **What a screen sends:** `jobs` beside the rest: the ids of every job it showed, the one erased and what `jobsOf` gave of it, in any order. Where `jobsOf` gave none, only the one erased, or nothing. A job taken apart since leaves no other sign, so without it a card would stay behind and nobody be told.
-  Whoever opens several departments has `jobsOf` asked as the question opens, and can't go on until it answers: from a card by `c/kvellPersonDesk`, from People and access by `c/kvellPeopleDesk`, right after `findToErase` and with its id. `seen` is the earlier of the two moments, so what changes between them is refused.
+  Whoever opens several departments has `jobsOf` asked as the question opens, and can't go on until it answers: from a card by `c/kvellPersonDesk`, from People and access by `c/kvellPeopleDesk`, right after `findToErase` and with its id. Whoever opens one or none is never made to wait for it. A refusal is said before anything is looked for again, and nothing more can be sent until it has been. `seen` is the earlier of the two moments, so what changes between them is refused.
   When it gives any, the warning names the other departments ("They also work in Camp. Erasing takes their details away there too."; from People and access, where nothing says which one they were found in, all of them: "They work in Early childhood and Camp. Erasing takes their details away in both."). When it gives none, whatever the reason, nothing is said.
 
 | `jobs` names | Someone who opens every department of theirs | Anyone else |

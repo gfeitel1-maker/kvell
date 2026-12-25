@@ -28,6 +28,7 @@ export type PeopleCalls = {
     finish: (user: Id | null) => Promise<unknown>,
     find: (name: string, number: string | null) => Promise<unknown>,
     jobs: (job: Id) => Promise<unknown>,
+    opensSeveral: () => boolean, // whether whoever is there opens several departments
     erase: (change: Erasure) => Promise<unknown>
 };
 
@@ -47,7 +48,8 @@ const NOTHING: People = { page: null, reading: false, error: '', readingOlder: f
  * - after any answer but a warning the page is read again before the answer is given, so what is shown beside it is as it is now;
  * - a change the door can't tell was decided on something old (a removal) is checked first against the page read again;
  * - an answer landing after a newer reading began changes nothing;
- * - someone found is looked for again after any refusal to erase them, so the next try is on what is so now (DATA-82).
+ * - someone found is looked for again after any refusal to erase them, once it has been said, so the next try is on what is so now (DATA-82);
+ * - their jobs are asked for only by whoever opens several departments: to anyone else the door gives none.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
@@ -93,7 +95,7 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
     /** Who has the name, and their jobs. They are erased as of the first of the two, so a job changed or joined in between is refused. */
     async function lookFor({ name, number }: typeof lastFind): Promise<Found> {
         const found = await calls.find(name, number) as Found; // KvellPeople.findToErase's answer, which refuses by throwing
-        if (found.found !== 'one' || !found.id) return found;
+        if (found.found !== 'one' || !found.id || !calls.opensSeveral()) return found;
         const { jobs } = await calls.jobs(found.id) as { jobs: Job[] }; // KvellOnePerson.jobsOf's answer, which refuses by throwing
         return { ...found, jobs };
     }
@@ -108,6 +110,13 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
         } catch (e) {
             if (ticket === newestFind) tell({ finding: false, findError: words.of(e) });
         }
+    }
+
+    /** After a refusal said beside whoever was found: they stay meanwhile, `finding`, so nothing is sent on what was so before. */
+    async function lookAgain(id: Id): Promise<void> {
+        const ticket = ++newestFind;
+        const again = await lookFor(lastFind).catch(() => null);
+        if (ticket === newestFind) tell({ finding: false, found: again?.id === id ? again : null });
     }
 
     return async (work) => {
@@ -132,11 +141,11 @@ export function peopleDesk(calls: PeopleCalls, show: (people: People) => void, w
             }
             if (answer.kind !== 'warn' && !(await read()) && answer.ok) answer.unread = true;
             if (work.do !== 'erase') tell({ answer });
+            // Nobody is found once they are erased, nor once they changed: whoever asks looks for them again, as the door says.
+            else if (answer.ok || answer.kind === 'changed') tell({ answer, found: null });
             else {
-                // Nobody is found once they are erased, nor once they changed: whoever asks looks for them again, as the door says.
-                const isOver = answer.ok || answer.kind === 'changed';
-                const again = isOver ? null : await lookFor(lastFind).catch(() => null);
-                tell({ answer, found: again?.id === work.change.erase ? again : null });
+                tell({ answer, finding: true });
+                void lookAgain(work.change.erase);
             }
             return answer;
         }

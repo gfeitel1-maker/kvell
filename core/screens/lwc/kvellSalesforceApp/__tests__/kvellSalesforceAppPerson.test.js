@@ -118,6 +118,67 @@ describe('SHOW-850 to SHOW-853 one person in two departments, from the card', ()
         expect(door.state().joined.map((r) => [Boolean(r.Taken), r.Redo])).toEqual([[true, undefined], [true, undefined]]);
     });
 
+    /** Camp's next read, the one that tells it of the join, held back until the test says. */
+    function holdCamp() {
+        const real = loadCenter.getMockImplementation();
+        let release;
+        let gate = new Promise((resolve) => (release = resolve));
+        loadCenter.mockImplementation(async (p) => {
+            const held = p.locationId === 'camp' ? gate : null;
+            if (held) gate = null;
+            await held;
+            return real(p);
+        });
+        return release;
+    }
+
+    test('SHOW-853 a change refused while the other department is still read after a join: its sentence outlasts the read', async () => {
+        const { el } = await open('sam', 'early', 'Jordan Lindenmoss');
+        await toCompare(el, 'Jordan Thimbleton');
+        [...compare(el).shadowRoot.querySelectorAll('input')][1].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        const release = holdCamp();
+        await press(compare(el), '[data-action="join"]');
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'That room is full. Nothing was saved.' });
+        $(el, 'c-kvell-app').dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'teacher', record: { id: 'early-jordan', name: 'Jordan Lindenmoss' }, token: 'other-1' } } }));
+        await settle();
+        const said = () => $(el, '[role="alert"]')?.textContent;
+        expect(said()).toBe('That room is full. Nothing was saved.');
+        const reads = loadCenter.mock.calls.length;
+        release();
+        await settle(150);
+        expect(loadCenter.mock.calls.length).toBeGreaterThan(reads); // read again, once Camp's times were worked out
+        expect(said()).toBe('That room is full. Nothing was saved.');
+    });
+
+    test('SHOW-853 the connection lost during a join, another screen shown: that it may not have saved outlasts the reads after it', async () => {
+        const { el } = await open('sam', 'early', 'Jordan Lindenmoss');
+        const real = personChange.getMockImplementation();
+        await toCompare(el, 'Jordan Thimbleton');
+        [...compare(el).shadowRoot.querySelectorAll('input')][1].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        const release = holdCamp();
+        let lose;
+        const lost = new Promise((resolve) => (lose = resolve));
+        personChange.mockImplementation(async (params) => {
+            await real(params); // it saved all the same
+            await lost;
+            throw new Error('Failed to fetch');
+        });
+        await press(compare(el), '[data-action="join"]');
+        $(el, 'c-kvell-app', 'c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
+        await settle();
+        lose();
+        await settle();
+        const said = () => $(el, '[role="alert"]')?.textContent;
+        expect(said()).toBe('That may not have saved. Please check before trying again.');
+        const reads = loadCenter.mock.calls.length;
+        release();
+        await settle(150);
+        expect(loadCenter.mock.calls.length).toBeGreaterThan(reads);
+        expect(said()).toBe('That may not have saved. Please check before trying again.');
+    });
+
     test('SHOW-855 a department that never answers holds nothing up, and is given up after 30 seconds', async () => {
         const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
         const real = loadCenter.getMockImplementation();
@@ -250,6 +311,26 @@ describe('TEACH-669 DATA-82 erasing someone with a job in another department too
         await ask(section);
         expect($(section(), '[data-part="elsewhere"]').textContent).toBe('They also work in Camp. Erasing takes their details away there too.');
         await press(section(), '[data-action="erase-yes"]');
+        expect(names(door)).toEqual(['Former teacher', 'Former teacher']);
+    });
+
+    test('from Rooms, their name on the board: asked once, the other named, and both sent', async () => {
+        const { el, door } = await open('morgan', 'early', 'Erin Example', { alter: erin(['early', 'camp']), joined });
+        $(el, 'c-kvell-app', 'c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
+        await settle();
+        const rooms = () => $(el, 'c-kvell-app', 'c-kvell-rooms');
+        $(rooms(), 'c-kvell-usual-rooms').dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: 'early-erin' } }));
+        await settle();
+        const theirs = () => $(rooms(), 'c-kvell-teacher-card');
+        expect($(theirs(), '[data-fold="also"]')).toBeNull();
+        await press(theirs(), '[data-fold="erase"]');
+        personJobs.mockClear();
+        const section = () => $(theirs(), 'c-kvell-erase-person');
+        await ask(section);
+        expect(personJobs.mock.calls).toEqual([[{ job: 'early-erin' }]]);
+        expect($(section(), '[data-part="elsewhere"]').textContent).toBe('They also work in Camp. Erasing takes their details away there too.');
+        await press(section(), '[data-action="erase-yes"]');
+        expect(JSON.parse(applyChange.mock.calls.at(-1)[0].change).jobs).toEqual(['early-erin', 'camp-erin']);
         expect(names(door)).toEqual(['Former teacher', 'Former teacher']);
     });
 

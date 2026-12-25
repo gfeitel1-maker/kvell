@@ -260,6 +260,21 @@ describe('for a super admin', () => {
             });
         });
 
+        test('refused, it is said at once and nothing more can be sent until they are looked for again; not found then, it is said above', async () => {
+            let answer;
+            const held = {};
+            const { el, asked } = await render('morgan', { alter: inSeniors({ name: 'Pat Example' }), held, calls: { erase: async () => ({ ok: false, kind: 'refused', message: 'Not yet. Nothing was erased.' }), find: (...given) => (answer ? new Promise((resolve) => (answer = resolve)) : held.center.people.find(...given)) } });
+            await find(el, 'Pat Example');
+            answer = true; // from now on, only when the test says
+            await erase(el, 'Pat Example');
+            expect(asks(el, '[data-erase-status]').textContent).toBe('Not yet. Nothing was erased.');
+            expect(asks(el, '[data-action=erase-yes]').disabled).toBe(true);
+            const sent = asked.length;
+            answer({ ok: true, now: 'later', found: 'none' });
+            await settle();
+            expect([text(el, '[data-problem]'), asked.length]).toEqual(['Not yet. Nothing was erased.', sent]);
+        });
+
         test('it isn\'t there for someone in charge of a department', async () => {
             const { el } = await render('casey');
             expect($(el, '[data-erase]')).toBeNull();

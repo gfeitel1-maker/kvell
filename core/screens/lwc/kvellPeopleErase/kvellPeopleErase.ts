@@ -61,9 +61,9 @@ export default class KvellPeopleErase extends LightningElement {
         return { teachers: [{ id: found.id as Id, name: found.name, active: false }], departments: { here: '', all: this.departments } } as unknown as Records;
     }
 
-    /** Their jobs, already read with them. */
+    /** Their jobs, already read with them; being read while they are looked for again after a refusal, so nothing can be sent yet. */
     get person(): Person {
-        return { ...NOBODY_YET, job: this.found?.id ?? null, jobs: this.found?.jobs ?? [] };
+        return { ...NOBODY_YET, reading: this.finding, job: this.found?.id ?? null, jobs: this.found?.jobs ?? [] };
     }
 
     typeName(event: Event & { target: HTMLInputElement }) {
