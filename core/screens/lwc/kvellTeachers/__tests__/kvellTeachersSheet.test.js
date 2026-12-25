@@ -2,11 +2,12 @@
 // the roles it offers, who is called in, and its words. Every name is invented.
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
+import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { sheetOf } from 'c/kvellKinds';
 import { wordsFor } from 'c/kvellWords';
 import { boardOf } from 'c/kvellPlacing';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { flush, resetPage, withCard } from 'kvell-test/testSupport';
+import { flush, mount, resetPage, withCard } from 'kvell-test/testSupport';
 import { STRANGE, saidOn, leftOn } from '../../../../../scripts/lib/strangeSheet';
 
 jest.mock('c/kvellKinds', () => {
@@ -82,10 +83,21 @@ describe('KIND-3 on the first sheet they read as they did before there were shee
         expect(number.closest('label').querySelector('.kv-error').textContent).toBe('Every teacher needs an ID number.');
     });
 
+    test('KIND-3 the line under a name on their week', async () => {
+        expect(await weekKind({})).toBe('Assistant · qualified as lead');
+    });
+
     test('KIND-3 the board\'s roles', () => {
         expect([...boardOf(center({}), MONDAY).cards.values()].map((c) => c.role).sort()).toEqual(['Admin', 'Assistant', 'Assistant', 'Assistant', 'Float', 'Substitute']);
     });
 });
+
+/** The line under a name on their week: the role, and "qualified as lead" where there is one. */
+async function weekKind(words) {
+    const week = mount('c-kvell-teacher-week', KvellTeacherWeek, { data: center(words), today: MONDAY, teacherId: 't-ben' });
+    await flush();
+    return week.barSaid.kind;
+}
 
 describe('KIND-12 Teachers on another sheet', () => {
     beforeEach(() => sheetOf.mockReturnValue(STRANGE));
@@ -106,6 +118,10 @@ describe('KIND-12 Teachers on another sheet', () => {
         sheetOf.mockReturnValue(sheet);
         await render(wordsFor({}, sheet));
         expect(groups().map(([key]) => key)).toEqual(['placed', 'unplaced', 'floats']);
+    });
+
+    test('KIND-12 a teacher\'s week says nothing of "qualified as lead" where there is none', async () => {
+        expect(await weekKind(wordsFor({}, STRANGE))).toBe('Under-zorp');
     });
 
     test('KIND-12 the card offers the sheet\'s roles, has no "Qualified as lead", and a new one is an assistant', async () => {
