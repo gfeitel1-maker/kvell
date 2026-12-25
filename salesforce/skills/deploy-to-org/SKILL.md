@@ -47,6 +47,8 @@ first and last days would stop, and nobody could change who opens a location. So
 **The same once anyone there has several jobs:** a version that doesn't know one person may (its `KvellDoor`, `KvellErase` or `KvellEraseElsewhere` doesn't ask `KvellPersonJobs`)
 would change one job's ID number alone, and erase someone who still has another job. `deploy` asks the org and sends nothing, and there `KvellStaysJoinedTest` fails. While nobody there has several jobs, neither stops the version before (not yet tried in an org). Never delete `Kvell_Person_Job__c` or its records: they alone say who is one person.
 
+**When an update raises the rules' `TAKEN_VERSION`,** the times already worked out for people with several jobs are to be worked out again, which only a browser with Kvell open can do. After such an update, someone who opens each department where one of them works opens it once in Kvell. Until then the other departments are shown the times as they were.
+
 **A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own
 `sfdx-project.json` ends with a package folder that is never there
 (`run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs`), so the CLI refuses the project and

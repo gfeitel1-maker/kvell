@@ -35,9 +35,10 @@ public class KvellTaken {
         if (!dayNumbers.containsKey(text)) {
             Integer found = null;
             if (A_DAY.matcher(text).matches()) {
-                Date made = Date.newInstance(Integer.valueOf(text.substring(0, 4)), Integer.valueOf(text.substring(5, 7)), Integer.valueOf(text.substring(8, 10)));
-                // February 30 becomes a day in March: no such date.
-                if (String.valueOf(made).left(10).equals(text)) found = dayOn(made);
+                Integer year = Integer.valueOf(text.substring(0, 4));
+                Integer month = Integer.valueOf(text.substring(5, 7));
+                Integer day = Integer.valueOf(text.substring(8, 10));
+                if (year > 0 && month > 0 && month < 13 && day > 0 && day <= Date.daysInMonth(year, month)) found = dayOn(Date.newInstance(year, month, day));
             }
             dayNumbers.put(text, found);
         }

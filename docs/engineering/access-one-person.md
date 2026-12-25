@@ -69,7 +69,7 @@ Kvell never says that two teachers may be one person, whether their names or num
 
 | Here | There |
 |---|---|
-| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text. A center where nobody is joined has none |
+| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, and `Taken__c`, `Redo__c` and `Told__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
 | `changePerson`, `jobsOf` | `KvellOnePerson.change`, `KvellOnePerson.jobsOf` |
 | what reads and keeps `joined` | `KvellPersonJobs`, alone |
 
@@ -79,7 +79,7 @@ Kvell never says that two teachers may be one person, whether their names or num
 - **Only Kvell writes it.** A trigger (`KvellPersonJobRecords`) refuses every save, delete and restore but `KvellPersonJobs`' own.
 - **The locks,** in the order every other change takes them: the access records, the teachers, the ID numbers' record (an Undo takes them so too). So of two joins at once the second waits, then finds what the first did. When the wait is too long the answer is the same one sentence.
   A change of an ID number, and an erasure, ask who is joined once they hold the teacher.
-- **What it costs:** one small query in a change of an ID number, an erasure, a refusal of a number someone has, or a look at whether a location opened from a file may go; and none in a center not moved over. Nothing else asks.
+- **What it costs:** one small query in a change of an ID number, an erasure, a refusal of a number someone has, or a look at whether a location opened from a file may go; and none in a center not moved over. A load, a look for changes and most changes ask it too, for the times someone can't be there ([access-taken.md](access-taken.md), "What it costs").
 - **What goes wrong inside** is kept for support ("One person's jobs"), and whoever asked is told the same one sentence.
 - **A teacher deleted in Salesforce's own pages** by whoever administers it leaves a row that names nobody, so none of it can be read, as above, until the row is put right.
 
@@ -91,5 +91,5 @@ On Salesforce it is records, so nothing here is needed there; an older version i
 `kept.ts` keeps a state that has `joined` under a third name, `state joined`, and leaves under both older ones, `state` and `state over`, the text that isn't JSON ([access-move.md](access-move.md), "Going back to an older version of Kvell"). A Kvell that knows `access` and not `joined` would read the state, leave
 `joined` out and write the rest back; now it can't read it, says so and writes nothing. The first save with `joined` reads it back and is taken back if it isn't what was made, and a state without it is never written over one with it. `rustDoor.ts` names it among the parts of the state it reads.
 
-All three doors are held to the same answers by the last cases of `KvellAccessDoorCases.json`, whose `keeps` says who is joined, every ID number and each line of the history afterwards. Salesforce plays all but six, whose `joined` its records can't hold: text, and a job joined twice.
+All three doors are held to the same answers by the last cases of `KvellAccessDoorCases.json`, whose `keeps` says who is joined, every ID number and each line of the history afterwards. Of those about joining, Salesforce plays all but six, whose `joined` its records can't hold: text, and a job joined twice.
 Rust and `memoryDoor.js` are held by the random twin run too, which joins and takes apart as well.

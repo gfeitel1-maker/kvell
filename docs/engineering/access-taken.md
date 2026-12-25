@@ -1,7 +1,7 @@
 # When another job takes someone
 
-How Kvell's doors tell each department when one of its people can't be there because of their job in another, and nothing more (DATA-75 to DATA-80). It goes on from [one person with several jobs](access-one-person.md), and is for the Rust door (`core/engine/door/src/taken.rs`) and `memoryDoor.js` (with `core/door/takenTimes.ts`).
-**Salesforce's door doesn't do it yet.** Where nobody is joined, and in a center not moved over, no call answers anything it didn't before, and none is asked that wasn't.
+How Kvell's doors tell each department when one of its people can't be there because of their job in another, and nothing more (DATA-75 to DATA-80). It goes on from [one person with several jobs](access-one-person.md), and all three doors do it: the Rust one (`core/engine/door/src/taken.rs`), `memoryDoor.js` (with `core/door/takenTimes.ts`) and Salesforce's ("On Salesforce", below).
+Where nobody is joined, and in a center not moved over, no call answers anything it didn't before, and none is asked that wasn't.
 
 ## What is kept
 
@@ -72,6 +72,39 @@ The days looked at are those the change names. Where weeks that repeat may diffe
 
 **Accepted:** when the last two jobs are taken apart no row is left to hold `Told`, so an open screen shows the old times until its next read. Nothing is refused for it. And joining someone who already has several jobs to more begins the days told from that moment for the jobs that came in.
 
+## On Salesforce
+
+| Here | There |
+|---|---|
+| `Taken`, `Redo`, `Told` | `Taken__c` (long text), `Redo__c` and `Told__c` (text) of `Kvell_Person_Job__c`, read and saved by `KvellPersonJobs` alone |
+| the kept form, read, put together and carried between time zones | `KvellTaken`, which asks Salesforce nothing |
+| the mark, what is told, what is kept | `KvellElsewhere`, asked by `KvellDoor`, `KvellController` and `KvellOnePerson` |
+| `load`, `apply({ taken })`, `file.look` | `loadCenter`, `applyChange`, `changesSince` |
+
+- **It reads past the person,** since what someone is told comes from a department they may not open. It answers only a teacher here, a date and two times, and saves only those three fields.
+- **What a load leaves out as over comes with `redo`.** Salesforce's load holds no usual block or meeting that ended before the dates asked, which the other doors' does. The rules would take it for never there, so those of the marked teachers, over between the day asked from and the first date of the load, are put among its `usualBlocks` and `meetings`.
+- **The locks.** A mark holds the rows it may change, last of all a change holds. Times coming in hold them first and then ask whether anything here changed since `seen`: a change that comes after waits, and marks them again. When the wait is too long, a change is refused as busy, and times coming in as any that can't be kept.
+- **The moment is Salesforce's,** in whole seconds for the history. `Told` is written a little before the save it belongs to is there for others to read, as a history line's time is, so a look in that instant can miss it.
+- **What is changed past Kvell's door marks nothing:** a record edited in Salesforce's own pages, or by someone's own import. The next change to that person through Kvell does.
+
+### What it costs
+
+Queries, counted by reading the code; `KvellElsewhereTest` holds those marked * to the number in an org, with a hundred people joined, and to 4,000 ms of the 10,000 Salesforce allows.
+
+| Call | Queries |
+|---|---|
+| Any, in a center not moved over | none * |
+| Any, where nobody is joined | 1: whether anyone is * |
+| A load, with people joined here | 4 *, and 2 more when any are to be worked out again, 4 when from before the dates asked * |
+| A look for changes | 2 * |
+| A change that marks | 3, and 1 for each kind of record whose entry doesn't say whose it is or its day; 1 more when time out, a first or last day or the time zone changed (4 for a time zone *); 1 save |
+| Times coming in | 4 *, and 1 of the history; 1 save |
+| One of three jobs taken apart | 2 more than before |
+
+### The connector
+
+It opens Kvell without a screen, so it does the browser's part (API-502). `KvellApi`'s read gives `notHere` and `redo`; after a save the connector runs `takenFrom` over the records read again and sends `{ action: 'taken', taken, seen, location }`. It is given no `mayHaveChanged`, which it has nowhere to show. `history` with `since` gives `told`.
+
 ## How it is held
 
-The last cases of `KvellAccessDoorCases.json`, in both doors; `scripts/takenAtDoor.test.js`, for the kept form against the rules' own and for what someone who opens one of two can find; `kvellSalesforceAppTaken.test.js`, through the frame; and the random twin run, with rows kept, marked, told and torn.
+The last cases of `KvellAccessDoorCases.json`, in the Rust and JavaScript doors, and in Apex all but four ([access-salesforce.md](access-salesforce.md), "The shared door cases"); `KvellTakenTest` and `KvellElsewhereTest`, for what only Salesforce does and what it costs; `salesforce/connect/__tests__/taken.test.js`, for the connector; `scripts/takenAtDoor.test.js`, for the kept form against the rules' own and for what someone who opens one of two can find; `kvellSalesforceAppTaken.test.js`, through the frame; and the random twin run, with rows kept, marked, told and torn.

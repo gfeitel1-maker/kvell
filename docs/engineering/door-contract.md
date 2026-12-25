@@ -82,7 +82,7 @@ A center whose door's state holds `access` asks another question for who may do 
 [access at the door](access-door.md), with its own table, `KvellAccessDoorCases.json`. No center has been moved over yet.
 There two teachers in different departments may be one person: [one person with several jobs](access-one-person.md), two more calls, in the
 same table. What such a person's departments are told of each other, by a load, a look and a refused save, is in
-[when another job takes someone](access-taken.md). Salesforce's door has none of it yet.
+[when another job takes someone](access-taken.md).
 
 ## The shared table
 

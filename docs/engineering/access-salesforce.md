@@ -266,7 +266,7 @@ Every class that queries `Kvell_Center__c`, or anything under it, in system mode
 | `KvellLocations.Everywhere` | Where a record belongs, whether there is a location at all, and what a location holds before it is removed. It answers ids and yes or no, never shown |
 | `KvellMoveFacts` | Who opens each location today and why, for a center's move: `KvellMove` has asked that whoever asks opened the move and runs the Salesforce account |
 | `KvellMoveTidy` | A job, once the center is moved over: only the ids of every department, to give each to the queue. It says nothing of them |
-| `KvellPersonJobs` | Which department each job of someone who has several is in, to know whether whoever asks opens every one. It answers `KvellOnePerson`, `KvellDoor` and the two that erase, which never say what it answered of a department not opened |
+| `KvellPersonJobs` | Which department each job of someone who has several is in, to know whether whoever asks opens every one. It answers `KvellOnePerson`, `KvellDoor`, `KvellElsewhere` and the two that erase, which never say what it answered of a department not opened |
 | `KvellRequestEmail.AsTeacher` | A teacher's own email, from someone with no login: it finds the one teacher with that address, and answers nothing of them |
 | `KvellRequestEmail.ByAddress` | Which location an email came to, by its address, before there is anyone to ask about |
 | `KvellTimeOffForm.Guarded` | The teacher form's guest, who has no login: only the location whose key was given, and nothing read is shown but a refusal's words |
