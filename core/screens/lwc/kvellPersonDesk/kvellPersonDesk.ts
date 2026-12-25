@@ -1,4 +1,7 @@
 import type { DateText, Id, Records } from 'kvell/types';
+import type { SalesforceLists } from 'c/kvellRecords';
+import { toCenterData } from 'c/kvellRecords';
+import { takenFrom } from 'c/kvellRules';
 
 /** a department someone can open */
 export type Department = { id: Id, name: string };
@@ -14,7 +17,10 @@ export type Other = { location: Id, reading: boolean, error: string, data: Recor
 
 /** what the card and the compare page ask for: the jobs of the teacher whose card is open; another department's cards; the two cards side by side; one person from now on (`keep`, whose ID number stays); or this job taken apart from the others */
 export type PersonWork = { do: 'jobs', job: Id } | { do: 'cards', job: Id, location: Id } | { do: 'compare', job: Id, other: Id }
-    | { do: 'join', job: Id, other: Id, keep: Id } | { do: 'apart', job: Id };
+    | { do: 'join', job: Id, other: Id, keep: Id, isThere?: () => boolean } | { do: 'apart', job: Id, isThere?: () => boolean };
+
+/** a load's `redo` (DATA-76): whose times are to be worked out again, from which day, the mark asked by, and every one-day record of theirs from then on */
+export type Redo = { jobs: { teacherId: Id, from: DateText, mark?: number }[], covers: SalesforceLists[string], dayChanges: SalesforceLists[string] };
 
 /** what became of a change, in the door's words: `said`, what taking apart has to say of their details */
 export type PersonAnswer = { did: 'join' | 'apart', ok: boolean, message?: string, said?: string };
@@ -33,7 +39,9 @@ export type PersonCalls = {
     /** once every change before this one is answered: when the records on screen were read */
     seen: (job: Id) => Promise<string | null>,
     /** the records on screen read again */
-    again: () => Promise<unknown>
+    again: () => Promise<unknown>,
+    /** SHOW-855: the times of these departments' marked people worked out and kept, each from its own records; never refused aloud */
+    workOut: (locations: Id[]) => Promise<unknown>
 };
 
 /** the words of a refusal, and whether what failed may have gone through all the same */
@@ -45,12 +53,34 @@ const GONE = "Kvell couldn't read that. Please choose it again.";
 
 /**
  * What a load says of departments, for the teacher's card (SHOW-850): only in a center moved over to People and access
- * (the door says `peopleAndAccess` in no other), to someone who opens more than one. Nothing at all otherwise.
+ * (the door says `peopleAndAccess` in no other). `severalDepartments`, that the center has more than one, is for everyone
+ * there; `departments`, their names, only for someone who opens more than one. Nothing at all otherwise.
  */
-export function departmentsOf(answer: { location?: Id | null, locations?: readonly Department[], peopleAndAccess?: string } | null | undefined): { departments?: Departments } {
-    const all = answer?.locations ?? [];
-    if (!answer?.peopleAndAccess || !answer.location || all.length < 2) return {};
-    return { departments: { here: answer.location, all: all.map(({ id, name }) => ({ id, name })) } };
+export function departmentsOf(answer: { location?: Id | null, locations?: readonly Department[], peopleAndAccess?: string, severalDepartments?: boolean } | null | undefined): { departments?: Departments, severalDepartments?: true } {
+    if (!answer?.peopleAndAccess || !answer.location) return {};
+    const all = answer.locations ?? [];
+    // The door says `severalDepartments` to whoever opens only one of them; whoever opens two knows.
+    return { ...(answer.severalDepartments || all.length > 1 ? { severalDepartments: true as const } : {}), ...(all.length < 2 ? {} : { departments: { here: answer.location, all: all.map(({ id, name }) => ({ id, name })) } }) };
+}
+
+/**
+ * DATA-76: when each person marked in a load is taken, worked out from its records and sent to that department's door, which
+ * keeps it for their other jobs. Never said: what isn't kept stays marked, for the next to open that department. The door
+ * keeps what it is sent whole or not at all, so what it refuses is sent again person by person: one never holds up the rest.
+ */
+export async function sendTaken(data: Records, redo: Redo, seen: string | null, send: (change: { taken: unknown[], seen: string | null }) => Promise<{ ok?: boolean, unknown?: boolean }>): Promise<void> {
+    // Every one-day record of theirs, not only those of the dates read.
+    const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges }) as Records;
+    const taken = redo.jobs.flatMap(({ teacherId, from, mark }) => {
+        try {
+            return takenFrom({ ...data, covers, dayChanges }, [teacherId], from).map((one) => ({ ...one, mark }));
+        } catch {
+            return []; // still marked
+        }
+    });
+    if (!taken.length) return;
+    const { ok, unknown } = await send({ taken, seen });
+    if (!ok && !unknown && taken.length > 1) for (const one of taken) await send({ taken: [one], seen });
 }
 
 /** The earliest of these moments: a change is made on the oldest thing it was decided on. Null when one is missing. */
@@ -138,15 +168,22 @@ export function personDesk(calls: PersonCalls, show: (person: Person) => void, w
         const read = [jobsRead, ...(work.do === 'join' ? [other?.now] : [])];
         const all = [job, ...(jobs ?? []).map((j) => j.id), ...(work.do === 'join' ? [work.other, ...(comparing?.jobs ?? []).map((j) => j.id)] : [])];
         const about = { jobs: all.filter((id, i) => all.indexOf(id) === i) };
+        // Every department with a job of either, as read before the change.
+        const concerned = [...(jobs ?? []), ...(work.do === 'join' ? comparing?.jobs ?? [] : [])].map((j) => j.location);
+        if (work.do === 'join' && other) concerned.push(other.location);
         tell({ sending: true, answer: null });
         let answer: PersonAnswer;
+        let isUnknown = false;
         try {
             const seen = earliest([await calls.seen(job), ...read]);
             const said = await calls.change(work.do === 'join' ? { do: 'join', one: job, other: work.other, keep: work.keep, ...about, seen } : { do: 'apart', job, ...about, seen }) as { ok?: boolean, message?: string, said?: string }; // KvellOnePerson's answer
             answer = { did: work.do, ok: said?.ok === true, ...(said?.message ? { message: said.message } : {}), ...(said?.said ? { said: said.said } : {}) };
         } catch (e) {
-            answer = { did: work.do, ok: false, message: words.isUnknown(e) ? words.unknown : words.of(e) };
+            isUnknown = words.isUnknown(e);
+            answer = { did: work.do, ok: false, message: isUnknown ? words.unknown : words.of(e) };
         }
+        // SHOW-855: before the records on screen are read again, so that they already tell of the others.
+        if (answer.ok || isUnknown) await calls.workOut(concerned.filter((id, i) => concerned.indexOf(id) === i));
         await calls.again();
         if (held.job !== job) {
             tell({ sending: false });
@@ -175,7 +212,7 @@ export function personDesk(calls: PersonCalls, show: (person: Person) => void, w
             await readCards(work.location);
         } else if (work.do === 'compare') {
             if (held.sending || !held.other) return null;
-            tell({ answer: null });
+            tell({ answer: null, comparing: null }); // never the last two cards while these are read
             await compare(work.job, work.other);
         } else if (!held.sending) return change(work);
         return null;

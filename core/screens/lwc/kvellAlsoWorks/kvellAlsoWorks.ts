@@ -85,7 +85,8 @@ export default class KvellAlsoWorks extends LightningElement {
 
     @api
     focus() {
-        ((this.template as ShadowRoot).querySelector('[data-action="see-both"], select') as HTMLElement | null)?.focus();
+        const root = this.template as ShadowRoot; // this component's own (the cast)
+        ((root.querySelector('[data-action="see-both"]') ?? root.querySelector('select')) as HTMLElement | null)?.focus();
     }
 
     get departments(): Departments | undefined {
@@ -159,7 +160,9 @@ export default class KvellAlsoWorks extends LightningElement {
     }
 
     takeApart() {
-        if (!this.sending) this.tell({ do: 'apart', job: this.teacherId as Id });
+        const job = this.teacherId as Id;
+        // isThere: a refusal that comes after this card has gone is said by the page instead.
+        if (!this.sending) this.tell({ do: 'apart', job, isThere: () => this.isThere && this.teacherId === job });
     }
 
     // ---------- finding their other card ----------

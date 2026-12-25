@@ -22,6 +22,8 @@ jest.mock('@salesforce/apex/KvellOnePerson.save', () => ({ default: jest.fn() })
 
 const DAY = '2026-12-07';
 const NOW = Date.parse('2026-12-07T17:00:00Z');
+/** All that is written, shadow trees included. */
+const deepText = (node) => (node.nodeType === 3 ? node.textContent : [...(node.shadowRoot?.childNodes ?? []), ...node.childNodes].map(deepText).join(''));
 const settle = async (turns = 40) => {
     for (let i = 0; i < turns; i++) await flushTask();
 };
@@ -89,6 +91,9 @@ describe('SHOW-850 to SHOW-853 one person in two departments, from the card', ()
         expect($(also(el), '[data-also]').textContent).toMatch(/^Also works in CampOne person since Dec 7, 2026\. Joined by Sam Example\.$/);
         const mine = door.records.teachers.find((t) => t.Name === 'Jordan Lindenmoss');
         expect([mine.Employee_Number__c, door.state().joined.length]).toEqual([number, 2]);
+        // SHOW-855: Camp's times were worked out without anyone opening Camp, so Early childhood is told of them already.
+        expect(door.state().joined.map((r) => [Boolean(r.Taken), r.Redo])).toEqual([[true, undefined], [true, undefined]]);
+        expect(door.load(DAY, '2026-12-11', 'early').notHere.map((n) => n.teacherId)).toContain(mine.Id);
 
         await press(also(el), '[data-action="two-people"]');
         await press(also(el), '[data-action="apart"]');
@@ -116,10 +121,44 @@ describe('SHOW-850 to SHOW-853 one person in two departments, from the card', ()
         expect(door.state().joined ?? []).toEqual([]);
     });
 
-    test.each([['who opens one department', 'casey', 'camp', 'Ari Kettlewren', {}], ['in a center not moved over', 'dana', 'early', 'Jordan Lindenmoss', { moved: false }]])('SHOW-850 someone %s sees the card as it was, and nothing is asked', async (_, me, location, name, how) => {
+    test.each([['who opens one department', 'casey', 'camp', 'Ari Kettlewren', {}, true], ['in a center not moved over', 'dana', 'early', 'Jordan Lindenmoss', { moved: false }, false]])('SHOW-850 someone %s sees nothing of another card, and nothing is asked', async (_, me, location, name, how, days) => {
         const { el } = await open(me, location, name, how);
-        expect([$(card(el), '[data-fold="also"]'), $(card(el), '[data-field="firstDay"]')]).toEqual([null, null]);
+        expect([$(card(el), '[data-fold="also"]'), Boolean($(card(el), '[data-field="firstDay"]')), Boolean($(card(el), '[data-field="lastDay"]'))]).toEqual([null, days, days]);
         expect(personJobs).not.toHaveBeenCalled();
+    });
+
+    test('SHOW-852 after Cancel, "See both cards" for someone else never shows the last two, and nothing can be said yes to while they are read', async () => {
+        const { el } = await open('sam', 'early', 'Jordan Lindenmoss');
+        await toCompare(el, 'Jordan Thimbleton');
+        await press(compare(el), '[data-action="cancel"]');
+        loadCenter.mockImplementation(() => new Promise(() => {}));
+        const picker = $(also(el), 'c-kvell-teacher-picker');
+        picker.dispatchEvent(new CustomEvent('pick', { detail: { id: picker.options.find((o) => o.name === 'Ari Kettlewren').id } }));
+        await settle();
+        await press(also(el), '[data-action="see-both"]');
+        expect(compare(el) && $(compare(el), 'section')).toBeNull();
+    });
+
+    test('SHOW-853 refused after its card has gone, the refusal is said on the screen shown', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        const other = await toCompare(el, 'Jordan Thimbleton');
+        let release;
+        const gate = new Promise((resolve) => (release = resolve));
+        const real = personChange.getMockImplementation();
+        personChange.mockImplementation(async (params) => {
+            await gate;
+            return real(params);
+        });
+        Date.now.mockReturnValue(NOW + 60000);
+        door.apply({ label: 'x', seen: new Date(NOW + 60000).toISOString(), location: 'camp', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: other, fields: { Mobile__c: '555-0100' } }] }, { by: 'casey' });
+        [...compare(el).shadowRoot.querySelectorAll('input')][0].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        await press(compare(el), '[data-action="join"]');
+        $(el, 'c-kvell-app', 'c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
+        await settle();
+        release();
+        await settle();
+        expect(deepText(el)).toContain("These two can't be joined here. Nothing was saved.");
     });
 
     test('SHOW-853 someone with a job in a department whoever asks can\'t open is shown as anyone is, and named nowhere', async () => {

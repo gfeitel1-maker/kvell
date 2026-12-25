@@ -103,7 +103,7 @@ describe('SHOW-853 someone with a job elsewhere', () => {
         expect($(el, '.kv-ask')).toBeNull();
         await press(el, 'two-people');
         await press(el, 'apart');
-        expect(asked().at(-1)).toEqual({ do: 'apart', job: 't-ana' });
+        expect(asked().at(-1)).toEqual({ do: 'apart', job: 't-ana', isThere: expect.any(Function) });
     });
 
     test('SHOW-853 the ID number that goes back is this card\'s own when that is the one that was changed', async () => {
@@ -127,5 +127,18 @@ describe('SHOW-853 someone with a job elsewhere', () => {
         el.person = held({ answer: { did: 'apart', ok: true, said: 'Their mobile stays on both cards.' } });
         await flush();
         expect([$(el, '[role="status"]').textContent, el.shadowRoot.activeElement]).toEqual(['They are two people again. Their mobile stays on both cards.', $(el, '[data-status]')]);
+    });
+});
+
+describe('SHOW-852 back from the two cards', () => {
+    test('SHOW-852 focus goes to "See both cards", not to the Department list above it', async () => {
+        const { el } = await render();
+        await choose(el, 'camp');
+        el.person = held({ other: other([{ id: 'c1', name: 'Zoe Example' }]) });
+        await flush();
+        picker(el).dispatchEvent(new CustomEvent('pick', { detail: { id: 'c1' } }));
+        await flush();
+        el.focus();
+        expect(el.shadowRoot.activeElement?.dataset.action).toBe('see-both');
     });
 });

@@ -63,12 +63,21 @@ export default class KvellTeachers extends LightningElement {
     _saved: unknown;
     /** SHOW-851: what is held of the open teacher's other jobs; null where nobody asks (the frame gives it). */
     @api person: Person | null | undefined = null;
-    asksToCompare = false; // "See both cards" pressed here, and not cancelled since
+    asksToCompare: Id | '' = ''; // whose card "See both cards" asked for here, and not cancelled since
+    isThere = false;
+
+    connectedCallback() {
+        this.isThere = true;
+    }
+
+    disconnectedCallback() {
+        this.isThere = false;
+    }
 
     /** SHOW-852: the two cards, once both were read, of the teacher whose card is open. */
     get comparing(): boolean {
         const { person } = this;
-        return this.asksToCompare && Boolean(person?.comparing) && person?.job === this.state.card.teacherId;
+        return Boolean(this.asksToCompare) && person?.comparing?.other === this.asksToCompare && person?.job === this.state.card.teacherId;
     }
 
     /** The teacher's card, drawn once the records and today have come. */
@@ -143,7 +152,7 @@ export default class KvellTeachers extends LightningElement {
         return this.state.query;
     }
     set query(value: string | null | undefined) {
-        if ((value ?? '') !== this.state.query) this.asksToCompare = false; // the list it looks through is shown again
+        if ((value ?? '') !== this.state.query) this.asksToCompare = ''; // the list it looks through is shown again
         this.set({ query: value ?? '' });
     }
 
@@ -184,7 +193,7 @@ export default class KvellTeachers extends LightningElement {
     @api
     barAction(key: string) {
         if (key !== 'add') return;
-        this.asksToCompare = false;
+        this.asksToCompare = '';
         this.addTeacher();
     }
 
@@ -223,7 +232,7 @@ export default class KvellTeachers extends LightningElement {
     /** SHOW-851: what the card asks for of a person's other jobs, passed on; two cards to compare are shown here. */
     passPersonWork(event: CustomEvent<PersonWork>) {
         event.stopPropagation();
-        if (event.detail.do === 'compare') this.asksToCompare = true;
+        if (event.detail.do === 'compare') this.asksToCompare = event.detail.other;
         this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));
     }
 
@@ -231,12 +240,14 @@ export default class KvellTeachers extends LightningElement {
     joinThem(event: CustomEvent<{ keep: Id }>) {
         const { person } = this;
         // Shown only while two cards of the open teacher's are compared (the casts).
-        this.dispatchEvent(new CustomEvent('personwork', { detail: { do: 'join', job: person?.job as Id, other: person?.comparing?.other as Id, keep: event.detail.keep } }));
+        const job = person?.job as Id;
+        const isThere = () => this.isThere && this.state.card.teacherId === job;
+        this.dispatchEvent(new CustomEvent('personwork', { detail: { do: 'join', job, other: person?.comparing?.other as Id, keep: event.detail.keep, isThere } }));
     }
 
     /** SHOW-852: Cancel or Escape: back on the card, where it was opened from. */
     stopComparing() {
-        this.asksToCompare = false;
+        this.asksToCompare = '';
         void Promise.resolve().then(() => this.card?.focusAlso());
     }
 

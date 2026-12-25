@@ -6,6 +6,7 @@ import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, resetPage, listen, changes } from 'kvell-test/testSupport';
 
 const DEPARTMENTS = { here: 'early', all: [{ id: 'early', name: 'Early childhood' }, { id: 'camp', name: 'Camp' }] };
+const SEVERAL = { departments: DEPARTMENTS, severalDepartments: true };
 const center = (more = {}, teacher = {}) => {
     const base = smallCenter();
     return { ...base, teachers: base.teachers.map((t) => (t.id === 't-ana' ? { ...t, ...teacher } : t)), ...more };
@@ -37,8 +38,13 @@ describe('SHOW-850 where it is there', () => {
         expect([heads(el), $(el, '[data-field="firstDay"]'), $(el, '[data-field="lastDay"]')]).toEqual([['Week', 'Schedule', 'Contact', 'Role'], null, null]);
     });
 
+    test('SHOW-850 SHOW-854 where the center has several departments and only one opens, the two days are there and nothing of another card', async () => {
+        const { el } = await render(center({ severalDepartments: true }), { person: NOBODY_YET });
+        expect([heads(el), Boolean($(el, '[data-field="firstDay"]')), Boolean($(el, '[data-field="lastDay"]'))]).toEqual([['Week', 'Schedule', 'Contact', 'Role'], true, true]);
+    });
+
     test('SHOW-851 the section is after Role, folded, asks nothing until opened, is never printed, and isn\'t on a card whose page can\'t compare two', async () => {
-        const { el } = await render(center({ departments: DEPARTMENTS }), { person: NOBODY_YET });
+        const { el } = await render(center(SEVERAL), { person: NOBODY_YET });
         const asked = listen(el, 'personwork');
         expect(heads(el)).toEqual(['Week', 'Schedule', 'Contact', 'Role', 'Also works in another department']);
         const section = $(el, '[data-fold-section="also"]');
@@ -48,12 +54,12 @@ describe('SHOW-850 where it is there', () => {
         await flush();
         expect([section.querySelector('.kv-fold-body').hidden, asked.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ do: 'jobs', job: 't-ana' }]]);
 
-        const elsewhere = await render(center({ departments: DEPARTMENTS }));
+        const elsewhere = await render(center(SEVERAL));
         expect(heads(elsewhere.el)).not.toContain('Also works in another department');
     });
 
     test('SHOW-851 a teacher being added has none yet, but has a first and a last day', async () => {
-        const { el } = await render(center({ departments: DEPARTMENTS }), { person: NOBODY_YET });
+        const { el } = await render(center(SEVERAL), { person: NOBODY_YET });
         el.add();
         await flush();
         expect([heads(el).includes('Also works in another department'), Boolean($(el, '[data-field="firstDay"]'))]).toEqual([false, true]);
@@ -62,12 +68,12 @@ describe('SHOW-850 where it is there', () => {
 
 describe('SHOW-854 first and last day', () => {
     test('SHOW-854 each is read as held, the last day the day before the one they are inactive from', async () => {
-        const { el } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2026-09-01', inactiveFrom: '2027-06-19' }));
+        const { el } = await render(center(SEVERAL, { firstDay: '2026-09-01', inactiveFrom: '2027-06-19' }));
         expect([$(el, '[data-field="firstDay"]').value, $(el, '[data-field="lastDay"]').value]).toEqual(['2026-09-01', '2027-06-18']);
     });
 
     test('SHOW-854 each is written only when changed; a last day leaves Active and their usual week as they are', async () => {
-        const { el, save } = await render(center({ departments: DEPARTMENTS }));
+        const { el, save } = await render(center(SEVERAL));
         await write(el, 'lastDay', '2027-06-18');
         const [change] = changes(save);
         expect(change).toMatchObject({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', active: true, inactiveFrom: '2027-06-19' } });
@@ -75,14 +81,14 @@ describe('SHOW-854 first and last day', () => {
     });
 
     test('SHOW-854 a first day is written, or taken away', async () => {
-        const { el, save } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2026-09-01' }));
+        const { el, save } = await render(center(SEVERAL, { firstDay: '2026-09-01' }));
         await write(el, 'firstDay', '');
         expect(changes(save)[0].record).toMatchObject({ firstDay: null });
         expect(changes(save)[0].record).not.toHaveProperty('inactiveFrom');
     });
 
     test('SHOW-854 what isn\'t a date, and a last day before the first, are refused under the box and not sent', async () => {
-        const { el, save } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2026-09-01' }));
+        const { el, save } = await render(center(SEVERAL, { firstDay: '2026-09-01' }));
         await write(el, 'lastDay', 'soon');
         expect($(el, '[data-field="lastDay"]').error).toBe('Write a date, such as Sep 1, or leave it blank.');
         await write(el, 'lastDay', '2026-08-31');
@@ -91,15 +97,59 @@ describe('SHOW-854 first and last day', () => {
     });
 
     test('SHOW-854 the same day is both their first and last', async () => {
-        const { el, save } = await render(center({ departments: DEPARTMENTS }, { firstDay: '2027-01-04' }));
+        const { el, save } = await render(center(SEVERAL, { firstDay: '2027-01-04' }));
         await write(el, 'lastDay', '2027-01-04');
         expect(changes(save)[0].record).toMatchObject({ inactiveFrom: '2027-01-05' });
     });
 });
 
+describe('SHOW-854 the open card after a save, whose records come while it still waits', () => {
+    /** The records as the save left them, then its answer, in the order the page hears them. */
+    async function answered(el, save, teacher) {
+        el.data = center(SEVERAL, teacher);
+        el.saved = { token: changes(save).at(-1).token, ok: true, error: null };
+        await flush();
+    }
+    const tick = async (el, on) => {
+        const box = $(el, '[data-field="active"]');
+        box.checked = on;
+        box.dispatchEvent(new CustomEvent('change'));
+        await flush();
+    };
+
+    test('SHOW-854 Active ticked again takes the last day away, and the same day typed again is sent', async () => {
+        const { el, save } = await render(center(SEVERAL, { inactiveFrom: '2027-06-19' }));
+        await tick(el, false);
+        await answered(el, save, { active: false, inactiveFrom: '2027-06-19' });
+        await tick(el, true);
+        await answered(el, save, {});
+        expect($(el, '[data-field="lastDay"]').value).toBe('');
+        await write(el, 'lastDay', '2027-06-18');
+        expect(changes(save).at(-1).record).toMatchObject({ inactiveFrom: '2027-06-19' });
+        await answered(el, save, { inactiveFrom: '2027-06-19' });
+        await write(el, 'firstDay', '2027-01-04');
+        expect(changes(save).at(-1).record).toMatchObject({ firstDay: '2027-01-04' });
+    });
+
+    test('SHOW-854 a last day already past leaves Active unticked', async () => {
+        const { el, save } = await render(center(SEVERAL));
+        await write(el, 'lastDay', '2026-12-04');
+        await answered(el, save, { inactiveFrom: '2026-12-05' });
+        expect($(el, '[data-field="active"]').checked).toBe(false);
+    });
+
+    test('SHOW-854 what was typed while it waited stays', async () => {
+        const { el, save } = await render(center(SEVERAL));
+        await write(el, 'lastDay', '2027-06-18');
+        await write(el, 'firstDay', '2027-01-04');
+        await answered(el, save, { inactiveFrom: '2027-06-19' });
+        expect([$(el, '[data-field="firstDay"]').value, changes(save).at(-1).record.firstDay]).toEqual(['2027-01-04', '2027-01-04']);
+    });
+});
+
 describe('DATA-72 the ID number of someone with several jobs', () => {
     test('DATA-72 where it can\'t be changed here, the door\'s words are under its box, with no reason', async () => {
-        const { el, save } = await render(center({ departments: DEPARTMENTS }));
+        const { el, save } = await render(center(SEVERAL));
         const number = $(el, '[data-field="employeeNumber"]');
         number.value = '12';
         number.dispatchEvent(new CustomEvent('change'));

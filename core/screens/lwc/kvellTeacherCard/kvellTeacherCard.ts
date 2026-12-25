@@ -208,6 +208,7 @@ export default class KvellTeacherCard extends LightningElement {
     }
     /** What the page was last told (cardchange). */
     told = '';
+    readWhileWaiting = false; // records came while the teacher's save waited (followDays)
     wantedId: Id | null = null; // a teacher asked for by `teacherId`, chosen once they are in the records
 
     /** The card's own elements (its shadow root). */
@@ -269,6 +270,7 @@ export default class KvellTeacherCard extends LightningElement {
     set data(value: Records | undefined) {
         // The page may hand the same records twice (set at once, then by its template): only new ones count.
         if (value === this.state.data) return;
+        if (isWaiting(this.state.teacher)) this.readWhileWaiting = true;
         const changes: Changes = { data: value };
         const teachers = value?.teachers ?? [];
         // A block being dragged that the records no longer hold: the drag ends and its shading goes, said now
@@ -505,6 +507,8 @@ export default class KvellTeacherCard extends LightningElement {
         // Heard for the teacher's editor, so it is open (the cast).
         const st = this.state.teacher as TeacherEditor;
         if (!settled.isNew) {
+            if (settled.ok && this.readWhileWaiting) this.followDays(st);
+            this.readWhileWaiting = false;
             if (settled.again) this.finishTeacher();
             return;
         }
@@ -528,6 +532,20 @@ export default class KvellTeacherCard extends LightningElement {
         letGo(teacherKey(null));
         this.update({ chosenId: made.id, teacher: next, block: null, status: next.status });
         if (settled.again) this.finishTeacher();
+    }
+
+    /**
+     * SHOW-854: Active, First day and Last day write the same of a record, so one saved may change another, and the records that say
+     * so are read while the save still waits. Each not typed since takes what the records hold.
+     */
+    followDays(st: TeacherEditor) {
+        const record = this.teachers().find((t) => t.id === st.ed.draft.id);
+        if (!record) return;
+        const held = draftOf(record, this.state.today);
+        const { draft, baseline } = st.ed;
+        const same = (['active', 'firstDay', 'lastDay'] as const).filter((k) => draft[k] === baseline[k]);
+        const theirs = Object.fromEntries(same.map((k) => [k, held[k]]));
+        this.update({ teacher: { ...st, ed: { draft: { ...draft, ...theirs }, baseline: { ...baseline, ...theirs } } } });
     }
 
     /** The answer to a block form's autosave, heard: the form stays open, now on the block the change landed on. */
@@ -1774,12 +1792,12 @@ export function cardView(state: State) {
     // TEACH-670 (D282): someone whose details were erased reads "Former teacher", with nothing that edits them.
     const record = draft?.id ? (data?.teachers ?? []).find((t) => t.id === draft.id) : undefined;
     const erased = Boolean(record?.erased);
-    // Only to someone who opens more than one department, in a center moved over (kvellPersonDesk's departmentsOf).
-    const several = Boolean(data?.['departments']);
+    // In a center moved over (kvellPersonDesk's departmentsOf): the days for everyone there once it has several departments;
+    // the other card only for someone who opens more than one.
     return {
         // SHOW-854: First day and Last day; SHOW-851: a card in another department.
-        days: several,
-        also: Boolean(several && record && !erased && state.realToday),
+        days: Boolean(data?.['severalDepartments']),
+        also: Boolean(data?.['departments'] && record && !erased && state.realToday),
         editor: editorView(state, words, data?.center),
         activeHint: activeHint(state),
         // TEACH-4, TEACH-59, TEACH-667: Contact and Role edit the person, so are gone once they are erased.

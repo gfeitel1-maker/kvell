@@ -106,8 +106,10 @@ One erasure takes every job, whichever they are erased from (DATA-82).
 
 - `c/kvellPersonDesk` makes the calls for every part, as `c/kvellPeopleDesk` does for People and access: `KvellOnePerson.jobsOf`, `KvellOnePerson.save`, and the ordinary `KvellController.loadCenter` of the other department, over one day, for its cards. So the search shows only what this person could read by opening that department.
 - What is sent as `seen` is the oldest moment anything on the page was read: the records, the jobs or the other department's cards. `jobs` is every job either card was said to have.
-- The frame gives the card `departments` with the records, those the load says this person opens, only when it also gives `peopleAndAccess` and there is more than one (SHOW-850).
-- Only the Teachers screen passes a card what it needs for the section. A card opened from a room or a week has First day and Last day, and not the section.
+- In a center moved over with several departments, the card has First day and Last day for everyone (SHOW-850, SHOW-854). A load says `severalDepartments: true` to whoever opens only one of them, and nothing about which.
+- The frame gives the card `departments` with the records, those the load says this person opens, only when it also gives `peopleAndAccess` and they open more than one. Only then is there the section.
+- Only the Teachers screen passes a card what it needs for the section. A card opened from a room or a week has the two days, and not the section.
+- After a join or a taking apart, `kvellPersonDesk` has the part work out the other departments' times before the records on screen are read again (SHOW-855, [when another job takes someone](access-taken.md)).
 
 ## On Salesforce
 
@@ -146,7 +148,7 @@ The new shared cases are listed in `KvellAccessDoorCasesTest` as not played ([ac
   So every query that takes one location or one teacher must take all of theirs: `Center__c IN :places`, `Teacher__c IN :jobs`. The rows are then put in each department's own pile and worked on as now. What is planned, with its six subqueries, is asked once for all the jobs, each time it is asked.
   The history's batches are over all the departments' entries together, oldest first; each entry is matched with its own department's names to look for and names protected.
 - **The first read of every department comes before the second of any,** since what was theirs at one is looked for at all.
-- **A test must count the queries** (`Limits.getQueries()`) for someone with three jobs in a center moved over, with something in every kind of record looked through, and hold the count well under 100. Nobody may be able to join anyone on a screen before it passes.
+- **A test must count the queries** (`Limits.getQueries()`) for someone with three jobs in a center moved over, with something in every kind of record looked through, and hold the count well under 100. Nobody may be able to join anyone on a screen before it passes. **The teacher's card offers joining (SHOW-850), so what adds it is merged and deployed only after this is, and after that test has passed in an org.** Until then someone joined on Salesforce can't be erased, a time-off email from an address on both cards is dropped, and a changed name or mobile stays at one job.
 - **The limits of HIST-31 are for all the jobs together:** 20,000 entries read, 2,000 rewritten, 2,000 of any other kind, and the rows, heap and time. Over any of them it refuses whole, "This person has too much history for Kvell to erase in one go. Nothing was erased." (from elsewhere, its own sentence), and never erases some of the jobs.
 - What another job needs is read in system mode, since whoever erases may not open it. Nothing read that way goes into an answer but as the table above says.
 - What is left at the department erased from is worked out a second time from that job's own names, addresses and mobiles, for a super admin who doesn't open them all: both answers come from what was read already, so it takes no query. The name of someone removed is compared as "Erasing them" says.
