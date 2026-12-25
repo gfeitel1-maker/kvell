@@ -775,7 +775,15 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     let madeLast = 0; // the highest number this change made, kept as the center's last when the change ends
     const lastMade = () => Math.max(madeLast, idLast);
     /** The teacher (other than `except`) of the center, at any location, active or not, holding `number`. */
-    const holderOf = (number, except) => records.teachers.find((t) => t.Id !== except && numberText(t[NUMBER]) !== '' && sameNumber(t[NUMBER], number));
+    const holderOf = (number, except) => records.teachers.find((t) => t.Id !== except && numberText(t[NUMBER]) !== '' && sameNumber(t[NUMBER], number) && !givesUpNumber(t));
+    /** DATA-81: whether another job of this person got a new number in the change under way, which this one gets at its end: the old one is nobody's. */
+    function givesUpNumber(t) {
+        const had = (id) => numberText(was?.lists.teachers.find((x) => x.Id === id)?.[NUMBER]);
+        return jobsWith(t.Id).some(({ Job }) => {
+            const has = numberText(find('Kvell_Teacher__c', Job)?.[NUMBER]);
+            return has !== numberText(t[NUMBER]) && has !== had(Job);
+        });
+    }
     /** DATA-64: the next plain whole number after the last made, skipping any a teacher holds. */
     function nextNumber(reserved = new Set()) {
         let n = lastMade() + 1;
