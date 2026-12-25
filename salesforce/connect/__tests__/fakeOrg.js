@@ -55,10 +55,10 @@ export function centerRecords() {
 /**
  * The door over REST as the connector sees it: get and post, with every call kept. `org.next` holds
  * answers given in place of the door's, in turn (null: the door answers as usual); `org.history`,
- * when set, is what a history read answers in place of the door's own history.
+ * when set, is what a history read answers in place of the door's own history. `options` are the door's own.
  */
-export function fakeOrg(records = centerRecords()) {
-    const door = memoryDoor(records, { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
+export function fakeOrg(records = centerRecords(), options = {}) {
+    const door = memoryDoor(records, { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, ...options });
     const org = { door, records: door.records, calls: [], history: null, next: [] };
     const strip = (r) => ({ ...r, absences: r.absences.map((a) => ({ ...a, Reason__c: null })), requests: r.requests.map((q) => ({ ...q, Text__c: null })) });
     const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -78,10 +78,11 @@ export function fakeOrg(records = centerRecords()) {
             if (here.refused) return here.refused;
             if (resource === 'center') {
                 const read = door.load(params?.from, params?.to, here.id);
-                return { ok: true, now: read.now, me: read.me, location: read.location, records: strip(read.records) };
+                return { ok: true, now: read.now, me: read.me, location: read.location, records: strip(read.records), ...(read.notHere ? { notHere: read.notHere } : {}), ...(read.redo ? { redo: clone(read.redo) } : {}) };
             }
             const entries = org.history ?? [...door.history].filter((e) => !here.id || e.location === here.id).reverse().map(({ id, label, area, action, at, byId, by }) => ({ id, label, area, action, at, byId, by }));
-            return { ok: true, entries, more: false, me: 'u1' };
+            const told = params?.since && (await door.file.look(here.id, params.since)).told;
+            return { ok: true, entries, more: false, me: 'u1', ...(told ? { told } : {}) };
         },
         async post(resource, body) {
             org.calls.push({ post: resource, body: clone(body) });
@@ -96,6 +97,7 @@ export function fakeOrg(records = centerRecords()) {
                 const { ok, results } = door.send(body.ids, `Sent ${body.ids.length} messages`, { deliver: () => ({ status: 'Sent', result: 'Sent by email.' }) });
                 return { ok, results };
             }
+            if (body.action === 'taken') return door.apply({ taken: clone(body.taken), seen: body.seen, location: here.id });
             const steps = body.change.steps ?? [];
             if (steps.length > 5 && !steps.every((s) => s.o === 'Kvell_Message__c') && body.confirm !== CODE) {
                 return { ok: false, kind: 'ask', message: `This saves ${steps.length} records (${body.change.label}). Go ahead?`, would: ['5 absences recorded', '1 request changed'], confirm: CODE, minutes: 5 };
