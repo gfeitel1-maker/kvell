@@ -45,7 +45,7 @@ An older checkout has an older `deploy-copy.mjs`, so the org refuses too: its ow
 first and last days would stop, and nobody could change who opens a location. So to take a change back in such an org, go back only to a version that knows People and access. Never delete `Kvell_Access__c`, `Kvell_Access_Entry__c` or `Kvell_Move__c`, or their records: they hold who may open what, and its only copy.
 
 **The same once anyone there has several jobs:** a version that doesn't know one person may (its `KvellDoor`, `KvellErase` or `KvellEraseElsewhere` doesn't ask `KvellPersonJobs`)
-would change one job's ID number alone, and erase someone who still has another job. `deploy` asks the org and sends nothing, and there `KvellStaysJoinedTest` fails. Never delete `Kvell_Person_Job__c` or its records: they alone say who is one person.
+would change one job's ID number alone, and erase someone who still has another job. `deploy` asks the org and sends nothing, and there `KvellStaysJoinedTest` fails. While nobody there has several jobs, neither stops the version before (not yet tried in an org). Never delete `Kvell_Person_Job__c` or its records: they alone say who is one person.
 
 **A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own
 `sfdx-project.json` ends with a package folder that is never there

@@ -1947,9 +1947,6 @@ public with sharing class KvellDoor {
         stay(doneId, 'Nothing was undone.');
         if (found.isEmpty()) throw new RefusalException('That change isn\'t in the history any more, so it can\'t be undone.');
         Kvell_Change__c done = found[0];
-        // DATA-64: an Undo that puts back a teacher's ID number locks the series' record first, before its first step.
-        if (done.Records__c != null && done.Records__c.contains('Employee_Number__c')) numbersLocked();
-        numberLegacy(); // DATA-66
         if (done.CreatedById != UserInfo.getUserId()) throw new RefusalException('Only the admin who made a change can undo it.');
         if (done.Action__c == 'Sent') throw new RefusalException('Sent ' + word('messages', 'messages') + ' can\'t be taken back.');
         if (done.Undoes__c != null) throw new RefusalException('An undo can\'t be undone.');
@@ -1961,6 +1958,10 @@ public with sharing class KvellDoor {
         if (done.Group__c == KvellMove.GROUP_ID) throw new RefusalException(KvellMove.NOT_UNDONE);
         List<Object> records = (List<Object>) JSON.deserializeUntyped(String.isBlank(done.Records__c) ? '[]' : done.Records__c);
         undoneForNobodyErased(records); // HIST-28: it would bring a person's details back, or change them
+        // DATA-64: an Undo that puts back a teacher's ID number locks the series' record before its first step, and after the teachers, as
+        // every other change does: the other way round, it and one of those could each wait for the other.
+        if (done.Records__c != null && done.Records__c.contains('Employee_Number__c')) numbersLocked();
+        numberLegacy(); // DATA-66
         // HIST-8 (D288): undoing an add would remove a teacher or a room, which is never done; the admin makes them inactive instead.
         Boolean addedTeacher = false;
         Boolean addedRoom = false;

@@ -20,12 +20,17 @@ private class KvellStaysJoinedTest {
             'Someone here has several jobs, and this version of Kvell doesn\'t know that one person may (' + String.join(without, ', ') + '). Send a newer Kvell instead. Nothing was changed.');
     }
 
-    /** The check itself: it must be able to fail, and what this version holds must pass whether or not anyone is joined. */
+    /**
+     * The check itself, which must be able to fail, on made-up texts: this runs beside an older version too, which may be there while nothing
+     * is at risk. That this version asks is held by salesforce/metadata.test.js.
+     */
     // DATA-74
     @IsTest
-    static void anOlderVersionIsFoundAndThisOneIsNot() {
-        Assert.areEqual(new List<String>(), dontAsk(textsHere()), 'this version asks');
-        Map<String, String> older = textsHere();
+    static void anOlderVersionIsFoundAndOneThatAsksIsNot() {
+        Assert.isTrue(textsHere().get('KvellErase').contains('class KvellErase'), 'the text of what is here can be read');
+        Map<String, String> older = new Map<String, String>();
+        for (String name : MUST_ASK) older.put(name, 'class ' + name + ' { ' + ASKS + ' }');
+        Assert.areEqual(new List<String>(), dontAsk(older), 'one that asks');
         older.put('KvellErase', '/** KvellPersonJobs.isJoined(t) */ public with sharing class KvellErase {} /' + '/ KvellPersonJobs.isJoined(t)');
         Assert.areEqual(new List<String>{ 'KvellErase' }, dontAsk(older), 'a comment asks nothing');
         older.remove('KvellDoor');

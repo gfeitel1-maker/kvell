@@ -9,6 +9,8 @@
  * - KvellPersonJobs keeps who is joined, and alone reads and saves it.
  *
  * No screen asks for either yet, so nothing here can be called from one, nor by the connector.
+ *
+ * An older version of Kvell put back leaves this class in the org, so it asks other classes only for what the version before it has too.
  */
 public with sharing class KvellOnePerson {
     @TestVisible
@@ -35,7 +37,7 @@ public with sharing class KvellOnePerson {
         KvellPersonJobs.forget();
         Savepoint asItWas = Database.setSavepoint();
         try {
-            Datetime seen = KvellDoor.parseSeen(change.get('seen'));
+            Datetime seen = seenAt(change.get('seen'));
             Map<String, Object> center = KvellAccessStore.lock();
             mustBe(KvellPersonJobs.areReadable());
             if (isApart) takeApart(change, seen);
@@ -98,7 +100,7 @@ public with sharing class KvellOnePerson {
 
         KvellIdNumbers.load();
         String idNumber = numberOf(cards.get(keep));
-        mustBe(KvellIdNumbers.isFree(idNumber, idsOf(jobs)));
+        mustBe(isFree(idNumber, jobs, cards));
         List<Kvell_Person_Job__c> first = ones.isEmpty() ? others : ones;
         String person = first.isEmpty() ? KvellAccessNow.newId(center) : first[0].Person__c;
         // Those who are that person already stay as they are.
@@ -133,7 +135,7 @@ public with sharing class KvellOnePerson {
 
         KvellIdNumbers.load();
         String idNumber = null;
-        for (Kvell_Person_Job__c row : changing) if (idNumber == null && KvellIdNumbers.isFree(row.Number__c, idsOf(jobs))) idNumber = row.Number__c;
+        for (Kvell_Person_Job__c row : changing) if (idNumber == null && isFree(row.Number__c, jobs, cards)) idNumber = row.Number__c;
         if (idNumber == null) idNumber = KvellIdNumbers.make(null);
         mustBe(idNumber != null); // else there is no room for another
         KvellPersonJobs.takeOut(others.size() > 1 ? new List<Kvell_Person_Job__c>{ own } : theirs); // one job alone is nobody joined
@@ -158,6 +160,28 @@ public with sharing class KvellOnePerson {
     }
 
     // ---------- what each asks ----------
+
+    /** When whoever asks read what they saw, to the second, as KvellDoor reads it. */
+    private static Datetime seenAt(Object value) {
+        mustBe(value != null);
+        try {
+            Datetime at = (Datetime) JSON.deserialize('"' + String.valueOf(value) + '"', Datetime.class);
+            return Datetime.newInstanceGmt(at.dateGmt(), Time.newInstance(at.hourGmt(), at.minuteGmt(), at.secondGmt(), 0));
+        } catch (Exception e) {
+            throw new NotHereException();
+        }
+    }
+
+    /** Whether no teacher but these holds this number: theirs are put aside while KvellIdNumbers is asked, and given back. */
+    private static Boolean isFree(String idNumber, List<String> jobs, Map<String, Kvell_Teacher__c> cards) {
+        for (String job : jobs) KvellIdNumbers.release(cards.get(job).Id);
+        Boolean isNobodys = KvellIdNumbers.holder(null, idNumber) == null;
+        for (String job : jobs) {
+            Kvell_Teacher__c card = cards.get(job);
+            if (numberOf(card) != null) KvellIdNumbers.hold(card.Id, card.Name, numberOf(card));
+        }
+        return isNobodys;
+    }
 
     /**
      * The teachers these jobs are, by id, held until this change ends. Refused unless these are the jobs whoever asks saw (`told`: one taken

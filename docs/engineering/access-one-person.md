@@ -75,7 +75,7 @@ Kvell never says that two teachers may be one person, whether their names or num
   `Job` is the teacher's id as text, not a link to the teacher: Salesforce would show a link on the teacher's own page, and can't keep one from being used twice. Whoever administers Salesforce can read it, as they can everything ([access-salesforce.md](access-salesforce.md), "What protects both").
 - **A job once at most** is Salesforce's own rule there (`Job__c` is unique), so two saves at once can't join one job twice.
 - **Only Kvell writes it.** A trigger (`KvellPersonJobRecords`) refuses every save, delete and restore but `KvellPersonJobs`' own.
-- **The locks,** in the order every other change takes them: the access records, the teachers, the ID numbers' record. So of two joins at once the second waits, then finds what the first did. When the wait is too long the answer is the same one sentence.
+- **The locks,** in the order every other change takes them: the access records, the teachers, the ID numbers' record (an Undo takes them so too). So of two joins at once the second waits, then finds what the first did. When the wait is too long the answer is the same one sentence.
   A change of an ID number, and an erasure, ask who is joined once they hold the teacher.
 - **What it costs:** one small query in a change of an ID number, an erasure, a refusal of a number someone has, or a look at whether a location opened from a file may go; and none in a center not moved over. Nothing else asks.
 - **What goes wrong inside** is kept for support ("One person's jobs"), and whoever asked is told the same one sentence.

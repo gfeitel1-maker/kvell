@@ -20,12 +20,17 @@ private class KvellStaysMovedTest {
             'This center is moved over to People and access, and this version of Kvell doesn\'t know that (' + String.join(without, ', ') + '). Send a newer Kvell instead. Nothing was changed.');
     }
 
-    /** The check itself: it must be able to fail, and what this version holds must pass whether or not a center is moved over. */
+    /**
+     * The check itself, which must be able to fail, on made-up texts: this runs beside an older version too, which may be there while nothing
+     * is at risk. That this version asks is held by salesforce/metadata.test.js.
+     */
     // ACCESS-76
     @IsTest
-    static void anOlderVersionIsFoundAndThisOneIsNot() {
-        Assert.areEqual(new List<String>(), dontAsk(textsHere()), 'this version asks');
-        Map<String, String> older = textsHere();
+    static void anOlderVersionIsFoundAndOneThatAsksIsNot() {
+        Assert.isTrue(textsHere().get('KvellLocations').contains('class KvellLocations'), 'the text of what is here can be read');
+        Map<String, String> older = new Map<String, String>();
+        for (String name : MUST_ASK) older.put(name, 'class ' + name + ' { ' + ASKS + ' }');
+        Assert.areEqual(new List<String>(), dontAsk(older), 'one that asks');
         older.put('KvellLocations', '/** KvellAccessStore.movedOver() */ public with sharing class KvellLocations {} /' + '/ KvellAccessStore.movedOver()');
         Assert.areEqual(new List<String>{ 'KvellLocations' }, dontAsk(older), 'a comment asks nothing');
         older.remove('KvellCenter');

@@ -111,14 +111,6 @@ public with sharing class KvellIdNumbers {
         return null;
     }
 
-    /** Whether no teacher but these holds this number (one person's jobs share theirs, DATA-71). */
-    public static Boolean isFree(String idNumber, Set<Id> among) {
-        List<Holder> holders = taken.get(key(idNumber));
-        if (holders == null) return true;
-        for (Holder h : holders) if (h.teacherId == null || !among.contains(h.teacherId)) return false;
-        return true;
-    }
-
     /**
      * DATA-64: the next whole number after the last, on while a teacher holds it (or it is in `reserved`: those a
      * file opening keeps); it becomes the last, saved at the end of the change. Null when there is no room for another.

@@ -3,11 +3,13 @@
  * docs/engineering/access-one-person.md): what only Salesforce has, beyond the shared access door cases (KvellAccessDoorCasesTest, cases 265 on).
  * Maple, Birch and Cedar each have an Ana, and Maple a Bo too. Hana is let in to all three, Lee to Maple alone, and Nils has no Kvell
  * Admin. Ivan's name was taken out of Kvell. Every name is invented.
+ *
+ * An older version of Kvell put back leaves these tests in the org, so none is of what KvellDoor does: those are in KvellAccessSavesTest
+ * and KvellAccessDoorCasesTest, which that version has its own of.
  */
 @IsTest
 private class KvellOnePersonTest {
     private static final String LAST_MONTH = '2026-12-01T15:00:00.000Z';
-    private static final String FILE = 'file:made-up';
 
     private static Map<String, Id> places = new Map<String, Id>();
     private static Map<String, User> people = new Map<String, User>();
@@ -58,6 +60,21 @@ private class KvellOnePersonTest {
         KvellTestAccess.run(false);
     }
 
+    private static void past(String operation, Kvell_Person_Job__c row) {
+        past(operation, new List<Kvell_Person_Job__c>{ row });
+    }
+
+    /** Saved past the trigger. The flag is set here too: beside an older version, KvellTestAccess is that version's, and doesn't know it. */
+    private static void past(String operation, List<Kvell_Person_Job__c> rows) {
+        KvellPersonJobs.openInTest = true;
+        try {
+            KvellTestAccess.past(operation, rows);
+        } finally {
+            KvellPersonJobs.openInTest = false;
+            KvellPersonJobs.forget();
+        }
+    }
+
     /** These cards said to be one person's, each with the ID number it has now, past the trigger. */
     private static List<Kvell_Person_Job__c> tie(String person, List<String> whose) {
         List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
@@ -66,7 +83,7 @@ private class KvellOnePersonTest {
             String idNumber = [SELECT Employee_Number__c FROM Kvell_Teacher__c WHERE Id = :teacher].Employee_Number__c;
             rows.add(new Kvell_Person_Job__c(Person__c = person, Job__c = cards.get(card), By__c = String.valueOf(people.get('Hana').Id), At__c = LAST_MONTH, Number__c = idNumber));
         }
-        KvellTestAccess.past('insert', rows);
+        past('insert', rows);
         return rows;
     }
 
@@ -146,7 +163,7 @@ private class KvellOnePersonTest {
             }
         }
         Assert.areEqual(before, everything(), 'nothing has changed');
-        KvellTestAccess.past('delete', new Kvell_Person_Job__c(Id = row.Id));
+        past('delete', new Kvell_Person_Job__c(Id = row.Id));
         assertNotByHand('undelete', new Kvell_Person_Job__c(Id = row.Id), 'one taken apart');
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Person_Job__c], 'it stays deleted');
     }
@@ -225,10 +242,10 @@ private class KvellOnePersonTest {
             'two in one department' => new Kvell_Person_Job__c(Id = other.Id, Job__c = cards.get('Maple Bo'))
         };
         for (String what : torn.keySet()) {
-            KvellTestAccess.past('update', torn.get(what));
+            past('update', torn.get(what));
             Assert.isFalse(KvellPersonJobs.areReadable(), what);
             Assert.isTrue(KvellPersonJobs.isJoined(teacher), what + ': the job it names is still kept');
-            KvellTestAccess.past('update', new Kvell_Person_Job__c(Id = other.Id, Person__c = 'p1', Job__c = cards.get('Birch Ana'), By__c = other.By__c, At__c = LAST_MONTH, Number__c = '2'));
+            past('update', new Kvell_Person_Job__c(Id = other.Id, Person__c = 'p1', Job__c = cards.get('Birch Ana'), By__c = other.By__c, At__c = LAST_MONTH, Number__c = '2'));
         }
         Assert.isTrue(KvellPersonJobs.areReadable(), 'whole again');
         Test.stopTest();
@@ -275,11 +292,11 @@ private class KvellOnePersonTest {
         moveOver();
         List<String> both = new List<String>{ 'Maple Ana', 'Birch Ana' };
         List<Kvell_Person_Job__c> rows = tie('p1', both);
-        KvellTestAccess.past('update', new Kvell_Person_Job__c(Id = rows[1].Id, At__c = KvellAccessNow.written(Datetime.now().addHours(1))));
+        past('update', new Kvell_Person_Job__c(Id = rows[1].Id, At__c = KvellAccessNow.written(Datetime.now().addHours(1))));
         Test.startTest(); // its own count of queries
         String before = everything();
         assertRefused(KvellOnePerson.NOT_APART, changedBy('Hana', apart('Maple Ana', both, fresh())), before, 'joined later than they were read');
-        KvellTestAccess.past('update', new Kvell_Person_Job__c(Id = rows[1].Id, At__c = LAST_MONTH));
+        past('update', new Kvell_Person_Job__c(Id = rows[1].Id, At__c = LAST_MONTH));
         Assert.areEqual(true, changedBy('Hana', apart('Maple Ana', both, fresh())).get('ok'), 'joined before');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'one job alone is nobody joined');
         Test.stopTest();
@@ -350,7 +367,7 @@ private class KvellOnePersonTest {
         moveOver();
         List<String> both = new List<String>{ 'Maple Ana', 'Birch Ana' };
         List<Kvell_Person_Job__c> rows = tie('p1', both);
-        KvellTestAccess.past('update', new Kvell_Person_Job__c(Id = rows[0].Id, By__c = String.valueOf(people.get('Ivan').Id)));
+        past('update', new Kvell_Person_Job__c(Id = rows[0].Id, By__c = String.valueOf(people.get('Ivan').Id)));
         Test.startTest(); // its own count of queries
         String before = everything();
         assertRefused(KvellOnePerson.NOT_APART, changedBy('Nils', apart('Maple Ana', both, fresh())), before, 'Nils');
@@ -360,53 +377,5 @@ private class KvellOnePersonTest {
         for (Object one : jobsSeenBy('Hana', 'Maple Ana')) said.put((String) ((Map<String, Object>) one).get('id'), ((Map<String, Object>) one).get('by'));
         Assert.areEqual(new Map<String, Object>{ cards.get('Maple Ana') => null, cards.get('Birch Ana') => 'Hana Example' }, said, 'who said so');
         Test.stopTest();
-    }
-
-    // ---------- a location opened from a file ----------
-
-    /** Cedar as a Kvell file opened by Hana left it: one line in its history, later than anything saved there. */
-    private static Id cedarFromAFile() {
-        Id cedar = places.get('Cedar');
-        Id line;
-        System.runAs(people.get('Hana')) {
-            line = KvellDoor.log(cedar, '1 record from a Kvell file', 'Teachers', 'Added', FILE, new List<Map<String, Object>>(), null);
-        }
-        Test.setCreatedDate(line, Datetime.now().addMinutes(5));
-        return cedar;
-    }
-
-    // DATA-73 FILE-10: someone joined there counts as a change, and nothing else here does.
-    @IsTest
-    static void someoneJoinedInALocationOpenedFromAFileCountsAsAChange() {
-        moveOver();
-        Id cedar = cedarFromAFile();
-        Test.startTest(); // its own count of queries: each look for a change since asks for every kind of record
-        System.runAs(people.get('Hana')) {
-            Assert.isTrue(KvellDoor.untouchedFromFile(cedar), 'as the file left it');
-        }
-        tie('p1', new List<String>{ 'Cedar Ana', 'Birch Ana' });
-        System.runAs(people.get('Hana')) {
-            Assert.isFalse(KvellDoor.untouchedFromFile(cedar), 'someone there is joined');
-        }
-        Test.stopTest();
-    }
-
-    // DATA-73 FILE-10: so the location stays, in the words for any that has teachers.
-    @IsTest
-    static void aLocationOpenedFromAFileWithSomeoneJoinedInItStays() {
-        moveOver();
-        Id cedar = cedarFromAFile();
-        tie('p1', new List<String>{ 'Cedar Ana', 'Birch Ana' });
-        Test.startTest(); // its own count of queries
-        Map<String, Object> answer;
-        System.runAs(people.get('Hana')) {
-            answer = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
-                'label' => 'Removed a location', 'area' => 'Setup', 'action' => 'Removed', 'seen' => KvellAccessNow.written(Datetime.now().addMinutes(10)), 'location' => (String) cedar,
-                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => (String) cedar, 'name' => 'Cedar Example' } }
-            }));
-        }
-        Test.stopTest();
-        Assert.areEqual(KvellLocations.IN_USE, answer.get('message'), 'it stays');
-        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and so does who is joined');
     }
 }

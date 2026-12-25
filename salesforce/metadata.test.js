@@ -1115,7 +1115,7 @@ describe('Salesforce files', () => {
     test('a center is moved over in one test class alone, which no shipped Apex can use, and the door marks only the location it is adding or removing, while it does', () => {
         const classes = path.join(root, 'classes');
         const named = (word) => fs.readdirSync(classes).filter((f) => f.endsWith('.cls') && new RegExp(`\\b${word}\\b`, 'i').test(bare(fs.readFileSync(path.join(classes, f), 'utf8')))).sort();
-        expect(named('openInTest')).toEqual(['KvellAccessStore.cls', 'KvellPersonJobs.cls', 'KvellTestAccess.cls']);
+        expect(named('openInTest')).toEqual(['KvellAccessStore.cls', 'KvellOnePersonTest.cls', 'KvellPersonJobs.cls', 'KvellTestAccess.cls']); // the second sets KvellPersonJobs' alone
         const helper = bare(fs.readFileSync(path.join(classes, 'KvellTestAccess.cls'), 'utf8'));
         expect(helper).toMatch(/^\s*@IsTest\s+public without sharing class KvellTestAccess \{/);
         // Opened for one save, and always closed again.
@@ -1221,6 +1221,22 @@ describe('Salesforce files', () => {
         }
     });
 
+    // A kept test stays in an org beside an older version, and may refuse it only where something is at risk: what it says of the texts
+    // there hangs on that alone (`atRisk`), and its check of itself is of made-up texts. That this version's own ask is held here.
+    const keepsOutOnlyWhereItMatters = (kept, names, atRisk) => {
+        const test = fs.readFileSync(path.join(root, `classes/${kept}.cls`), 'utf8');
+        expect([...(/MUST_ASK = new Set<String>\{([^}]*)\}/.exec(test)[1]).matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual(names);
+        const [, asks] = /ASKS = '([^']+)'/.exec(test);
+        // As its own withoutComments does, so a quoted comment sign in one of them would be found here. (The signs in two halves: protocol.test.js would pair them.)
+        const [begins, ends] = ['/' + '*', '*' + '/'];
+        const withoutComments = (src) => src.split(begins).map((piece, i) => (i ? piece.slice(piece.indexOf(ends) + 2) : piece)).join(' ').split('\n').map((l) => l.split('//')[0]).join('\n');
+        const shipped = (name) => [`classes/${name}.cls`, `triggers/${name}.trigger`].map((f) => path.join(root, f)).find((f) => fs.existsSync(f));
+        for (const name of names) expect([name, withoutComments(fs.readFileSync(shipped(name), 'utf8')).includes(asks)]).toEqual([name, true]);
+        expect(test.match(/dontAsk\(textsHere\(\)\)/g)).toHaveLength(1);
+        expect(test).toMatch(new RegExp(`without = dontAsk\\(textsHere\\(\\)\\);\\s+Assert\\.isTrue\\(!${atRisk} \\|\\| without\\.isEmpty\\(\\),`));
+        expect(test).not.toMatch(/ = textsHere\(\);/);
+    };
+
     test('a center\'s move is kept by KvellMove alone, opened by nothing a screen or the connector can call and by nobody who doesn\'t run the account, and each call asks who asks first', () => {
         const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
         const move = apex('KvellMove');
@@ -1301,6 +1317,7 @@ describe('Salesforce files', () => {
         // The kept test names none of Kvell's classes, so it goes on compiling beside an older version.
         const stays = apex('KvellStaysMovedTest').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
         expect(stays.match(/\bKvell\w+/g).filter((w) => !/^Kvell_Access(_Entry)?__c$/.test(w))).toEqual(['KvellStaysMovedTest']);
+        keepsOutOnlyWhereItMatters('KvellStaysMovedTest', ['KvellCenter', 'KvellLocations', 'KvellAccess'], 'isMoved');
     });
 
     // ---------- which jobs are one person's (docs/engineering/access-one-person.md) ----------
@@ -1345,6 +1362,8 @@ describe('Salesforce files', () => {
         const door = apex('KvellDoor');
         inOrder(door, 'KvellIdNumbers.reset();', 'KvellPersonJobs.forget();', 'Savepoint sp');
         inOrder(method(door, 'renumbered'), 'numbersLocked();', 'numberStays(', 'throw new RefusalException(NEEDS_ONE);');
+        // An Undo too holds the teachers before the ID numbers' record, or it and a join could each wait for the other.
+        inOrder(method(door, 'undo'), 'undoneForNobodyErased(records);', 'numbersLocked();', 'numberLegacy();', 'undoTogether(');
         inOrder(method(door, 'undoTogether'), 'lockedAll(', 'numberStays(', 'savedSince(', 'renumbered(');
         expect(method(door, 'untouchedFromFile')).toMatch(/&& !KvellPersonJobs\.isAnyoneJoinedAt\(location\);$/);
         inOrder(method(apex('KvellErase'), 'erase'), 'FOR UPDATE', 'sameName(', 'KvellPersonJobs.isJoined(personId)', 'carryOut(');
@@ -1369,13 +1388,18 @@ describe('Salesforce files', () => {
         const test = fs.readFileSync(path.join(root, 'classes/KvellStaysJoinedTest.cls'), 'utf8');
         const blank = bare(test.replace(/'(?:\\.|[^'\\\n])*'/g, "''"));
         expect([...new Set(blank.match(/\bKvell\w+/g))].sort()).toEqual(['KvellStaysJoinedTest', 'Kvell_Person_Job__c']);
-        const names = [...(/MUST_ASK = new Set<String>\{([^}]*)\}/.exec(test)[1]).matchAll(/'(\w+)'/g)].map((m) => m[1]);
-        const [, asks] = /ASKS = '([^']+)'/.exec(test);
-        expect(names).toEqual(['KvellDoor', 'KvellErase', 'KvellEraseElsewhere']);
-        // As its own withoutComments does, so a quoted comment sign in one of them would be found here. (The signs in two halves: protocol.test.js would pair them.)
-        const [begins, ends] = ['/' + '*', '*' + '/'];
-        const withoutComments = (src) => src.split(begins).map((piece, i) => (i ? piece.slice(piece.indexOf(ends) + 2) : piece)).join(' ').split('\n').map((l) => l.split('//')[0]).join('\n');
-        for (const name of names) expect([name, withoutComments(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8')).includes(asks)]).toEqual([name, true]);
+        keepsOutOnlyWhereItMatters('KvellStaysJoinedTest', ['KvellDoor', 'KvellErase', 'KvellEraseElsewhere'], 'isAnyoneJoined');
+    });
+
+    test('DATA-74 while nobody is joined the version before can be put back: what it leaves here asks nothing it lacks, and tests nothing of its door', () => {
+        // These stay in an org beside that version, which has a KvellDoor, a KvellIdNumbers and a KvellTestAccess of its own.
+        const left = ['KvellOnePerson', 'KvellPersonJobs', 'KvellOnePersonTest'].map((name) => [name, bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'))]);
+        for (const [name, src] of left) expect([name, src.match(/\bKvellDoor\.parseSeen\b|\bKvellIdNumbers\.isFree\b/g)]).toEqual([name, null]);
+        const test = left[2][1];
+        expect(test).not.toMatch(/\bKvellDoor\b/);
+        // Its KvellTestAccess gets past no trigger of ours, so the test's own does.
+        expect(test.match(/KvellTestAccess\.past\(/g)).toHaveLength(1);
+        expect(test).toMatch(/KvellPersonJobs\.openInTest = true;\s+try \{\s+KvellTestAccess\.past\(operation, rows\);\s+\} finally \{\s+KvellPersonJobs\.openInTest = false;\s+KvellPersonJobs\.forget\(\);/);
     });
 
     // Each of these has failed a first run in Salesforce. (Reserved words are scripts/apexNames.test.js's.)
@@ -1393,8 +1417,8 @@ describe('Salesforce files', () => {
         expect(asserts.filter((a) => !/(''[^,']*|, what|, e\.getMessage\(\))\);$/.test(a))).toEqual([]);
         // What changes or asks more than once, moving a center over first, starts its own count of 100 before the first, and makes few calls.
         const tests = src.split(/@IsTest\s+static void /).slice(1).map((t) => t.split('\n    }')[0]);
-        expect(tests.length).toBeGreaterThan(12);
-        const call = /\b(changedBy|jobsSeenBy|KvellDoor\.apply|KvellDoor\.untouchedFromFile)\(/g;
+        expect(tests.length).toBeGreaterThan(11);
+        const call = /\b(changedBy|jobsSeenBy)\(/g;
         for (const t of tests) {
             const calls = [...t.matchAll(call)].map((m) => m.index);
             const name = t.split('(')[0];
