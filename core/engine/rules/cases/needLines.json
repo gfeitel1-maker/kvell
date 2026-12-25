@@ -7745,6 +7745,574 @@
    "absences": [],
    "covers": []
   },
+  "1593523dde": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [],
+     "childCount": null,
+     "needs": [
+      {
+       "name": "Always two",
+       "atLeast": 2
+      },
+      {
+       "name": "Broken",
+       "weekdays": [
+        2
+       ],
+       "children": "abc"
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "66f697fb35": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [],
+     "childCount": null,
+     "needs": [
+      {
+       "name": "Always two",
+       "atLeast": 2
+      },
+      {
+       "name": "Broken",
+       "weekdays": [
+        2
+       ],
+       "atLeast": 3,
+       "childrenPerPerson": 0
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "6d9b3f7517": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [],
+     "childCount": null,
+     "needs": [
+      {
+       "name": "Always two",
+       "atLeast": 2
+      },
+      {
+       "name": "Broken",
+       "weekdays": [
+        2
+       ],
+       "children": 12,
+       "childrenPerPerson": 0
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "d55f0df9c7": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [],
+     "childCount": null,
+     "needs": [
+      {
+       "name": "Always two",
+       "atLeast": 2
+      },
+      {
+       "name": "Broken",
+       "weekdays": [
+        2
+       ],
+       "children": 12,
+       "childrenPerPerson": 6,
+       "start": "noon"
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "039a993d3e": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [],
+     "childCount": null,
+     "needs": [
+      {
+       "name": "Always two",
+       "atLeast": 2
+      },
+      {
+       "name": "Broken",
+       "weekdays": [
+        2
+       ],
+       "atLeast": 1.5
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "4473405176": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [],
+     "childCount": null,
+     "needs": [
+      {
+       "name": "Broken",
+       "weekdays": [
+        2
+       ],
+       "children": "abc"
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "330341137a": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [],
+     "childCount": null,
+     "needs": [
+      {
+       "name": "Always two",
+       "atLeast": 2
+      },
+      {
+       "name": "Broken",
+       "weekdays": [
+        2
+       ],
+       "children": 12,
+       "childrenPerPerson": 6
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "cabb1de240": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [
+      "six"
+     ],
+     "childCount": 24,
+     "needs": [
+      {
+       "name": "Swim",
+       "weekdays": [
+        2,
+        4
+       ],
+       "start": "10:00",
+       "end": "10:45",
+       "childrenPerPerson": 6
+      },
+      {
+       "name": "Broken",
+       "atLeast": 1.5
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
+  "0b2da40bee": {
+   "center": {
+    "openTime": "08:00",
+    "closeTime": "16:00",
+    "openWeekdays": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "specialDays": []
+   },
+   "ageGroups": [
+    {
+     "id": "six",
+     "name": "Ages 6 to 8",
+     "childrenPerTeacher": 8
+    },
+    {
+     "id": "nine",
+     "name": "Ages 9 to 11",
+     "childrenPerTeacher": 10
+    },
+    {
+     "id": "rests",
+     "name": "Ages 4 and 5",
+     "childrenPerTeacher": 6,
+     "napChildrenPerTeacher": 12
+    },
+    {
+     "id": "broken",
+     "name": "No ratio",
+     "childrenPerTeacher": 0
+    }
+   ],
+   "rooms": [
+    {
+     "id": "r",
+     "name": "Red Maples",
+     "active": true,
+     "ageGroupIds": [
+      "six"
+     ],
+     "childCount": "many",
+     "needs": [
+      {
+       "name": "Broken",
+       "atLeast": 1.5
+      }
+     ]
+    }
+   ],
+   "teachers": [],
+   "usualBlocks": [],
+   "absences": [],
+   "covers": []
+  },
   "ac8999d6f1": {
    "center": {
     "openTime": "08:00",
@@ -20658,6 +21226,953 @@
     ],
     "teachers": [],
     "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "1593523dde"
+    },
+    "2026-07-14"
+   ],
+   "answer": {
+    "date": "2026-07-14",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": "badNeedLine",
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": null,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": null,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": [
+     {
+      "rule": "R65",
+      "kind": "badNeedLine",
+      "recordKind": "room",
+      "recordId": "r",
+      "line": 2,
+      "name": "Broken"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "1593523dde"
+    },
+    "2026-07-15"
+   ],
+   "answer": {
+    "date": "2026-07-15",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": 2,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "66f697fb35"
+    },
+    "2026-07-14"
+   ],
+   "answer": {
+    "date": "2026-07-14",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": "badNeedLine",
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": null,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": null,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": [
+     {
+      "rule": "R65",
+      "kind": "badNeedLine",
+      "recordKind": "room",
+      "recordId": "r",
+      "line": 2,
+      "name": "Broken"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "66f697fb35"
+    },
+    "2026-07-15"
+   ],
+   "answer": {
+    "date": "2026-07-15",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": 2,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "6d9b3f7517"
+    },
+    "2026-07-14"
+   ],
+   "answer": {
+    "date": "2026-07-14",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": "badNeedLine",
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": null,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": null,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": [
+     {
+      "rule": "R65",
+      "kind": "badNeedLine",
+      "recordKind": "room",
+      "recordId": "r",
+      "line": 2,
+      "name": "Broken"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "6d9b3f7517"
+    },
+    "2026-07-15"
+   ],
+   "answer": {
+    "date": "2026-07-15",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": 2,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "d55f0df9c7"
+    },
+    "2026-07-14"
+   ],
+   "answer": {
+    "date": "2026-07-14",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": "badNeedLine",
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": null,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": null,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": [
+     {
+      "rule": "R65",
+      "kind": "badNeedLine",
+      "recordKind": "room",
+      "recordId": "r",
+      "line": 2,
+      "name": "Broken"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "d55f0df9c7"
+    },
+    "2026-07-15"
+   ],
+   "answer": {
+    "date": "2026-07-15",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": 2,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "039a993d3e"
+    },
+    "2026-07-14"
+   ],
+   "answer": {
+    "date": "2026-07-14",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": "badNeedLine",
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": null,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": null,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": [
+     {
+      "rule": "R65",
+      "kind": "badNeedLine",
+      "recordKind": "room",
+      "recordId": "r",
+      "line": 2,
+      "name": "Broken"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "039a993d3e"
+    },
+    "2026-07-15"
+   ],
+   "answer": {
+    "date": "2026-07-15",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": 2,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": 2,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [
+       {
+        "short": 2,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "4473405176"
+    },
+    "2026-07-15"
+   ],
+   "answer": {
+    "date": "2026-07-15",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 a gate stays a gate on the days a broken line isn't for",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "330341137a"
+    },
+    "2026-07-15"
+   ],
+   "answer": {
+    "date": "2026-07-15",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 0,
+      "needUnknown": null,
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": []
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 on a day with a broken line no other line is named, and the line is the reason, before a bad count",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "cabb1de240"
+    },
+    "2026-07-14"
+   ],
+   "answer": {
+    "date": "2026-07-14",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": 24,
+      "needUnknown": "badNeedLine",
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": null,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": null,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": [
+     {
+      "rule": "R65",
+      "kind": "badNeedLine",
+      "recordKind": "room",
+      "recordId": "r",
+      "line": 2,
+      "name": "Broken"
+     }
+    ]
+   }
+  },
+  {
+   "name": "R65 a line that can't be used R65 on a day with a broken line no other line is named, and the line is the reason, before a bad count",
+   "rules": [
+    "R65"
+   ],
+   "ask": "planDay",
+   "with": [
+    {
+     "$center": "0b2da40bee"
+    },
+    "2026-07-14"
+   ],
+   "answer": {
+    "date": "2026-07-14",
+    "closed": false,
+    "hours": {
+     "open": "08:00",
+     "close": "16:00"
+    },
+    "rooms": [
+     {
+      "roomId": "r",
+      "kind": "room",
+      "hours": {
+       "open": "08:00",
+       "close": "16:00"
+      },
+      "children": null,
+      "needUnknown": "badNeedLine",
+      "required": [
+       {
+        "need": 0,
+        "start": "00:00",
+        "end": "08:00"
+       },
+       {
+        "need": null,
+        "start": "08:00",
+        "end": "16:00"
+       },
+       {
+        "need": 0,
+        "start": "16:00",
+        "end": "24:00"
+       }
+      ],
+      "staffing": [
+       {
+        "need": null,
+        "have": 0,
+        "start": "08:00",
+        "end": "16:00"
+       }
+      ],
+      "under": [],
+      "overrides": [],
+      "noLead": []
+     }
+    ],
+    "teachers": [],
+    "problems": [
+     {
+      "rule": "R12",
+      "kind": "badCount",
+      "recordKind": "room",
+      "roomId": "r"
+     },
+     {
+      "rule": "R65",
+      "kind": "badNeedLine",
+      "recordKind": "room",
+      "recordId": "r",
+      "line": 1,
+      "name": "Broken"
+     }
+    ]
    }
   },
   {

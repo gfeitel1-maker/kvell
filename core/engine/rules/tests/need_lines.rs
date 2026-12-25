@@ -43,6 +43,8 @@ struct Line {
     at_least: Option<i32>,
     ratio: Option<i32>,
     children: Option<i32>,
+    /// One part of it written so it can't be read (R65), and which.
+    broken: Option<i32>,
 }
 
 struct Group {
@@ -100,6 +102,7 @@ impl Line {
                 at_least: None,
                 ratio: Some(r.int(1, 14)),
                 children: None,
+                broken: None,
             };
         }
         let mut weekdays: Vec<i32> = (1..=7).filter(|_| r.chance(0.35)).collect();
@@ -127,10 +130,18 @@ impl Line {
             at_least,
             ratio,
             children,
+            broken: r.maybe(0.1, 0, 3),
         }
     }
 
     fn value(&self, n: usize) -> Value {
+        let unless = |part: i32, broken: Value, written: Value| {
+            if self.broken == Some(part) {
+                broken
+            } else {
+                written
+            }
+        };
         record(vec![
             ("name", Value::from(format!("Line {n}"))),
             (
@@ -139,11 +150,20 @@ impl Line {
             ),
             ("from", or_null(self.from, date)),
             ("until", or_null(self.until, date)),
-            ("start", or_null(self.start, time)),
+            ("start", unless(0, text("noon"), or_null(self.start, time))),
             ("end", or_null(self.end, time)),
-            ("atLeast", or_null(self.at_least, count)),
-            ("childrenPerPerson", or_null(self.ratio, count)),
-            ("children", or_null(self.children, count)),
+            (
+                "atLeast",
+                unless(1, number(1.5), or_null(self.at_least, count)),
+            ),
+            (
+                "childrenPerPerson",
+                unless(2, count(0), or_null(self.ratio, count)),
+            ),
+            (
+                "children",
+                unless(3, text("many"), or_null(self.children, count)),
+            ),
         ])
     }
 
@@ -190,7 +210,7 @@ impl Room {
         let open_weekdays: Vec<i32> = (1..=7).filter(|d| *d < 6 || r.chance(0.2)).collect();
         let open = r.int(7 * 12, 10 * 12) * 5;
         let close = r.int(14 * 12, 18 * 12) * 5;
-        Room {
+        let mut room = Room {
             open_weekdays,
             open,
             close,
@@ -207,7 +227,16 @@ impl Room {
                 (start, start + r.int(1, 24) * 5)
             }),
             lines: (0..r.int(0, 5)).map(|_| Line::random(r)).collect(),
+        };
+        // Now and then a gate, where only a line that can't be read says children or a ratio.
+        if r.chance(0.1) {
+            (room.children, room.groups) = (None, Vec::new());
+            for line in room.lines.iter_mut().filter(|l| l.broken.is_none()) {
+                (line.ratio, line.children) = (None, None);
+                line.at_least = Some(r.int(1, 6));
+            }
         }
+        room
     }
 
     fn records(&self, day: i32) -> Value {
@@ -257,7 +286,14 @@ impl Room {
         ])
     }
 
-    /// The people needed at a minute, by the words of R6, R9 and R64; None is "?". Beside it, the children.
+    /// R65: a line for the day can't be read.
+    fn broken_on(&self, day: i32) -> bool {
+        self.lines
+            .iter()
+            .any(|l| l.broken.is_some() && l.for_day(day))
+    }
+
+    /// The people needed at a minute, by the words of R6, R9, R64 and R65; None is "?". Beside it, the children.
     fn plainly(
         &self,
         day: i32,
@@ -272,7 +308,7 @@ impl Room {
         let now: Vec<&Line> = self
             .lines
             .iter()
-            .filter(|l| l.for_day(day) && (!only_always || l.always()))
+            .filter(|l| l.broken.is_none() && l.for_day(day) && (!only_always || l.always()))
             .filter(|l| {
                 l.start.is_none_or(|start| minute >= start) && l.end.is_none_or(|end| minute < end)
             })
@@ -285,9 +321,12 @@ impl Room {
         counts.sort_unstable();
         let own = self.children.unwrap_or(0);
         let children = counts.first().map_or(own, |(_, n)| -n);
+        if self.broken_on(day) {
+            return (None, children);
+        }
         let least = now.iter().filter_map(|l| l.at_least).max().unwrap_or(0);
-        // A gate: nothing says children or a ratio, on any day.
-        let says = |l: &Line| l.children.is_some() || l.ratio.is_some();
+        // A gate: nothing that can be read says children or a ratio, on any day.
+        let says = |l: &Line| l.broken.is_none() && (l.children.is_some() || l.ratio.is_some());
         if any_lines && own == 0 && self.groups.is_empty() && !self.lines.iter().any(says) {
             return (Some(least), children);
         }
@@ -339,6 +378,7 @@ fn minutes(time: &Value) -> i32 {
 fn r64_random_rooms_need_what_a_plain_sum_says_at_every_minute() {
     let mut r = Random(64);
     let (mut named, mut unknown, mut gates, mut changed) = (0, 0, 0, 0);
+    let (mut broken, mut gates_beside_broken) = (0, 0);
     for n in 0..ROOMS {
         let room = Room::random(&mut r);
         let day = r.int(0, LAST);
@@ -377,11 +417,22 @@ fn r64_random_rooms_need_what_a_plain_sum_says_at_every_minute() {
             Some(f64::from(most)),
             "room {n}"
         );
-        assert_eq!(place.get("needUnknown").is_string(), asks_why, "room {n}");
+        let why = place.get("needUnknown");
+        assert_eq!(why.is_string(), asks_why, "room {n}");
+        let on_a_broken_day = asks_why && room.broken_on(day);
+        assert_eq!(why.to_text() == "badNeedLine", on_a_broken_day, "room {n}");
+        broken += i32::from(on_a_broken_day);
+        // A gate on a day its broken line isn't for, though that line says children or a ratio.
+        let says = |l: &Line| l.ratio.is_some() || l.children.is_some();
+        let gate = room.groups.is_empty() && room.children.unwrap_or(0) == 0;
+        let only_broken_say = room.lines.iter().any(says)
+            && room.lines.iter().all(|l| l.broken.is_some() || !says(l));
+        gates_beside_broken += i32::from(gate && only_broken_say && !asks_why);
         unknown += i32::from(asks_why);
         gates += i32::from(any_lines && room.groups.is_empty() && !asks_why);
         changed += i32::from(any_lines);
     }
     // The rooms were worth asking about.
     assert!(named > 50_000 && unknown > 100 && gates > 100 && changed > 1_500);
+    assert!(broken > 100 && gates_beside_broken > 20);
 }

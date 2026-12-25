@@ -289,6 +289,36 @@ describe('R65 a line that can\'t be used', () => {
         expect([closed.closed, closed.problems]).toEqual([true, []]);
     });
 
+    test('R65 a gate stays a gate on the days a broken line isn\'t for', () => {
+        const gate = (line) => ({ ageGroupIds: [], childCount: null, needs: [TWO, { name: 'Broken', weekdays: [2], ...line }] });
+        const broken = [
+            { children: 'abc' },
+            { atLeast: 3, childrenPerPerson: 0 },
+            { children: 12, childrenPerPerson: 0 },
+            { children: 12, childrenPerPerson: 6, start: 'noon' },
+            { atLeast: 1.5 }
+        ];
+        for (const line of broken) {
+            const on = day(gate(line), TUE);
+            expect([said(on), on.needUnknown, on.problems]).toEqual(['?', 'badNeedLine', [bad(2)]]);
+            const off = day(gate(line), WED);
+            expect([said(off), off.needUnknown, off.problems]).toEqual(['2', null, []]);
+        }
+        // With no other line it needs nobody on those days, as the pool does.
+        expect(needs({ ...gate({ children: 'abc' }), needs: [{ name: 'Broken', weekdays: [2], children: 'abc' }] }, WED)).toBe('0');
+        // Once it can be read, the place has children on Tuesdays, so it is no gate (R64).
+        expect(needs(gate({ children: 12, childrenPerPerson: 6 }), WED)).toBe('0');
+    });
+
+    test('R65 on a day with a broken line no other line is named, and the line is the reason, before a bad count', () => {
+        const broken = { name: 'Broken', atLeast: 1.5 };
+        const swim = day({ needs: [SWIM, broken] }, TUE);
+        expect([said(swim), swim.needUnknown]).toEqual(['?', 'badNeedLine']);
+        const count = day({ needs: [broken], childCount: 'many' }, TUE);
+        expect([said(count), count.needUnknown, count.children]).toEqual(['?', 'badNeedLine', null]);
+        expect(count.problems.map((p) => p.kind).sort()).toEqual(['badCount', 'badNeedLine']);
+    });
+
     test('R65 numbers and weekdays sent as text are read, as elsewhere', () => {
         expect(needs({ needs: [{ name: 'Lunch', weekdays: ['3'], start: '12:00', atLeast: '4' }] }, WED)).toBe('3 to 12:00, 4 Lunch');
     });

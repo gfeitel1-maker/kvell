@@ -53,9 +53,6 @@ struct NeedLine {
     ratio: Option<f64>,
     /// Children, in place of the room's own number.
     children: Option<f64>,
-    /// Whether it says a ratio, or a number of children, at all, usable or not.
-    says_ratio: bool,
-    says_children: bool,
     /// R65: every part of it can be read, and it asks for something.
     usable: bool,
 }
@@ -120,8 +117,6 @@ impl NeedLine {
             at_least: at_least.flatten(),
             ratio: ratio_read.then(|| ratio.to_number()),
             children: children.flatten(),
-            says_ratio,
-            says_children: children.is_some(),
         }
     }
 
@@ -448,7 +443,8 @@ fn room_need(ctx: &mut Ctx, i: usize) -> Answer<Need> {
     }
     let (today, lines_refused) = lines_on_the_day(ctx, room, hours);
     let center = Rc::clone(&ctx.center);
-    let lines = &room.needs.lines;
+    // R65: a line that can't be used says neither, so on the days it isn't for a gate is still a gate.
+    let says_either = |l: &NeedLine| l.usable && (l.ratio.is_some() || l.children.is_some());
     let asked = Asked {
         children,
         groups: groups.iter().copied().flatten().collect(),
@@ -457,7 +453,7 @@ fn room_need(ctx: &mut Ctx, i: usize) -> Answer<Need> {
         numbers_alone: room.needs.any()
             && age_group_ids.is_empty()
             && children == Some(0.0)
-            && !lines.iter().any(|l| l.says_ratio || l.says_children),
+            && !room.needs.lines.iter().any(says_either),
         hours,
         open_weekdays: &center.open_weekdays,
     };
