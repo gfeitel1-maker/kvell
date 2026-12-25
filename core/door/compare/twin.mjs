@@ -137,7 +137,7 @@ const FIELD_REFUSALS = [/^"[^"]*" doesn't work for [A-Za-z ]+\. /, /^"[^"]*" isn
  * The values in a change that their fields don't hold, judged here from the contract (core/door/fields.json)
  * and the records as they were before the call, not by either keeper: a field the record doesn't have, a
  * value the twin sends only as a bad one (BAD, a name of 81 letters), and a link that names no record of its
- * kind. A link to a removed record is left out (HIST-21 refuses it first, in both keepers), as are `Id`, a
+ * kind, or a user whose name was taken out (the keeper in Rust knows them no more). A link to a removed record is left out (HIST-21 refuses it first, in both keepers), as are `Id`, a
  * location the record has, which the keepers set themselves, and any location in an update (D126).
  */
 function badValues(call, before) {
@@ -169,7 +169,9 @@ function badValues(call, before) {
                 const blank = value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
                 if (blank) continue;
                 if (value === BAD[spec.type] || (field === 'Name' && value === 'A'.repeat(81))) bad.push([field, value]);
-                else if (spec.type === 'lookup' && spec.to !== 'User') {
+                else if (spec.type === 'lookup' && spec.to === 'User') {
+                    if (before.forgotten.has(value)) bad.push([field, value]);
+                } else if (spec.type === 'lookup') {
                     const kind = typeof value === 'string' && value.startsWith('@') ? refs[value.slice(1)] : null;
                     const fine = kind ? kind === spec.to : before.ids[PLAIN[spec.to]]?.has(value) || before.removed.has(value);
                     if (!fine) bad.push([field, value]);
@@ -183,8 +185,14 @@ function badValues(call, before) {
 /** The ids of each list and the removed ones, as they are before a call. */
 const idsNow = (door) => ({
     ids: Object.fromEntries(Object.entries(door.records).map(([list, rows]) => [list, new Set(rows.map((x) => x.Id))])),
-    removed: new Set(door.state().removed.map(([id]) => id))
+    removed: new Set(door.state().removed.map(([id]) => id)),
+    forgotten: forgottenBy(door)
 });
+/** The users whose names were taken out since the run began: each door was told every name it knows, and forgets those. */
+function forgottenBy(door) {
+    const users = door.state().access?.users;
+    return new Set((Array.isArray(users) ? users : []).filter((u) => u?.Erased === true).map((u) => u.Id));
+}
 
 /**
  * A field the keeper in Rust refuses where memoryDoor saved the change (piece D): the only difference

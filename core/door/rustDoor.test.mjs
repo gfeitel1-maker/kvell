@@ -740,6 +740,34 @@ test('the keeper in Rust, as built, answers every case of access at the door, an
     }
 });
 
+test('a location named with a number is moved over by either keeper, its name the digits', () => {
+    const options = { me: null, users: { u1: 'Dana Example' }, overseers: ['u1'], start: Date.UTC(2026, 11, 23, 12) };
+    const records = { centers: [{ Id: 'c1', Name: 'Maple', Time_Zone__c: 'America/New_York' }] };
+    for (const d of [memoryDoor(clone(records), clone(options)), rustDoor(clone(records), { wasm, ...clone(options) })]) {
+        assert.equal(d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'update', o: 'Kvell_Center__c', id: 'c1', fields: { Name: 12 } }] }, { by: 'u1' }).ok, true);
+        const answers = { Keep: [{ User: 'u1', Yes: true }], Supers: [{ User: 'u1', Yes: true }], One: true, Name: 'Example center' };
+        const from = { by: 'u1', old: [], came: ['u1'] };
+        const look = d.moveLook(answers, from);
+        assert.deepEqual([look.facts.Locations[0].Name, look.answer.Stop, look.answer.Ask], ['12', null, []]);
+        const over = d.moveOver(answers, { ...from, text: look.text });
+        assert.equal(over.ok, true);
+        assert.equal(d.moveCheck(over, { by: 'u1' }).locations[0].Name, '12');
+    }
+});
+
+test('DATA-47 a message is edited by someone the keeper in Rust knows: not by someone whose name was taken out, though it still says so where it did', () => {
+    const access = { parts: [{ Id: 'c1', Under: null }], users: ['u1', 'u2'].map((Id) => ({ Id, Person: `p${Id}`, Super: Id === 'u1', Removed: false })), positions: [], letIns: [{ Id: 'l1', User: 'u1', Part: 'c1', From: '2026-12-01', To: null }], requests: [], record: [], zone: 'America/New_York' };
+    const records = { centers: [{ Id: 'c1', Name: 'Maple' }], teachers: [{ Id: 't1', Name: 'Ana Example', Employee_Number__c: '7' }], messages: ['m1', 'm2'].map((Id) => ({ Id, Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Copy' })) };
+    const start = Date.UTC(2026, 11, 23, 12);
+    const d = rustDoor(records, { wasm, me: 'u1', users: { u1: 'Dana', u2: 'Riley' }, start, saved: { time: start, n: 0, access } });
+    const edited = (id, fields) => d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'update', o: 'Kvell_Message__c', id, fields }] });
+    assert.equal(edited('m1', { Edited_By__c: 'u2' }).ok, true);
+    for (const act of ['remove', 'eraseName']) assert.equal(d.changeAccess({ do: act, user: 'u2' }).ok, true);
+    assert.equal(edited('m2', { Edited_By__c: 'u2' }).message, '"u2" doesn\'t work for Edited By. Nothing was saved.');
+    assert.equal(edited('m1', { Subject__c: 'Tomorrow' }).ok, true);
+    assert.deepEqual(d.records.messages.map((m) => m.Edited_By__c), ['u2', undefined]);
+});
+
 test('a center moved over goes by the real clock in every call, and its access goes back with a call that fails, as memoryDoor\'s does', async () => {
     let at = Date.UTC(2026, 11, 24, 4, 59, 57, 400); // just before midnight in New York, part way through a second
     let broken = false;

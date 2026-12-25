@@ -788,10 +788,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const modified = (r) => touchedAt.get(r?.Id)?.at ?? 0;
     const word = (key, fallback) => (typeof words[key] === 'string' && words[key].trim() ? words[key].trim() : fallback);
     // A name saved as a number reads as its digits, as the Rust keeper holds it (as text).
-    const nameOf = (o, id) => {
-        const name = find(o, id)?.Name;
-        return (name == null ? '' : String(name)).trim() || '(no name)';
-    };
+    const nameText = (record) => (record?.Name == null ? null : String(record.Name));
+    const nameOf = (o, id) => (nameText(find(o, id)) ?? '').trim() || '(no name)';
     const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : 'a change');
 
     /**
@@ -1039,7 +1037,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function moveNow(answers, { old, came }, id) {
         const zoneOf = (zone) => (isZone(zone) ? zone : null);
         const given = isRecord(answers) && 'Zone' in answers && typeof answers.Zone === 'string' ? { ...answers, Zone: zoneOf(answers.Zone) } : answers;
-        const Locations = records.centers.map((c) => ({ Id: c.Id, Name: c.Name ?? null, Zone: zoneOf(c.Time_Zone__c) })).sort((a, b) => byText(a.Id, b.Id));
+        const Locations = records.centers.map((c) => ({ Id: c.Id, Name: nameText(c), Zone: zoneOf(c.Time_Zone__c) })).sort((a, b) => byText(a.Id, b.Id));
         const zones = new Set(Locations.map((l) => l.Zone));
         const zone = (zones.size === 1 ? Locations[0].Zone : null) ?? (isRecord(given) ? given.Zone : null) ?? null;
         const clock = isZone(zone) ? zone : 'UTC'; // an answer that isn't one is `move`'s to refuse
@@ -2414,7 +2412,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const erased = (id) => removedIn(entriesOf(access.users), id)?.Erased === true;
                 const known = (of, id) => (Object.hasOwn(of, id) ? of[id] : null) ?? null;
                 const people = [...named].sort(byText).map((Id) => (erased(Id) ? { Id, Name: null, Email: null, Erased: true } : { Id, Name: known(users, Id), Email: known(emails, Id) }));
-                const locations = places.map((Id) => ({ Id, Name: records.centers.find((c) => c.Id === Id)?.Name ?? null }));
+                const locations = places.map((Id) => ({ Id, Name: nameText(records.centers.find((c) => c.Id === Id)) }));
                 return clone({ zone: access.zone, locations, people, check: { opens, supers, leftOut } });
             });
         },
