@@ -27,8 +27,8 @@ public without sharing class KvellElsewhere {
     private static Integer mostRead = 800000;
     @TestVisible
     private static Integer mostTold = 12000;
-    /** How many days back anything is told of. So the room never fills up with the years. */
-    private static final Integer TOLD_BACK = 400;
+    /** How many days back anything is told of, since nobody plans a day gone by. So the room never fills up, also not with the covers of someone who mostly covers. */
+    private static final Integer TOLD_BACK = 100;
     private static final Integer MOST_GROUPS = 2000; // Salesforce answers no more counts at once
 
     /** Whose a plan or a day off is, and its day, as it is now: read when a change to it doesn't say. */
@@ -219,14 +219,14 @@ public without sharing class KvellElsewhere {
     }
 
     /**
-     * How many stretches the location of this job may be told, at the most: those of the others, each twice where they are in another time zone, since
-     * midnight here may fall in it; and with them the time out at this one, which a change here may read.
+     * How many stretches the location of this job may be told, at the most: those of the others, each twice where the clocks there ever show
+     * another time, since midnight here may then fall in it; and with them the time out at this one, which a change here may read.
      */
     private static Integer stretchesAt(Job own, List<Job> theirs, Map<String, Integer> daysOff) {
         Integer found = taken(daysOff, own.id);
         for (Job one : theirs) {
             if (one.id.equals(own.id)) continue;
-            found += (one.stretches + taken(daysOff, one.id)) * (own.zone != null && one.zone != null && !own.zone.equals(one.zone) ? 2 : 1);
+            found += (one.stretches + taken(daysOff, one.id)) * (own.zone != null && one.zone != null && KvellTaken.clocksDiffer(own.zone, one.zone, oldestKept()) ? 2 : 1);
         }
         return found;
     }

@@ -203,6 +203,21 @@ private class KvellTakenTest {
 
     // DATA-75
     @IsTest
+    static void onlyClocksThatEverShowAnotherTimeDiffer() {
+        Integer day = KvellTaken.dayOf('2025-11-15');
+        Integer startedAt = Limits.getCpuTime();
+        Assert.isFalse(KvellTaken.clocksDiffer(NEW_YORK, 'America/Detroit', day), 'two names, one time');
+        Integer used = Limits.getCpuTime() - startedAt;
+        Assert.isTrue(used < 1000, 'the longest there is to compare took ' + used + ' ms');
+        Assert.isFalse(KvellTaken.clocksDiffer('America/Detroit', NEW_YORK, day), 'whichever is first');
+        Assert.isFalse(KvellTaken.clocksDiffer(NEW_YORK, NEW_YORK, day), 'one zone');
+        Assert.isTrue(KvellTaken.clocksDiffer(NEW_YORK, 'America/Chicago', day), 'an hour apart');
+        Assert.isTrue(KvellTaken.clocksDiffer('America/Denver', 'America/Phoenix', day), 'the same in winter alone');
+        Assert.isTrue(KvellTaken.clocksDiffer('America/Havana', NEW_YORK, day), 'changed the same night, two hours apart');
+    }
+
+    // DATA-75
+    @IsTest
     static void stretchesThatMeetAreOneList() {
         List<Integer> all = new List<Integer>{ KvellTaken.asOne(780, 900), KvellTaken.asOne(540, 720), KvellTaken.asOne(720, 750), KvellTaken.asOne(550, 560), KvellTaken.asOne(890, 1440) };
         Assert.areEqual('09:00-12:30 13:00-24:00', said(KvellTaken.merged(all)), 'in order, joined where they meet');
