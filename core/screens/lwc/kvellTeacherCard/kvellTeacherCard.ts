@@ -1757,7 +1757,7 @@ export function cardView(state: State) {
  * TEACH-665 (D224): the teacher's week at a glance, in Week: each day the center opens in the week of the day the
  * card works from (TEACH-58), with where they are that day as Coverage plans it: each place in turn (a break or
  * planning time left out of the places), from their first time there to their last; "Absent" when out all day,
- * "Not scheduled".
+ * "Not available" when that is all there is of it (R61), "Not scheduled".
  * A day the plan can't be had for says why as every screen does (ACT-2): "Loading…" while its records are asked
  * for (`firstUnloaded`), the opening hours to check, or the rules to reload.
  * @param today the day the card works from
@@ -1784,8 +1784,8 @@ function glanceView(data: Records, teacherId: Id, today: DateText, realToday: Da
             name: (id) => nameOf(roomsById.get(id as Id))
         }).label);
         const places = labels.filter((l, i) => l !== labels[i - 1]).join(', ');
-        // The times are those they are there, a break or planning time included: out all day, only the word.
-        const there = segments.filter((sg) => sg.place !== 'absent');
+        // The times are those they are there, a break or planning time included: out or not available all day, only the word.
+        const there = segments.filter((sg) => sg.place !== 'absent' && sg.place !== 'notHere');
         if (!there.length) return { key: date, date, name, text: places };
         return { key: date, date, name, text: `${places} · ${spoken(there[0].start, there[there.length - 1].end)}` };
     });

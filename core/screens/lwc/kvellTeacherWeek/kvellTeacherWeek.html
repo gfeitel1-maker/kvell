@@ -148,6 +148,7 @@
                 </div>
             </div>
             <p class="kv-label kv-status status" role="status">{status}</p>
+            <p lwc:if={view.older} class="kv-label" role="note" data-note="older">{view.older}</p>
             <div class="scroller kv-card kv-surface kv-grid">
                 <div class="head" style={view.gridStyle}>
                     <div class="gutter"></div>

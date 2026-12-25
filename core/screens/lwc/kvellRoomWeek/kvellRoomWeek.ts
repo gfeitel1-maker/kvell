@@ -3,6 +3,7 @@ import { usualRoomBlocks, specialDaysOn, dayStatus, onRulesBack } from 'c/kvellR
 import { startDay, backToWeek } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, unworkableShort } from 'c/kvellGrid';
+import { plannedAway, NOT_AVAILABLE } from 'c/kvellWhere';
 import { word, Word } from 'c/kvellWords';
 import { sheetOf } from 'c/kvellKinds';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
@@ -23,7 +24,7 @@ export type View = { ready: boolean, missing?: string, facts?: string[], factsTi
 /** a stretch of the room's coverage column (kvellGrid's coverageColumn) */
 export type Drawn = { title: string, ariaLabel: string, actionable?: boolean, className: string };
 
-export type Who = { present: string, absent: string };
+export type Who = { present: string, absent: string, away: string };
 
 /**
  * One room's week (D42), like Shoresh's group view: the center's open days across the top (as one
@@ -33,7 +34,7 @@ export type Who = { present: string, absent: string };
  * day grid, each stretch also says who is in the room (covers marked) and who from the room is
  * absent, never why (spec 5.2, D25, D67). Under the week bar, one muted line gives the room's age
  * groups and ratios, child count and nap window (U13). Choosing an under (or no-lead) stretch opens that day with Assign cover;
- * Kvell never suggests who (D23): it names only who is in the room or absent from it. For a screen
+ * Kvell never suggests who (D23): it names only who is in the room, or absent or not available when they would be. For a screen
  * reader each day is a list named by its date, without the stretches before opening and after
  * closing. Previous and next week are links; "This week" is shown chosen while it shows.
  *
@@ -256,7 +257,8 @@ const overlap: (a: Stretch, from: number, to: number) => number = (a, from, to) 
  * they miss given as times; and who usually in the room is absent then (never why, D25): a teacher
  * whose usual room block for this room overlaps both the stretch and their absence, so a teacher
  * split between rooms is missed where they'd have been, and nobody is missed after their usual
- * hours. Only these two: Kvell never names anyone as a choice to cover (D23).
+ * hours; and who is planned in the room then while they aren't available (ROOMS-820, R61), as the rules
+ * found them. Only these three: Kvell never names anyone as a choice to cover (D23).
  */
 function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], roomId: Id, seg: Stretch, data: Records): Who {
     const words = data.words;
@@ -280,10 +282,14 @@ function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], 
         const missed = away.some((a) => blocks.some((b) => overlap(b, Math.max(from, toMinutes(a.start)), Math.min(to, toMinutes(a.end)))));
         if (missed) absent.push({ name, text: name });
     }
+    // Once each, however many of their times it is.
+    const awayIds = new Set(plannedAway(plan).filter((p) => p.roomIds.includes(roomId) && overlap(p, from, to)).map((p) => p.teacherId));
+    const away = [...awayIds].map((id) => ({ name: names.get(id) as string, text: names.get(id) as string }));
     const list = (items: { name: string, text: string }[]) => items.sort((a, b) => compareNames(a.name, b.name)).map((p) => p.text).join(', ');
     return {
         present: present.length ? `In the ${word('room', words)}: ${list(present)}` : `In the ${word('room', words)}: nobody`,
-        absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : ''
+        absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : '',
+        away: away.length ? `${NOT_AVAILABLE}: ${list(away)}` : ''
     };
 }
 
@@ -292,7 +298,7 @@ function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], 
  * count alone, as the day grid does (D61, D70): names never drawn on the grid.
  */
 function withWho(seg: Drawn, who: Who) {
-    const said = `${who.present}.${who.absent ? ` ${who.absent}.` : ''}`;
+    const said = `${who.present}.${who.absent ? ` ${who.absent}.` : ''}${who.away ? ` ${who.away}.` : ''}`;
     const title = `${seg.title} ${said}`;
     const ariaLabel = seg.actionable ? `${title}${seg.ariaLabel.slice(seg.title.length)}` : title;
     return { ...seg, title, ariaLabel };
