@@ -47,7 +47,7 @@ in the repository must end in an error naming that folder, with nothing sent); i
 1. **Connect once.** `sf org login web --alias kvell --instance-url <the org's My Domain URL>`. A
    person logs in in the browser; never type their password. Check with
    `sf org display --target-org kvell`.
-2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
+2. **Dry run first.** Before it, run [check-apex-here](../check-apex-here/SKILL.md): it finds most Apex compile mistakes in seconds. (An org that already has Kvell, its locations not private yet, takes
    [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
    `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --dry-run --test-level RunLocalTests --async`
    from the repository's folder (it runs `sf project deploy start` with those options, in a fresh copy of the
