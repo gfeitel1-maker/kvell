@@ -69,7 +69,7 @@ Kvell never says that two teachers may be one person, whether their names or num
 
 | Here | There |
 |---|---|
-| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, and `Taken__c`, `Redo__c` and `Told__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
+| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, and `Taken__c`, `Redo__c`, `Told__c`, `Marks__c` and `Length__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
 | `changePerson`, `jobsOf` | `KvellOnePerson.change`, `KvellOnePerson.jobsOf` |
 | what reads and keeps `joined` | `KvellPersonJobs`, alone |
 

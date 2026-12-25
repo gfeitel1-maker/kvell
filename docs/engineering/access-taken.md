@@ -76,20 +76,24 @@ The days looked at are those the change names. Where weeks that repeat may diffe
 
 | Here | There |
 |---|---|
-| `Taken`, `Redo`, `Told` | `Taken__c` (long text), `Redo__c` and `Told__c` (text) of `Kvell_Person_Job__c`, read and saved by `KvellPersonJobs` alone |
+| `Taken`, `Redo`, `Told` | `Taken__c` (long text), `Redo__c` and `Told__c` (text) of `Kvell_Person_Job__c`, read and saved by `KvellPersonJobs` alone; and beside them, there alone, `Marks__c`, how many changes have marked it, and `Length__c`, how long `Taken__c` is |
 | the kept form, read, put together and carried between time zones | `KvellTaken`, which asks Salesforce nothing |
 | the mark, what is told, what is kept | `KvellElsewhere`, asked by `KvellDoor`, `KvellController` and `KvellOnePerson` |
 | `load`, `apply({ taken })`, `file.look` | `loadCenter`, `applyChange`, `changesSince` |
 
 - **It reads past the person,** since what someone is told comes from a department they may not open. It answers only a teacher here, a date and two times, and saves only those three fields.
 - **What a load leaves out as over comes with `redo`.** Salesforce's load holds no usual block or meeting that ended before the dates asked, which the other doors' does. The rules would take it for never there, so those of the marked teachers, over between the day asked from and the first date of the load, are put among its `usualBlocks` and `meetings`.
-- **The locks.** A mark holds the rows it may change, last of all a change holds. Times coming in hold them first and then ask whether anything here changed since `seen`: a change that comes after waits, and marks them again. When the wait is too long, a change is refused as busy, and times coming in as any that can't be kept.
+- **Which records the times were worked out from.** There a history line carries the second it was put in, not the moment its save was done, so `seen` alone can't tell that a change saved while a browser was reading isn't in what it read. So every change that marks a job raises its `Marks__c`, also where it is marked from that day already or was never worked out. A load reads it before the records and gives it with each job in `redo` (`mark`), the browser sends it back with the times, and any other than the one kept by then is refused.
+- **The locks.** A mark holds the rows it may change, last of all a change holds. Times coming in hold them first and then ask whether each has the mark they were worked out for, and whether anything here changed since `seen`: a change that comes after waits, and marks them again. When the wait is too long, a change is refused as busy, and times coming in as any that can't be kept.
+- **What one call has room for.** Salesforce ends a call that holds more than 6 MB, and nothing can catch that, so a department must never be kept from opening by how long another's times are. One call reads at most 800,000 characters of kept times, the shortest first, and a load tells of at most 12,000 stretches, those with the fewest in a day first.
+  Whoever is left out is told nothing there, and is in `mayHaveChanged` for someone who opens all their departments. A change at one of their jobs that could move what is left out counts as moving it, and times coming in for several people that there is no room for are taken person by person. A person's own times are a few thousand characters, so this is far from ordinary use: a hundred shared people, each with one stretch a day, come to under 10,000 in a load of two months and a new year's first.
+- **Only what may differ is compared,** since Salesforce gives a call 10 seconds: the days on which the times kept before and after aren't the same, weeks that repeat looked at once round; and where a time zone changed, the days that job takes them on which the two zones' clocks aren't alike. What is told is the same as by comparing every day.
 - **The moment is Salesforce's,** in whole seconds for the history. `Told` is written a little before the save it belongs to is there for others to read, as a history line's time is, so a look in that instant can miss it.
 - **What is changed past Kvell's door marks nothing:** a record edited in Salesforce's own pages, or by someone's own import. The next change to that person through Kvell does.
 
 ### What it costs
 
-Queries, counted by reading the code; `KvellElsewhereTest` holds those marked * to the number in an org, with a hundred people joined, and to 4,000 ms of the 10,000 Salesforce allows.
+Queries, counted by reading the code; `KvellElsewhereTest` holds those marked * to the number in an org, with a hundred people joined, and to 4,000 ms of the 10,000 Salesforce allows; among them a school year that begins months from now, in one time zone and across two, and a time zone changed to one with the same clocks, which are the longest to compare. None has run yet.
 
 | Call | Queries |
 |---|---|
@@ -97,9 +101,9 @@ Queries, counted by reading the code; `KvellElsewhereTest` holds those marked * 
 | Any, where nobody is joined | 1: whether anyone is * |
 | A load, with people joined here | 4 *, and 2 more when any are to be worked out again, 4 when from before the dates asked * |
 | A look for changes | 2 * |
-| A change that marks | 3, and 1 for each kind of record whose entry doesn't say whose it is or its day; 1 more when time out, a first or last day or the time zone changed (4 for a time zone *); 1 save |
-| Times coming in | 4 *, and 1 of the history; 1 save |
-| One of three jobs taken apart | 2 more than before |
+| A change that marks | 3, and 1 for each kind of record whose entry doesn't say whose it is or its day; 2 more when time out, a first or last day or the time zone changed (5 for a time zone *); 1 save |
+| Times coming in | 5 *, and 1 of the history; 1 save |
+| One of three jobs taken apart | 3 more than before |
 
 ### The connector
 
