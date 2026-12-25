@@ -1357,7 +1357,7 @@ describe('Salesforce files', () => {
         expect(jobs).toMatch(/if \(KvellAccessStore\.movedOver\(\)\) held = \[SELECT /);
         expect(jobs).toMatch(/isAnyoneJoinedAt\(Id location\) \{\s+return !all\(\)\.isEmpty\(\) && /);
         expect(jobs).toMatch(/areReadable\(\) \{\s+if \(all\(\)\.isEmpty\(\)\) return true;/);
-        const code = jobs.replace(/\[\s*SELECT [\s\S]+?\]/g, '[]');
+        const code = jobs.replace(/'(?:\\.|[^'\\\n])*'/g, "''").replace(/\[\s*SELECT [\s\S]+?\]/g, '[]');
         expect([...code.matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;]*;/gi)].map(([m]) => m)).toEqual(['update as system changed;', 'update as system moved;', 'insert as system added;', 'delete as system rows;']);
         expect(code.match(/saving = true;\s+try \{[^{}]*\} finally \{\s+saving = false;\s+forget\(\);\s+\}/g)).toHaveLength(3);
         expect(code.match(/\bsaving = \w+/g)).toEqual(['saving = false', ...Array(3).fill(['saving = true', 'saving = false']).flat()]);
@@ -1374,7 +1374,8 @@ describe('Salesforce files', () => {
         };
         expect(saying(/\bKvellPersonJobs\b/i, 'KvellPersonJobs.cls')).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellOnePerson.cls', 'KvellPersonJobRecords.trigger']);
         expect(saying(/\bKvellPersonJobs\s*\.\s*(putTogether|takeOut)\b/i)).toEqual(['KvellOnePerson.cls']);
-        expect(saying(/\bKvellPersonJobs\s*\.\s*(hold|keep|whole|everyJob|teachersOfJobs|sayingNothing|lengthOf|isUnread|marksOf)\b/i)).toEqual(['KvellElsewhere.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*(hold|keep|whole|everyJob|sayingNothing|lengthOf|isUnread|marksOf)\b/i)).toEqual(['KvellElsewhere.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*teachersOfJobs\b/i)).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls']);
         const door = apex('KvellDoor');
         inOrder(door, 'KvellIdNumbers.reset();', 'KvellElsewhere.forget();', 'Savepoint sp');
         expect(method(apex('KvellElsewhere'), 'forget')).toContain('KvellPersonJobs.forget();');
@@ -1392,8 +1393,20 @@ describe('Salesforce files', () => {
         inOrder(method(one, 'change'), 'if (!KvellAccessStore.movedOver()', 'KvellPersonJobs.forget();', 'Database.setSavepoint()', 'KvellAccessStore.lock()', 'KvellPersonJobs.areReadable()', 'takeApart(', 'KvellIdNumbers.flush();', 'Database.rollback(', 'KvellAccessStore.letGo();');
         inOrder(method(one, 'makeOne'), '= held(jobs', 'KvellIdNumbers.load();', 'KvellPersonJobs.putTogether(', 'giveNumber(');
         inOrder(method(one, 'takeApart'), '= held(jobs', 'KvellIdNumbers.load();', 'KvellPersonJobs.takeOut(', 'giveNumber(');
-        for (const [q] of one.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH USER_MODE FOR UPDATE/.test(q)]).toEqual([q, true]);
+        // The history alone is read without a lock: only ever added to.
+        for (const [q] of one.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, (/FROM Kvell_Change__c/.test(q) ? /WITH USER_MODE ORDER BY/ : /WITH USER_MODE FOR UPDATE/).test(q)]).toEqual([q, true]);
         expect(one.match(/\b(insert|update|upsert|delete|undelete|merge) as [^;]*;/gi)).toEqual(['update as user changed;']);
+        // DATA-81: which details are the same on both cards is asked before they are apart, while who was joined, and when, is still known.
+        inOrder(method(one, 'takeApart'), '= stillAlike(', 'KvellPersonJobs.takeOut(');
+
+        // A person's details go to every job in the same change: after its own line, as the person signed in, and only from someone who opens them all.
+        inOrder(method(door, 'run'), ' = log(', 'detailsToEveryJob(touched, seen);');
+        const details = method(door, 'detailsToEveryJob');
+        inOrder(details, 'KvellPersonJobs.changedDetails(e)', 'KvellPersonJobs.isJoined(', 'KvellPersonJobs.isOpenEverywhere(', 'lockedAll(', 'savedSince(', 'update as user changed;', 'insert as user lines;');
+        expect(method(door, 'numberStays')).toMatch(/isJoined\(teacherId\) \|\| \(!isUndo && KvellPersonJobs\.isOpenEverywhere\(teacherId\)\)\) return;/);
+        // An Undo puts back one job's alone, and says so before its own line marks anything.
+        inOrder(method(door, 'undo'), 'undoTogether(', 'staysAtOthers(', ' = log(');
+        expect(door.match(/\bdetailsToEveryJob\(/g)).toHaveLength(2);
         // No screen, no connector and no host may ask for either yet.
         for (const name of ['KvellOnePerson', 'KvellPersonJobs']) expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
         expect(saying(/\bKvellOnePerson\b/i, 'KvellOnePerson.cls')).toEqual([]);

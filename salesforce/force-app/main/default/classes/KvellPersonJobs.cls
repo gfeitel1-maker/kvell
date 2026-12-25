@@ -2,8 +2,8 @@
  * Where a center moved over to People and access keeps which teachers, each a job in a department, are one person
  * (docs/engineering/access-one-person.md): a Kvell_Person_Job__c for each job of someone who has several. No permission set gives anyone
  * a right to one, so this class alone reads and saves them, in system mode and without sharing. It decides nothing about who may
- * know or change them, and answers past what whoever is signed in can open: KvellOnePerson asks who may, and whoever else asks here
- * must never say what it answered.
+ * know or change them, and answers past what whoever is signed in can open: whoever asks here must never say what it answered, but to
+ * someone who opens every department of theirs (areAllOpen, isOpenEverywhere).
  *
  * They are read once, by one query, and by none in a center not moved over, where nobody is joined. What was read is kept until forget(): a
  * change forgets it as it begins, and asks only once it holds what everyone who joins or takes apart holds (the access lock), or
@@ -18,6 +18,8 @@ public without sharing class KvellPersonJobs {
     private static List<Kvell_Person_Job__c> held;
     /** Each teacher they name, by id; null until they are looked up. */
     private static Map<String, Kvell_Teacher__c> teachers;
+    /** The departments whoever is signed in opens; null until they are asked. */
+    private static Set<String> open;
     /** True only while this class writes, so the trigger lets that through. */
     private static Boolean saving = false;
     /** Lets a test, and nothing else, past the trigger (KvellTestAccess.past); it counts only while a test runs. Nothing here sets it. */
@@ -34,6 +36,7 @@ public without sharing class KvellPersonJobs {
     public static void forget() {
         held = null;
         teachers = null;
+        open = null;
     }
 
     private static List<Kvell_Person_Job__c> all() {
@@ -106,6 +109,72 @@ public without sharing class KvellPersonJobs {
         return departments;
     }
 
+    // ---------- who may be told of them (DATA-70), or change someone at every job (DATA-81) ----------
+
+    /** Whether whoever is signed in opens every one of these departments today, by the access question and in Salesforce. */
+    public static Boolean areAllOpen(Set<String> departments) {
+        if (open == null) {
+            Set<String> found = new Set<String>();
+            try {
+                for (Kvell_Center__c c : KvellLocations.all()) found.add((String) c.Id);
+            } catch (Exception e) {
+                if (!KvellAnswers.isAccess(e)) throw e;
+                // No Kvell Admin: they open none.
+            }
+            open = found;
+        }
+        return open.containsAll(departments);
+    }
+
+    /**
+     * Whether whoever is signed in may change this person at every job of theirs: it is their only one, or who is joined can be read and
+     * they open the department of each.
+     */
+    public static Boolean isOpenEverywhere(Id teacher) {
+        List<Kvell_Person_Job__c> theirs = withJob((String) teacher);
+        if (theirs.isEmpty()) return true;
+        if (!areReadable()) return false;
+        Map<String, String> departments = departmentsOfJobs();
+        Set<String> places = new Set<String>();
+        for (Kvell_Person_Job__c one : theirs) places.add(departments.get(one.Job__c));
+        return areAllOpen(places);
+    }
+
+    // ---------- what is the person's, and so one at every job (DATA-81) ----------
+
+    /** What a history's line calls each, in its order. */
+    public static final Map<String, String> DETAILS = new Map<String, String>{
+        'Name' => 'name', 'Email__c' => 'email', 'Mobile__c' => 'mobile', 'Employee_Number__c' => 'ID number'
+    };
+
+    /** Which of them this record of a history's line changed: a card sends those it leaves as they were, too. */
+    public static List<String> changedDetails(Map<String, Object> entry) {
+        List<String> changed = new List<String>();
+        if (!'Kvell_Teacher__c'.equals(entry.get('o')) || !'update'.equals(entry.get('op'))) return changed;
+        for (String field : DETAILS.keySet()) if (!isAlike(valueOf(entry.get('before'), field), valueOf(entry.get('after'), field))) changed.add(field);
+        return changed;
+    }
+
+    private static Object valueOf(Object values, String field) {
+        return values instanceof Map<String, Object> ? ((Map<String, Object>) values).get(field) : null;
+    }
+
+    /** Whether two values of one of them are the same, spaces at either end left out, and letter case not. */
+    public static Boolean isAlike(Object one, Object other) {
+        String a = KvellIdNumbers.tidy(one);
+        String b = KvellIdNumbers.tidy(other);
+        return a == null ? b == null : a.equals(b);
+    }
+
+    /** "name", "name and email", "name, email and mobile": what these fields are called. */
+    public static String called(List<String> fields) {
+        List<String> words = new List<String>();
+        for (String field : fields) words.add(DETAILS.get(field));
+        if (words.size() < 2) return String.join(words, '');
+        String last = words.remove(words.size() - 1);
+        return String.join(words, ', ') + ' and ' + last;
+    }
+
     // ---------- what KvellElsewhere asks ----------
 
     /** Every one there is, but for when each job takes them. */
@@ -113,7 +182,7 @@ public without sharing class KvellPersonJobs {
         return all().clone();
     }
 
-    /** Each teacher they name, by id, with what says when they work there and in which time zone; one that isn't there is left out. */
+    /** Each teacher they name, by id, with the person's details and what says when they work there and in which time zone; one that isn't there is left out. */
     public static Map<String, Kvell_Teacher__c> teachersOfJobs() {
         if (teachers == null) {
             Set<Id> named = new Set<Id>();
@@ -122,7 +191,7 @@ public without sharing class KvellPersonJobs {
                 if (job != null) named.add(job);
             }
             teachers = new Map<String, Kvell_Teacher__c>();
-            for (Kvell_Teacher__c t : [SELECT Id, Name, Center__c, Center__r.Time_Zone__c, Active__c, First_Day__c, Inactive_From__c FROM Kvell_Teacher__c WHERE Id IN :named WITH SYSTEM_MODE]) teachers.put((String) t.Id, t);
+            for (Kvell_Teacher__c t : [SELECT Id, Name, Center__c, Center__r.Time_Zone__c, Active__c, First_Day__c, Inactive_From__c, Email__c, Mobile__c, Employee_Number__c FROM Kvell_Teacher__c WHERE Id IN :named WITH SYSTEM_MODE]) teachers.put((String) t.Id, t);
         }
         return teachers;
     }

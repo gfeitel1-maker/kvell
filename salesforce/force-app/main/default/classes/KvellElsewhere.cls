@@ -385,7 +385,7 @@ public without sharing class KvellElsewhere {
      */
     public static void mark(Id here, List<Map<String, Object>> touched) {
         List<Map<String, Object>> moving = new List<Map<String, Object>>();
-        for (Map<String, Object> e : touched) if (!MOVES_NOBODY.contains((String) e.get('o')) && !isNumberAlone(e)) moving.add(e);
+        for (Map<String, Object> e : touched) if (!MOVES_NOBODY.contains((String) e.get('o')) && !isDetailsAlone(e)) moving.add(e);
         if (moving.isEmpty()) return;
         Map<String, Kvell_Person_Job__c> own = new Map<String, Kvell_Person_Job__c>();
         for (Kvell_Person_Job__c row : joinedAt(here)) own.put(row.Job__c, row);
@@ -783,11 +783,11 @@ public without sharing class KvellElsewhere {
     }
 
     /** Whether an entry says a teacher's ID number was changed and nothing else, or says nothing at all: neither moves anyone. */
-    private static Boolean isNumberAlone(Map<String, Object> e) {
+    private static Boolean isDetailsAlone(Map<String, Object> e) {
         if (!'Kvell_Teacher__c'.equals(e.get('o'))) return false;
         for (Object side : new List<Object>{ e.get('before'), e.get('after') }) {
             if (!(side instanceof Map<String, Object>)) continue;
-            for (String field : ((Map<String, Object>) side).keySet()) if (!'Employee_Number__c'.equals(field)) return false;
+            for (String field : ((Map<String, Object>) side).keySet()) if (!KvellPersonJobs.DETAILS.containsKey(field)) return false;
         }
         return true;
     }

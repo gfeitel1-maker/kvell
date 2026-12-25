@@ -25,7 +25,8 @@ public with sharing class KvellOnePerson {
 
     /**
      * { do: 'join', one, other, keep, jobs, seen }, `keep` being the one whose ID number stays, or { do: 'apart', job, jobs, seen }, `jobs` being
-     * every job it is about as whoever asks saw them. Answers { ok: true }, or { ok: false, kind, message }. A call of its own, so no change
+     * every job it is about as whoever asks saw them. Answers { ok: true }, taking apart with `said` too when their cards may still hold each other's
+     * details (stillAlike), or { ok: false, kind, message }. A call of its own, so no change
      * through KvellDoor.apply (a file's, an import's, an Undo) can do either.
      */
     public static Map<String, Object> change(Map<String, Object> change) {
@@ -40,10 +41,13 @@ public with sharing class KvellOnePerson {
             Datetime seen = seenAt(change.get('seen'));
             Map<String, Object> center = KvellAccessStore.lock();
             mustBe(KvellPersonJobs.areReadable());
-            if (isApart) takeApart(change, seen);
+            String said = null;
+            if (isApart) said = takeApart(change, seen);
             else makeOne(change, seen, center);
             KvellIdNumbers.flush();
-            return new Map<String, Object>{ 'ok' => true };
+            Map<String, Object> done = new Map<String, Object>{ 'ok' => true };
+            if (said != null) done.put('said', said);
+            return done;
         } catch (Exception e) {
             Database.rollback(asItWas);
             if (!isExpected(e)) KvellAnswers.supportCode('One person\'s jobs', e);
@@ -68,7 +72,7 @@ public with sharing class KvellOnePerson {
             Map<String, String> departments = KvellPersonJobs.departmentsOfJobs();
             Set<String> places = new Set<String>();
             for (Kvell_Person_Job__c one : theirs) places.add(departments.get(one.Job__c));
-            if (opensAll(places)) {
+            if (KvellPersonJobs.areAllOpen(places)) {
                 Map<String, String> names = namesOf(theirs);
                 for (Kvell_Person_Job__c one : theirs) {
                     jobs.add(new Map<String, Object>{
@@ -117,8 +121,8 @@ public with sharing class KvellOnePerson {
         giveNumber(jobs, cards, idNumber);
     }
 
-    /** One job is someone else's than the others from now on. Whichever side's number was changed gets one it had, or the next. */
-    private static void takeApart(Map<String, Object> change, Datetime seen) {
+    /** One job is someone else's than the others from now on. Whichever side's number was changed gets one it had, or the next. Answers what is said to whoever did it, or null. */
+    private static String takeApart(Map<String, Object> change, Datetime seen) {
         String job = KvellMay.idOf(change.get('job'));
         List<Kvell_Person_Job__c> theirs = KvellPersonJobs.withJob(job);
         mustBe(!theirs.isEmpty());
@@ -138,9 +142,95 @@ public with sharing class KvellOnePerson {
         for (Kvell_Person_Job__c row : changing) if (idNumber == null && isFree(row.Number__c, jobs, cards)) idNumber = row.Number__c;
         if (idNumber == null) idNumber = KvellIdNumbers.make(null);
         mustBe(idNumber != null); // else there is no room for another
+        List<String> alike = stillAlike(own, others, cards);
         if (others.size() > 1) KvellElsewhere.leaving(own); // those still joined are told, where that changes what they are told (DATA-79)
         KvellPersonJobs.takeOut(others.size() > 1 ? new List<Kvell_Person_Job__c>{ own } : theirs); // one job alone is nobody joined
         giveNumber(jobs, cards, idNumber);
+        if (alike.isEmpty()) return null;
+        return alike.size() == 1
+            ? 'Their ' + KvellPersonJobs.called(alike) + ' was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
+            : 'Their ' + KvellPersonJobs.called(alike) + ' were changed while they were joined, and are the same on their cards. Change them where they belong to the other person.';
+    }
+
+    /**
+     * DATA-81: which of a name, email and mobile changed while this job was joined with the others and is the same at both sides now. Kvell
+     * can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them nothing new.
+     *
+     * The history since the join is read newest first, a batch at a time, each as large as the one before it says there is room for, until
+     * each one alike is known to have changed: nothing is read when none is alike. A line as old as the join, to the second, counts.
+     * More than a transaction can read (`mostLooked`) isn't looked through, and nothing is said of it.
+     */
+    private static List<String> stillAlike(Kvell_Person_Job__c own, List<Kvell_Person_Job__c> others, Map<String, Kvell_Teacher__c> cards) {
+        Set<String> unknown = new Set<String>(); // alike, and not known to have changed
+        for (String field : KvellPersonJobs.DETAILS.keySet()) {
+            if ('Employee_Number__c'.equals(field)) continue; // it isn't left: each side has its own again
+            for (Kvell_Person_Job__c row : others) if (KvellPersonJobs.isAlike(cards.get(own.Job__c).get(field), cards.get(row.Job__c).get(field))) unknown.add(field);
+        }
+        Set<String> alike = unknown.clone();
+        Datetime since = joinedAt(own);
+        Map<String, Datetime> joined = new Map<String, Datetime>{ own.Job__c => since };
+        for (Kvell_Person_Job__c row : others) joined.put(row.Job__c, joinedAt(row) > since ? joinedAt(row) : since);
+        Set<Id> places = new Set<Id>();
+        for (String job : joined.keySet()) places.add(cards.get(job).Center__c);
+
+        Datetime until = Datetime.newInstanceGmt(4000, 1, 1);
+        Set<Id> read = new Set<Id>(); // those of the second `until` read already
+        Integer size = FIRST_LINES;
+        Integer left = mostLooked;
+        while (!unknown.isEmpty() && left > 0 && Limits.getLimitQueries() - Limits.getQueries() > QUERIES_KEPT) {
+            Integer most = Math.min(size, left);
+            List<Kvell_Change__c> lines = [
+                SELECT Id, CreatedDate, Records__c FROM Kvell_Change__c
+                WHERE Center__c IN :places AND CreatedDate >= :since AND CreatedDate <= :until AND Id NOT IN :read
+                WITH USER_MODE ORDER BY CreatedDate DESC, Id LIMIT :most
+            ];
+            left -= lines.size();
+            Integer length = 0;
+            for (Kvell_Change__c line : lines) {
+                if (line.CreatedDate != until) {
+                    until = line.CreatedDate;
+                    read = new Set<Id>();
+                }
+                read.add(line.Id);
+                if (line.Records__c == null) continue;
+                length += line.Records__c.length();
+                for (String job : joined.keySet()) if (line.CreatedDate >= joined.get(job) && line.Records__c.contains(job)) unknown.removeAll(changedIn(line.Records__c, job));
+            }
+            if (lines.size() < most) break;
+            size = Math.max(1, Math.min(MOST_LINES, LINES_LENGTH / Math.max(LEAST_LENGTH, length / lines.size() * 2)));
+        }
+        List<String> said = new List<String>();
+        for (String field : KvellPersonJobs.DETAILS.keySet()) if (alike.contains(field) && !unknown.contains(field)) said.add(field);
+        return said;
+    }
+
+    /** The lines read first, before anything says how long they are, the most read at once, and how much text of them, each reckoned at no less than this. */
+    private static final Integer FIRST_LINES = 15;
+    private static final Integer MOST_LINES = 500;
+    private static final Integer LINES_LENGTH = 1000000;
+    private static final Integer LEAST_LENGTH = 1000;
+    /** The most lines looked through in all, and the queries kept for what taking apart does after. */
+    @TestVisible
+    private static Integer mostLooked = 20000;
+    private static final Integer QUERIES_KEPT = 30;
+
+    /** Which of a person's details a line of the history changed on this teacher. */
+    private static Set<String> changedIn(String records, String job) {
+        Set<String> changed = new Set<String>();
+        for (Object one : (List<Object>) JSON.deserializeUntyped(records)) {
+            Map<String, Object> touched = (Map<String, Object>) one;
+            if (job.equals(touched.get('id'))) changed.addAll(KvellPersonJobs.changedDetails(touched));
+        }
+        return changed;
+    }
+
+    /** When this job was joined, to the second, as Salesforce keeps when a line was made; long ago when its record doesn't say. */
+    private static Datetime joinedAt(Kvell_Person_Job__c row) {
+        try {
+            return seenAt(row.At__c);
+        } catch (NotHereException e) {
+            return Datetime.newInstanceGmt(1970, 1, 1);
+        }
     }
 
     /** This number for each of these jobs that has another, with a line in the history of its own department that says only that. */
@@ -199,7 +289,7 @@ public with sharing class KvellOnePerson {
         Map<String, Kvell_Teacher__c> found = new Map<String, Kvell_Teacher__c>();
         Set<String> places = new Set<String>();
         for (Kvell_Teacher__c t : [
-            SELECT Id, Name, Center__c, Employee_Number__c, Erased__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            SELECT Id, Name, Email__c, Mobile__c, Center__c, Employee_Number__c, Erased__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
             FROM Kvell_Teacher__c WHERE Id IN :ids WITH USER_MODE FOR UPDATE
         ]) {
             mustBe(!t.Erased__c && !KvellDoor.savedSince(t, seen));
@@ -207,20 +297,8 @@ public with sharing class KvellOnePerson {
             places.add((String) t.Center__c);
         }
         for (String job : jobs) mustBe(found.containsKey(job));
-        mustBe(opensAll(places));
+        mustBe(KvellPersonJobs.areAllOpen(places));
         return found;
-    }
-
-    /** Whether whoever is signed in opens every one of these departments today, by the access question and in Salesforce. */
-    private static Boolean opensAll(Set<String> departments) {
-        Set<String> open = new Set<String>();
-        try {
-            for (Kvell_Center__c c : KvellLocations.all()) open.add((String) c.Id);
-        } catch (Exception e) {
-            if (!KvellAnswers.isAccess(e)) throw e;
-            return false; // no Kvell Admin: they open none
-        }
-        return open.containsAll(departments);
     }
 
     private static List<String> jobsIn(List<Kvell_Person_Job__c> rows, String itself) {
