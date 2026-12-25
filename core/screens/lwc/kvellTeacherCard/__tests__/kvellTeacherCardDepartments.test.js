@@ -138,6 +138,23 @@ describe('SHOW-854 the open card after a save, whose records come while it still
         expect($(el, '[data-field="active"]').checked).toBe(false);
     });
 
+    test.each([['while another is open', true], ['once theirs is open again', false]])('SHOW-854 a last day already past, another teacher opened and theirs again before the answer: Active is unticked, its records read %s', async (_, isAway) => {
+        const { el, save } = await render(center(SEVERAL));
+        await write(el, 'lastDay', '2026-12-04');
+        const { token } = changes(save).at(-1);
+        const read = () => (el.data = center(SEVERAL, { inactiveFrom: '2026-12-05' }));
+        el.open('t-ben');
+        await flush();
+        if (isAway) read();
+        await flush();
+        el.open('t-ana');
+        await flush();
+        if (!isAway) read();
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        expect([$(el, '[data-field="active"]').checked, $(el, '[data-field="lastDay"]').value]).toEqual([false, '2026-12-04']);
+    });
+
     test('SHOW-854 a card closed while its save waited leaves nothing for the next: a day saved there stays, though its records weren\'t read again', async () => {
         const { el, save } = await render(center(SEVERAL));
         await write(el, 'lastDay', '2027-06-18');

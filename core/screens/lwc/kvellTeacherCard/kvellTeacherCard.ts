@@ -210,7 +210,6 @@ export default class KvellTeacherCard extends LightningElement {
     }
     /** What the page was last told (cardchange). */
     told = '';
-    readWhileWaiting = false; // records came while the teacher's save waited (followDays)
     wantedId: Id | null = null; // a teacher asked for by `teacherId`, chosen once they are in the records
 
     /** The card's own elements (its shadow root). */
@@ -272,7 +271,6 @@ export default class KvellTeacherCard extends LightningElement {
     set data(value: Records | undefined) {
         // The page may hand the same records twice (set at once, then by its template): only new ones count.
         if (value === this.state.data) return;
-        if (isWaiting(this.state.teacher)) this.readWhileWaiting = true;
         const changes: Changes = { data: value };
         const teachers = value?.teachers ?? [];
         // A block being dragged that the records no longer hold: the drag ends and its shading goes, said now
@@ -508,10 +506,9 @@ export default class KvellTeacherCard extends LightningElement {
     answerTeacher(settled: SaveAnswered) {
         // Heard for the teacher's editor, so it is open (the cast).
         const st = this.state.teacher as TeacherEditor;
-        const wasRead = this.readWhileWaiting;
-        this.readWhileWaiting = false;
         if (!settled.isNew) {
-            if (settled.ok && wasRead) this.followDays(st);
+            // Read again since it was sent, wherever the card was meanwhile.
+            if (settled.ok && settled['records'] !== this.state.data) this.followDays(st);
             if (settled.again) this.finishTeacher();
             return;
         }
@@ -810,7 +807,6 @@ export default class KvellTeacherCard extends LightningElement {
 
     /** A teacher's editor (or a new one's), with their kept draft when one wasn't saved (D108). */
     openEditor(id: Id | null, values: TeacherValues, status: string) {
-        this.readWhileWaiting = false; // it was of the card before
         // What is kept under a teacher's key is their editor's draft, kept (keptOf) (the cast). TEACH-670, HIST-29: nothing
         // is kept or sent for someone whose details were erased.
         const erased = Boolean(id && this.teachers().find((t) => t.id === id)?.erased);
@@ -968,7 +964,7 @@ export default class KvellTeacherCard extends LightningElement {
             // The teacher's editor holds a draft in draftOf's shape (the cast).
             check: (d) => this.checkTeacher(d as TeacherValues, st.ed.baseline),
             change: (record) => this.teacherChange(record),
-            about: { kind: 'teacher', isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null, key: teacherKey(draft.id) },
+            about: { kind: 'teacher', isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null, key: teacherKey(draft.id), records: this.state.data },
             prefix: 'teacher',
             name: draft.name.trim() || (isNew ? `The new ${word('teacher', this.words)}` : NO_NAME),
             byHand,
