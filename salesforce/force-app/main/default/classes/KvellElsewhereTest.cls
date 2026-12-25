@@ -11,7 +11,7 @@ private class KvellElsewhereTest {
     private static final Integer MANY = 100;
     private static final String LAST_MONTH = '2026-12-01T15:00:00.000Z';
     private static final Datetime NOW = Datetime.newInstanceGmt(2026, 12, 23, 19, 4, 0);
-    private static final Date TODAY = Date.newInstance(2026, 12, 23); // a Wednesday
+    private static final Date THIS_DAY = Date.newInstance(2026, 12, 23); // a Wednesday
 
     private static Map<String, Id> places = new Map<String, Id>();
     private static Map<String, User> people = new Map<String, User>();
@@ -85,7 +85,7 @@ private class KvellElsewhereTest {
         Map<String, Object> found;
         System.runAs(people.get('Hana')) {
             KvellElsewhere.forget();
-            found = KvellElsewhere.toldIn(records, places.get(place), TODAY, TODAY.addDays(days), firstDay, new Set<Id>(places.values()));
+            found = KvellElsewhere.toldIn(records, places.get(place), THIS_DAY, THIS_DAY.addDays(days), firstDay, new Set<Id>(places.values()));
         }
         return found;
     }
@@ -121,7 +121,7 @@ private class KvellElsewhereTest {
         KvellAccessStore.movedOver();
         Integer queries = Limits.getQueries();
         Integer startedAt = Limits.getCpuTime();
-        Map<String, Object> found = told('Maple', 62, TODAY.addDays(100), noRecords());
+        Map<String, Object> found = told('Maple', 62, THIS_DAY.addDays(100), noRecords());
         assertWithin(4, queries, startedAt, 'a load of two months and a new year\'s first');
         Test.stopTest();
         Assert.areEqual(new Set<String>{ 'notHere' }, found.keySet(), 'nothing is to be worked out again');
@@ -201,15 +201,16 @@ private class KvellElsewhereTest {
         Integer queries = Limits.getQueries();
         KvellElsewhere.forget();
         KvellElsewhere.mark(places.get('Maple'), change);
-        Assert.isTrue(KvellElsewhere.toldIn(noRecords(), places.get('Maple'), TODAY, TODAY.addDays(7), null, new Set<Id>(places.values())).isEmpty(), 'nothing is told');
+        Assert.isTrue(KvellElsewhere.toldIn(noRecords(), places.get('Maple'), THIS_DAY, THIS_DAY.addDays(7), null, new Set<Id>(places.values())).isEmpty(), 'nothing is told');
         Assert.isNull(KvellElsewhere.toldSince(places.get('Maple'), NOW), 'nor that anything changed');
         Assert.isNull(KvellElsewhere.toldOf(change, NOW), 'nor of anyone');
         Assert.areEqual(queries, Limits.getQueries(), 'not moved over, nothing is asked');
         moveOver();
         KvellAccessStore.movedOver();
+        KvellElsewhere.forget();
         queries = Limits.getQueries();
         KvellElsewhere.mark(places.get('Maple'), change);
-        Assert.isTrue(KvellElsewhere.toldIn(noRecords(), places.get('Maple'), TODAY, TODAY.addDays(7), null, new Set<Id>(places.values())).isEmpty(), 'moved over, nothing is told');
+        Assert.isTrue(KvellElsewhere.toldIn(noRecords(), places.get('Maple'), THIS_DAY, THIS_DAY.addDays(7), null, new Set<Id>(places.values())).isEmpty(), 'moved over, nothing is told');
         Assert.isNull(KvellElsewhere.toldSince(places.get('Maple'), NOW), 'moved over, nor that anything changed');
         Assert.areEqual(queries + 1, Limits.getQueries(), 'only whether anyone is joined, once');
     }
@@ -220,7 +221,7 @@ private class KvellElsewhereTest {
         moveOver();
         List<Kvell_Teacher__c> teachers = joined(1);
         List<Kvell_Usual_Block__c> blocks = new List<Kvell_Usual_Block__c>();
-        for (Date last : new List<Date>{ TODAY.addDays(-20), TODAY.addDays(-3), TODAY, null }) {
+        for (Date last : new List<Date>{ THIS_DAY.addDays(-20), THIS_DAY.addDays(-3), THIS_DAY, null }) {
             for (Kvell_Teacher__c t : teachers) blocks.add(new Kvell_Usual_Block__c(Teacher__c = t.Id, Kind__c = 'On Shift', Weekday__c = 'Monday', Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0), Effective_Until__c = last));
         }
         insert blocks;
@@ -248,7 +249,7 @@ private class KvellElsewhereTest {
     static void whatAnEntryDoesntSayIsLookedUp() {
         moveOver();
         List<Kvell_Teacher__c> teachers = joined(1);
-        Kvell_Absence__c off = new Kvell_Absence__c(Teacher__c = teachers[0].Id, Date__c = TODAY.addDays(5), Start_Time__c = Time.newInstance(14, 0, 0, 0), End_Time__c = Time.newInstance(16, 0, 0, 0));
+        Kvell_Absence__c off = new Kvell_Absence__c(Teacher__c = teachers[0].Id, Date__c = THIS_DAY.addDays(5), Start_Time__c = Time.newInstance(14, 0, 0, 0), End_Time__c = Time.newInstance(16, 0, 0, 0));
         insert off;
         Test.startTest();
         KvellElsewhere.forget();

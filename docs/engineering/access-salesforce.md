@@ -301,7 +301,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 `KvellAccessDoorCasesTest` plays the 411 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 333**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 394**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
@@ -310,10 +310,11 @@ A test clock gives the case's time. A case with an unreadable access writes that
 - Someone turned off has no Kvell Admin, but two keep it and are frozen. Whoever makes a case's call does, since without it Salesforce refuses them before Kvell is asked; that Kvell refuses someone without it all the same is `KvellAccessAsksTest`'s to prove. Someone the access records don't list does too, since Kvell finds them only by it.
 - `KvellPeople.page()` and `findToErase` throw a refusal, which the test compares as an answer. Its `salesforce` is looked at apart, and an org's own admins are left out of `people`.
 - Who is joined is made as records past the trigger, and `keeps` is compared with the records: who is joined, the numbers and the last one made, and that each line of the history is there, whatever their order. An Undo after joining names the newest line there is.
+- When a job takes someone is kept as text, and compared as what it says (cases 346 on). In 388, 389 and 391, refused because someone's times elsewhere changed since, what the earlier calls told is put two minutes from now, after the call's `seen`: Salesforce's own clock made the records, and a test can't set it.
 - 92 undoes a change to access: here it names that change's own entry.
 - 191 and 192 undo a change kept from before the move, which the test makes as whoever made it.
 
-**Not played: 78**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
+**Not played: 17**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
 
 | Cases | Why Apex can't |
 |---|---|
@@ -322,7 +323,8 @@ A test clock gives the case's time. A case with an unreadable access writes that
 | 120 | a `record` that isn't a list; here it is records |
 | 292, 293, 294 | who is joined kept as text; here it is records |
 | 295, 296, 297 | one job joined twice, which Salesforce refuses to save |
-| 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410 | what one job tells another's department, which Salesforce doesn't do yet |
+| 351, 409, 410 | a day off with one of its two times alone, which Salesforce refuses to save |
+| 407 | a usual time moved to another teacher, which Salesforce doesn't allow |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 

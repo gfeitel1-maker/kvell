@@ -179,7 +179,7 @@ public without sharing class KvellElsewhere {
                 else all.put(day, found.get(day));
             }
         }
-        for (Integer day : all.keySet()) all.put(day, KvellTaken.merged(all.get(day)));
+        for (Integer day : new List<Integer>(all.keySet())) all.put(day, KvellTaken.merged(all.get(day)));
         return all;
     }
 
