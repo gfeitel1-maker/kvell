@@ -13,6 +13,9 @@ const { kvellHost } = require('../core/door/host.ts');
 const { openStore } = require('../windows/store.ts');
 const { keptIn } = require('../core/door/kept.ts');
 const { TAKEN_VERSION } = require('../core/door/takenTimes.ts');
+const { rustDoor } = require('../core/door/rustDoor.ts');
+const { toCenterData } = require('c/kvellRecords');
+const { sendTaken } = require('c/kvellPersonDesk');
 const table = require('../core/door/cases/staticresources/KvellAccessDoorCases.json');
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -650,5 +653,89 @@ describe('DATA-74 keeping who is joined', () => {
         keeper.write(door);
         join(door, 't1', 't2');
         expect(() => keeper.write(door)).toThrow('Who has several jobs was not kept as it was made.');
+    });
+});
+
+/**
+ * Step 3's proof (the builders' plan, 3.10): one made-up person through everything, each step on what the step before left, in the
+ * door in memory and the record keeper in Rust as built. Each rule is held on its own above and in the shared table; this holds
+ * that they follow one another. A center not moved over is compared with step 3's first day in core/door/unmoved.test.mjs, and
+ * Salesforce walks it, in links, in KvellAccessSavesTest.
+ */
+describe('one person in two departments, from joining to erasing', () => {
+    const wasm = new WebAssembly.Module(fs.readFileSync(path.join(__dirname, '../core/door/kvellDoor.wasm')));
+    const KEEPERS = [['the door in memory', memoryDoor], ['the record keeper in Rust, as built', (records, options) => rustDoor(records, { ...options, wasm })]];
+    const PLACES = { kids: 't1', camp: 't2' };
+    const MONDAY = '2026-12-28';
+    const DETAILS = { Name: 'Zoe Quill', Email__c: 'zoe@example.com', Mobile__c: '555-555-0143', Employee_Number__c: '70' };
+    const block = (Id, Teacher__c, Room__c, from, to) => ({ Id, Teacher__c, Kind__c: 'Room', Room__c, Weekday__c: 'Monday', Start_Time__c: `${from}:00.000Z`, End_Time__c: `${to}:00.000Z` });
+
+    /** Holly, nobody joined: Ana Example works Monday mornings at Kids Place and Monday afternoons at Summer Camp. */
+    function start(keeper) {
+        const b = clone(table.bases.Holly);
+        const records = {
+            ...b.records,
+            teachers: b.records.teachers.map((t) => (Object.values(PLACES).includes(t.Id) ? { ...t, Active__c: true } : t)),
+            rooms: [{ Id: 'r1', Name: 'Blue Room', Center__c: 'kids', Active__c: true }, { Id: 'r2', Name: 'Green Tent', Center__c: 'camp', Active__c: true }],
+            usualBlocks: [block('b1', 't1', 'r1', '09:00', '12:00'), block('b2', 't2', 'r2', '13:00', '15:00')]
+        };
+        return keeper(records, { me: null, users: b.users, overseers: b.overseers, left: b.left, saved: b.state });
+    }
+
+    const loaded = (door, location, by = 'hana') => door.load(MONDAY, '2027-01-01', location, null, { by });
+    /** The times a department is told on that Monday that its own person can't be there. */
+    const notHere = (door, location, by) => (loaded(door, location, by).notHere ?? []).filter((d) => d.date === MONDAY).map((d) => [d.teacherId, d.start, d.end]);
+    /** Each department's screen reads, works out the times it is asked for, and sends them, as Kvell's screens do (DATA-76). */
+    async function screensWorkOut(door) {
+        for (const location of Object.keys(PLACES)) {
+            const { records, redo, now } = loaded(door, location);
+            if (redo) expect(await sendTaken(toCenterData(records), redo, now, (change) => door.apply({ ...change, location }, { by: 'hana' }))).toBe(true);
+        }
+        for (const location of Object.keys(PLACES)) expect(loaded(door, location)).not.toHaveProperty('redo');
+    }
+    const cards = (door) => Object.values(PLACES).map((id) => door.records.teachers.find((t) => t.Id === id));
+
+    test.each(KEEPERS)('DATA-69 DATA-75 DATA-76 DATA-80 DATA-81 DATA-82 in %s', async (_, keeper) => {
+        const door = start(keeper);
+        const before = clone(cards(door));
+        for (const location of Object.keys(PLACES)) expect(notHere(door, location)).toEqual([]);
+
+        // Joined, and each side is told when the other has them: the time and nothing of where.
+        expect(join(door, 't1', 't2')).toEqual({ ok: true });
+        await screensWorkOut(door);
+        expect(notHere(door, 'kids')).toEqual([['t1', '13:00', '15:00']]);
+        expect(notHere(door, 'camp')).toEqual([['t2', '09:00', '12:00']]);
+        const lee = loaded(door, 'kids', 'lee'); // who opens Kids Place alone
+        expect(lee.notHere.filter((d) => d.date === MONDAY)).toEqual([{ teacherId: 't1', date: MONDAY, start: '13:00', end: '15:00' }]);
+        for (const word of ['t2', 'camp', 'Summer Camp', 'Green Tent', 'r2', 'b2']) expect([word, texts(lee).includes(word)]).toEqual([word, false]);
+
+        // A change of details on one card reaches both.
+        expect(update(door, 't1', 'kids', DETAILS)).toMatchObject({ ok: true });
+        for (const card of cards(door)) expect(card).toMatchObject(DETAILS);
+
+        // Taken apart: neither is told of the other, each keeps the details, and one has the ID number it had again.
+        expect(apart(door, 't2')).toMatchObject({ ok: true });
+        for (const location of Object.keys(PLACES)) expect(notHere(door, location)).toEqual([]);
+        expect(door.state().joined).toEqual([]);
+        expect(cards(door)).toMatchObject([DETAILS, { ...DETAILS, Employee_Number__c: before[1].Employee_Number__c }]);
+
+        // Joined again, what was kept starts afresh, and each side is told again.
+        expect(join(door, 't1', 't2')).toEqual({ ok: true });
+        await screensWorkOut(door);
+        expect(notHere(door, 'kids')).toEqual([['t1', '13:00', '15:00']]);
+        expect(notHere(door, 'camp')).toEqual([['t2', '09:00', '12:00']]);
+
+        // Both departments end the job and clear what is planned; a super admin who opens one erases the person from both.
+        for (const [location, id] of Object.entries(PLACES)) {
+            const own = door.records.usualBlocks.find((x) => x.Teacher__c === id);
+            const steps = [{ op: 'delete', o: 'Kvell_Usual_Block__c', id: own.Id, name: 'x' }, { op: 'update', o: 'Kvell_Teacher__c', id, name: 'x', fields: { Active__c: false } }];
+            expect(door.apply({ label: 'Made inactive', area: 'Teachers', action: 'Changed', seen: door.now(), location, steps }, HANA)).toMatchObject({ ok: true });
+        }
+        expect(door.apply({ erase: 't1', name: DETAILS.Name, seen: door.now(), location: 'kids' }, { by: 'robin' })).toMatchObject({ ok: true });
+        for (const card of cards(door)) expect(card).toMatchObject({ Name: 'Former teacher', Erased__c: true, Email__c: null, Mobile__c: null, Employee_Number__c: null });
+        expect(door.state().joined).toEqual([]);
+        for (const location of Object.keys(PLACES)) expect(notHere(door, location)).toEqual([]);
+        const kept = JSON.stringify([door.records, door.history, door.state()]);
+        for (const said of [DETAILS.Name, DETAILS.Email__c, DETAILS.Mobile__c, 'Ana Example']) expect([said, kept.includes(said)]).toEqual([said, false]);
     });
 });

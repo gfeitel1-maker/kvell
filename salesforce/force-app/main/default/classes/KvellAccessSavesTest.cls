@@ -722,6 +722,132 @@ private class KvellAccessSavesTest {
         Assert.areEqual(1, requests('Teacher email'), 'under the limit');
     }
 
+    // ---------- one person, from joining to erasing (the step's proof) ----------
+
+    // Salesforce gives each test its own count of queries, and the whole walk asks for more than one. So it is four links, each one
+    // beginning with what the one before it leaves. The other keepers walk it in one (scripts/onePerson.test.js).
+
+    /** Ana at Maple and at Birch, two teachers until joined. */
+    private static List<Kvell_Teacher__c> anaAtBoth(Boolean isActive) {
+        List<Kvell_Teacher__c> cards = new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Center__c = places.get('Maple'), Name = 'Ana Example', Role__c = 'Lead', Active__c = isActive, Employee_Number__c = '1'),
+            new Kvell_Teacher__c(Center__c = places.get('Birch'), Name = 'Ana Example', Role__c = 'Lead', Active__c = isActive, Employee_Number__c = '2')
+        };
+        insert cards;
+        return cards;
+    }
+
+    /** Mondays from one time to another, from this day on, as a screen works them out. */
+    private static Map<String, Object> mondays(String firstDay, String startAt, String endAt) {
+        String day = '[{"start":"' + startAt + '","end":"' + endAt + '"}]';
+        return (Map<String, Object>) JSON.deserializeUntyped(
+            '{"version":1,"stretches":[{"from":"' + firstDay + '","to":null,"weeks":[[' + day + ',[],[],[],[],[],[]]]}],"days":[]}'
+        );
+    }
+
+    /** What the first link leaves: joined, with Ana's mornings at Maple and her afternoons at Birch kept. */
+    private static void joinedWithTimes(List<Kvell_Teacher__c> cards) {
+        List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
+        for (Integer i = 0; i < 2; i++) {
+            String taken = JSON.serialize(mondays('2026-12-01', i == 0 ? '09:00' : '13:00', i == 0 ? '12:00' : '15:00'));
+            rows.add(new Kvell_Person_Job__c(
+                Person__c = 'p1', Job__c = String.valueOf(cards[i].Id), By__c = String.valueOf(people.get('Dana').Id), At__c = '2026-12-01T15:00:00.000Z', Number__c = cards[i].Employee_Number__c,
+                Taken__c = taken, Length__c = taken.length(), Stretches__c = KvellTaken.read(taken).mostInALoad(), Version__c = KvellTaken.RULES_VERSION
+            ));
+        }
+        KvellTestAccess.past('insert', rows);
+    }
+
+    private static Map<String, Object> onePerson(String first, Map<String, Object> change) {
+        change.put('seen', KvellAccessNow.written(Datetime.now().addMinutes(1)));
+        Map<String, Object> answer;
+        System.runAs(people.get(first)) {
+            answer = KvellOnePerson.change(change);
+        }
+        return answer;
+    }
+
+    // DATA-69 DATA-76: joined, then each location's screen sends when it has the person.
+    @IsTest
+    static void theWalkJoinedAndEachSideSendsItsTimes() {
+        moveOver();
+        List<Kvell_Teacher__c> cards = anaAtBoth(true);
+        worked(onePerson('Dana', new Map<String, Object>{ 'do' => 'join', 'one' => cards[0].Id, 'other' => cards[1].Id, 'keep' => cards[0].Id, 'jobs' => new List<Object>{ cards[0].Id, cards[1].Id } }));
+        Test.startTest(); // its own count of queries
+        for (Integer i = 0; i < 2; i++) {
+            Map<String, Object> taken = mondays(KvellTestAccess.day(0), i == 0 ? '09:00' : '13:00', i == 0 ? '12:00' : '15:00');
+            taken.put('teacherId', String.valueOf(cards[i].Id));
+            worked(sent('Dana', new Map<String, Object>{ 'taken' => new List<Object>{ taken }, 'location' => cards[i].Center__c, 'seen' => KvellAccessNow.written(Datetime.now().addMinutes(1)) }));
+        }
+        Test.stopTest();
+        List<Kvell_Person_Job__c> rows = [SELECT Person__c, Taken__c, Redo__c FROM Kvell_Person_Job__c];
+        Assert.areEqual(2, rows.size(), 'both jobs');
+        Assert.areEqual(rows[0].Person__c, rows[1].Person__c, 'of one person');
+        for (Kvell_Person_Job__c row : rows) Assert.isTrue(row.Taken__c != null && row.Redo__c == null, 'kept, and nothing left to work out: ' + row);
+    }
+
+    // DATA-75: each location is told when the other has them, and nothing of where.
+    @IsTest
+    static void theWalkEachSideIsToldNotAvailable() {
+        moveOver();
+        List<Kvell_Teacher__c> cards = anaAtBoth(true);
+        joinedWithTimes(cards);
+        Date monday = Date.today().addDays(7);
+        monday = monday.addDays(7 - Math.mod(Date.newInstance(1900, 1, 1).daysBetween(monday), 7)); // January 1, 1900 was a Monday
+        List<Map<String, Object>> loads = new List<Map<String, Object>>();
+        Test.startTest(); // its own count of queries
+        System.runAs(people.get('Dana')) {
+            for (Kvell_Teacher__c card : cards) loads.add(KvellController.loadCenter(monday, monday, card.Center__c, null));
+        }
+        Test.stopTest();
+        for (Integer i = 0; i < 2; i++) {
+            List<Object> notHere = (List<Object>) JSON.deserializeUntyped(JSON.serialize(loads[i].get('notHere')));
+            Assert.areEqual(1, notHere.size(), 'one time: ' + notHere);
+            Map<String, Object> one = (Map<String, Object>) notHere[0];
+            Assert.areEqual(new Set<String>{ 'teacherId', 'date', 'start', 'end' }, one.keySet(), 'who and when, and nothing else');
+            Assert.areEqual(String.valueOf(cards[i].Id), one.get('teacherId'), 'their own teacher');
+            Assert.areEqual(i == 0 ? '13:00 to 15:00' : '09:00 to 12:00', one.get('start') + ' to ' + one.get('end'), 'when the other has them');
+        }
+    }
+
+    // DATA-81 DATA-71 DATA-80: a change of details reaches both; taken apart, each keeps it, one has its own number back and no times are kept.
+    @IsTest
+    static void theWalkDetailsReachBothAndTheyAreTakenApart() {
+        moveOver();
+        List<Kvell_Teacher__c> cards = anaAtBoth(true);
+        joinedWithTimes(cards);
+        worked(card('Dana', 'Maple', cards[0].Id, new Map<String, Object>{ 'Name' => 'Zoe Quill', 'Mobile__c' => '555-555-0143', 'Employee_Number__c' => '70' }, KvellAccessNow.written(Datetime.now().addMinutes(1))));
+        for (Kvell_Teacher__c t : [SELECT Name, Mobile__c, Employee_Number__c FROM Kvell_Teacher__c WHERE Id IN :cards]) {
+            Assert.areEqual('Zoe Quill 555-555-0143 70', t.Name + ' ' + t.Mobile__c + ' ' + t.Employee_Number__c, 'both have it');
+        }
+        Test.startTest(); // its own count of queries
+        worked(onePerson('Dana', new Map<String, Object>{ 'do' => 'apart', 'job' => cards[1].Id, 'jobs' => new List<Object>{ cards[0].Id, cards[1].Id } }));
+        Test.stopTest();
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'nobody is joined, and the kept times are gone with the records');
+        Kvell_Teacher__c birch = [SELECT Name, Mobile__c, Employee_Number__c FROM Kvell_Teacher__c WHERE Id = :cards[1].Id];
+        Assert.areEqual('Zoe Quill 555-555-0143 2', birch.Name + ' ' + birch.Mobile__c + ' ' + birch.Employee_Number__c, 'the details stay, and the old number comes back');
+    }
+
+    // DATA-82 ACCESS-70: joined again, inactive at both, erased from one by a super admin who opens that one alone.
+    @IsTest
+    static void theWalkEndsWithBothErased() {
+        moveOver();
+        Map<String, Object> center = usual();
+        ((List<Object>) center.get('letIns')).add(KvellTestAccess.letIn(places.get('Maple'), people.get('Casey').Id, KvellTestAccess.day(-1), null));
+        KvellTestAccess.keep(center);
+        share('Maple', 'Casey');
+        List<Kvell_Teacher__c> cards = anaAtBoth(false);
+        joinedWithTimes(cards);
+        Test.startTest(); // erasing takes most of the queries one transaction may
+        Map<String, Object> answer = sent('Casey', erasing(cards[0].Id, 'Maple'));
+        Test.stopTest();
+        worked(answer);
+        for (Kvell_Teacher__c t : [SELECT Name, Employee_Number__c, Erased__c FROM Kvell_Teacher__c WHERE Id IN :cards]) {
+            Assert.isTrue(t.Erased__c && t.Name == KvellErase.FORMER && t.Employee_Number__c == null, 'erased at both: ' + t);
+        }
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and joined no more');
+    }
+
     // ---------- a center not moved over ----------
 
     // Who opens one is still changed in Setup there, by an overseer.
