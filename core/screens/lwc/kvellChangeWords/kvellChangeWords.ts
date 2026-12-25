@@ -51,13 +51,14 @@ const HELD: Record<string, string> = {
 };
 
 /** HIST-20: what each kind of Kvell's drafts is about, as its wording is named ("Kvell's wording for a change"). */
-const WORDING_NAMES: Record<string, string> = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was', room: 'a cover in their room', approved: 'time off approved', notApproved: 'time off not approved' };
+const WORDING_NAMES: Record<string, string> = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was', approved: 'time off approved', notApproved: 'time off not approved' };
 
 /**
  * What a kind of Kvell's drafts is about. A missing kind, or one Kvell doesn't know whatever its name
  * (`constructor`), finds no name, so the fallback is said (follow-up 42).
  */
 function wordingName(kind: unknown, words: CenterWords | undefined): string {
+    if (kind === 'room') return `${aWord('cover', words)} in their ${word('room', words)}`;
     return typeof kind === 'string' && Object.hasOwn(WORDING_NAMES, kind) ? WORDING_NAMES[kind] : `a ${word('message', words)}`;
 }
 
@@ -233,7 +234,7 @@ function partLabel(part: Part, data: Records | null | undefined): string {
         case 'override': {
             // ACT-60, ACT-61: "Marked Infants 3 fine on Tuesday, December 8, 9:00 AM to 10:15 AM: fewer children".
             const room = nameOf(data?.rooms, r.roomId);
-            if (verb === 'Added') return `Marked ${room} fine${onDay(r.date)}${atTimes(r.start, r.end)}: fewer children`;
+            if (verb === 'Added') return `Marked ${room} fine${onDay(r.date)}${atTimes(r.start, r.end)}: fewer ${plural('child', words)}`;
             return `${verb} the fine mark on ${room}${onDay(r.date)}${atTimes(r.start, r.end)}`;
         }
         case 'dayChange': {

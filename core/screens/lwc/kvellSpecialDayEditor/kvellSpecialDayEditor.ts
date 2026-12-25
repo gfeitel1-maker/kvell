@@ -337,6 +337,11 @@ export default class KvellSpecialDayEditor extends LightningElement {
     }
 
     /** SETUP-70: "Repeats every Friday" (its first date's weekday), and a change to a repeat says it changes every day. */
+    /** SETUP-186: what "No new time off" does, in the center's word. */
+    get turnsAwayNote() {
+        return `The ${word('teacher', this.words)} form turns away requests for this day, except sick time.`;
+    }
+
     get repeatLabel() {
         return repeatChoice(this.d.date);
     }

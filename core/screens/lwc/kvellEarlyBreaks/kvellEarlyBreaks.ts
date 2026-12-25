@@ -21,7 +21,7 @@ import { LightningElement, api } from 'lwc';
 import { choosable, blockAppliesOn, specialDaysOn, usualRoomBlocks, onRulesBack } from 'c/kvellRules';
 import { specialDayLine, nameList } from 'c/kvellCalendarRules';
 import { spoken } from 'c/kvellGrid';
-import { plural, Plural } from 'c/kvellWords';
+import { plural, Plural, AWord } from 'c/kvellWords';
 import { longDate, checkTimes, toMinutes } from 'c/kvellDateTime';
 import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
 import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
@@ -208,8 +208,8 @@ export default class KvellEarlyBreaks extends LightningElement {
 
     /** "Early release · Closes at 1:00 PM", each special day closing early that day. */
     get dayLine() {
-        const rooms = new Map((this.data?.rooms ?? []).map((r: { id: Id, name?: string | null }) => [r.id, r.name?.trim() || 'A room with no name']));
-        return closesEarly(this.data, this.date).map((d) => specialDayLine(d, this.words, (d.roomIds ?? []).map((id) => rooms.get(id) ?? 'A room no longer here'))).join('. ');
+        const rooms = new Map((this.data?.rooms ?? []).map((r: { id: Id, name?: string | null }) => [r.id, r.name?.trim() || `${AWord('room', this.words)} with no name`]));
+        return closesEarly(this.data, this.date).map((d) => specialDayLine(d, this.words, (d.roomIds ?? []).map((id) => rooms.get(id) ?? `${AWord('room', this.words)} no longer here`))).join('. ');
     }
 
     get buttonLabel() {
