@@ -9,7 +9,7 @@
  */
 import { planDay, coverFor, dayStatus, groupCoverOptions, activeOn, hasLeft, startsOn } from 'c/kvellRules';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
-import { whereWords, factLines, groupHeading, availableText } from 'c/kvellWhere';
+import { whereWords, factLines, groupHeading, availableText, absentText, plannedAway, plannedAwayText, NOT_AVAILABLE } from 'c/kvellWhere';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
 import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { roundUp } from 'c/kvellRoundUp';
@@ -181,6 +181,9 @@ async function readDay(session: KvellSession, args: Args): Promise<Result> {
     const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => compareNames(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
     lines.push('', Word('absent', words));
     lines.push(...(away.length ? away.map((a) => `- ${nameOf(data.teachers, a.teacherId)}, ${timesText(a.start, a.end)}`) : ['- Nobody.']));
+    // API-820 (R61): who is planned that day while they aren't available, only when someone is, and never why.
+    const planned = plannedAway(plan).map((p) => ({ who: nameOf(data.teachers, p.teacherId), text: plannedAwayText(p, (id) => placeName(data, id)) })).sort((a, b) => compareNames(a.who, b.who));
+    if (planned.length) lines.push('', NOT_AVAILABLE, ...planned.map((p) => `- ${p.who}: ${p.text}`));
     // The setup needs, as Rooms, Teachers and the Calendar show them (D155: Today no longer lists them).
     if (view.setup.length) {
         lines.push('', 'Setup needs');
@@ -207,17 +210,29 @@ async function readTeacherWeek(session: KvellSession, args: Args): Promise<Resul
     const teacher = teacherArg(session, args.teacher);
     const starts = startsOn(teacher, date); // DATA-68: a first day still to come
     const lines = [heading(session, date), `${teacher.name.trim()}'s week${hasLeft(teacher, date) ? ` (no longer an active ${word('teacher', data.words)})` : starts ? ` (starts ${shortDate(starts)})` : ''}`];
+    let away = false;
     for (const day of weekOf(date)) {
         const plan = planDay(data, day);
         // R30: a closed day still lists a special program the teacher covers that day.
         const status = dayStatus(plan);
-        const segs = status === 'closed' ? [] : dayOf(data, teacher.id, day);
+        // API-820 (R61): on a closed day, a time they aren't available is said only when they are planned then.
+        const missing = plannedAway(plan).filter((p) => p.teacherId === teacher.id);
+        const segs = status === 'closed' ? [] : dayOf(data, teacher.id, day).filter((s) => status === 'open' || s.place !== 'notHere' || missing.length);
+        away = away || segs.some((s) => s.place === 'notHere');
         let said;
-        if (segs.length) said = segs.map((s) => `${placeText(s, data)} ${spoken(s.start, s.end)}`).join('; ');
+        const saidOf = (p: (typeof missing)[number]) => plannedAwayText(p, (id) => placeName(data, id)).replace(/\.$/, '');
+        // A time planned from its first minute to its last is said once, with what doesn't count.
+        const whole = (s: { place: string, start: string, end: string }) => (s.place === 'notHere' ? missing.find((p) => p.start === s.start && p.end === s.end) : undefined);
+        const stretchText = (s: (typeof segs)[number]) => {
+            const planned = whole(s);
+            if (planned) return saidOf(planned);
+            return s.place === 'notHere' && s.start === '00:00' && s.end === '24:00' ? NOT_AVAILABLE : `${placeText(s, data)} ${spoken(s.start, s.end)}`;
+        };
+        if (segs.length) said = [...segs.map(stretchText), ...missing.filter((p) => !segs.some((s) => whole(s) === p)).map(saidOf)].join('; ');
         else said = status !== 'open' ? 'Closed' : 'Not scheduled';
         lines.push(`- ${shortDate(day)}: ${said}`);
     }
-    lines.push('', `This is where Kvell has them from their ${word('usualSchedule', data.words)}, ${plural('cover', data.words)} and ${plural('absence', data.words)} now; ${word('absence', data.words)} ${word('reasons', data.words)} are never shown. It is not their hours or pay: Kvell doesn't keep those.`);
+    lines.push('', `This is where Kvell has them from their ${word('usualSchedule', data.words)}, ${plural('cover', data.words)} and ${plural('absence', data.words)} now; ${word('absence', data.words)} ${word('reasons', data.words)} are never shown. It is not their hours or pay: Kvell doesn't keep those.${away ? ` ${NOT_AVAILABLE} is all Kvell says of such a time.` : ''}`);
     return { text: lines.join('\n') };
 }
 
@@ -257,7 +272,8 @@ function optionText(o: CoverOption, data: CenterData, room: { kind: string }) {
     // API-19, SHOW-159: when they can be called in that day, said as Assign cover says it, one more fact.
     const facts = [...factLines(o.facts, partial, words, coverPlaces(data, room)), availableText(o.available)].filter(Boolean);
     const effects = o.effects.map((e) => (e.kind === 'under' ? `${placeName(data, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${placeName(data, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
-    if (o.facts.some((f) => f.status === 'absent')) effects.push(`${Word('absent', words)} then, so this won't count`);
+    const wontCount = absentText(o.facts, words);
+    if (wontCount) effects.push(wontCount);
     return `${o.name?.trim() || NO_NAME}: ${facts.join('; ')}${effects.length ? `. ${effects.join('; ')}` : ''}`;
 }
 
@@ -561,11 +577,11 @@ const FIRST_DAY = { type: 'string', description: 'The request\'s first day, like
 const ACTIONS: Tool[] = [
     {
         name: 'read_day', title: 'Read a day', params: { date: DATE }, required: [], run: readDay,
-        description: 'The center\'s day: opening hours, the special programs running (on a closed day too), rooms and programs needing a look (stretches short, a cover that fills nothing, no lead), who is covering where, who is absent and when, setup needs, and how many messages and time off requests wait. It is the plan Kvell\'s coverage rules work out from the records now. It is not a suggestion of who should cover, and it never shows an absence reason.'
+        description: 'The center\'s day: opening hours, the special programs running (on a closed day too), rooms and programs needing a look (stretches short, a cover that fills nothing, no lead), who is covering where, who is absent and when, who is planned while not available (never why), setup needs, and how many messages and time off requests wait. It is the plan Kvell\'s coverage rules work out from the records now. It is not a suggestion of who should cover, and it never shows an absence reason.'
     },
     {
         name: 'read_teacher_week', title: 'Read a teacher\'s week', params: { teacher: TEACHER, date: DATE }, required: ['teacher'], run: readTeacherWeek,
-        description: 'Where one teacher is each day, Monday to Sunday of the week holding the date: in which room, covering, on break, planning or absent, with times. It is where Kvell has them from their usual schedule, covers and absences. It is not their hours or pay, and it never shows an absence reason.'
+        description: 'Where one teacher is each day, Monday to Sunday of the week holding the date: in which room, covering, on break, planning, absent or not available, with times. It is where Kvell has them from their usual schedule, covers and absences. It is not their hours or pay, and it never shows an absence reason.'
     },
     {
         name: 'read_room_week', title: 'Read a room\'s week', params: { room: PLACE, date: DATE }, required: ['room'], run: readRoomWeek,
@@ -573,7 +589,7 @@ const ACTIONS: Tool[] = [
     },
     {
         name: 'read_cover_options', title: 'Read who could cover', params: { room: PLACE, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['room', 'date', 'start', 'end'], run: readCoverOptions,
-        description: 'Every active teacher, grouped by where they are during that stretch (free, on a break or planning time, in another room, not scheduled, already there, absent) and alphabetical within each group, with what choosing them would do to other rooms, as Kvell\'s Assign cover lists them. It is not a ranking or a recommendation: Kvell never suggests who should cover; the person chooses.'
+        description: 'Every active teacher, grouped by where they are during that stretch (free, on a break or planning time, in another room, not scheduled, already there, absent, not available) and alphabetical within each group, with what choosing them would do to other rooms, as Kvell\'s Assign cover lists them. It is not a ranking or a recommendation: Kvell never suggests who should cover; the person chooses.'
     },
     {
         name: 'read_time_off', title: 'Read time off requests', params: { show: { type: 'string', description: 'Which: new (the default), set aside, accepted or all.' } }, required: [], run: readTimeOff,
