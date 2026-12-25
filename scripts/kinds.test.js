@@ -196,7 +196,7 @@ const now = fixedWords();
  * goes down with it. Neither ever goes up, so a new text is asked for (kvellWords), not listed, and one to move isn't
  * excused as one that stays.
  */
-const MOST_LISTED = { toMove: 130, stays: 50 };
+const MOST_LISTED = { toMove: 106, stays: 50 };
 /** Every text a screen's list lets it write, each as often as it may: a text that stays is let once, or `times` where it says. */
 const allowed = ({ toMove = [], stays = {} } = {}) => [...toMove, ...Object.entries(stays).flatMap(([text, { times = 1 }]) => Array(times).fill(text))].sort();
 

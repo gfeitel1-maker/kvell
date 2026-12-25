@@ -7,7 +7,8 @@ import { nameList } from 'c/kvellCalendarRules';
 import { handOff, SAVED } from 'c/kvellAutosave';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, failedWords, send, settle, waiting } from 'c/kvellSaveTracker';
-import { word } from 'c/kvellWords';
+import { word, yearWord } from 'c/kvellWords';
+import { sheetOf, yearFirstMonth } from 'c/kvellKinds';
 import type { Id, DateText, TimeText } from 'kvell/types';
 import type { Added, CalendarData, DayRecord, Edit, Kind } from 'c/kvellCalendarPlan';
 import type { CalendarEvent } from 'c/kvellCalendarFile';
@@ -84,7 +85,7 @@ function holdsEvents(data: CalendarData, saves: ReturnType<typeof importPlan>['c
  * (D66). Nothing is saved until the admin presses "Add N days to the calendar" and answers yes.
  *
  * Inputs: `data` (the Calendar's records), `from` and `to` (the school year shown, "YYYY-MM-DD"),
- * `year` (by the year its September is in), `saved` { token, ok, error }: the answer to a change
+ * `year` (by the year its first month is in: a school year's September), `saved` { token, ok, error }: the answer to a change
  * sent with a token; only this part's own tokens are settled here; `place`: 'panel' in the right
  * column's action card, where the box sits with no card of its own (D217); `carried`: what the part
  * held where it was drawn before (`handOver()`), taken as it is drawn again.
@@ -227,6 +228,26 @@ export default class KvellCalendarFileDrop extends LightningElement {
         return this.center.specialDays ?? [];
     }
 
+    /** The department's sheet (kvellKinds). */
+    get sheet() {
+        return sheetOf(this.data?.center);
+    }
+
+    /** "school year", or "year" where there is none (KIND-10). */
+    get yearSaid() {
+        return yearWord(this.sheet, this.data?.words);
+    }
+
+    /** "another school year", "other school years": where the events outside the one shown are. */
+    otherYears(n: number) {
+        return n === 1 ? `another ${this.yearSaid}` : `other ${yearWord(this.sheet, this.data?.words, true)}`;
+    }
+
+    /** Whose calendar the box takes: "The school's calendar". */
+    get calendarLabel() {
+        return `The ${word('school', this.data?.words)}'s calendar`;
+    }
+
     chooseFile() {
         // A screen with its own shadow root, and the box always has its file input.
         ((this.template as NonNullable<typeof this.template>).querySelector('input[type="file"]') as HTMLInputElement).click();
@@ -303,7 +324,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
     /** What the box is, shown rather than explained (D112): the kinds of file are in the picker and said to screen readers. */
     get dropWords() {
         if (this.readingName) return `Reading ${this.readingName}…`;
-        return this.calendarIn ? 'Drop a calendar here' : "Drop the school's calendar here";
+        return this.calendarIn ? 'Drop a calendar here' : `Drop the ${word('school', this.data?.words)}'s calendar here`;
     }
 
     /** Read the file here in the browser: it is never uploaded or sent anywhere (SETUP-43). */
@@ -325,7 +346,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         if (file.size > FILE_MAX) {
             if (this.readingName) this.say('', `Reading ${this.readingName}…`);
             this.readingName = '';
-            this.refuse(`${file.name} is too big. Try exporting just this school year.`);
+            this.refuse(`${file.name} is too big. Try exporting just this ${this.yearSaid}.`);
             return;
         }
         const saying = `Reading ${file.name}…`;
@@ -394,7 +415,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
     /** The file's events read for the school year shown: a row each, with the days Kvell would add (the plan: kvellCalendarPlan). */
     get importView(): PlanView | NoPlan {
         if (!this.file) return { events: [], rows: [], problem: null };
-        const read = readCalendarFile(this.file.name, this.file, { zone: this.center.timeZone, yearStart: this.year });
+        const read = readCalendarFile(this.file.name, this.file, { zone: this.center.timeZone, yearStart: this.year, firstMonth: yearFirstMonth(this.sheet) });
         if (read.problem) return { events: [], rows: [], problem: read.problem };
         // The Calendar gives the school year shown.
         const plan = importPlan(read, { data: this.data, from: this.from as DateText, to: this.to as DateText, edits: this.edits, ticks: this.ticks });
@@ -429,11 +450,11 @@ export default class KvellCalendarFileDrop extends LightningElement {
         const days = view.rows.reduce((n, r) => n + r.adds.length, 0);
         const needTime = view.rows.filter((r) => r.problem).length;
         const notes = [...view.unread];
-        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${view.outside === 1 ? 'another school year' : 'other school years'}.`);
+        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${this.otherYears(view.outside)}.`);
         if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
         return {
             // The list is shown only with a file.
-            title: `From ${(this.file as DroppedFile).name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,
+            title: `From ${(this.file as DroppedFile).name}: ${plural(view.rows.length, 'event', 'events')} in this ${this.yearSaid}`,
             rows: view.rows,
             groups: [{ group: 'all', heading: '', rows: view.rows }],
             hasRows: view.rows.length > 0,
@@ -453,7 +474,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
     /** The notes above the list: rows with no date, events in other years, repeats read in part. */
     notesOf(view: PlanView, more: string[] = []): { key: string, text: string }[] {
         const notes = [...more, ...view.unread];
-        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${view.outside === 1 ? 'another school year' : 'other school years'}.`);
+        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${this.otherYears(view.outside)}.`);
         if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
         return notes.map((text, i) => ({ key: `n${i}`, text }));
     }
@@ -478,7 +499,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         const parts = [...(days ? [`add ${plural(days, 'day', 'days')}`] : []), ...(changed ? [`change ${plural(changed, 'event', 'events')}`] : []), ...(gone ? [`remove ${plural(gone, 'event', 'events')}`] : [])];
         return {
             // The list is shown only with a file.
-            title: `From ${(this.file as DroppedFile).name}: ${plural(view.rows.filter((r) => r.group !== 'gone').length + view.unchanged + view.notAdded + view.removedByHand, 'event', 'events')} in this school year`,
+            title: `From ${(this.file as DroppedFile).name}: ${plural(view.rows.filter((r) => r.group !== 'gone').length + view.unchanged + view.notAdded + view.removedByHand, 'event', 'events')} in this ${this.yearSaid}`,
             again: true,
             rows: view.rows,
             groups: GROUPS.map((g) => ({ ...g, rows: view.rows.filter((r) => r.group === g.group) })).filter((g) => g.rows.length)
