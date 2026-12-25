@@ -183,7 +183,7 @@ public with sharing class KvellErase {
     private static final Map<String, Set<String>> OWNED_KEYS = loweredAll(OWNED_TEXT);
     private static final Map<String, Set<String>> NAMED_KEYS = loweredAll(NAMED_IN);
 
-    // ---------- what an erasure knowingly leaves (HIST-34, as memoryDoor's PLACES, KEPT, erasedSaid) ----------
+    // ---------- what an erasure knowingly leaves (HIST-34, as memoryDoor's PLACES, KEPT, leftSaid) ----------
 
     /** The records whose name may hold a person's (rooms, programs, age groups), in the order the answer names them. */
     private static final List<String> PLACE_OBJECTS = new List<String>{ 'Kvell_Room__c', 'Kvell_Program__c', 'Kvell_Age_Group__c' };
