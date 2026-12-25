@@ -1327,7 +1327,7 @@ describe('Salesforce files', () => {
     test('DATA-69 DATA-70 who is joined is text no teacher\'s page shows, a job once at most, that only KvellPersonJobs reads or saves, behind a trigger on every way of changing it', () => {
         const kept = objects.find((o) => o.api === 'Kvell_Person_Job__c');
         const facts = (name) => ['type', 'length', 'required', 'unique', 'externalId'].map((t) => text(kept.fields.find((f) => f.file === `${name}.field-meta.xml`).doc, t));
-        expect(kept.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['At__c', 'By__c', 'Job__c', 'Length__c', 'Marks__c', 'Number__c', 'Person__c', 'Redo__c', 'Taken__c', 'Told__c']);
+        expect(kept.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['At__c', 'Before__c', 'By__c', 'Job__c', 'Length__c', 'Marks__c', 'Number__c', 'Person__c', 'Redo__c', 'Taken__c', 'Told__c']);
         expect(facts('Job__c')).toEqual(['Text', '18', 'true', 'true', 'false']);
         for (const [name, length] of [['Person__c', '40'], ['By__c', '18'], ['At__c', '24'], ['Number__c', '40'], ['Redo__c', '10'], ['Told__c', '24']]) expect([name, facts(name)]).toEqual([name, ['Text', length, 'false', 'false', 'false']]);
         const trigger = bare(fs.readFileSync(path.join(root, 'triggers/KvellPersonJobRecords.trigger'), 'utf8')).replace(/\s+/g, ' ').trim();
@@ -1352,6 +1352,10 @@ describe('Salesforce files', () => {
         ]);
         expect(queries.map((q) => /\bTaken__c\b/.test(q))).toEqual([false, false, false, true]);
         expect(jobs).toMatch(/room -= size;\s+if \(room >= 0\) chosen\.add\(one\);/);
+        // Whose a job was before, kept for each one moved to another person and for no new one, and read by this class alone (DATA-81).
+        expect(facts('Before__c')).toEqual(['LongTextArea', '32768', undefined, undefined, 'false']);
+        expect(jobs.slice(jobs.indexOf(' putTogether('))).toMatch(/if \(was != null\) \{[^}]*\}\);\s+row\.Before__c = JSON\.serialize\(before\);[\s\S]*moved\.add\(row\);\s+continue;/);
+        expect(saying(/\bBefore__c/)).toEqual(['KvellPersonJobs.cls']);
         // Whoever saves or clears the times says their length beside them.
         expect(jobs).toMatch(/row\.Taken__c = null;\s+row\.Length__c = null;/);
         expect(bare(fs.readFileSync(path.join(root, 'classes/KvellElsewhere.cls'), 'utf8'))).toMatch(/change\.Taken__c = one\.kept\.toText\(\);\s+change\.Length__c = change\.Taken__c\.length\(\);/);

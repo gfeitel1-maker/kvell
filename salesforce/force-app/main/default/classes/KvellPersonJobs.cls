@@ -42,7 +42,7 @@ public without sharing class KvellPersonJobs {
     private static List<Kvell_Person_Job__c> all() {
         if (held == null) {
             held = new List<Kvell_Person_Job__c>();
-            if (KvellAccessStore.movedOver()) held = [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Redo__c, Told__c, Marks__c, Length__c FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id];
+            if (KvellAccessStore.movedOver()) held = [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Before__c, Redo__c, Told__c, Marks__c, Length__c FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id];
         }
         return held;
     }
@@ -73,6 +73,41 @@ public without sharing class KvellPersonJobs {
         String at = KvellAccessNow.written(moment);
         for (Kvell_Person_Job__c one : withJob((String) teacher)) if (one.At__c.compareTo(at) > 0) return true;
         return false;
+    }
+
+    /** Whose this job was before the others it was joined with became someone else's too, and since when: { Person, At }, the oldest first; none where that can't be read. */
+    private static List<Map<String, Object>> whoseBefore(Kvell_Person_Job__c row) {
+        List<Map<String, Object>> found = new List<Map<String, Object>>();
+        if (String.isBlank(row.Before__c)) return found;
+        Object kept;
+        try {
+            kept = JSON.deserializeUntyped(row.Before__c);
+        } catch (Exception e) {
+            return found;
+        }
+        if (!(kept instanceof List<Object>)) return found;
+        for (Object one : (List<Object>) kept) {
+            if (!(one instanceof Map<String, Object>)) continue;
+            String person = KvellMay.idOf(((Map<String, Object>) one).get('Person'));
+            String at = KvellMay.idOf(((Map<String, Object>) one).get('At'));
+            if (person != null && at != null) found.add(new Map<String, Object>{ 'Person' => person, 'At' => at });
+        }
+        return found;
+    }
+
+    /** When these two jobs of one person were first joined with each other, whoever else came to be joined with both since. */
+    public static String firstJoined(Kvell_Person_Job__c one, Kvell_Person_Job__c other) {
+        Map<String, String> others = new Map<String, String>(); // whose the other was -> since when, the first time
+        List<Map<String, Object>> theirs = whoseBefore(other);
+        theirs.add(new Map<String, Object>{ 'Person' => other.Person__c, 'At' => other.At__c });
+        for (Map<String, Object> was : theirs) if (!others.containsKey((String) was.get('Person'))) others.put((String) was.get('Person'), (String) was.get('At'));
+        List<Map<String, Object>> own = whoseBefore(one);
+        own.add(new Map<String, Object>{ 'Person' => one.Person__c, 'At' => one.At__c });
+        for (Map<String, Object> was : own) {
+            String at = others.get((String) was.get('Person'));
+            if (at != null) return at.compareTo((String) was.get('At')) > 0 ? at : (String) was.get('At');
+        }
+        return one.At__c; // never: they are one person's now
     }
 
     /** Every teacher who is the same person as this one, itself among them; itself alone when nobody is joined with it. */
@@ -293,8 +328,14 @@ public without sharing class KvellPersonJobs {
         String at = KvellAccessNow.at();
         for (String job : jobs) {
             Kvell_Person_Job__c row = new Kvell_Person_Job__c(Person__c = person, By__c = UserInfo.getUserId(), At__c = at);
-            for (Kvell_Person_Job__c one : all()) if (job.equals(one.Job__c)) row.Id = one.Id;
-            if (row.Id != null) {
+            Kvell_Person_Job__c was = null;
+            for (Kvell_Person_Job__c one : all()) if (job.equals(one.Job__c)) was = one;
+            if (was != null) {
+                row.Id = was.Id;
+                // Whose it was until now, so when it was joined with those it comes with is still known (DATA-81).
+                List<Map<String, Object>> before = whoseBefore(was);
+                before.add(new Map<String, Object>{ 'Person' => was.Person__c, 'At' => was.At__c });
+                row.Before__c = JSON.serialize(before);
                 // Worked out anew for who it is one of now (DATA-76).
                 row.Taken__c = null;
                 row.Length__c = null;

@@ -1179,21 +1179,19 @@ public with sharing class KvellDoor {
     /** DATA-65: "Jordan Lee already has ID number 12.", the name left out ("Another teacher") when the holder is at a location this admin can't open (ACCESS-42). */
     private static String alreadyHas(KvellIdNumbers.Holder h) {
         String who = h.name;
-        String held = h.held;
         if (h.teacherId != null) {
             who = 'Another teacher';
             // Of one person's jobs, the one this admin can open, so nothing says there is another.
             List<Id> theirs = KvellPersonJobs.sameAs(h.teacherId);
-            Map<Id, Kvell_Teacher__c> shown = new Map<Id, Kvell_Teacher__c>([SELECT Name, Center__c, Employee_Number__c FROM Kvell_Teacher__c WHERE Id IN :theirs WITH USER_MODE]);
+            Map<Id, Kvell_Teacher__c> shown = new Map<Id, Kvell_Teacher__c>([SELECT Name, Center__c FROM Kvell_Teacher__c WHERE Id IN :theirs WITH USER_MODE]);
             for (Id one : theirs) {
                 Kvell_Teacher__c t = shown.get(one);
                 if (t == null || KvellLocations.isRefused(t.Center__c)) continue;
                 who = String.isBlank(t.Name) ? '(no name)' : t.Name.trim();
-                if (one != h.teacherId && KvellIdNumbers.tidy(t.Employee_Number__c) != null) held = KvellIdNumbers.tidy(t.Employee_Number__c);
                 break;
             }
         }
-        return who + ' already has ID number ' + held + '.';
+        return who + ' already has ID number ' + h.held + '.'; // the job named may not have it yet (DATA-81)
     }
 
     /**

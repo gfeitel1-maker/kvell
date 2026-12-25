@@ -17,7 +17,8 @@ A door's saved state may hold `joined`, beside `access` and after it: a list wit
 | `By`, `At` | Who joined this job to the others, by id, and when |
 | `Number` | The ID number the job had before it was ever joined |
 
-A row may hold three things more, about when that job takes the person: [when another job takes someone](access-taken.md).
+A row may hold three things more, about when that job takes the person: [when another job takes someone](access-taken.md). And one, `Before`, when someone who had several jobs already was joined with others: `[{ "Person", "At" }]`, oldest first, whose job it was each time before that and since when.
+Joining gives such a job a new `Person` and `At`, so without it nothing would say when it was joined with those it came with. Only taking apart reads it ("Their details", below), and no call answers it. One that can't be read is as if it weren't there.
 
 - **It isn't there until the first two are joined,** and a door without it works exactly as before, in every answer and everything it keeps. Once there it stays, as an empty list when nobody is joined any more.
 - **It is never one of `records`' lists,** which `load` and a Kvell file read whole, nor a field of a teacher, which everyone who opens that department sees. A Kvell file, the history and the access record hold none of it, and `load` only the times someone can't be there.
@@ -69,7 +70,7 @@ A name, email, mobile or ID number is the person's, so changed at one job it is 
 - **Each other department gets one line** of its own, by whoever made the change: "Email changed", "Name and mobile changed", "Name, email, mobile and ID number changed". It is an ordinary change of that teacher, in its own group, and holds only what was there before and after.
   The door makes those words. The label the screen sent, the file it came from and its group stay in the first department, since they may name what is there.
 - **Undo puts back one department's.** Each line is undone by itself, by whoever made it. While another job still has the change, the answer ends " Put back here only: their other jobs keep the change.", for someone who opens them all; the history's line doesn't say it.
-- **Taken apart, each job keeps what it was given,** and so does its history. Whoever takes them apart is told which of a name, email and mobile are the same at both sides now, and at one of the two not what they were when those two were joined: "Their name and email were changed while they were joined, and are the same on their cards. Change them where they belong to the other person."
+- **Taken apart, each job keeps what it was given,** and so does its history. Whoever takes them apart is told which of a name, email and mobile are the same at both sides now, and at one of the two not what they were when those two were first joined with each other: "Their name and email were changed while they were joined, and are the same on their cards. Change them where they belong to the other person."
   They open every department, so it tells them nothing they may not know. It isn't put back by itself, because Kvell can't know which of the two people a change was about: a wrong guess would send messages to the wrong address without a word. What each had before is in its department's history, to put back by hand. That history is also what says what each was when joined (what stood before the first change since), so nothing more is kept for it, and a change put back at every job is not spoken of.
   **Accepted:** until someone does, one person's details stand on another's card. Their department's history keeps the line even after, and erasing the first person doesn't look there, as for anything typed on the wrong card.
 - **No times are marked to be worked out again** for it, as for an ID number alone ([when another job takes someone](access-taken.md)).
@@ -107,6 +108,8 @@ One erasure takes every job, whichever they are erased from (DATA-82).
 
 **Accepted:** the name at another job is taken out wherever it stands in text a super admin can read: position titles and part names, which are the whole center's, and notes and history of the department erased from. So someone who opens one department and compares before and after can see which name went, and where: "Maria Jones, Cook" at Summer Camp is "Former teacher, Cook" after Ana Example is erased. That tells them the other name, and where it stood. An erasure must be whole: to leave the name, or say that it is left, would keep the name of someone who asked to be forgotten.
 
+**Accepted:** someone who opens one department can find when another job last changed once, by hand-made calls: they send the erasure again and again with a `seen` a little later each time, and the first one not refused has it. That one really erases the person, at every job and for good, and leaves a line in every one of those departments' history, made by whoever did it. While another job keeps them from being erased nothing can be found.
+
 ## What else is held meanwhile
 
 - **`findToErase`** counts someone's jobs of one name as one person, since two with one name and one number could only be one person. It gives the one in a department whoever asks opens, when there is one, so the id it gives never shows them that there is another job; otherwise the first.
@@ -118,7 +121,7 @@ One erasure takes every job, whichever they are erased from (DATA-82).
 
 | Here | There |
 |---|---|
-| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, and `Taken__c`, `Redo__c`, `Told__c`, `Marks__c` and `Length__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
+| `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, `Before__c` (long text, `Before` as JSON, blank until it is needed), and `Taken__c`, `Redo__c`, `Told__c`, `Marks__c` and `Length__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
 | `changePerson`, `jobsOf` | `KvellOnePerson.change`, `KvellOnePerson.jobsOf` |
 | what reads and keeps `joined` | `KvellPersonJobs`, alone |
 
@@ -142,8 +145,10 @@ None of this has run in an org yet: its tests' first run is the dry run.
 - **All the other jobs are locked, saved and given their line by one query and two saves,** as whoever is signed in, not in system mode: they open every department, and the door then writes nothing past anyone's own permissions.
 - **The other jobs are locked after the first,** once who is joined is known, so nobody pays to be asked it before. Two such changes of one person at once, from two departments, can each hold what the other waits for. Salesforce then refuses one of them, and it is told that someone else is saving. Nothing is half saved.
 - An ID number is refused (DATA-72) only when they don't open every department. It is still checked against everyone else's (DATA-65), and the one it had is let go at every job of theirs from that step on (`renumbered`), so a later step may give it to someone else. The other jobs' records get the new one at the end, after that step's save: no rule of the records asks that a number be one teacher's.
-- Taking apart (`KvellOnePerson`) answers `said`. It reads the history of all their departments since the join, the oldest first, in batches, only while a detail is the same on both cards and what it was when they were joined isn't known: what stood before the first change since. In a very long history (20,000 lines, or few queries left) it stops, and says what it has found.
+- Taking apart (`KvellOnePerson`) answers `said`. It reads the history of all their departments since the earliest of those joins, the oldest first, in batches, only while a detail is the same on both cards and what it was when those two were first joined with each other isn't known: what stood before the first change since. In a very long history (20,000 lines, or few queries left) it stops, and says what it has found.
   Salesforce keeps when a line was made to the second, so one made in the very second of the join counts as after it.
+- **When two were first joined with each other** is `KvellPersonJobs.firstJoined`: through the one's `Before__c`, oldest first, then its own `Person__c` and `At__c`, the first person the other was too, there or in its row, gives it, the later of the two times. `putTogether` writes `Before__c` for each row it moves to another person, in the same save; a new row has none. It is read with the rest of who is joined, is in no answer, and is in nothing kept for support.
+- **A refusal of a number says the number of the job that was found,** the one asked for, not of the job it names, which may not have the new one yet.
 
 **Erasing (DATA-82),** in `KvellErase.carryOut`, for an erasure at a location and from elsewhere alike.
 

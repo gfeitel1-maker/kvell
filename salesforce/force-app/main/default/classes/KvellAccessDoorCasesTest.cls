@@ -310,6 +310,7 @@ private class KvellAccessDoorCasesTest {
             String taken = held.get('Taken') == null || held.get('Taken') instanceof String ? (String) held.get('Taken') : JSON.serialize(held.get('Taken'));
             rows.add(new Kvell_Person_Job__c(
                 Person__c = person, Job__c = (String) held.get('Job'), By__c = (String) held.get('By'), At__c = (String) held.get('At'), Number__c = (String) held.get('Number'),
+                Before__c = held.get('Before') == null ? null : JSON.serialize(held.get('Before')),
                 Taken__c = taken, Length__c = taken == null ? null : taken.length(), Redo__c = (String) held.get('Redo'), Told__c = (String) held.get('Told')
             ));
         }
@@ -581,16 +582,17 @@ private class KvellAccessDoorCasesTest {
             [SELECT Id, Name, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c ORDER BY Id], [SELECT Id, UserOrGroupId FROM Kvell_Center__Share ORDER BY Id],
             [SELECT Id, Name FROM Kvell_Room__c ORDER BY Id], [SELECT Id, Name, Role__c, Employee_Number__c, Erased__c FROM Kvell_Teacher__c ORDER BY Id],
             [SELECT Id FROM Kvell_Change__c ORDER BY Id], [SELECT Last__c FROM Kvell_Id_Series__c],
-            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Length__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
+            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c, Before__c, Taken__c, Length__c, Redo__c, Marks__c, Told__c FROM Kvell_Person_Job__c ORDER BY Id]
         });
     }
 
     /** What is kept of teachers and who is joined, as the table writes it: every job joined, every ID number, a line for each department's history, and the last number made. */
     private static void sameKept(Map<String, Object> want, String at) {
         List<Object> joined = new List<Object>();
-        for (Kvell_Person_Job__c one : [SELECT Person__c, Job__c, By__c, At__c, Number__c, Taken__c, Redo__c, Told__c FROM Kvell_Person_Job__c ORDER BY At__c, Id]) {
+        for (Kvell_Person_Job__c one : [SELECT Person__c, Job__c, By__c, At__c, Number__c, Before__c, Taken__c, Redo__c, Told__c FROM Kvell_Person_Job__c ORDER BY At__c, Id]) {
             Map<String, Object> held = new Map<String, Object>{ 'Person' => one.Person__c, 'Job' => one.Job__c, 'By' => one.By__c, 'At' => one.At__c };
             if (one.Number__c != null) held.put('Number', one.Number__c);
+            if (one.Before__c != null) held.put('Before', JSON.deserializeUntyped(one.Before__c));
             if (one.Taken__c != null) held.put('Taken', JSON.deserializeUntyped(one.Taken__c));
             if (one.Redo__c != null) held.put('Redo', one.Redo__c);
             if (one.Told__c != null) held.put('Told', one.Told__c);
@@ -682,10 +684,10 @@ private class KvellAccessDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableIsPlayedHereOrListed() {
-        Assert.areEqual(461, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
+        Assert.areEqual(463, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(18, listed.size(), 'the 443 others have a method each');
+        Assert.areEqual(18, listed.size(), 'the 445 others have a method each');
     }
 
     @IsTest
@@ -2901,5 +2903,15 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case460() {
         play(460);
+    }
+
+    @IsTest
+    static void case461() {
+        play(461);
+    }
+
+    @IsTest
+    static void case462() {
+        play(462);
     }
 }

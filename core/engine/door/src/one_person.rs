@@ -49,6 +49,27 @@ fn changed_details(e: &Value) -> impl Iterator<Item = (&'static str, &'static st
         .filter(move |(field, _)| is_update && side("before", field) != side("after", field))
 }
 
+/// Whose this job was before the others it was joined with became someone else's too, and since when:
+/// `[{ Person, At }]`, oldest first.
+fn whose_before(r: &Value) -> impl Iterator<Item = &Value> {
+    let before = r.get_ref("Before").as_array().unwrap_or_default().iter();
+    before
+        .filter(|x| x.as_object().is_some() && is_id(x.get_ref("Person")) && is_id(x.get_ref("At")))
+}
+
+/// When these two jobs of one person were joined with each other, whoever else came to be joined with both since.
+fn first_joined(one: &Value, other: &Value) -> String {
+    let at = |r: &Value| r.get_ref("At").as_str().unwrap_or_default().to_string();
+    whose_before(one)
+        .chain([one])
+        .find_map(|x| {
+            let mut others = whose_before(other).chain([other]);
+            let same = others.find(|y| y.get_ref("Person").same(x.get_ref("Person")))?;
+            Some(at(x).max(at(same)))
+        })
+        .unwrap_or_else(|| at(one)) // never: they are one person's now
+}
+
 /// No, whatever the reason: `change_person` says it.
 fn no<T>() -> Step<T> {
     refused("")
@@ -373,14 +394,23 @@ impl<H: Host> Door<H> {
                 continue;
             }
             let had = rows.iter().find(|r| r.get_ref("Job").same(job));
-            let had = had.map(|r| r.get("Number"));
-            after.push(record(vec![
+            let number = had.map(|r| r.get("Number"));
+            let mut row = vec![
                 ("Person", person.clone()),
                 ("Job", job.clone()),
                 ("By", self.actor.clone()),
                 ("At", text(&at)),
-                ("Number", had.unwrap_or_else(|| text(&number_of(self, job)))),
-            ]));
+                (
+                    "Number",
+                    number.unwrap_or_else(|| text(&number_of(self, job))),
+                ),
+            ];
+            if let Some(had) = had {
+                let last = record(vec![("Person", had.get("Person")), ("At", had.get("At"))]);
+                let before = whose_before(had).cloned().chain([last]);
+                row.push(("Before", list(before.collect())));
+            }
+            after.push(record(row));
         }
         self.joined = Some(list(after));
         self.give_number(&jobs, &number)
@@ -431,10 +461,9 @@ impl<H: Host> Door<H> {
     /// they were when the two were joined, by what each is called. Kvell can't know whose it is, so it stays, and
     /// whoever takes them apart is told.
     fn still_alike(&self, own: &Value, others: &[&Value]) -> Vec<String> {
-        let at = |r: &Value| r.get_ref("At").as_str().unwrap_or_default().to_string();
         let mut alike = HashSet::new();
         for other in others {
-            let from = at(own).max(at(other));
+            let from = first_joined(own, other);
             let sides = [own, *other].map(|r| {
                 let job = r.get_ref("Job");
                 let card = self.find("teachers", job).unwrap_or_default();

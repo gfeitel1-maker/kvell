@@ -153,20 +153,22 @@ public with sharing class KvellOnePerson {
     }
 
     /**
-     * DATA-81: which of a name, email and mobile are the same at both sides now, and at one of them not what they were when the two were
-     * joined. Kvell can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them
+     * DATA-81: which of a name, email and mobile are the same at both sides now, and at one of them not what they were when those two
+     * were first joined with each other. Kvell can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them
      * nothing new.
      *
-     * What each was then is what stood before the first change since, so the history since the join is read oldest first, a batch at a time,
+     * What each was then is what stood before the first change since, so the history since the earliest of those joins is read oldest first, a batch at a time,
      * each as large as the one before it says there is room for, until that is known of each one alike: nothing is read when none is. A line as
      * old as the join, to the second, counts. More than a transaction can read (`mostLooked`) isn't looked through, and nothing is said of it.
      */
     private static List<String> stillAlike(Kvell_Person_Job__c own, List<Kvell_Person_Job__c> others, Map<String, Kvell_Teacher__c> cards) {
         Map<String, Set<String>> unknown = new Map<String, Set<String>>(); // another job -> what is alike at it and this one, and not known to have changed
         Map<String, Datetime> joined = new Map<String, Datetime>(); // another job -> since when it and this one are joined
-        Datetime since = joinedAt(own);
+        Datetime since = null; // the earliest of those
         for (Kvell_Person_Job__c row : others) {
-            joined.put(row.Job__c, joinedAt(row) > since ? joinedAt(row) : since);
+            Datetime first = joinedAt(KvellPersonJobs.firstJoined(own, row));
+            joined.put(row.Job__c, first);
+            if (since == null || first < since) since = first;
             Set<String> alike = new Set<String>();
             for (String field : KvellPersonJobs.DETAILS.keySet()) {
                 if ('Employee_Number__c'.equals(field)) continue; // it isn't left: each side has its own again
@@ -247,10 +249,10 @@ public with sharing class KvellOnePerson {
         return found;
     }
 
-    /** When this job was joined, to the second, as Salesforce keeps when a line was made; long ago when its record doesn't say. */
-    private static Datetime joinedAt(Kvell_Person_Job__c row) {
+    /** This moment of a join, to the second, as Salesforce keeps when a line was made; long ago when it is no time. */
+    private static Datetime joinedAt(String moment) {
         try {
-            return seenAt(row.At__c);
+            return seenAt(moment);
         } catch (NotHereException e) {
             return Datetime.newInstanceGmt(1970, 1, 1);
         }

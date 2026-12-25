@@ -341,6 +341,34 @@ private class KvellOnePersonTest {
         Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Email__c = 'ana@example.invalid'], 'and it stays at both');
     }
 
+    // DATA-81: of two people made one, what changed while two of them alone were joined is said between those two, and of a pair joined only since, nothing.
+    @IsTest
+    static void whatChangedBeforeMoreWereJoinedIsStillSaid() {
+        moveOver();
+        List<String> every = new List<String>{ 'Maple Ana', 'Birch Ana', 'Cedar Ana' };
+        List<Kvell_Person_Job__c> rows = tie('p1', every);
+        String since = KvellAccessNow.written(Datetime.now().addMinutes(-5));
+        String before = JSON.serialize(new List<Object>{ 'odd', new Map<String, Object>{ 'Person' => 'p2' }, new Map<String, Object>{ 'Person' => 'p2', 'At' => LAST_MONTH } });
+        rows[0].Before__c = 'torn';
+        for (Integer i = 1; i < 3; i++) {
+            rows[i].Before__c = before;
+            rows[i].At__c = since;
+        }
+        past('update', rows);
+        List<Kvell_Teacher__c> alike = new List<Kvell_Teacher__c>();
+        for (String card : every) alike.add(new Kvell_Teacher__c(Id = (Id) cards.get(card), Email__c = 'ana@example.invalid'));
+        update alike;
+        Kvell_Change__c line = changing('Birch Ana', 'Email__c', null, 'ana@example.invalid');
+        insert line;
+        Test.setCreatedDate(line.Id, Datetime.now().addMinutes(-10)); // before Maple's was joined with them
+        Test.startTest(); // its own count of queries
+        Assert.areEqual(new Map<String, Object>{ 'ok' => true }, changedBy('Hana', apart('Maple Ana', every, fresh())), 'joined with the others only since');
+        Assert.areEqual(new Map<String, Object>{
+            'ok' => true, 'said' => 'Their email was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
+        }, changedBy('Hana', apart('Cedar Ana', new List<String>{ 'Birch Ana', 'Cedar Ana' }, fresh())), 'joined with Birch\'s then');
+        Test.stopTest();
+    }
+
     // DATA-70: the jobs whoever asks saw have to be those it is about, no more, no fewer and no others.
     @IsTest
     static void otherJobsThanTheySawIsWhy() {

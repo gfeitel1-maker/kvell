@@ -800,7 +800,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const other = jobsWith(first.Id).map((r) => find('Kvell_Teacher__c', r.Job)).find((t) => t && opensHolderOf('teachers', t)) ?? first;
         const c = records.centers.find((x) => x.Id === other.Center__c);
         const who = (movedOver ? opensHolderOf('teachers', other) : !c || opens(actor, c)) ? nameOf('Kvell_Teacher__c', other.Id) : 'Another teacher';
-        throw refused(`${who} already has ID number ${numberText(other[NUMBER])}.`);
+        throw refused(`${who} already has ID number ${numberText(first[NUMBER])}.`); // `other` may not have it yet (DATA-81)
     }
     /** DATA-72: while someone has several jobs, the number of one of them isn't changed by itself, nor by Undo. */
     function numberStays(value, id, current, nothing) {
@@ -2267,8 +2267,12 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const Person = (jobsWith(one)[0] ?? jobsWith(other)[0])?.Person ?? takeId();
         const stay = rows.filter((r) => r.Person === Person || !jobs.includes(r.Job));
         const come = jobs.filter((id) => !stay.some((r) => r.Job === id));
-        const had = (id) => rows.find((r) => r.Job === id)?.Number ?? numberText(find('Kvell_Teacher__c', id)[NUMBER]);
-        joined = [...stay, ...come.map((Job) => ({ Person, Job, By: actor, At: now(), Number: had(Job) }))];
+        const row = (Job) => {
+            const was = rows.find((r) => r.Job === Job);
+            const made = { Person, Job, By: actor, At: now(), Number: was?.Number ?? numberText(find('Kvell_Teacher__c', Job)[NUMBER]) };
+            return was ? { ...made, Before: [...whoseBefore(was), { Person: was.Person, At: was.At }] } : made;
+        };
+        joined = [...stay, ...come.map(row)];
         giveNumber(jobs, number);
     }
 
@@ -2298,7 +2302,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function stillAlike(own, others) {
         const alike = new Set();
         for (const other of others) {
-            const from = other.At > own.At ? other.At : own.At;
+            const from = firstJoined(own, other);
             const cards = [own, other].map((r) => find('Kvell_Teacher__c', r.Job));
             const then = [own, other].map((r) => whenJoined(r.Job, from));
             for (const f of Object.keys(DETAILS)) {
@@ -2307,6 +2311,17 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             }
         }
         return Object.keys(DETAILS).filter((f) => f !== NUMBER && alike.has(f));
+    }
+    /** Whose this job was before the others it was joined with became someone else's too, and since when: `[{ Person, At }]`, oldest first. */
+    const whoseBefore = (r) => (Array.isArray(r.Before) ? r.Before : []).filter((x) => isRecord(x) && isId(x.Person) && isId(x.At));
+    /** When these two jobs of one person were joined with each other, whoever else came to be joined with both since. */
+    function firstJoined(one, other) {
+        const others = [...whoseBefore(other), other];
+        for (const x of [...whoseBefore(one), one]) {
+            const same = others.find((y) => y.Person === x.Person);
+            if (same) return same.At > x.At ? same.At : x.At;
+        }
+        return one.At; // never: they are one person's now
     }
     /** What each detail of a job changed after `from` was before the first of those changes, as its department's history has it. */
     function whenJoined(job, from) {
