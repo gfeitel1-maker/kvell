@@ -405,7 +405,7 @@ public with sharing class KvellDoor {
 
     /** A change that met a teacher someone else is changing at that moment, in Kvell's words, then what wasn't done (`nothing`). */
     public static String busyText(String nothing) {
-        return 'Someone is changing that teacher right now. Please try again in a moment. ' + nothing;
+        return 'Someone is changing that ' + word('teacher', 'teacher') + ' right now. Please try again in a moment. ' + nothing;
     }
 
     /** The ids of a teacher's records (or a teacher) that `value` names where a record is named (NAMES_ONE, NAMES_MANY). */
@@ -627,7 +627,7 @@ public with sharing class KvellDoor {
         // still absent the whole day, their day as the screen read it (checked once for the change).
         if (step.get('standsInFor') != null) {
             Id standsInFor = KvellLocations.idOf(step.get('standsInFor'));
-            if (standsInFor == null || standsInFor.getSObjectType() != Kvell_Teacher__c.SObjectType) throw new RefusalException('That teacher is no longer available.');
+            if (standsInFor == null || standsInFor.getSObjectType() != Kvell_Teacher__c.SObjectType) throw new RefusalException(teacherGone());
             if (standsInFor == c.Teacher__c) throw new RefusalException('Choose someone other than ' + teacher.Name + ' to put in their place.');
             standInStillAbsent(standsInFor, c.Date__c, seen, step.get('standInBlocks'));
             standInFree(c, standsInFor, teacher.Name, false);
@@ -811,7 +811,7 @@ public with sharing class KvellDoor {
         }
         if (!standInsLocked.get(key)) {
             List<Kvell_Teacher__c> absent = [SELECT Name FROM Kvell_Teacher__c WHERE Id = :absentId WITH USER_MODE];
-            String absentName = absent.isEmpty() ? 'That teacher' : absent[0].Name;
+            String absentName = absent.isEmpty() ? 'That ' + word('teacher', 'teacher') : absent[0].Name;
             throw new RefusalException(absentName + ' isn\'t ' + word('absent', 'absent') + ' the whole day on ' + dayWords + ' any more, so '
                 + (undoing ? teacherName(c.Teacher__c, name) + ' can\'t be put back in their place. Nothing was undone.' : 'nobody can be put in their place. Nothing was saved.'));
         }
@@ -846,7 +846,7 @@ public with sharing class KvellDoor {
     private static void standInStillAbsent(Id absentId, Date day, Datetime seen, Object blocksUsed) {
         if (!checkedOnce.add('standIn:' + absentId + ':' + day)) return;
         List<Kvell_Teacher__c> found = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :absentId WITH USER_MODE];
-        if (found.isEmpty()) throw new RefusalException('That teacher is no longer available.');
+        if (found.isEmpty()) throw new RefusalException(teacherGone());
         String absentName = found[0].Name;
         String dayWords = Datetime.newInstanceGmt(day, Time.newInstance(12, 0, 0, 0)).formatGmt('EEE, MMM d');
         Boolean allDay = false;
@@ -996,9 +996,9 @@ public with sharing class KvellDoor {
      * longer in Kvell.
      */
     private static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Id programId, Date coverDate, String startTime, String endTime) {
-        if (teacherId == null) throw new RefusalException('Choose a teacher.');
-        if (roomId != null && programId != null) throw new RefusalException('Choose a room or a special program, not both.');
-        if (roomId == null && programId == null) throw new RefusalException('Choose a room.');
+        if (teacherId == null) throw new RefusalException('Choose ' + aWord('teacher', 'teacher') + '.');
+        if (roomId != null && programId != null) throw new RefusalException('Choose ' + aWord('room', 'room') + ' or ' + aWord('program', 'special program') + ', not both.');
+        if (roomId == null && programId == null) throw new RefusalException('Choose ' + aWord('room', 'room') + '.');
         if (coverDate == null) throw new RefusalException('Choose a date.');
         if (String.isBlank(startTime)) throw new RefusalException('Choose a start time.');
         if (String.isBlank(endTime)) throw new RefusalException('Choose an end time.');
@@ -1010,18 +1010,18 @@ public with sharing class KvellDoor {
             throw new RefusalException(KvellAnswers.NO_ACCESS);
         }
         if (!teachersLocked.containsKey(teacherId) && [SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
-            throw new RefusalException('That teacher is no longer available.');
+            throw new RefusalException(teacherGone());
         }
         if (programId != null) {
             if (!placesLocked.containsKey(programId) && [SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
-                throw new RefusalException('That special program is no longer available.');
+                throw new RefusalException('That ' + word('program', 'special program') + ' is no longer available.');
             }
             return new Kvell_Cover__c(
                 Teacher__c = teacherId, Program__c = programId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
             );
         }
         if (!placesLocked.containsKey(roomId) && [SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
-            throw new RefusalException('That room is no longer available.');
+            throw new RefusalException('That ' + word('room', 'room') + ' is no longer available.');
         }
         return new Kvell_Cover__c(
             Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
@@ -1120,11 +1120,9 @@ public with sharing class KvellDoor {
 
     // ---------- ID numbers (DATA-63 to DATA-66, FILE-21) ----------
 
-    private static final String NEEDS_ONE = 'Every teacher needs an ID number.';
     /** DATA-72: said without why, since another of their jobs may be where whoever asks can't look. */
     private static final String NUMBER_STAYS = 'This ID number can\'t be changed here. ';
     private static final String NO_MORE = 'Kvell can\'t make another ID number. Type one instead. Nothing was saved.';
-    private static final String BUSY = 'Someone is adding or numbering teachers right now, so nothing was saved. Please try again in a moment.';
 
     /** DATA-64: whether a step makes, types or numbers a teacher's number, or brings a file's last one in. */
     private static Boolean touchesNumbers(List<Object> steps) {
@@ -1140,12 +1138,16 @@ public with sharing class KvellDoor {
         return false;
     }
 
+    private static String numberingBusy() {
+        return 'Someone is adding or numbering ' + word('teachers', 'teachers') + ' right now, so nothing was saved. Please try again in a moment.';
+    }
+
     /** The series' record locked and the numbers read; when Salesforce stops waiting for it, said in plain words. */
     private static void numbersLocked() {
         try {
             KvellIdNumbers.load();
         } catch (KvellIdNumbers.BusyException e) {
-            throw new RefusalException(BUSY);
+            throw new RefusalException(numberingBusy());
         }
     }
 
@@ -1154,7 +1156,7 @@ public with sharing class KvellDoor {
         try {
             KvellIdNumbers.numberLegacy();
         } catch (KvellIdNumbers.BusyException e) {
-            throw new RefusalException(BUSY);
+            throw new RefusalException(numberingBusy());
         }
     }
 
@@ -1180,7 +1182,7 @@ public with sharing class KvellDoor {
     private static String alreadyHas(KvellIdNumbers.Holder h) {
         String who = h.name;
         if (h.teacherId != null) {
-            who = 'Another teacher';
+            who = 'Another ' + word('teacher', 'teacher');
             // Of one person's jobs, the one this admin can open, so nothing says there is another.
             List<Id> theirs = KvellPersonJobs.sameAs(h.teacherId);
             Map<Id, Kvell_Teacher__c> shown = new Map<Id, Kvell_Teacher__c>([SELECT Name, Center__c FROM Kvell_Teacher__c WHERE Id IN :theirs WITH USER_MODE]);
@@ -1268,7 +1270,7 @@ public with sharing class KvellDoor {
         numbersLocked();
         numberStays(teacherId, current, given, false);
         String idNumber = KvellIdNumbers.tidy(given);
-        if (idNumber == null) throw new RefusalException(NEEDS_ONE);
+        if (idNumber == null) throw new RefusalException('Every ' + word('teacher', 'teacher') + ' needs an ID number.');
         String now = KvellIdNumbers.tidy(current.get('Employee_Number__c'));
         if (now == null || !KvellIdNumbers.same(now, idNumber)) {
             KvellIdNumbers.Holder held = KvellIdNumbers.holder(teacherId, idNumber);
@@ -2078,9 +2080,9 @@ public with sharing class KvellDoor {
             if (made.get('o') == 'Kvell_Teacher__c') addedTeacher = true;
             if (made.get('o') == 'Kvell_Room__c') addedRoom = true;
         }
-        if (addedTeacher && addedRoom) throw new RefusalException('Adding teachers or rooms can\'t be undone. Make them inactive instead.');
-        if (addedTeacher) throw new RefusalException('Adding a teacher can\'t be undone. Make them inactive instead.');
-        if (addedRoom) throw new RefusalException('Adding a room can\'t be undone. Make it inactive instead.');
+        if (addedTeacher && addedRoom) throw new RefusalException('Adding ' + word('teachers', 'teachers') + ' or ' + word('rooms', 'rooms') + ' can\'t be undone. Make them inactive instead.');
+        if (addedTeacher) throw new RefusalException('Adding ' + aWord('teacher', 'teacher') + ' can\'t be undone. Make them inactive instead.');
+        if (addedRoom) throw new RefusalException('Adding ' + aWord('room', 'room') + ' can\'t be undone. Make it inactive instead.');
         stay(records, 'Nothing was undone.');
         Datetime since = done.CreatedDate;
         Map<String, Id> remade = new Map<String, Id>(); // an id removed by the change -> the record made again for it
@@ -2227,7 +2229,7 @@ public with sharing class KvellDoor {
     private static String teacherName(Id teacherId, String known) {
         if (known != null) return known;
         List<Kvell_Teacher__c> found = [SELECT Name FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE];
-        return found.isEmpty() ? 'That teacher' : found[0].Name;
+        return found.isEmpty() ? 'That ' + word('teacher', 'teacher') : found[0].Name;
     }
 
     /** A value naming a record removed earlier in this undo now names the record made again for it. */
@@ -2386,6 +2388,14 @@ public with sharing class KvellDoor {
 
     private static String word(String key, String fallback) {
         return KvellAnswers.word(key, fallback);
+    }
+
+    private static String aWord(String key, String fallback) {
+        return KvellAnswers.aWord(key, fallback);
+    }
+
+    private static String teacherGone() {
+        return 'That ' + word('teacher', 'teacher') + ' is no longer available.';
     }
 
     private static String name(Map<String, Object> step, String fallback) {

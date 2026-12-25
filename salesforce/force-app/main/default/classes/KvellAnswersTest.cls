@@ -121,6 +121,24 @@ private class KvellAnswersTest {
         }
     }
 
+    // KIND-13
+    @IsTest
+    static void aPluralIsMadeFromTheCentersSingularAndAWordTakesItsArticle() {
+        center('{"teacher":"coach","room":"family","location":"campus","locations":"sites"}');
+        User dana = admin('Dana');
+        System.runAs(dana) {
+            KvellAnswers.wordsSent(new Map<String, Object>{ 'teachers' => 'sent teachers', 'message' => 'note', 'program' => 'activity', 'ageGroup' => 'unit' });
+            Assert.areEqual('coaches', KvellAnswers.word('teachers', 'teachers'), 'the center record\'s singular before a plural sent');
+            Assert.areEqual('families', KvellAnswers.word('rooms', 'rooms'));
+            Assert.areEqual('sites', KvellAnswers.word('locations', 'locations'), 'a plural typed is said as typed');
+            Assert.areEqual('notes', KvellAnswers.word('messages', 'messages'), 'a sent singular too');
+            Assert.areEqual('a coach', KvellAnswers.aWord('teacher', 'teacher'));
+            Assert.areEqual('an activity', KvellAnswers.aWord('program', 'special program'));
+            Assert.areEqual('a unit', KvellAnswers.aWord('ageGroup', 'age group'));
+            Assert.areEqual('Families', KvellAnswers.capital(KvellAnswers.word('rooms', 'rooms')));
+        }
+    }
+
     @IsTest
     static void unreadableWordsAreKvellsOwn() {
         center('not words');

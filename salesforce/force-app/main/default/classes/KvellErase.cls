@@ -191,15 +191,8 @@ public with sharing class KvellErase {
     private static final List<String> PLACE_OBJECTS = new List<String>{ 'Kvell_Room__c', 'Kvell_Program__c', 'Kvell_Age_Group__c' };
     /** How many places the answer names before counting the rest. */
     private static final Integer NAMED_PLACES = 3;
-    /** What is knowingly left, in this order, and the answer's words for each (one sentence says them). */
+    /** What is knowingly left, in this order (keptSaid gives the answer's words for each; one sentence says them). */
     private static final List<String> KEPT_ORDER = new List<String>{ 'earlierName', 'earlierPlace', 'shared', 'unknownSender', 'otherForm' };
-    private static final Map<String, String> KEPT_WORDS = new Map<String, String>{
-        'earlierName' => 'a name they had before',
-        'earlierPlace' => 'their name in what a room, program or age group was called before',
-        'shared' => 'an email address or mobile another teacher also has',
-        'unknownSender' => 'requests from senders Kvell can\'t link to them',
-        'otherForm' => 'their mobile written another way'
-    };
     /** The two characters that fold to a letter a to z without being one: the long s (to s) and the Kelvin sign (to k). */
     private static final String LONG_S = '\u017F';
     private static final String KELVIN = '\u212A';
@@ -513,6 +506,32 @@ public with sharing class KvellErase {
     }
 
     /**
+     * The words for one of what is knowingly left, in the center's words (KIND-13). Asked only for what an answer says, so an
+     * erasure that leaves nothing of a kind reads no words for it.
+     */
+    private static String keptSaid(String key) {
+        if (key == 'earlierPlace') return 'their name in what ' + aPlaceSaid() + ' was called before';
+        if (key == 'shared') return 'an email address or mobile another ' + KvellAnswers.word('teacher', 'teacher') + ' also has';
+        if (key == 'earlierName') return 'a name they had before';
+        if (key == 'unknownSender') return 'requests from senders Kvell can\'t link to them';
+        return 'their mobile written another way';
+    }
+
+    /** "a room, program or age group", in the center's words. */
+    private static String aPlaceSaid() {
+        return KvellAnswers.aWord('room', 'room') + ', ' + KvellAnswers.word('program', 'program') + ' or ' + KvellAnswers.word('ageGroup', 'age group');
+    }
+
+    /** Why a name was left, in the answer's words, from leftBecause's code. */
+    private static String reasonSaid(String left) {
+        if (left == 'oneWord') return 'Kvell can\'t tell a name of one word from other people\'s';
+        if (left == 'teacherNow') return 'another ' + KvellAnswers.word('teacher', 'teacher') + ' here has the same name';
+        if (left == 'teacherBefore') return 'another ' + KvellAnswers.word('teacher', 'teacher') + ' here had the same name';
+        if (left == 'placeNow') return aPlaceSaid() + ' here has the same name';
+        return aPlaceSaid() + ' here had the same name';
+    }
+
+    /**
      * HIST-30, HIST-34: what an erasure's answer says after "Erased a person's details.", '' for nothing (memoryDoor's leftSaid): why their name was
      * left (`left`), the rooms, programs and age groups whose name still holds it (`stillIn`, three named in the center's
      * words, then "and N more") with the screen each is renamed in, and one sentence of what else was knowingly left
@@ -521,7 +540,7 @@ public with sharing class KvellErase {
      */
     private static String leftSaid(String left, List<Place> stillIn, Set<String> kept, Boolean elsewhere) {
         List<String> said = new List<String>();
-        if (left != '' && !elsewhere) said.add('Their name was left in messages, notes and history lines: ' + left + '.');
+        if (left != '' && !elsewhere) said.add('Their name was left in messages, notes and history lines: ' + reasonSaid(left) + '.');
         if (!stillIn.isEmpty() && elsewhere) {
             said.add('Their name is still in the name of a room, program or age group. Someone who opens that department can rename it.');
         } else if (!stillIn.isEmpty()) {
@@ -542,13 +561,14 @@ public with sharing class KvellErase {
             if (stillIn.size() > NAMED_PLACES) named.add(String.valueOf(stillIn.size() - NAMED_PLACES) + ' more');
             String rooms = KvellAnswers.word('rooms', 'rooms');
             List<String> screens = new List<String>();
-            if (inRooms) screens.add(rooms.left(1).toUpperCase('en_US') + rooms.substring(1));
+            if (inRooms) screens.add(KvellAnswers.capital(rooms));
             if (inCalendar) screens.add('Calendar');
             said.add('Their name is still in ' + listed(named) + '. Rename ' + (stillIn.size() == 1 ? 'it' : 'them') + ' in ' + listed(screens) + '. '
                 + (stillIn.size() == 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'));
         }
         List<String> phrases = new List<String>();
-        for (String key : KEPT_ORDER) if (kept.contains(key)) phrases.add(KEPT_WORDS.get(key));
+        // From elsewhere they are counted, never said, and no words are read for them.
+        for (String key : KEPT_ORDER) if (kept.contains(key)) phrases.add(elsewhere ? key : keptSaid(key));
         if (elsewhere) {
             if (left != '' || !phrases.isEmpty()) said.add('Their name or some of their details may still be in other text there. Someone who opens that department can look.');
         } else if (!phrases.isEmpty()) said.add('Some of their details may still be in other text: ' + listed(phrases) + '.');
@@ -616,7 +636,8 @@ public with sharing class KvellErase {
         for (Kvell_Day_Change__c d : p.Day_Changes__r) if (d.Date__c >= today) dayChanges++;
         List<String> found = new List<String>();
         counted(found, covers, 'a cover from today on', 'covers from today on');
-        counted(found, blocks, 'a usual schedule block', 'usual schedule blocks');
+        // The words are read only when there is a block to say.
+        if (blocks > 0) counted(found, blocks, KvellAnswers.aWord('usualSchedule', 'usual schedule') + ' block', KvellAnswers.word('usualSchedule', 'usual schedule') + ' blocks');
         counted(found, requests, 'an open time-off request', 'open time-off requests');
         counted(found, meetings, 'a meeting place', 'meeting places');
         counted(found, dayChanges, 'a one-day change', 'one-day changes');
@@ -1670,14 +1691,14 @@ public with sharing class KvellErase {
             return false;
         }
 
-        /** HIST-30: why a person's name isn't looked for, in the answer's words, or '' when it is (memoryDoor's nameLeftBecause). */
+        /** HIST-30: a code for why a person's name isn't looked for, which reasonSaid puts in words, or '' when it is (memoryDoor's nameLeftBecause). */
         private String leftBecause(String name, List<String> otherNow, List<String> otherBefore, List<String> placesNow, List<String> placesHad) {
             List<List<Integer>> words = wordsOf(name);
-            if (words.size() < 2) return 'Kvell can\'t tell a name of one word from other people\'s';
-            for (String o : otherNow) if (namesEqual(words, o)) return 'another teacher here has the same name';
-            for (String o : otherBefore) if (namesEqual(words, o)) return 'another teacher here had the same name';
-            for (String p : placesNow) if (namesEqual(words, p)) return 'a room, program or age group here has the same name';
-            for (String p : placesHad) if (namesEqual(words, p)) return 'a room, program or age group here had the same name';
+            if (words.size() < 2) return 'oneWord';
+            for (String o : otherNow) if (namesEqual(words, o)) return 'teacherNow';
+            for (String o : otherBefore) if (namesEqual(words, o)) return 'teacherBefore';
+            for (String p : placesNow) if (namesEqual(words, p)) return 'placeNow';
+            for (String p : placesHad) if (namesEqual(words, p)) return 'placeBefore';
             return '';
         }
 
