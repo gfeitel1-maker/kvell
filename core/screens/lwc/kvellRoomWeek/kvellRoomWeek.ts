@@ -183,7 +183,9 @@ function layOut({ data, today, roomId, weeks }: Input): View {
     const range = ranges.length
         ? { start: Math.min(...ranges.map((r) => r.start)), end: Math.max(...ranges.map((r) => r.end)) }
         : timeRange({ hours: centerHours(data.center) });
-    const columns = dates.map((date, i) => dayColumn({ date, plan: plans[i], unworkable: held[i].status === 'unworkable' ? held[i] : null, room, name, range, today, data }));
+    // Copied once for the week: a day is planned once for the same records.
+    const allHere = { ...data, notHere: [] };
+    const columns = dates.map((date, i) => dayColumn({ allHere, date, plan: plans[i], unworkable: held[i].status === 'unworkable' ? held[i] : null, room, name, range, today, data }));
     const marks = hourMarks(range);
     const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(${dates.length}, minmax(${DAY_PX}px, 1fr));min-width:${GUTTER_PX + dates.length * DAY_PX}px`;
     return {
@@ -212,7 +214,7 @@ function groupNames(room: Room, data: Records): string {
  * column says the center's word ("Closed day") and its heading any special day's name, with the
  * whole sentence on hover and to a screen reader (D104).
  */
-function dayColumn({ date, plan, unworkable = null, room, name, range, today, data }: { date: DateText, plan: Frozen<DayPlan> | null, unworkable?: HeldDay | null, room: Room, name: string, range: { start: number, end: number }, today: DateText, data: Records }) {
+function dayColumn({ date, plan, unworkable = null, room, name, range, today, data, allHere }: { allHere: Records, date: DateText, plan: Frozen<DayPlan> | null, unworkable?: HeldDay | null, room: Room, name: string, range: { start: number, end: number }, today: DateText, data: Records }) {
     const words = data.words;
     const isToday = date === today;
     const said = longDate(date);
@@ -247,7 +249,7 @@ function dayColumn({ date, plan, unworkable = null, room, name, range, today, da
     }
     const usual = usualRoomBlocks(data, date).filter((b) => b.roomId === room.id);
     // Only a day with such a time is planned twice. It planned with those times, so it plans without them.
-    const asPlanned = plannedAway(plan, data).length ? (heldDay({ ...data, notHere: [] }, date).plan ?? plan) : plan;
+    const asPlanned = plannedAway(plan, data).length ? (heldDay(allHere, date).plan ?? plan) : plan;
     const segments = column.segments.map((s: Drawn & Stretch) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, asPlanned, usual, room.id, s, data))));
     return { ...base, needs: '', listLabel: `${said}, ${column.needs}`, special: label, segments, columnClass: 'column' };
 }
