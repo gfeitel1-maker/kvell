@@ -17,7 +17,7 @@ the custom fields (`…__c`, `…__r`) of Kvell's own objects named in `[SELECT 
 
 It needs, already on this computer: the **Salesforce Apex** extension for VS Code, Java 11 or newer, and the
 repository's `origin/main`. Without one it says **NOT CHECKED** and exits 2, which is not a pass. It says the same when
-there is no Apex class to check, and when the Apex and objects are the same as the commit compared with (on `main`, or
+there is no Apex to check, and when the Apex and objects are the same as the commit compared with (on `main`, or
 with `HEAD` named): there is nothing to compare, so name an earlier commit that passed a dry run.
 
 1. From the repository's folder: `node salesforce/skills/check-apex-here/check.mjs <commit>`, the commit being the last

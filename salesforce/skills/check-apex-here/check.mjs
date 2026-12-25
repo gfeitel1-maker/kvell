@@ -203,18 +203,28 @@ const split = (list) => list.split(/,(?![^<>]*>)/).map((x) => x.trim()).filter(B
 
 // A call into one of Kvell's own classes that the compiler refuses. Its message is the same whether the call is
 // broken or only hands a Salesforce exception over, so what `main` draws can't tell them apart: the class can.
-// Returns 'valid', 'broken', or nothing where the comparison with `main` decides.
-function ownCall(message, classes) {
+// A method no longer static, or private now and called from another class, is broken for its callers: `was` is the
+// classes of the commit compared with. Returns 'valid', 'broken', or nothing where the comparison with `main` decides.
+const declarations = (text, method) => [...text.matchAll(new RegExp(`([^;{}]*[\\w>\\]])\\s+${method}\\s*\\(([^()]*)\\)\\s*\\{`, 'gi'))]
+    .map((m) => ({
+        takes: split(m[2]).map((p) => p.replace(/^final\s+/i, '').replace(/\s+\w+$/, '')),
+        isStatic: /\bstatic\b/i.test(m[1]), isPrivate: !/\b(public|global|protected)\b/i.test(m[1])
+    }));
+function ownCall({ file, message }, classes, was) {
     const at = /^Method does not exist or incorrect signature: (?:void )?(\w+)\((.*)\) from the type (\w+)$/.exec(message);
     if (!at || !(at[3] in classes)) return undefined;
     const [, method, given, type] = at;
-    const declared = [...classes[type].matchAll(new RegExp(`[\\w>\\]]\\s+${method}\\s*\\(([^()]*)\\)\\s*\\{`, 'gi'))]
-        .map((m) => split(m[1]).map((p) => p.replace(/^final\s+/i, '').replace(/\s+\w+$/, '')));
+    const declared = declarations(classes[type], method);
     if (!declared.length) return 'broken';
     const args = split(given);
     const passed = args.map((a) => new RegExp(`^${EXCEPTION}$`).test(a));
     if (!passed.includes(true)) return undefined;
-    const takes = declared.some((wanted) => wanted.length === args.length && passed.every((is, i) => !is || wanted[i] === 'Exception'));
+    const earlier = declarations(was[type] ?? '', method);
+    const takes = declared.some((one) => {
+        if (one.takes.length !== args.length || !passed.every((is, i) => !is || one.takes[i] === 'Exception')) return false;
+        if (one.isPrivate && basename(file).replace(/\.\w+$/, '') !== type) return false;
+        return one.isStatic || !earlier.some((e) => e.isStatic && String(e.takes) === String(one.takes));
+    });
     return takes ? 'valid' : 'broken';
 }
 
@@ -226,7 +236,7 @@ function describes(message, objects) {
     return object in objects && (!field || field in objects[object]);
 }
 
-const ownShape = (message, { classes, objects }) => SHAPES.some((s) => s.test(message)) || ownCall(message, classes) === 'valid' || describes(message, objects);
+const ownShape = (e, { classes, objects }, was) => SHAPES.some((s) => s.test(e.message)) || ownCall(e, classes, was) === 'valid' || describes(e.message, objects);
 
 if (process.platform !== 'darwin') notChecked('this check has only been made to work on a Mac.');
 const jar = extensionJar();
@@ -270,9 +280,9 @@ const key = ({ file, message }) => `${basename(file)}\t${message}`;
 const counts = (list) => list.reduce((map, e) => map.set(key(e), (map.get(key(e)) ?? 0) + 1), new Map());
 const before = counts(baseline.compiled);
 // Certain whatever `main` draws: a broken call into Kvell's own classes, and a field its objects don't have.
-const broken = found.compiled.filter((e) => ownCall(e.message, found.classes) === 'broken');
+const broken = found.compiled.filter((e) => ownCall(e, found.classes, baseline.classes) === 'broken');
 const sure = [...broken, ...found.fields];
-const compared = found.compiled.filter((e) => !broken.includes(e) && !ownShape(e.message, found));
+const compared = found.compiled.filter((e) => !broken.includes(e) && !ownShape(e, found, baseline.classes));
 const now = counts(compared);
 const errors = [...sure, ...compared.filter((e) => now.get(key(e)) > (before.get(key(e)) ?? 0))];
 let extra = sure.length;

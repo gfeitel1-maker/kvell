@@ -14,7 +14,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
 Salesforce's own TypeScript support does not take Kvell's screens as they are written (it refused `kvellMonth` for
 `this.template` and `this.dispatchEvent`, 2026-12-14; whether it would take a `.ts` screen that uses neither is not
 known) and the CLI sends files from disk, so **every deploy or dry run from the repository goes through
-`deploy-copy.mjs deploy <the options of sf project deploy start>`** (steps 2 and 3, the Apex-only dry run, and
+`deploy-copy.mjs deploy <the options of sf project deploy start>`** (steps 2 and 3, the short run, and
 `deploy-main`; `--source-dir` paths are those of the repository). It makes a new copy of the folders
 `sfdx-project.json` lists with each TypeScript screen's `.ts` written as its `.js`, sends that, and removes it
 (also when it fails or is stopped with Ctrl-C). Nothing is kept, so nothing is stale, and it stops sending anything if a
@@ -71,7 +71,8 @@ in the repository must end in an error naming that folder, with nothing sent); i
        merge the lower branch into the top one and start again: a fix pushed to a lower one is otherwise lost;
      - each lower one has its own review, on its latest commit, with what it found settled;
      - the top one's base is the branch all of it is meant for (`gh pr view <n> --json baseRefName`; usually `main`), not a lower
-       pull request's branch. If you change its base, push a commit after: GitHub doesn't run its checks again for a new base.
+       pull request's branch. If you change its base, push a commit after: GitHub doesn't run its checks again for a new base;
+     - that base is merged into it, so what the run tries is what the branch will hold.
 
      Then merge only the top one; the others go in with it (after a squash, close them, naming it).
    - **A full run counts only for the exact commit it ran on.** If the commit to be merged isn't the one written with the
