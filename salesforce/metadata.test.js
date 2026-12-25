@@ -536,8 +536,8 @@ describe('Salesforce files', () => {
         const rule = cover.rules.find((r) => r.file === 'Room_Or_Program.validationRule-meta.xml');
         expect(text(rule.doc, 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Program__c)');
         const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
-        expect(apex).toContain("if (roomId != null && programId != null) throw new RefusalException('Choose a room or a special program, not both.');");
-        expect(apex).toContain("if (roomId == null && programId == null) throw new RefusalException('Choose a room.');");
+        expect(apex).toContain("if (roomId != null && programId != null) throw new RefusalException('Choose ' + aWord('room', 'room') + ' or ' + aWord('program', 'special program') + ', not both.');");
+        expect(apex).toContain("if (roomId == null && programId == null) throw new RefusalException('Choose ' + aWord('room', 'room') + '.');");
     });
 
     test('ACCESS-20 ACCESS-21 an admin may only read and create the history and the support log, never edit or delete them', () => {
@@ -1387,7 +1387,7 @@ describe('Salesforce files', () => {
         const door = apex('KvellDoor');
         inOrder(door, 'KvellIdNumbers.reset();', 'KvellElsewhere.forget();', 'Savepoint sp');
         expect(method(apex('KvellElsewhere'), 'forget')).toContain('KvellPersonJobs.forget();');
-        inOrder(method(door, 'renumbered'), 'numbersLocked();', 'numberStays(', 'throw new RefusalException(NEEDS_ONE);');
+        inOrder(method(door, 'renumbered'), 'numbersLocked();', 'numberStays(', "throw new RefusalException('Every ' + word('teacher', 'teacher') + ' needs an ID number.');");
         // An Undo too holds the teachers before the ID numbers' record, or it and a join could each wait for the other.
         inOrder(method(door, 'undo'), 'undoneForNobodyErased(records);', 'numbersLocked();', 'numberLegacy();', 'undoTogether(');
         inOrder(method(door, 'undoTogether'), 'lockedAll(', 'numberStays(', 'savedSince(', 'renumbered(');

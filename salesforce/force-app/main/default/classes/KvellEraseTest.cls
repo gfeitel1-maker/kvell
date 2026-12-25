@@ -630,12 +630,13 @@ private class KvellEraseTest {
         System.runAs(admin) {
             taken = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
                 'label' => 'Took Saturday Family Gym off', 'area' => 'Programs', 'action' => 'Removed', 'seen' => fresh(), 'location' => center,
+                'words' => new Map<String, Object>{ 'teacher' => 'educator' }, // KIND-13
                 'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym' } }
             }));
         }
         Test.stopTest();
         Assert.areEqual('refused', taken.get('kind'), String.valueOf(taken));
-        Assert.areEqual('Someone is changing that teacher right now. Please try again in a moment. Nothing was saved.', taken.get('message'), String.valueOf(taken));
+        Assert.areEqual('Someone is changing that educator right now. Please try again in a moment. Nothing was saved.', taken.get('message'), String.valueOf(taken));
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c]);
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);

@@ -1833,6 +1833,31 @@
             "answer": { "ok": true, "said": "Erased a person's details. Some of their details may still be in other text: their name in what a studio, club or class was called before." },
             "fields": { "rooms": { "r2": { "Name": "Twos 2" } }, "overrides": { "$made.o0": { "Note__c": "Former teacher read in Kim Sample Room" } } },
             "history": [{ "label": "Renamed Kim Sample Room to Twos 2", "records": [{ "name": "Kim Sample Room", "before": { "Name": "Kim Sample Room" }, "after": { "Name": "Twos 2" } }] }, { "label": "Noted a room on Mon, Jan 6" }, { "label": "Erased a person's details" }]
+        },
+        {
+            "name": "DATA-65 ACCESS-42 KIND-13 a number held where she may not open is said of another educator, unnamed",
+            "also": true,
+            "set": { "centers": { "c2": { "Only_People_Chosen__c": true } } },
+            "change": { "location": "c1", "label": "Changed Lee Example", "area": "Teachers", "action": "Changed", "steps": [{ "op": "update", "o": "Kvell_Teacher__c", "id": "t3", "name": "Lee Example", "fields": { "Employee_Number__c": "4" } }], "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": false, "kind": "refused", "message": "Another educator already has ID number 4." },
+            "fields": { "teachers": { "t3": { "Employee_Number__c": "3" } } }
+        },
+        {
+            "name": "ACCESS-48 KIND-13 a location still in use is refused in the center's words",
+            "also": true,
+            "change": { "location": "c2", "label": "Removed Maple Test Center", "area": "Setup", "action": "Removed", "steps": [{ "op": "removeLocation", "id": "c2", "name": "Maple Test Center" }], "words": { "teacher": "educator", "room": "studio", "location": "campus" } },
+            "answer": { "ok": false, "kind": "refused", "message": "This campus still has educators, studios or time-off requests, so it can't be removed." },
+            "counts": { "centers": 2 },
+            "history": []
+        },
+        {
+            "name": "HIST-32 HIST-34 KIND-13 an address or mobile an educator here also has is said of another educator",
+            "overseers": ["u1"],
+            "set": { "teachers": { "t1": { "Name": "Kim Sample", "Active__c": false, "Email__c": "kim@example.com", "Mobile__c": "555-0142" }, "t2": { "Email__c": "kim@example.com", "Mobile__c": "555-0142" } }, "covers": { "cv1": { "Date__c": "2020-01-01" } } },
+            "earlier": [{ "by": "u1", "change": { "label": "Noted a room on Mon, Jan 6", "area": "Rooms", "action": "Added", "steps": [{ "op": "create", "o": "Kvell_Override__c", "ref": "o0", "name": "Toddlers 1 note", "fields": { "Room__c": "r1", "Date__c": "2020-01-06", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "10:00:00.000Z", "Note__c": "Kim Sample: 555-0142, kim@example.com" } }] } }],
+            "change": { "erase": "t1", "name": "Kim Sample", "location": "c1", "words": { "teacher": "educator", "room": "studio" } },
+            "answer": { "ok": true, "said": "Erased a person's details. Some of their details may still be in other text: an email address or mobile another educator also has." },
+            "fields": { "overrides": { "$made.o0": { "Note__c": "Former teacher: 555-0142, kim@example.com" } } }
         }
     ],
     "fieldCases": [
