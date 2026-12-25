@@ -1153,7 +1153,8 @@ async function run(rust, seed, n, moved, { calls, show }, tally) {
         if (/^This (ID number|person's details) can't be/.test(js.answer?.message ?? '')) tally.jobs = { ...tally.jobs, [js.answer.message]: (tally.jobs?.[js.answer.message] ?? 0) + 1 };
         const jobsNow = Array.isArray(door.state().joined) ? door.state().joined.length : 0;
         for (const what of [c.args[0]?.erase && js.answer?.ok && jobsNow < jobsBefore && 'erased at every job', c.args[0]?.steps && js.answer?.ok && door.history.at(-1)?.id !== js.answer.entryId && / changed$/.test(door.history.at(-1)?.label ?? '') && 'details given to every job',
-            / their other jobs keep the change/.test(js.answer?.said ?? '') && 'undone at one job'].filter(Boolean)) tally.jobs = { ...tally.jobs, [what]: (tally.jobs?.[what] ?? 0) + 1 };
+            / their other jobs keep the change/.test(js.answer?.said ?? '') && 'undone at one job', / while they were joined, /.test(js.answer?.said ?? '') && 'told what stayed the same, taken apart',
+            / in text you can't open/.test(js.answer?.said ?? '') && 'told only that something may be left'].filter(Boolean)) tally.jobs = { ...tally.jobs, [what]: (tally.jobs?.[what] ?? 0) + 1 };
         if (c.call === 'moveOver') tally.moves = { ...tally.moves, [js.answer?.why ?? 'moved over']: (tally.moves?.[js.answer?.why ?? 'moved over'] ?? 0) + 1 };
         if (c.call === 'accessPage') [js, rs].forEach((x) => (x.answer = usersInOrder(x.answer)));
         const agree = 'error' in js ? 'error' in rs && (!js.own || rs.error === js.error) : !('error' in rs) && same(rs.answer, answerAsRust(c, js.answer));

@@ -74,6 +74,7 @@ const KEPT = [
     ['unknownSender', "requests from senders Kvell can't link to them"],
     ['otherForm', 'their mobile written another way']
 ];
+const GENERAL = "Their name or some of their details may still be in text you can't open. Someone who opens it can look."; // DATA-82
 const and = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /** A name as the generator compares names it chose itself: apostrophes alike, letter case ignored. */
@@ -233,9 +234,9 @@ function pieces(r, f) {
 /**
  * The same center with one or two departments more, moved over, where the person has a job in each (DATA-82): what the run
  * makes at the first must come out as it does with one job, and what each other keeps of them must be gone, whichever they are erased from.
- * u1 opens only the first, so nothing it changes reaches the others (DATA-81): their earlier name, addresses and mobiles are known there alone.
+ * u1 opens only the first, and u3 only the one they are erased from (`from`), so nothing it changes reaches the others (DATA-81): their earlier name, addresses and mobiles are known there alone.
  */
-function withJobs(records, jobs, name) {
+function withJobs(records, jobs, name, from) {
     const places = ['c1', 'c2', 'c3'].slice(0, jobs);
     const p = records.teachers[0];
     const more = clone(records);
@@ -247,8 +248,8 @@ function withJobs(records, jobs, name) {
     }
     const joined = places.map((id, i) => ({ Person: 'new-1', Job: i ? `p-${id}` : 'p', By: 'u1', At: '2020-01-01T10:00:00.000Z', Number: String(i) }));
     const access = {
-        zone: 'America/New_York', parts: [{ Id: 'whole', Under: null, Name: 'Whole center' }, ...places.map((Id) => ({ Id, Under: 'whole' }))], users: [{ Id: 'u1', Person: 'Dana', Super: true }, { Id: 'u2', Person: 'Jordan', Super: true }],
-        positions: [], letIns: [{ Id: 'let-1', User: 'u1', Part: 'c1', From: '2020-01-01', To: null }, { Id: 'let-2', User: 'u2', Part: 'whole', From: '2020-01-01', To: null }], requests: [], record: []
+        zone: 'America/New_York', parts: [{ Id: 'whole', Under: null, Name: 'Whole center' }, ...places.map((Id) => ({ Id, Under: 'whole' }))], users: [{ Id: 'u1', Person: 'Dana', Super: true }, { Id: 'u2', Person: 'Jordan', Super: true }, { Id: 'u3', Person: 'Sam', Super: true }],
+        positions: [], letIns: [...places.map((Part, i) => ({ Id: `let-u3-${i}`, User: 'u3', Part, From: '2020-01-01', To: i === from ? null : '2020-01-02' })), { Id: 'let-1', User: 'u1', Part: 'c1', From: '2020-01-01', To: null }, { Id: 'let-2', User: 'u2', Part: 'whole', From: '2020-01-01', To: null }], requests: [], record: []
     };
     return { records: more, saved: { access, joined }, places };
 }
@@ -256,8 +257,8 @@ function withJobs(records, jobs, name) {
 /** The changes making the run's history, through the door, then the erasure: of someone with one job, or two or three. */
 export function play(make, seed, run, jobs = 1) {
     const { r, facts: f, records: one } = makeRun(seed, run);
-    const { records, saved, places } = jobs > 1 ? withJobs(one, jobs, f.P) : { records: one, places: ['c1'] };
-    const door = make(clone(records), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, overseers: ['u1'], ...(saved ? { saved: clone(saved) } : {}) });
+    const { records, saved, places } = jobs > 1 ? withJobs(one, jobs, f.P, run % jobs) : { records: one, places: ['c1'] };
+    const door = make(clone(records), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Sam' }, overseers: ['u1'], ...(saved ? { saved: clone(saved) } : {}) });
     const expected = new Map(); // each text written, and what it must become
     const piece = pieces(r, f);
     const say = (list) => {
@@ -362,10 +363,11 @@ export function play(make, seed, run, jobs = 1) {
     // The erasure.
     const before = clone({ records: door.records, history: door.history });
     const from = run % jobs;
-    const answer = door.apply({ erase: from ? `p-${places[from]}` : 'p', name: f.P, seen: door.now(), location: places[from], ...(f.words ? { words: f.words } : {}) }, from ? { by: 'u2' } : {});
+    const by = from ? (Math.floor(run / jobs) % 2 ? 'u3' : 'u2') : 'u1';
+    const answer = door.apply({ erase: from ? `p-${places[from]}` : 'p', name: f.P, seen: door.now(), location: places[from], ...(f.words ? { words: f.words } : {}) }, jobs > 1 ? { by } : {});
     if (!answer.ok) throw new Error(`seed ${seed} run ${run}: the erasure was refused: ${answer.message}`);
     const after = clone({ records: door.records, history: door.history });
-    return { f, door, before, after, answer, expected, owned, secrets, undoable, places, from, holds };
+    return { f, door, before, after, answer, expected, owned, secrets, undoable, places, from, by, holds };
 }
 
 /** HIST-34: the answer the run's facts call for, in the protocol's words. */
@@ -453,11 +455,14 @@ const partOf = ({ records, history }, place) => ({
 
 /** The faults of a run of two jobs or three: the first department as with one job, and nothing of them kept at the others. */
 function checkJobs(result, seed, run) {
-    const { f, door, after, answer, places, from, holds } = result;
+    const { f, door, after, answer, places, from, by, holds } = result;
     const wrong = [];
     const where = (s) => wrong.push(`seed ${seed} run ${run}, ${places.length} jobs: ${s}`);
     if ((door.state().joined ?? []).length) where('they are still joined');
     if (!answer.said.startsWith(from ? `${ERASE_LABEL}.` : saidFor({ ...f, kept: { ...f.kept, otherForm: false } }).split(' Some of their details')[0])) where(`the answer said ${JSON.stringify(answer.said)}`);
+    // One who opens that department alone is told only what it held itself, which was a name, and that something may be left (HIST-34).
+    const alone = saidFor({ why: f.why === 'oneWord' ? f.why : '', stillIn: [], kept: {} });
+    if (by === 'u3' && ![alone, `${alone} ${GENERAL}`].includes(answer.said)) where(`someone who opens one department was told ${JSON.stringify(answer.said)}`);
     for (const place of places.slice(1)) {
         const t = after.records.teachers.find((x) => x.Id === `p-${place}`);
         if (t.Name !== FORMER || t.Erased__c !== true || PERSON.slice(1).some((k) => (t[k] ?? null) !== null)) where(`their job at ${place} is ${JSON.stringify(t)}`);
