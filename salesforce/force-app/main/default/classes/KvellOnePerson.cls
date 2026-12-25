@@ -26,7 +26,7 @@ public with sharing class KvellOnePerson {
     /**
      * { do: 'join', one, other, keep, jobs, seen }, `keep` being the one whose ID number stays, or { do: 'apart', job, jobs, seen }, `jobs` being
      * every job it is about as whoever asks saw them. Answers { ok: true }, taking apart with `said` too when their cards may still hold each other's
-     * details (stillAlike), or { ok: false, kind, message }. A call of its own, so no change
+     * details, and `unsure`, those it can't tell of ("email"; stillAlike), or { ok: false, kind, message }. A call of its own, so no change
      * through KvellDoor.apply (a file's, an import's, an Undo) can do either.
      */
     public static Map<String, Object> change(Map<String, Object> change) {
@@ -41,12 +41,10 @@ public with sharing class KvellOnePerson {
             Datetime seen = seenAt(change.get('seen'));
             Map<String, Object> center = KvellAccessStore.lock();
             mustBe(KvellPersonJobs.areReadable());
-            String said = null;
-            if (isApart) said = takeApart(change, seen);
+            Map<String, Object> done = new Map<String, Object>{ 'ok' => true };
+            if (isApart) done.putAll(takeApart(change, seen));
             else makeOne(change, seen, center);
             KvellIdNumbers.flush();
-            Map<String, Object> done = new Map<String, Object>{ 'ok' => true };
-            if (said != null) done.put('said', said);
             return done;
         } catch (Exception e) {
             Database.rollback(asItWas);
@@ -121,8 +119,8 @@ public with sharing class KvellOnePerson {
         giveNumber(jobs, cards, idNumber);
     }
 
-    /** One job is someone else's than the others from now on. Whichever side's number was changed gets one it had, or the next. Answers what is said to whoever did it, or null. */
-    private static String takeApart(Map<String, Object> change, Datetime seen) {
+    /** One job is someone else's than the others from now on. Whichever side's number was changed gets one it had, or the next. Answers what whoever did it is told: { said, unsure }, each only when there is something. */
+    private static Map<String, Object> takeApart(Map<String, Object> change, Datetime seen) {
         String job = KvellMay.idOf(change.get('job'));
         List<Kvell_Person_Job__c> theirs = KvellPersonJobs.withJob(job);
         mustBe(!theirs.isEmpty());
@@ -142,26 +140,32 @@ public with sharing class KvellOnePerson {
         for (Kvell_Person_Job__c row : changing) if (idNumber == null && isFree(row.Number__c, jobs, cards)) idNumber = row.Number__c;
         if (idNumber == null) idNumber = KvellIdNumbers.make(null);
         mustBe(idNumber != null); // else there is no room for another
-        List<String> alike = stillAlike(own, others, cards);
+        Map<String, List<String>> alike = stillAlike(own, others, cards);
         if (others.size() > 1) KvellElsewhere.leaving(own); // those still joined are told, where that changes what they are told (DATA-79)
         KvellPersonJobs.takeOut(others.size() > 1 ? new List<Kvell_Person_Job__c>{ own } : theirs); // one job alone is nobody joined
         giveNumber(jobs, cards, idNumber);
-        if (alike.isEmpty()) return null;
-        return alike.size() == 1
-            ? 'Their ' + KvellPersonJobs.called(alike) + ' was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
-            : 'Their ' + KvellPersonJobs.called(alike) + ' were changed while they were joined, and are the same on their cards. Change them where they belong to the other person.';
+        Map<String, Object> told = new Map<String, Object>();
+        List<String> changed = alike.get('changed');
+        if (!changed.isEmpty()) told.put('said', changed.size() == 1
+            ? 'Their ' + KvellPersonJobs.called(changed) + ' was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
+            : 'Their ' + KvellPersonJobs.called(changed) + ' were changed while they were joined, and are the same on their cards. Change them where they belong to the other person.');
+        List<String> unsure = new List<String>();
+        for (String field : alike.get('unsure')) unsure.add(KvellPersonJobs.DETAILS.get(field));
+        if (!unsure.isEmpty()) told.put('unsure', unsure);
+        return told;
     }
 
     /**
-     * DATA-81: which of a name, email and mobile are the same at both sides now, and at one of them not what they were when those two
+     * DATA-81: `changed`, which of a name, email and mobile are the same at both sides now, and at one of them not what they were when those two
      * were first joined with each other. Kvell can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them
      * nothing new.
      *
      * What each was then is what stood before the first change since, so the history since the earliest of those joins is read oldest first, only its
      * lines that can hold such a change (DETAILS_AREA, DETAILS_ACTIONS), AT_ONCE at a time, until that is known of each one alike: nothing is read when none is. A line as old as the join, to the second, counts. Past
-     * `mostLooked` lines, half the processor time or the queries kept, it stops, and only what was found by then is said.
+     * `mostLooked` lines, half the processor time or the queries kept, it stops. `unsure` is then those the same at both sides, not blank, of which it doesn't know yet, and
+     * none that is in `changed`; when all was read it is empty.
      */
-    private static List<String> stillAlike(Kvell_Person_Job__c own, List<Kvell_Person_Job__c> others, Map<String, Kvell_Teacher__c> cards) {
+    private static Map<String, List<String>> stillAlike(Kvell_Person_Job__c own, List<Kvell_Person_Job__c> others, Map<String, Kvell_Teacher__c> cards) {
         Map<String, Set<String>> unknown = new Map<String, Set<String>>(); // another job -> what is alike at it and this one, and not known to have changed
         Map<String, Datetime> joined = new Map<String, Datetime>(); // another job -> since when it and this one are joined
         Datetime since = null; // the earliest of those
@@ -184,6 +188,7 @@ public with sharing class KvellOnePerson {
         Datetime at = since;
         Set<Id> read = new Set<Id>(); // those of the second `at` read already
         Integer left = mostLooked;
+        Boolean isAllRead = false;
         while (!unknown.isEmpty() && left > 0 && isTimeLeft() && Limits.getLimitQueries() - Limits.getQueries() > QUERIES_KEPT) {
             Integer most = Math.min(AT_ONCE, left);
             List<Kvell_Change__c> lines = [
@@ -192,7 +197,9 @@ public with sharing class KvellOnePerson {
                 WITH USER_MODE ORDER BY CreatedDate, Id LIMIT :most
             ];
             left -= lines.size();
+            Integer looked = 0;
             for (Integer i = 0; i < lines.size() && isTimeLeft(); i++) {
+                looked++;
                 Kvell_Change__c line = lines[i];
                 lines[i] = null; // each let go once read
                 if (line.CreatedDate != at) {
@@ -220,11 +227,19 @@ public with sharing class KvellOnePerson {
                     }
                 }
             }
-            if (lines.size() < most) break;
+            if (lines.size() < most) {
+                isAllRead = looked == lines.size(); // not when the time ran out among them
+                break;
+            }
         }
-        List<String> said = new List<String>();
-        for (String field : KvellPersonJobs.DETAILS.keySet()) if (changed.contains(field)) said.add(field);
-        return said;
+        Set<String> untold = new Set<String>();
+        if (!isAllRead) for (Set<String> alike : unknown.values()) untold.addAll(alike);
+        Map<String, List<String>> found = new Map<String, List<String>>{ 'changed' => new List<String>(), 'unsure' => new List<String>() };
+        for (String field : KvellPersonJobs.DETAILS.keySet()) {
+            if (changed.contains(field)) found.get('changed').add(field);
+            else if (untold.contains(field) && KvellIdNumbers.tidy(cards.get(own.Job__c).get(field)) != null) found.get('unsure').add(field); // blank on both is nobody's
+        }
+        return found;
     }
 
     /** Whether less than half the processor time a call may take is used, so taking apart has the rest: a long line that names them takes long to read. */

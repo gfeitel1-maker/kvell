@@ -405,7 +405,7 @@ private class KvellOnePersonTest {
         }, answer, 'what changed after them');
     }
 
-    // DATA-81: in a history too long to look through it says what it found by where it stopped, and they are taken apart all the same.
+    // DATA-81: in a history too long to look through it says what it found by where it stopped, and which it can't tell of, and they are taken apart all the same.
     @IsTest
     static void whereItStopsItSaysWhatItHasFound() {
         moveOver();
@@ -423,9 +423,27 @@ private class KvellOnePersonTest {
         Map<String, Object> answer = changedBy('Hana', apart('Birch Ana', both, fresh()));
         Test.stopTest();
         Assert.areEqual(new Map<String, Object>{
-            'ok' => true, 'said' => 'Their email was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
-        }, answer, 'not the mobile, whose line it didn\'t reach');
+            'ok' => true, 'said' => 'Their email was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.',
+            'unsure' => new List<String>{ 'name', 'mobile' }
+        }, answer, 'the mobile, whose line it didn\'t reach, is only said to be the same, and so is the name');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and nobody is joined');
+    }
+
+    // DATA-81: with nothing found, only what it can't tell of; and a mobile neither card has is nobody's.
+    @IsTest
+    static void whatItCantTellOfIsSaidAlone() {
+        moveOver();
+        List<String> every = new List<String>{ 'Maple Ana', 'Birch Ana', 'Cedar Ana' };
+        tie('p1', every);
+        update new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Id = (Id) cards.get('Maple Ana'), Email__c = 'ana@example.invalid'),
+            new Kvell_Teacher__c(Id = (Id) cards.get('Birch Ana'), Name = 'Annie Example', Email__c = 'ana@example.invalid')
+        };
+        KvellOnePerson.mostLooked = 0;
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answer = changedBy('Hana', apart('Birch Ana', every, fresh()));
+        Test.stopTest();
+        Assert.areEqual(new Map<String, Object>{ 'ok' => true, 'unsure' => new List<String>{ 'email' } }, answer, 'the same at one of the others is enough, and a name of its own is left out');
     }
 
     // DATA-81: of two people made one, what changed while two of them alone were joined is said between those two, and of a pair joined only since, nothing.
