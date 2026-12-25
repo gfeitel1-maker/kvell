@@ -378,6 +378,8 @@ impl<H: Host> Door<H> {
                 locations.is_empty() && (!door.centers().is_empty() || door.is_no_user());
             let can_erase = door.may_erase(&by);
             let people_and_access = door.access.is_some().then(|| door.people_and_access(&by));
+            // SHOW-850: whoever opens one of several is told only that there are several.
+            let one_of_several = locations.len() == 1 && door.centers().len() > 1;
             let several_jobs = door.several_jobs_at(&mine, [from, to, first_day]);
             let mut answer = vec![
                 ("now", text(&at)),
@@ -400,6 +402,9 @@ impl<H: Host> Door<H> {
             // Only in a center moved over: what they may see of People and access.
             if let Some(some) = people_and_access {
                 answer.push(("peopleAndAccess", some.into()));
+                if one_of_several {
+                    answer.push(("severalDepartments", Value::Bool(true)));
+                }
             }
             answer.extend(several_jobs); // DATA-75 to DATA-79, only where someone here is joined
             Ok(record(answer))

@@ -24,7 +24,8 @@ public with sharing class KvellController {
      * `locations` every one the admin can open, { id, name }, by name. Salesforce's time is read first, then the records, so every
      * record saved after `now` is one the admin hasn't seen; a change made from these records carries
      * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin. A center moved over has one field
-     * more, `peopleAndAccess`: what they may see of that screen (KvellAccessStore.peopleAndAccess), and, for people with a job at
+     * more, `peopleAndAccess`: what they may see of that screen (KvellAccessStore.peopleAndAccess), `severalDepartments`, true when
+     * they open one of several, and, for people with a job at
      * another location too, `notHere`, `mayHaveChanged` and `redo` when there is any (KvellElsewhere.toldIn).
      */
     @AuraEnabled(cacheable=false)
@@ -45,7 +46,11 @@ public with sharing class KvellController {
             'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here, firstDay),
             'canErase' => KvellAccess.canErase() // ACCESS-52: only an overseer is offered Erase
         };
-        if (KvellAccessStore.movedOver()) answer.put('peopleAndAccess', KvellAccessStore.peopleAndAccess());
+        if (KvellAccessStore.movedOver()) {
+            answer.put('peopleAndAccess', KvellAccessStore.peopleAndAccess());
+            // SHOW-850: whoever opens one of several is told only that there are several.
+            if (locations.size() == 1 && KvellAccessNow.departmentNames().size() > 1) answer.put('severalDepartments', true);
+        }
         answer.putAll(KvellElsewhere.toldIn((Map<String, List<SObject>>) answer.get('records'), here, fromDate, toDate, firstDay, new Map<Id, Kvell_Center__c>(all).keySet())); // DATA-75
         if (KvellMove.isShown()) answer.put('move', true); // for whoever opened the center's move alone
         return answer;

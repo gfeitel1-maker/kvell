@@ -2,7 +2,7 @@
 
 How Kvell's doors keep that two or more teachers, each in a department of their own, are one person (DATA-69 to DATA-74), and change or erase that person's details at every job (DATA-81, DATA-82). All three doors join and take apart: the Rust one, `memoryDoor.js` and Salesforce's ("On Salesforce", below).
 How Salesforce changes and erases them: "How Salesforce does it", below.
-No screen offers it yet, `core/door/host.ts` answers no call for it and no Apex a screen can call does, so nobody can reach it: not a screen, not the connector.
+The teacher's card offers it (SHOW-850 to SHOW-854), through `core/door/host.ts` in the other parts ("On the card", below). The AI connector has no way to it.
 
 A teacher (`Kvell_Teacher__c`) stays what they were: one department's record of someone, with its own name, contact, role and usual week. Here each is called a job. Only someone with two jobs or more has anything new.
 
@@ -119,12 +119,22 @@ One erasure takes every job, whichever they are erased from (DATA-82).
   To say the number is wrong would be untrue, and would tell the same to anyone who knows it is right.
 - **Removing a location opened from a Kvell file with everything in it** (FILE-10), while anyone there is joined. It is refused as one with teachers in it, and `load` says it isn't `removable`.
 
+## On the card
+
+- `c/kvellPersonDesk` makes the calls for every part, as `c/kvellPeopleDesk` does for People and access: `KvellOnePerson.jobsOf`, `KvellOnePerson.save`, and the ordinary `KvellController.loadCenter` of the other department, over one day, for its cards. So the search shows only what this person could read by opening that department.
+- What is sent as `seen` is the oldest moment anything on the page was read: the records, the jobs or the other department's cards. `jobs` is every job either card was said to have.
+- What taking apart answers is said on the card (SHOW-853): `said` as it is, then the details in `unsure`, which only Salesforce answers, when the history since the join is too long to read to its end: "Their email and mobile are the same on their cards. If one belongs to the other person, change it." ("the same on their cards too" after a `said`.) The words are the same for two jobs and for more.
+- In a center moved over with several departments, the card has First day and Last day for everyone (SHOW-850, SHOW-854). A load says `severalDepartments: true` to whoever opens only one of them, and nothing about which.
+- The frame gives the card `departments` with the records, those the load says this person opens, only when it also gives `peopleAndAccess` and they open more than one. Only then is there the section.
+- Only the Teachers screen passes a card what it needs for the section. A card opened from a room or a week has the two days, and not the section.
+- After a join or a taking apart, `kvellPersonDesk` has the part work out the other departments' times before the records on screen are read again (SHOW-855, [when another job takes someone](access-taken.md)).
+
 ## On Salesforce
 
 | Here | There |
 |---|---|
 | `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, `Before__c` (long text, `Before` as JSON, blank until it is needed), and `Taken__c`, `Redo__c`, `Told__c`, `Marks__c`, `Length__c`, `Stretches__c` and `Version__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
-| `changePerson`, `jobsOf` | `KvellOnePerson.change`, `KvellOnePerson.jobsOf` |
+| `changePerson`, `jobsOf` | `KvellOnePerson.change` (a screen sends it as JSON, to `KvellOnePerson.save`), `KvellOnePerson.jobsOf` |
 | what reads and keeps `joined` | `KvellPersonJobs`, alone |
 
 - **Nobody can look it up.** The object is private, in no permission set, with no tab, report, search, history or feed, so a Kvell user's own query, list or report finds nothing.
@@ -159,7 +169,7 @@ None of this has run in an org yet: its tests' first run is the dry run.
 
 - **Every query and every save is for all the jobs together** (`Center__c IN :places`, `Teacher__c IN :jobs`), so three jobs take about what one does. The rows go to their own department's `Pile`, which works out by itself, asking nothing, what is looked for there, what is protected and what changes.
   By the arithmetic at the top of `KvellErase.cls` one job takes about 48 of a transaction's 100 queries, and several about ten more, however many they are. Job after job, three would have taken about 114.
-- **A test counts them:** `KvellEraseElsewhereTest.threeJobsFitInOneErasure`, three jobs in a center moved over, with something in every kind of record and 200 characters to 100 KB in each line of a history of 90, must end under 80 queries and under 5,000 of the 10,000 milliseconds of processor time a call may take, and its messages say the time used by the end of each stage. Nobody may be able to join anyone on a screen before it passes in an org.
+- **A test counts them:** `KvellEraseElsewhereTest.threeJobsFitInOneErasure`, three jobs in a center moved over, with something in every kind of record and 200 characters to 100 KB in each line of a history of 90, must end under 80 queries and under 5,000 of the 10,000 milliseconds of processor time a call may take, and its messages say the time used by the end of each stage. Nobody may be able to join anyone on a screen before it passes in an org: **the teacher's card offers joining (SHOW-850), so what adds it is merged and deployed only after that.**
 - **What took the time was comparing letters one by one.** The first run of that test in an org was refused by Kvell's own guard, at 7,547 ms: each name and address had been tried at every letter of every text that might hold one. `KvellErase` now tries them only where Salesforce's own search finds a piece of the first word (`placeAfter`), with the text put in small letters once for everything looked for, and takes the digits out of a text only when it has every digit of a mobile. On the test's history that is 162 places tried in place of about 443,000 (counted in JavaScript; not yet timed in an org). What is found is the same.
 - **The first read of every department comes before the second of any,** since what was theirs at one is looked for at all. The history's batches are over all the departments' lines together, oldest first.
 - **The limits of HIST-31 are for all the jobs together:** 20,000 entries read, 2,000 rewritten, 2,000 of any other kind, and the rows, heap and time. Over any of them it refuses whole, "This person has too much history for Kvell to erase in one go. Nothing was erased.", and never erases some of the jobs. To someone who doesn't open every department of theirs, and from elsewhere, it is "Kvell can't erase this person in one go. Nothing was erased.", since how much there is may be of another.

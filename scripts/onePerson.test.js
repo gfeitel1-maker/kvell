@@ -35,6 +35,20 @@ const update = (door, id, location, fields, more = {}, as = HANA) => door.apply(
 /** Every text and key anywhere in something. */
 const texts = (x) => (Array.isArray(x) ? x.flatMap(texts) : x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => [k, ...texts(v)]) : typeof x === 'string' ? [x] : []);
 
+describe('what a load says of departments', () => {
+    test('SHOW-850 SHOW-854 in a center moved over with several, whoever opens only one is told there are several; nobody else is told anything new', () => {
+        const lee = clone(table.bases.Holly);
+        const door = memoryDoor(lee.records, { me: null, users: lee.users, saved: lee.state });
+        expect(door.load(null, null, 'kids', null, { by: 'lee' })).toMatchObject({ locations: [{ id: 'kids' }], severalDepartments: true });
+        expect(holly().load(null, null, 'camp', null, HANA)).not.toHaveProperty('severalDepartments'); // Hana opens them all
+        const one = clone(table.bases.Holly);
+        one.records.centers = one.records.centers.filter((c) => c.Id === 'camp');
+        expect(memoryDoor(one.records, { me: null, users: one.users, saved: one.state }).load(null, null, 'camp', null, HANA)).not.toHaveProperty('severalDepartments');
+        const unmoved = memoryDoor(clone(table.bases.Holly).records, { me: 'hana' });
+        expect(unmoved.load(null, null, 'camp')).not.toHaveProperty('severalDepartments');
+    });
+});
+
 describe('joining two teachers', () => {
     test('DATA-71 a history line is an ordinary change of that one teacher\'s number, and nothing in it or in who last changed them says more', () => {
         const door = holly();
@@ -151,9 +165,9 @@ describe('DATA-69 nothing else joins or takes apart, whatever it says', () => {
         expect(door.records.joined).toBeUndefined();
     });
 
-    test('and no call of a screen or the connector reaches either', async () => {
+    test('and of the screens\' calls only the teacher\'s card\'s own two reach either', async () => {
         const host = kvellHost(holly(), { me: 'hana' });
-        expect(host.names.filter((n) => /join|apart|changePerson|jobsOf/i.test(n))).toEqual([]);
+        expect(host.names.filter((n) => /join|apart|person|jobsOf/i.test(n))).toEqual(['KvellOnePerson.jobsOf', 'KvellOnePerson.save']);
     });
 
     test('two teachers alike in name are said to be nothing, by a load or a refusal', () => {

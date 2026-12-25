@@ -38,6 +38,7 @@ import { joinedCenter, joinedPerson } from './centers/joined';
 import { moveCenter, moveKey } from './centers/move';
 import { previewCenter } from './previewCenter';
 import { peopleDesk } from 'c/kvellPeopleDesk';
+import { personDesk, NOBODY_YET } from 'c/kvellPersonDesk';
 import { moveDesk } from 'c/kvellMoveDesk';
 import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
@@ -150,6 +151,7 @@ function listen() {
         if (!TRIAL) status.textContent = `Showing ${e.detail.date}.`;
     });
     listenForPeople();
+    listenForPerson();
     if (center.move) listenForMove();
     app.addEventListener('needaccess', () => {
         app.access = door.whoCanOpen(center.location());
@@ -206,6 +208,18 @@ function listenForPeople() {
         app.data = center.read();
         app.locations = center.locations();
     });
+}
+
+/** The open teacher's jobs in other departments, through c/kvellPersonDesk, the records read again after a change. */
+function listenForPerson() {
+    const shown = app;
+    shown.person = NOBODY_YET;
+    const again = async () => {
+        await center.person.again();
+        if (shown === app) app.data = center.data();
+    };
+    const desk = personDesk({ ...center.person, again }, (person) => (shown.person = person), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+    app.addEventListener('personwork', ({ detail }) => void desk(detail));
 }
 
 /** The page of the move to People and access, through c/kvellMoveDesk, the records read again once the center is moved over. */

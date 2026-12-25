@@ -181,6 +181,7 @@ export default class KvellApp extends LightningElement {
      * passed on to People and access, which reads it
      */
     @api people: unknown; // the access page and how the last asking went (kvellPeopleDesk)
+    @api person: unknown; // the open teacher's jobs in other departments, for Teachers (kvellPersonDesk, SHOW-851)
     @api move: unknown; // the page of the move to People and access, and how the last asking went (kvellMoveDesk)
     /**
      * passed on to Setup, which reads it
@@ -709,6 +710,11 @@ export default class KvellApp extends LightningElement {
     /** Setup's Who can open this location asks who can (SETUP-100). */
     passNeedAccess() {
         this.dispatchEvent(new CustomEvent('needaccess'));
+    }
+
+    /** SHOW-851: what a teacher's card asks for of their jobs in other departments (kvellPersonDesk's PersonWork), passed on as asked. */
+    passPersonWork(event: CustomEvent) {
+        this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));
     }
 
     /** People and access: its page read, or a change asked for (kvellPeopleDesk's PeopleWork), passed on as asked. */

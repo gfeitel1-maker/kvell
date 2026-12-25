@@ -390,7 +390,7 @@ export class Place {
                 if (move) this.desk.readAgain();
             } catch {
                 if (this.door === door) this.reopen(); // CLOUD-2: never said saved when it isn't
-                if (name === 'KvellController.applyChange' || name === 'KvellPeople.change') return { ok: false, kind: 'refused', message: NOT_SAVED };
+                if (name === 'KvellController.applyChange' || name === 'KvellPeople.change' || name === 'KvellOnePerson.save') return { ok: false, kind: 'refused', message: NOT_SAVED };
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
             }
         }

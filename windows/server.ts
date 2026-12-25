@@ -124,7 +124,7 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
                     lost = true;
                 }
                 const message = "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed.";
-                if (name === 'KvellController.applyChange' || name === 'KvellPeople.change') return { ok: false, kind: 'refused', message };
+                if (name === 'KvellController.applyChange' || name === 'KvellPeople.change' || name === 'KvellOnePerson.save') return { ok: false, kind: 'refused', message };
                 throw Object.assign(new Error(message), { body: { message } });
             }
             // DESK-8: an erasure is saved, but the file's old bytes are only cleared once no other program holds the

@@ -12,6 +12,7 @@ import { roleLabel, kindLabel, LIMITS, workingDay } from 'c/kvellTeacherCard';
 import { tellBar, focusBar } from 'c/kvellBar';
 import type { Records, Id, DateText, Room, UsualBlock } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
+import type { Person, PersonWork } from 'c/kvellPersonDesk';
 
 export { roleLabel, kindLabel, LIMITS };
 
@@ -26,7 +27,7 @@ export type State = { data: Records | undefined, today: DateText | undefined, re
 
 /** the teacher's card element, as this screen uses it */
 export type Card = HTMLElement & { data?: Records, today?: DateText, from?: DateText | '', saved?: unknown, teacherId?: Id | null,
-  open: (id: Id) => void, add: () => void };
+  open: (id: Id) => void, add: () => void, focusAlso: () => void };
 
 /**
  * The Teachers screen (D76): every teacher in a list on the left, with their usual rooms, their role
@@ -47,7 +48,10 @@ export type Card = HTMLElement & { data?: Records, today?: DateText, from?: Date
  * change to a usual week takes effect from it, as if it were today; "Back to today" fires
  * `newyear` { from: '' }.
  *
- * Events: the card's `save` { change } and `navigate` { screen: 'teacher', teacherId }, passed on; `newyear`.
+ * `person` (kvellPersonDesk) is what is held of the open teacher's other jobs: while two cards are compared (SHOW-852) they take the
+ * place of the list and the card, which stay as they were underneath.
+ *
+ * Events: `personwork`, what the card or the two cards ask for of it; the card's `save` { change } and `navigate` { screen: 'teacher', teacherId }, passed on; `newyear`.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
@@ -57,6 +61,24 @@ export default class KvellTeachers extends LightningElement {
     view = buildView(this.state);
     wantedId: Id | null = null; // a teacher asked for by `teacherId` before the card is drawn, handed to it once it is
     _saved: unknown;
+    /** SHOW-851: what is held of the open teacher's other jobs; null where nobody asks (the frame gives it). */
+    @api person: Person | null | undefined = null;
+    asksToCompare: Id | '' = ''; // whose card "See both cards" asked for here, and not cancelled since
+    isThere = false;
+
+    connectedCallback() {
+        this.isThere = true;
+    }
+
+    disconnectedCallback() {
+        this.isThere = false;
+    }
+
+    /** SHOW-852: the two cards, once both were read, of the teacher whose card is open. */
+    get comparing(): boolean {
+        const { person } = this;
+        return Boolean(this.asksToCompare) && person?.comparing?.other === this.asksToCompare && person?.job === this.state.card.teacherId;
+    }
 
     /** The teacher's card, drawn once the records and today have come. */
     get card() {
@@ -130,6 +152,7 @@ export default class KvellTeachers extends LightningElement {
         return this.state.query;
     }
     set query(value: string | null | undefined) {
+        if ((value ?? '') !== this.state.query) this.asksToCompare = ''; // the list it looks through is shown again
         this.set({ query: value ?? '' });
     }
 
@@ -169,7 +192,9 @@ export default class KvellTeachers extends LightningElement {
     /** A press in the top bar (D218). */
     @api
     barAction(key: string) {
-        if (key === 'add') this.addTeacher();
+        if (key !== 'add') return;
+        this.asksToCompare = '';
+        this.addTeacher();
     }
 
     /**
@@ -202,6 +227,28 @@ export default class KvellTeachers extends LightningElement {
     passNavigate(event: CustomEvent) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
+    }
+
+    /** SHOW-851: what the card asks for of a person's other jobs, passed on; two cards to compare are shown here. */
+    passPersonWork(event: CustomEvent<PersonWork>) {
+        event.stopPropagation();
+        if (event.detail.do === 'compare') this.asksToCompare = event.detail.other;
+        this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));
+    }
+
+    /** SHOW-852: "Yes, one person", with whose ID number stays. */
+    joinThem(event: CustomEvent<{ keep: Id }>) {
+        const { person } = this;
+        // Shown only while two cards of the open teacher's are compared (the casts).
+        const job = person?.job as Id;
+        const isThere = () => this.isThere && this.state.card.teacherId === job;
+        this.dispatchEvent(new CustomEvent('personwork', { detail: { do: 'join', job, other: person?.comparing?.other as Id, keep: event.detail.keep, isThere } }));
+    }
+
+    /** SHOW-852: Cancel or Escape: back on the card, where it was opened from. */
+    stopComparing() {
+        this.asksToCompare = '';
+        void Promise.resolve().then(() => this.card?.focusAlso());
     }
 
     /**

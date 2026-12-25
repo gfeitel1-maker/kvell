@@ -310,6 +310,9 @@ test('CLOUD-2 CLOUD-3 ACCESS-67 in a center moved over, being signed in, remembe
             const got = await load(as);
             assert.deepEqual([got.locations, got.noneToOpen, got.canErase, Object.values(got.records).flat()], [[], true, false, []]);
             assert.equal((await page(as)).body.error.message, NO_ACCESS);
+            // SHOW-853: nor joins two cards, nor is told whose jobs are whose.
+            assert.deepEqual((await k.call(as, 'KvellOnePerson.save', { change: 'not JSON' })).body.value, { ok: false, kind: 'refused', message: "These two can't be joined here. Nothing was saved." });
+            assert.deepEqual((await k.call(as, 'KvellOnePerson.jobsOf', { job: 't1' })).body.value.jobs, []);
             assert.deepEqual(await change(as, { do: 'stepDown' }), { ok: false, kind: 'refused', why: 'notAUser', message: `${NO_ACCESS} Nothing was saved.` });
             assert.equal((await addTeacher(k, as, 'Ana Example')).body.value.message, `${NO_ACCESS} Nothing was saved.`);
         }

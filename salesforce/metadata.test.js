@@ -254,8 +254,8 @@ describe('Salesforce files', () => {
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         // The screens' Apex, who can open a location among it (ACCESS-46), and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
-        // KvellFormLink: Setup's form link (FORM-26, FORM-27). KvellPeople: People and access, which asks who may at every call. KvellMove: the page of the move, for whoever opened it alone.
-        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController', 'KvellFile', 'KvellFormLink', 'KvellMove', 'KvellPeople']);
+        // KvellFormLink: Setup's form link (FORM-26, FORM-27). KvellPeople: People and access, which asks who may at every call. KvellMove: the page of the move, for whoever opened it alone. KvellOnePerson: one person's jobs, which asks who may at every call.
+        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController', 'KvellFile', 'KvellFormLink', 'KvellMove', 'KvellOnePerson', 'KvellPeople']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
         expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['update', true]]); // sendMessages' results; a cover is saved only by the door (HIST-19)
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
@@ -1440,11 +1440,13 @@ describe('Salesforce files', () => {
         const taken = mail.slice(mail.indexOf('class AsTeacher'));
         inOrder(taken, 'KvellPersonJobs.sameAs(teacher.Id)', 'PER_TEACHER_PER_DAY');
         expect(taken).not.toMatch(/found\.size\(\) > 1/);
-        // No screen, no connector and no host may ask for either yet.
-        for (const name of ['KvellOnePerson', 'KvellPersonJobs']) expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
+        // The teacher's card asks for the two (SHOW-851 to SHOW-853), and nothing else may: not the connector, nor any other Apex.
+        expect([...one.matchAll(/@AuraEnabled\S*\s+public static Map<String, Object> (\w+)\(/g)].map((m) => m[1])).toEqual(['save', 'jobsOf']);
+        expect(one.match(/@AuraEnabled/gi)).toHaveLength(2);
+        for (const [name, may] of [['KvellOnePerson', /@RestResource|@InvocableMethod|\b(global|webservice)\b/i], ['KvellPersonJobs', /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i]]) expect([name, may.test(apex(name))]).toEqual([name, false]);
         expect(saying(/\bKvellOnePerson\b/i, 'KvellOnePerson.cls')).toEqual([]);
         const admin = fs.readFileSync(path.join(root, 'permissionsets/Kvell_Admin.permissionset-meta.xml'), 'utf8');
-        expect(admin).not.toMatch(/KvellOnePerson|KvellPersonJobs/);
+        expect(admin).not.toMatch(/KvellPersonJobs/);
     });
 
     test('DATA-75 DATA-76 DATA-79 what other jobs say of someone is asked where a change is kept, a location is read and a job is taken out, and nowhere else', () => {

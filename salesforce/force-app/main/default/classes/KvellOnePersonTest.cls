@@ -550,4 +550,28 @@ private class KvellOnePersonTest {
         Assert.areEqual(new Map<String, Object>{ cards.get('Maple Ana') => null, cards.get('Birch Ana') => 'Hana Example' }, said, 'who said so');
         Test.stopTest();
     }
+
+    // SHOW-851 to SHOW-853: the teacher's card sends one change as JSON; anything else is refused as any other, and saves nothing.
+    @IsTest
+    static void theCardSendsItsChangeAsText() {
+        moveOver();
+        List<String> both = new List<String>{ 'Maple Ana', 'Birch Ana' };
+        Test.startTest(); // its own count of queries
+        String before = everything();
+        System.runAs(people.get('Hana')) {
+            for (String unread : new List<String>{ null, '', 'join', '[]', '"join"', '{"do":', '{"do":"join","note":"' + 'x'.repeat(KvellOnePerson.LONGEST_CHANGE) + '"}' }) {
+                Assert.areEqual(new Map<String, Object>{ 'ok' => false, 'kind' => 'refused', 'message' => KvellOnePerson.NOT_JOINED }, KvellOnePerson.save(unread), 'what can\'t be read');
+            }
+        }
+        Assert.areEqual(before, everything(), 'something was changed');
+        System.runAs(people.get('Lee')) {
+            Assert.areEqual(false, KvellOnePerson.save(JSON.serialize(joining('Maple Ana', 'Birch Ana', both, fresh()))).get('ok'), 'Lee opens Maple alone');
+        }
+        System.runAs(people.get('Hana')) {
+            Assert.areEqual(new Map<String, Object>{ 'ok' => true }, KvellOnePerson.save(JSON.serialize(joining('Maple Ana', 'Birch Ana', both, fresh()))), 'joined');
+        }
+        Test.stopTest();
+        Assert.areEqual(2, jobsSeenBy('Hana', 'Maple Ana').size(), 'one person');
+        Assert.areEqual(0, jobsSeenBy('Lee', 'Maple Ana').size(), 'and Lee is told of none');
+    }
 }

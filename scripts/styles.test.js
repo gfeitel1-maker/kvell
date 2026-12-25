@@ -906,10 +906,10 @@ describe('ROOMS-740 TEACH-660 the shared fold heading (D224)', () => {
     test('ROOMS-740 TEACH-660 a section title with its own arrow, right while folded and down while open, a thumb\'s size on a phone (SHOW-71)', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         // The teacher's card (TEACH-660): every fold heading the shared one, never the blue link; held open, the plain title.
-        // Five: Week, Schedule, Contact, Role and "Erase this person" (TEACH-668).
+        // Six: Week, Schedule, Contact, Role, "Also works in another department" (SHOW-851) and "Erase this person" (TEACH-668).
         const card = fs.readFileSync(path.join(lwc, 'kvellTeacherCard', 'kvellTeacherCard.html'), 'utf8');
         expect([card.match(/<button class="kv-fold-head kv-focus"/g)?.length, card.includes('kv-link_forward'), card.match(/<h3 lwc:if=\{view\.folds\.\w+\.held\} class="kv-fold-title" data-fold-held=/g)?.length])
-            .toEqual([5, false, 3]);
+            .toEqual([6, false, 3]);
         expect(shared).toMatch(/\.kv-fold-head \{[^}]*color: var\(--kv-ink\);[^}]*\}/);
         expect(shared).toMatch(/\.kv-fold-head::after \{\s*content: '\\203A';\s*content: '\\203A' \/ '';/);
         expect(shared).toMatch(/\.kv-fold-head\[aria-expanded='true'\]::after \{\s*transform: rotate\(90deg\);\s*\}/);
