@@ -133,7 +133,9 @@ impl<H: Host> Door<H> {
         let last = self.id_last; // the center's last ID number, put back too
         let access = self.access.clone(); // and who has access
         let joined = self.joined.clone(); // and who has several jobs
+        self.was = Some((self.kept.records.clone(), joined.clone()));
         let out = work(self);
+        self.was = None;
         if out.is_err() {
             self.id_last = last;
             self.access = access;

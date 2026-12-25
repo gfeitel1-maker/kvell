@@ -597,8 +597,8 @@ const WHOLE_DAY = 1440;
 /** A time as a record holds it, in minutes; null for one blank or that isn't one. */
 const minutesAt = (v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:00(\.0{1,3})?Z?)?$/.test(v) ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) : null);
 const earliest = (dates) => dates.reduce((a, b) => (b < a ? b : a));
-/** Whether what changed in a record names this field. */
-const says = (e, field) => [e.before, e.after].some((side) => isRecord(side) && Object.hasOwn(side, field));
+/** Whether a change gave this field another value: a step may hold fields it leaves as they were. */
+const alters = (e, field) => e.before?.[field] !== e.after?.[field];
 /** Whether someone's job is there on a date (R5). */
 const activeOn = (t, date) => Boolean(t.Active__c) && !(t.Inactive_From__c && t.Inactive_From__c <= date) && !(t.First_Day__c && t.First_Day__c > date);
 
@@ -745,6 +745,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     let access = saved?.access;
     let movedOver = access !== undefined; // the move (`moveOver`) alone makes it so, and nothing takes it back
     let joined = saved?.joined; // who has several jobs, a row a job; not there until the first two are joined
+    let was = null; // for the change under way: the lists and `joined` as they were before it
     let words = {};
     let actor = null; // the admin the call under way is from, for that call only (`as`)
     let here = null; // the location the change under way is at
@@ -2127,9 +2128,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         madeLast = 0;
         const number = changing.map((r) => r.Number).find((n) => isFree(n, ids)) ?? nextNumber();
         keepLast();
-        // Those still joined are told less now, if this job told them anything.
-        const isTold = own.Taken !== undefined || records.absences.some((a) => a.Teacher__c === job);
-        joined = joined.filter((r) => r.Job !== job && (others.length > 1 || r.Person !== own.Person)).map((r) => (isTold && r.Person === own.Person ? { ...r, Told: now() } : r));
+        joined = joined.filter((r) => r.Job !== job && (others.length > 1 || r.Person !== own.Person));
+        tellOthers(new Map([[own.Person, daysOf(own.Person, joinedDay(own))]]), null); // those still joined, of what this job told them
         giveNumber(ids, number);
     }
 
@@ -2163,8 +2163,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const teachersOf = (e) => [e.before?.Teacher__c, e.after?.Teacher__c, find(e.o, e.id)?.Teacher__c].filter(isId);
 
     /**
-     * In the same save as a change: which jobs here are to be worked out again and from which day, and which people's other
-     * departments are told something else now. When in doubt, everyone joined here.
+     * In the same save as a change: which jobs here are to be worked out again and from which day (when in doubt, everyone joined
+     * here), and which people's other departments are told something else now.
      */
     function markTaken(touched) {
         const rows = jobRows() ?? [];
@@ -2172,30 +2172,70 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (!own.length) return;
         const today = dayAt(here);
         const redo = new Map(); // a job, and the earliest day a change to it touches
-        const told = new Set(); // people, by their keys
+        const mayDiffer = new Map(); // people, by their keys, and the days what is told of them may differ on
         for (const e of touched) {
             if (MOVES_NOBODY.includes(e.o)) continue;
             const isAbsence = e.o === 'Kvell_Absence__c';
             const whose = e.o === 'Kvell_Teacher__c' ? [e.id] : isAbsence || PLANS.includes(e.o) ? teachersOf(e) : [];
             const theirs = own.filter((r) => !whose.length || whose.includes(r.Job));
-            const isTold = isAbsence ? e.op !== 'update' || ['Teacher__c', 'Date__c', 'Start_Time__c', 'End_Time__c'].some((f) => says(e, f))
-                : e.o === 'Kvell_Teacher__c' ? ['Active__c', 'Inactive_From__c', 'First_Day__c'].some((f) => says(e, f))
-                    : e.o === 'Kvell_Center__c' && says(e, 'Time_Zone__c');
-            if (isTold) for (const r of theirs) told.add(r.Person);
+            const day = find(e.o, e.id)?.Date__c;
+            for (const r of theirs) {
+                const days = isAbsence ? around([...datesIn(e.before), ...datesIn(e.after), day])
+                    : e.o === 'Kvell_Teacher__c' && ['Active__c', 'Inactive_From__c', 'First_Day__c'].some((f) => alters(e, f)) ? around(records.absences.filter((a) => a.Teacher__c === r.Job).map((a) => a.Date__c))
+                        : e.o === 'Kvell_Center__c' && alters(e, 'Time_Zone__c') ? daysOf(r.Person, joinedDay(r)) : [];
+                if (days.length) mayDiffer.set(r.Person, [...(mayDiffer.get(r.Person) ?? []), ...days]);
+            }
             const isNumberAlone = e.o === 'Kvell_Teacher__c' && [e.before, e.after].filter(isRecord).flatMap(Object.keys).every((f) => f === NUMBER);
             if (isAbsence || isNumberAlone) continue;
-            const day = find(e.o, e.id)?.Date__c;
             const also = !OF_ONE_DAY.includes(e.o) ? [today] : isDay(day) ? [day] : [];
             const dates = [...datesIn(e.before), ...datesIn(e.after), ...also];
             const first = dates.length ? earliest(dates) : today;
             for (const r of theirs) redo.set(r.Job, earliest([first, redo.get(r.Job) ?? first]));
         }
         joined = joined.map((r) => {
-            if (!own.includes(r)) return told.has(r.Person) ? { ...r, Told: now() } : r;
             const first = redo.get(r.Job);
-            if (first === undefined || r.Taken === undefined || (r.Redo !== undefined && !isDay(r.Redo))) return r;
+            if (!own.includes(r) || first === undefined || r.Taken === undefined || (r.Redo !== undefined && !isDay(r.Redo))) return r;
             return { ...r, Redo: earliest([first, r.Redo ?? first]) };
         });
+        tellOthers(mayDiffer, here);
+    }
+
+    /** What `work` answers over the records and rows as they were before the change under way. */
+    function before(work) {
+        const kept = { joined, lists: Object.fromEntries(Object.keys(was.lists).map((k) => [k, records[k]])) };
+        ({ joined } = was);
+        Object.assign(records, was.lists);
+        try {
+            return work();
+        } finally {
+            ({ joined } = kept);
+            Object.assign(records, kept.lists);
+        }
+    }
+    /** These dates, each with the days another time zone may move it to. */
+    const around = (dates) => dates.filter(isDay).map((date) => [plusDays(date, -2), plusDays(date, 2)]);
+    /**
+     * Every day from one on that what is told of someone may differ on, `[first, last]` a few weeks at a time: the days named, and
+     * from each day their weeks begin, until weeks of any two cycles have met and the clocks have changed both ways. After that they repeat.
+     */
+    function daysOf(person, from) {
+        if (from === null) return [];
+        const theirs = [jobRows(), before(jobRows)].flatMap((rows) => rows ?? []).filter((r) => r.Person === person);
+        const kept = theirs.flatMap((r) => readKept(r.Taken) ?? []);
+        const isTheirs = (a) => theirs.some((r) => r.Job === a.Teacher__c);
+        const begin = new Set([from, ...kept.flatMap((k) => k.stretches.map((s) => s.from)).filter((d) => d > from)]);
+        const named = new Set([...kept.flatMap((k) => k.days.map((d) => d.date)), ...records.absences.filter(isTheirs).map((a) => a.Date__c)].filter((d) => d >= from));
+        return [...[...begin].flatMap((d) => Array.from({ length: 15 }, (_, i) => [plusDays(d, 28 * i - 2), plusDays(d, 28 * i + 25)])), ...around([...named])];
+    }
+    /** The other departments of these people told now, each only where what it is told isn't what it was before the change under way (DATA-79). */
+    function tellOthers(mayDiffer, place) {
+        if (!mayDiffer.size) return;
+        const [had, rows] = [before(jobRows) ?? [], jobRows() ?? []];
+        const differs = (r) => (mayDiffer.get(r.Person) ?? []).some(([from, to]) => {
+            if (!isDay(from) || !isDay(to)) return false;
+            return JSON.stringify(notHereAt(rows, r, from, to)) !== JSON.stringify(before(() => notHereAt(had, r, from, to)));
+        });
+        joined = joined.map((r) => (mayDiffer.has(r.Person) && placeOf(r.Job) !== place && differs(r) ? { ...r, Told: now() } : r));
     }
 
     /** When what this job's department is told of its person last changed (ms). */
@@ -2242,9 +2282,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 if (a.Teacher__c !== other.Job || !isDay(date) || !activeOn(teacher, date)) continue;
                 const [s, e] = [minutesAt(a.Start_Time__c), minutesAt(a.End_Time__c)];
                 if (s === null && e === null) whole.push({ date, start: 0, end: WHOLE_DAY }); // a whole day is the whole day
-                else if ((s ?? 0) < (e ?? WHOLE_DAY) && date >= begin && date <= end) times.push({ date, start: s ?? 0, end: e ?? WHOLE_DAY });
+                else if ((s ?? 0) < (e ?? WHOLE_DAY) && date >= begin && date <= end) times.push({ date, start: s, end: e });
             }
-            const here = isApart ? times.flatMap((t) => inZone(t, there, zone)) : times;
+            const here = times.flatMap((t) => (isApart ? inZone(t, there, zone) : { ...t, start: t.start ?? 0, end: t.end ?? WHOLE_DAY }));
             all.push(...[...whole, ...here].filter((t) => t.date >= first && t.date <= to));
         }
         return merged(all);
@@ -2292,16 +2332,17 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             made.set(row, kept);
         }
         if (!made.size) throw refused(NOT_KEPT);
-        for (const [row, times] of made) {
-            const had = readKept(row.Taken);
-            const kept = putOn(had, times);
-            const isNews = !saysTheSame(had, kept);
-            joined = joined.map((r) => {
-                if (r !== row) return isNews && r.Person === row.Person ? { ...r, Told: now() } : r;
-                const { Redo, ...rest } = r; // eslint-disable-line no-unused-vars
-                return { ...rest, Taken: kept };
-            });
-        }
+        const news = new Map(); // people, and the first day what is kept of them differs on
+        joined = joined.map((r) => {
+            if (!made.has(r)) return r;
+            const had = readKept(r.Taken);
+            const kept = putOn(had, made.get(r));
+            const [{ from }] = made.get(r).stretches;
+            if (!saysTheSame(had, kept)) news.set(r.Person, had && kept.stretches[0].from === from ? earliest([had.stretches[0].from, from]) : from);
+            const { Redo, ...rest } = r; // eslint-disable-line no-unused-vars
+            return { ...rest, Taken: kept };
+        });
+        tellOthers(new Map([...news].map(([person, from]) => [person, daysOf(person, from)])), here);
         return { ok: true };
     }
 
@@ -2318,6 +2359,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const joinedBefore = joined;
         for (const [k, v] of Object.entries(copies)) records[k] = v;
         rollbackErase = null;
+        was = { lists, joined };
         try {
             return work();
         } catch (e) {
@@ -2336,6 +2378,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             if (rollbackErase) rollbackErase();
             if (e instanceof Answer) return { ok: false, kind: e.kind, message: e.message };
             throw e;
+        } finally {
+            was = null;
         }
     }
 

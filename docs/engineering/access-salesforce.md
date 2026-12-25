@@ -294,7 +294,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 398 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 411 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
 **Played: 258**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
@@ -307,14 +307,14 @@ A test clock gives the case's time. A case with an unreadable access writes that
 - 92 undoes a change to access: here it names that change's own entry.
 - 191 and 192 undo a change kept from before the move, which the test makes as whoever made it.
 
-**Not played: 140**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
+**Not played: 153**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
 
 | Cases | Why Apex can't |
 |---|---|
 | 73, 74, 77 | a record that belongs to no location, which Salesforce doesn't allow |
 | 110, 111, 188 | a new id already in use, but Salesforce or chance picks them |
 | 120 | a `record` that isn't a list; here it is records |
-| 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397 | two teachers joined as one person, which Salesforce doesn't do yet |
+| 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410 | two teachers joined as one person, which Salesforce doesn't do yet |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 

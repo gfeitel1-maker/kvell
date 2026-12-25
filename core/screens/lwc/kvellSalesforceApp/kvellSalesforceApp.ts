@@ -186,9 +186,7 @@ export default class KvellSalesforceApp extends LightningElement {
             since: (seen) => this.changesSince(seen, here),
             // The first load sets today, before any screen (and so any change) can be there (the cast).
             today: () => (this.today as DateText),
-            redo: async () => {
-                if (here === this.here) await this.redoTaken();
-            }
+            redo: () => this.redoTaken() // right after the reload, which answers for this location or not at all
         });
     }
 
@@ -996,19 +994,24 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * DATA-76: when each person marked here is taken, worked out from the records held and sent to the door, which keeps it
      * for their other jobs. Tried once for each read and never said: what isn't kept stays marked, for the next to open this.
+     * The door keeps what it is sent whole or not at all, so what it refuses is sent again person by person: one never holds up the rest.
      */
     async redoTaken(): Promise<void> {
         const { redo, data, seen, here } = this;
         this.redo = null;
         if (!redo || !data) return;
-        try {
-            // Every one-day record of theirs, not only those of the dates on screen.
-            const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges }) as Records;
-            const taken = redo.jobs.flatMap(({ teacherId, from }) => takenFrom({ ...data, covers, dayChanges }, [teacherId], from));
-            await this.door({ taken, seen }, here);
-        } catch {
-            // Still marked.
-        }
+        // Every one-day record of theirs, not only those of the dates on screen.
+        const { covers, dayChanges } = toCenterData({ covers: redo.covers, dayChanges: redo.dayChanges }) as Records;
+        const taken = redo.jobs.flatMap(({ teacherId, from }) => {
+            try {
+                return takenFrom({ ...data, covers, dayChanges }, [teacherId], from);
+            } catch {
+                return []; // still marked
+            }
+        });
+        if (!taken.length) return;
+        const { ok, unknown } = await this.door({ taken, seen }, here);
+        if (!ok && !unknown && taken.length > 1) for (const one of taken) await this.door({ taken: [one], seen }, here);
     }
 
     /** Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14). */

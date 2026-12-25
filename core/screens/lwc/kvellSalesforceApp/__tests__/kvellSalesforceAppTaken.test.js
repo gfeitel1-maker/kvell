@@ -127,3 +127,67 @@ test('DATA-79 a cover worked out before a change at the other job is refused onc
     await save(el, { type: 'addCover', cover, token: 'two' });
     expect(app(el).saved).toMatchObject({ token: 'two', ok: true });
 });
+
+test('DATA-76 a cover far past the dates on screen is in the times worked out, so the other job is told of it', async () => {
+    const day = '2027-03-09'; // three months on, a day she has no usual time here
+    door.records.covers = [...(door.records.covers ?? []), { Id: 'far', Teacher__c: 't-ana', Room__c: door.records.rooms[0].Id, Date__c: day, Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z' }];
+    door.state().joined[0].Redo = MONDAY;
+    const el = await open();
+    expect(app(el).data.covers).toEqual([]);
+    expect(redo(0)).toBeUndefined();
+    expect(door.load(day, day, 'camp', null, { by: 'pat' }).notHere).toContainEqual({ teacherId: 'ana-2', date: day, start: '09:00', end: '10:00' });
+});
+
+test('DATA-76 one person whose times the door refuses doesn\'t hold up the others marked there', async () => {
+    const { joined } = door.state();
+    door.records.teachers.push({ Id: 'ben-2', Name: 'Ben Sample', Center__c: 'camp', Active__c: true, Employee_Number__c: '2' });
+    joined.push({ ...joined[0], Person: 'p2', Job: 't-ben', Redo: MONDAY }, { ...joined[1], Person: 'p2', Job: 'ben-2' });
+    joined[0].Redo = MONDAY;
+    const through = applyChange.getMockImplementation();
+    applyChange.mockImplementation((params) => {
+        const { taken } = JSON.parse(params.change);
+        return taken?.some((t) => t.teacherId === 't-ana') ? Promise.resolve({ ok: false, kind: 'refused', message: 'No.' }) : through(params);
+    });
+    await open();
+    expect(sent().map((c) => c.taken.map((t) => t.teacherId))).toEqual([['t-ana', 't-ben'], ['t-ana'], ['t-ben']]);
+    expect([redo(0), redo(2)]).toEqual([MONDAY, undefined]);
+});
+
+test('DATA-79 of two quick saves with a change at the other job between them, the second is refused once', async () => {
+    const el = await open();
+    const through = applyChange.getMockImplementation();
+    applyChange.mockImplementationOnce(async (params) => {
+        const answer = await through(params);
+        expect(atCamp(out).ok).toBe(true);
+        return answer;
+    });
+    const cover = (date, token) => ({ type: 'addCover', cover: { teacherId: 't-ana', roomId: door.records.rooms[0].Id, date, start: '16:00', end: '17:00' }, token });
+    for (const change of [cover('2026-12-09', 'one'), cover('2026-12-10', 'two')]) app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
+    await settle(120);
+    expect(app(el).saved).toMatchObject({ token: 'two', ok: false, error: expect.stringContaining('The times Ana Example can be here changed since you opened it.') });
+    expect(door.records.covers.map((c) => c.Date__c)).toEqual(['2026-12-09']);
+});
+
+test('DATA-75 with all locations shown, each line counts someone who is at their other job as not there', async () => {
+    const { records } = door;
+    door.state().access.letIns.push({ Id: 'lee-camp', User: 'lee', Part: 'camp', From: '2026-12-01', To: null });
+    const [center] = records.centers;
+    Object.assign(records.centers[1], { ...center, Id: 'camp', Name: 'Summer Camp' });
+    const mine = { 'r-pre': 'camp-room', pre: 'camp-pre', 't-dov': 'ana-2', [here]: 'camp' };
+    const copied = (r) => Object.fromEntries(Object.entries({ ...r, Id: mine[r.Id] ?? `camp-${r.Id}` }).map(([k, v]) => [k, mine[v] ?? v]));
+    const also = (list, isMine) => records[list].push(...records[list].filter(isMine).map(copied));
+    also('rooms', (r) => r.Id === 'r-pre');
+    also('ageGroups', (r) => r.Id === 'pre');
+    also('roomAgeGroups', (r) => r.Room__c === 'r-pre');
+    also('usualBlocks', (r) => r.Teacher__c === 't-dov');
+    const cover = async () => {
+        const el = await open();
+        app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'locations' } }));
+        await settle();
+        return app(el).overview.find((l) => l.id === 'camp').counts.find((c) => c.key === 'cover');
+    };
+    expect((await cover()).some).toBe(true);
+    resetPage();
+    door.state().joined.length = 0; // and joined with nobody, she is there
+    expect((await cover()).some).toBe(false);
+});

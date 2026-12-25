@@ -144,10 +144,15 @@ function onOtherWall(wall: number, from: string, to: string): number {
     const near = wall - (wallAt(wall, from) - wall);
     return wallAt(wall - (wallAt(near, from) - near), to);
 }
-/** A stretch of a day in one zone, as the days and times it is in another: two, when midnight falls in it there. */
-export function inZone({ date, start, end }: Stretch, from: string, to: string): Stretch[] {
+/**
+ * A stretch of a day in one zone, as the days and times it is in another: two, when midnight falls in it there. Time out without a
+ * start or an end runs from or to midnight there, so that no odd hour says how far off the other zone is.
+ */
+export function inZone({ date, start, end }: { date: string, start: number | null, end: number | null }, from: string, to: string): Stretch[] {
     const midnight = dayNumber(date) * DAY;
-    const [first, last] = [start, end].map((m) => onOtherWall((midnight + m) * MINUTE, from, to) / MINUTE);
+    const [begun, ended] = [start, end].map((m) => (m === null ? null : onOtherWall((midnight + m) * MINUTE, from, to) / MINUTE));
+    const first = begun ?? Math.floor(((ended ?? midnight + DAY) - 1) / DAY) * DAY;
+    const last = ended ?? (Math.floor(first / DAY) + 1) * DAY;
     const out: Stretch[] = [];
     for (let day = Math.floor(first / DAY); day * DAY < last; day++) {
         const [s, e] = [Math.max(first - day * DAY, 0), Math.min(last - day * DAY, DAY)];

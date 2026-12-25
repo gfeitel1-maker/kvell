@@ -304,19 +304,10 @@ impl<H: Host> Door<H> {
         let rows = self.all_jobs().filter(|r| {
             !r.get_ref("Job").same(&job) && (others.len() > 1 || !r.get_ref("Person").same(person))
         });
-        // Those still joined are told less now, if this job told them anything.
-        let absences = self.kept.records.get("absences");
-        let is_told = !row.get_ref("Taken").is_undefined()
-            || absences.iter().any(|a| a.get_ref("Teacher__c").same(&job));
-        let now = text(&self.now().map_err(Stop::Fault)?);
-        let after = rows.map(|r| {
-            if is_told && r.get_ref("Person").same(person) {
-                r.with("Told", now.clone())
-            } else {
-                r.clone()
-            }
-        });
-        self.joined = Some(list(after.collect()));
+        self.joined = Some(list(rows.cloned().collect()));
+        // Those still joined, of what this job told them.
+        let days = self.days_of(person, self.joined_day(row));
+        self.tell_others(&[(person.clone(), days)], &Value::Null);
         self.give_number(&ids, &number)
     }
 

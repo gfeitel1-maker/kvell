@@ -18,7 +18,7 @@ Nothing else says any of it: not a record, a history line, a Kvell file or a mes
 ## Time out is read, never kept
 
 An absence is an absence of one department, and is read from its record each time, so it is never out of date. It counts while that job is there on that date (R5): an ended job's counts for nothing. When two departments both record a day and one takes theirs away, the other's still shows.
-A whole day out is the whole of that date in every department, whatever their time zones. One with only one of its two times (R39) is told to the end of the day, or from its beginning, since it needn't fall inside the work the rules give.
+A whole day out is the whole of that date in every department, whatever their time zones. One with only one of its two times (R39) is told to the end of the day, or from its beginning, since it needn't fall inside the work the rules give. That is the day of the department told, so that no odd hour says how far off the other's time zone is.
 
 ## The mark
 
@@ -40,6 +40,8 @@ A mark goes back to the earliest day asked of it, and never before the join. Tim
 2. The browser asks the rules' `takenFrom` for each, over the records it has just read.
 3. **`apply({ taken: [{ teacherId, version, stretches, days }], seen, location })`** keeps them, clears the mark, and answers `{ ok: true }`. It leaves no history line, since nobody did anything.
 
+What the door refuses for several people together is sent again one person at a time, so that one whose times can't be kept doesn't hold up the others.
+
 The browser that saved does it, right after its records are read again and before messages are drafted (`redo` of `kvellSave`'s door). If it was closed first, the next to open the department does. It is tried once for each read and never said: what isn't kept stays marked.
 
 **What the door checks:** whoever sends them opens the department; each teacher is there, joined, and named once; it is marked, and from the very day asked; the version is this one; every date and time is one, in order, none meeting, over at most eight weeks that repeat and 100,000 characters; and no change was saved there since `seen`.
@@ -59,7 +61,9 @@ Where who is joined can't be read, nothing is told.
 
 ## When it changes meanwhile
 
-What a department is told changes when someone is joined, when a job elsewhere is taken out, when the times worked out again aren't what they were, when time out there is recorded, moved or taken away, when that job ends or begins, and when that department's time zone does. Its row's `Told` is then that moment.
+What a department is told may change when someone is joined, when a job elsewhere is taken out, when the times worked out again aren't what they were, when time out there is recorded, moved or taken away, when that job ends or begins, and when that department's time zone does.
+**`Told` moves only when the list did.** But for a join, whose own moment counts, the door works the list out as it was before the save and as it is after, over every day it may differ on, and moves the row's `Told` only where the two aren't the same. So time out inside work already told, a card saved with nothing but a phone number changed, or times worked out again to the same end say nothing. A moment without a change to go with it would say which kind of change it was.
+The days looked at are those the change names. Where weeks that repeat may differ, they are 60 weeks from each day such weeks begin, enough for the weeks of any two cycles to meet and the clocks to change both ways.
 
 - **A save is refused once** when it adds or changes a cover, a usual block, a meeting or a one-day change of someone whose `Told` is after `seen`: "The times Ana Example can be here changed since you opened it. Nothing was saved." It is the same whatever changed. Recording that they are out, removing anything, and Undo aren't refused: they never put the person anywhere on the strength of what was told.
   Someone who can't be there may still be planned there. That is the rules' to show, not the door's to refuse.

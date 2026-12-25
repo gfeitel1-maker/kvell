@@ -10,7 +10,7 @@ const { takenBetween, takenFrom } = require('kvell-test/testRules');
 const { memoryDoor } = require('../core/door/memoryDoor');
 const { kvellHost } = require('../core/door/host.ts');
 const { TAKEN_VERSION, inZone, merged, opened, plusDays, putOn, readKept } = require('../core/door/takenTimes.ts');
-const { toCenterData } = require('../core/screens/lwc/kvellRecords/kvellRecords.ts');
+const { toCenterData, toDoorSteps } = require('../core/screens/lwc/kvellRecords/kvellRecords.ts');
 const table = require('../core/door/cases/staticresources/KvellAccessDoorCases.json');
 const { base, cases } = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'core/engine/rules/tests/taken/cases.json'), 'utf8'));
 
@@ -103,17 +103,45 @@ describe('from one department to the other', () => {
         expect(await ask(answer.now)).toEqual({ now: answer.now, me: 'pat', entries: [] });
     });
 
-    test('DATA-79 a job elsewhere that ends, or a time zone set there, tells the other department; a reason or a phone number doesn\'t', () => {
+    test('DATA-79 a job elsewhere that ends before a day out there, or another time zone there, tells the other department; a reason, a phone number or a name doesn\'t', () => {
         const told = (steps) => {
             const door = holly();
             expect(apply(door, LEE, 'kids', steps).ok).toBe(true);
             return door.state().joined[1].Told !== undefined;
         };
         const set = (o, id, fields) => [{ op: 'update', o, id, name: 'x', fields }];
-        expect(told(set('Kvell_Teacher__c', 't1', { Inactive_From__c: '2027-01-04' }))).toBe(true);
+        expect(told(set('Kvell_Teacher__c', 't1', { Inactive_From__c: '2026-12-24' }))).toBe(true);
         expect(told(set('Kvell_Center__c', 'kids', { Time_Zone__c: 'America/Chicago' }))).toBe(true);
         expect(told(set('Kvell_Absence__c', 'ab1', { Reason__c: 'Vacation' }))).toBe(false);
-        expect(told(set('Kvell_Teacher__c', 't1', { Phone: '555-0100' }))).toBe(false);
+        expect(told(set('Kvell_Absence__c', 'ab1', { Teacher__c: 't1', Date__c: '2026-12-24', Start_Time__c: null, End_Time__c: null, Reason__c: 'Vacation' }))).toBe(false);
+        // As the teacher's card and Setup send them: every field they hold, changed or not.
+        const sent = (kind, record) => toDoorSteps({ type: 'saveRecord', kind, record }, null);
+        expect(told(sent('teacher', { id: 't1', name: 'Ana Example', qualifiedLead: false, email: null, mobile: '555-0100', active: true, role: 'lead' }))).toBe(false);
+        expect(told(sent('center', { id: 'kids', name: 'Kids Place Two', timeZone: 'America/New_York' }))).toBe(false);
+    });
+
+    test('DATA-75 DATA-79 the other department is told exactly when its own list isn\'t what it was, whichever kind of change it is', () => {
+        const all = (door) => JSON.stringify(notHere(door, PAT, 'camp', '2026-12-01', '2028-03-01'));
+        const absent = (date, start, end) => [{ op: 'create', o: 'Kvell_Absence__c', ref: 'a', name: 'x', fields: { Teacher__c: 't1', Date__c: date, Reason__c: 'Sick', Start_Time__c: start, End_Time__c: end } }];
+        const set = (o, id, fields) => [{ op: 'update', o, id, name: 'x', fields }];
+        const nine = Array(5).fill([{ start: '09:00', end: '12:00' }]);
+        const one = [...nine, [], []];
+        const two = [...nine.slice(1), [{ start: '09:00', end: '11:00' }], [], []];
+        const taken = (weeks, days = []) => ({ taken: [{ teacherId: 't1', version: 1, stretches: [{ from: '2026-12-21', to: null, weeks }], days }] });
+        const changes = [
+            [absent('2026-12-29', '09:30', '10:00'), false], [absent('2026-12-29', '09:30', '12:30'), true], [absent('2026-12-29', '12:00', '12:30'), true], [absent('2026-12-24', '09:30', '10:00'), false], [absent('2026-11-24', null, null), false],
+            [set('Kvell_Absence__c', 'ab1', { Date__c: '2027-10-05' }), true], [[{ op: 'delete', o: 'Kvell_Absence__c', id: 'ab1', name: 'x' }], true], [set('Kvell_Teacher__c', 't1', { First_Day__c: '2026-12-02' }), false], [set('Kvell_Teacher__c', 't1', { First_Day__c: '2026-12-25' }), true],
+            [set('Kvell_Center__c', 'kids', { Time_Zone__c: 'America/Detroit' }), false], [set('Kvell_Center__c', 'kids', { Time_Zone__c: 'America/Phoenix' }), true],
+            [taken([one, one]), false], [taken([one, one, one, one, one, one, one, two]), true], [taken([one], [{ date: '2026-12-24', times: [] }]), false], [taken([one], [{ date: '2027-12-06', times: [] }]), true]
+        ];
+        for (const [change, isTold] of changes) {
+            const door = holly((b) => {
+                if (change.taken) b.state.joined[0].Redo = '2026-12-21';
+            });
+            const before = all(door);
+            const answer = change.taken ? door.apply({ ...change, seen: door.now(), location: 'kids' }, LEE) : apply(door, LEE, 'kids', change);
+            expect([change, answer.ok, door.state().joined[1].Told !== undefined, all(door) !== before]).toEqual([change, true, isTold, isTold]);
+        }
     });
 });
 

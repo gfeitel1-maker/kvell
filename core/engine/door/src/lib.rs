@@ -133,6 +133,8 @@ pub struct Door<H: Host> {
     /// joined.
     joined: Option<Value>,
     // For the call under way only.
+    /// The records and `joined` as they were before the change under way.
+    was: Option<(Lists, Option<Value>)>,
     words: Value,
     actor: Value,
     here: Value,
@@ -198,6 +200,7 @@ impl<H: Host> Door<H> {
             me,
             users: by_id("users"),
             emails: by_id("emails"),
+            was: None,
             words: Value::Undefined,
             actor: Value::Null,
             here: Value::Null,
