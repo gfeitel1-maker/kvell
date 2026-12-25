@@ -429,6 +429,56 @@ private class KvellAccessSavesTest {
         Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and so does who is joined');
     }
 
+    // ---------- a person's details, at every job (DATA-81) ----------
+
+    /** Ana's card changed at this place, read then. */
+    private static Map<String, Object> card(String first, String place, Id teacherId, Map<String, Object> fields, String seen) {
+        return sent(first, new Map<String, Object>{
+            'label' => 'Changed a teacher', 'area' => 'Teachers', 'action' => 'Changed', 'location' => places.get(place), 'seen' => seen,
+            'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Teacher__c', 'id' => teacherId, 'name' => 'Ana Example', 'fields' => fields } }
+        });
+    }
+
+    // DATA-81: all of it in one save: another job changed since the read refuses it whole, naming who, whom and when.
+    @IsTest
+    static void detailsGoNowhereWhenAnotherJobWasChangedSince() {
+        moveOver();
+        List<Kvell_Teacher__c> cards = mapleFromAFile();
+        join(cards);
+        Integer lines = [SELECT COUNT() FROM Kvell_Change__c];
+        String seen = KvellTestAccess.between();
+        Test.startTest(); // its own count of queries
+        worked(card('Blake', 'Birch', cards[1].Id, new Map<String, Object>{ 'Role__c' => 'Float' }, KvellAccessNow.written(Datetime.now().addMinutes(1))));
+        Map<String, Object> answer = card('Dana', 'Maple', cards[0].Id, new Map<String, Object>{ 'Email__c' => 'ana@example.invalid' }, seen);
+        Test.stopTest();
+        String said = (String) answer.get('message');
+        Assert.areEqual('changed', answer.get('kind'), String.valueOf(answer));
+        Assert.isTrue(said.startsWith('Blake changed Ana Example ') && said.endsWith(' since you opened it. Nothing was saved.'), said);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Email__c != null], 'neither card has it');
+        Assert.areEqual(lines + 1, [SELECT COUNT() FROM Kvell_Change__c], 'Blake\'s own line and no other');
+    }
+
+    // DATA-81: the others' cards and lines take two queries at most and two saves, whoever they are, and what a department says of itself stays there.
+    @IsTest
+    static void detailsReachEveryJobInOneSaveAndSayNothingOfWhere() {
+        moveOver();
+        List<Kvell_Teacher__c> cards = mapleFromAFile();
+        join(cards);
+        Test.startTest(); // its own count of queries
+        worked(card('Dana', 'Maple', cards[0].Id, new Map<String, Object>{ 'Name' => 'Ana Sample', 'Mobile__c' => '555-0143', 'Role__c' => 'Float' }, KvellAccessNow.written(Datetime.now().addMinutes(1))));
+        Test.stopTest();
+        Kvell_Teacher__c other = [SELECT Name, Mobile__c, Role__c, LastModifiedById FROM Kvell_Teacher__c WHERE Id = :cards[1].Id];
+        Assert.areEqual('Ana Sample', other.Name, 'the name');
+        Assert.areEqual('555-0143', other.Mobile__c, 'the mobile');
+        Assert.areEqual('Lead', other.Role__c, 'a role is each department\'s own');
+        Assert.areEqual(people.get('Dana').Id, other.LastModifiedById, 'saved as Dana');
+        Id birch = places.get('Birch');
+        Kvell_Change__c line = [SELECT Label__c, CreatedById, Records__c, From_File__c FROM Kvell_Change__c WHERE Center__c = :birch];
+        Assert.areEqual('Name and mobile changed', line.Label__c, 'its line');
+        Assert.areEqual(people.get('Dana').Id, line.CreatedById, 'hers');
+        Assert.isFalse(line.Records__c.contains(String.valueOf(cards[0].Id)) || line.Records__c.contains(String.valueOf(places.get('Maple'))) || line.Records__c.contains('Role__c'), line.Records__c);
+    }
+
     // ---------- who opens a location ----------
 
     // It is no longer changed on a location, by any way in, whoever asks.
@@ -610,6 +660,37 @@ private class KvellAccessSavesTest {
         mail('stranger@example.invalid');
         Test.stopTest();
         Assert.areEqual(1, requests('Teacher email'), 'hers, and nobody else\'s');
+    }
+
+    // LEAVE-82 DATA-69: someone with several jobs is one teacher: their mail is for the job at the address written to, and the day's limit is for all of them.
+    @IsTest
+    static void theOwnMailOfSomeoneWithSeveralJobsIsForTheJobWrittenTo() {
+        moveOver();
+        update new Kvell_Center__c(Id = places.get('Birch'), Teachers_Email__c = true);
+        List<Kvell_Teacher__c> cards = new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Center__c = places.get('Maple'), Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid', Employee_Number__c = '1'),
+            new Kvell_Teacher__c(Center__c = places.get('Birch'), Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid', Employee_Number__c = '2')
+        };
+        insert cards;
+        Test.startTest(); // its own count of queries
+        mail('ana@example.invalid');
+        Assert.areEqual(0, requests('Teacher email'), 'two teachers with one address, joined by nobody');
+        join(cards);
+        mail('ana@example.invalid');
+        Assert.areEqual(1, requests('Teacher email'), 'one person');
+        Assert.areEqual(cards[1].Id, [SELECT Teacher__c FROM Kvell_Request__c WHERE Source__c = 'Teacher email'].Teacher__c, 'at Birch, whose address it was');
+        List<Kvell_Request__c> atMaple = new List<Kvell_Request__c>();
+        for (Integer i = 1; i < KvellRequestEmail.PER_TEACHER_PER_DAY; i++) {
+            atMaple.add(new Kvell_Request__c(Center__c = places.get('Maple'), Teacher__c = cards[0].Id, Source__c = 'Teacher email', Status__c = 'New', Text__c = 'Out'));
+        }
+        insert atMaple;
+        mail('ana@example.invalid');
+        Assert.areEqual(1, requests('Teacher email'), 'the day\'s limit is for all their jobs');
+        delete atMaple;
+        insert new Kvell_Teacher__c(Center__c = places.get('Cedar'), Name = 'Bo Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid', Employee_Number__c = '3');
+        mail('ana@example.invalid');
+        Test.stopTest();
+        Assert.areEqual(1, requests('Teacher email'), 'someone else has the address too');
     }
 
     // ---------- a center not moved over ----------

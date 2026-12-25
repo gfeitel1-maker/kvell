@@ -68,6 +68,13 @@ public without sharing class KvellPersonJobs {
         return !withJob((String) teacher).isEmpty();
     }
 
+    /** Whether any of this person's jobs was joined, or joined anew, after that moment. */
+    public static Boolean isJoinedSince(Id teacher, Datetime moment) {
+        String at = KvellAccessNow.written(moment);
+        for (Kvell_Person_Job__c one : withJob((String) teacher)) if (one.At__c.compareTo(at) > 0) return true;
+        return false;
+    }
+
     /** Every teacher who is the same person as this one, itself among them; itself alone when nobody is joined with it. */
     public static List<Id> sameAs(Id teacher) {
         List<Id> found = new List<Id>();
@@ -268,7 +275,7 @@ public without sharing class KvellPersonJobs {
         }
     }
 
-    // ---------- what KvellOnePerson saves, under the access lock ----------
+    // ---------- what KvellOnePerson saves, and KvellErase takes out, under the access lock ----------
 
     /** These jobs are this person's from now on, said by whoever is signed in. A job that was someone's already keeps the number it had before that; `had` gives the others'. */
     public static void putTogether(String person, List<String> jobs, Map<String, String> had) {

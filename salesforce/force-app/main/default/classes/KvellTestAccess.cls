@@ -94,6 +94,13 @@ public without sharing class KvellTestAccess {
         past('update', new Kvell_Access__c(Id = [SELECT Id FROM Kvell_Access__c].Id, Body_1__c = text));
     }
 
+    /** A moment after everything saved so far and before anything saved after it, as the access record writes one: a save keeps the second it was made in, and no more. */
+    public static String between() {
+        Long next = (Datetime.now().getTime() / 1000 + 1) * 1000;
+        while (Datetime.now().getTime() < next) continue;
+        return KvellAccessNow.written(Datetime.newInstance(next - 1));
+    }
+
     // ---------- access records ----------
 
     /** So many days from today at the center, as the records write a day. */

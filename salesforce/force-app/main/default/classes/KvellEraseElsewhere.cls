@@ -11,14 +11,11 @@
 public without sharing class KvellEraseElsewhere {
     @TestVisible
     private static final String ONLY = 'Only a super admin can erase a person\'s details.';
-    @TestVisible
-    private static final String NOT_YET = 'This person can\'t be erased yet. Their department has to make them inactive and clear what is still planned. ' + KvellErase.NOTHING;
-    @TestVisible
-    private static final String CHANGED = 'Something about this person changed since you looked. Please find them again. ' + KvellErase.NOTHING;
+    public static final String NOT_YET = 'This person can\'t be erased yet. Their department has to make them inactive and clear what is still planned. ' + KvellErase.NOTHING;
+    public static final String CHANGED = 'Something about this person changed since you looked. Please find them again. ' + KvellErase.NOTHING;
 
     /** In place of KvellErase.TOO_MUCH, which would tell how much history the department has. Salesforce's limits alone refuse so. */
-    @TestVisible
-    private static final String NOT_IN_ONE_GO = 'Kvell can\'t erase this person in one go. ' + KvellErase.NOTHING;
+    public static final String NOT_IN_ONE_GO = 'Kvell can\'t erase this person in one go. ' + KvellErase.NOTHING;
 
     /**
      * Whoever, not erased, has this whole name, compared as an erasure compares the typed one: { ok, now, found }, `found` being
@@ -98,12 +95,11 @@ public without sharing class KvellEraseElsewhere {
         Kvell_Teacher__c t = found[0];
         if (!(change.get('name') instanceof String) || !KvellErase.sameName((String) change.get('name'), t.Name)) throw new KvellDoor.RefusalException(NOT_YET);
         if (KvellDoor.savedSince(t, seen)) throw new KvellDoor.ChangedSinceException(CHANGED);
-        Date today = Date.valueOf(Datetime.now().format('yyyy-MM-dd', KvellLocations.zoneOf(t.Center__r)));
-        if (t.Active__c && !(t.Inactive_From__c != null && t.Inactive_From__c <= today)) throw new KvellDoor.RefusalException(NOT_YET);
+        Date today = KvellErase.todayIn(KvellLocations.zoneOf(t.Center__r));
+        if (KvellErase.isStillActive(t, today)) throw new KvellDoor.RefusalException(NOT_YET);
         nothingPlanned(t.Id, today);
-        if (KvellPersonJobs.isJoined(t.Id)) throw new KvellDoor.RefusalException(NOT_YET); // DATA-73
         try {
-            return KvellErase.carryOut(t.Center__c, t, today, true);
+            return KvellErase.carryOut(t, today, seen, true);
         } catch (KvellDoor.RefusalException e) {
             if (e.getMessage() != KvellErase.TOO_MUCH) throw e;
             throw new KvellDoor.RefusalException(NOT_IN_ONE_GO);
@@ -112,33 +108,56 @@ public without sharing class KvellEraseElsewhere {
 
     /** Refused when anything is planned for the person from today on: what KvellErase looks for, without saying what. */
     public static void nothingPlanned(Id personId, Date today) {
-        Kvell_Teacher__c p = [
-            SELECT Id,
-                (SELECT Id FROM Covers__r WHERE Date__c >= :today),
-                (SELECT Id FROM Stand_Ins__r WHERE Date__c >= :today),
-                (SELECT Id FROM Usual_Blocks__r WHERE Effective_Until__c = null OR Effective_Until__c >= :today),
-                (SELECT Id FROM Requests__r WHERE Status__c = 'New'),
-                (SELECT Id FROM Meetings__r WHERE Effective_Until__c = null OR Effective_Until__c >= :today),
-                (SELECT Id FROM Day_Changes__r WHERE Date__c >= :today)
-            FROM Kvell_Teacher__c WHERE Id = :personId WITH SYSTEM_MODE
-        ];
-        // Looped over, since a kind may have more than the first batch Salesforce gives.
-        Boolean isPlanned = false;
-        for (Kvell_Cover__c c : p.Covers__r) isPlanned = true;
-        for (Kvell_Cover__c c : p.Stand_Ins__r) isPlanned = true;
-        for (Kvell_Usual_Block__c b : p.Usual_Blocks__r) isPlanned = true;
-        for (Kvell_Request__c r : p.Requests__r) isPlanned = true;
-        for (Kvell_Meeting__c m : p.Meetings__r) isPlanned = true;
-        for (Kvell_Day_Change__c d : p.Day_Changes__r) isPlanned = true;
-        if (isPlanned) throw new KvellDoor.RefusalException(NOT_YET);
+        if (KvellErase.aheadOf(plansOf(new Map<Id, Date>{ personId => today }).get(personId), today) != '') throw new KvellDoor.RefusalException(NOT_YET);
     }
 
-    /** HIST-27: the history's line, as KvellDoor.log writes it, by whoever is signed in but past what they may write there. */
-    public static Id log(Id location, List<Map<String, Object>> touched) {
-        Kvell_Change__c entry = new Kvell_Change__c(
-            Center__c = location, Label__c = KvellErase.LABEL, Area__c = 'Teachers', Action__c = 'Removed', Group__c = KvellErase.GROUP_ID, Records__c = JSON.serialize(touched)
-        );
-        insert as system entry;
-        return entry.Id;
+    // ---------- for KvellErase.carryOut alone: several jobs of one person, wherever they are (DATA-82) ----------
+
+    /** These teachers, by id, held until the erasure ends, with all it asks of each. */
+    public static Map<Id, Kvell_Teacher__c> held(Set<Id> jobs) {
+        KvellErase.mustBeAllowed();
+        return new Map<Id, Kvell_Teacher__c>([
+            SELECT Id, Name, Email__c, Mobile__c, Active__c, Inactive_From__c, Center__c, Center__r.Name, Center__r.Time_Zone__c, LastModifiedDate, LastModifiedById
+            FROM Kvell_Teacher__c WHERE Id IN :jobs WITH SYSTEM_MODE FOR UPDATE
+        ]);
+    }
+
+    /** What is planned for each of these teachers from the earliest of their `days` on, by id, all in one query: KvellErase.aheadOf judges each by its own day. */
+    public static Map<Id, Kvell_Teacher__c> plansOf(Map<Id, Date> days) {
+        KvellErase.mustBeAllowed();
+        Set<Id> jobs = days.keySet();
+        Date today = null;
+        for (Date one : days.values()) if (today == null || one < today) today = one;
+        Map<Id, Kvell_Teacher__c> plans = new Map<Id, Kvell_Teacher__c>();
+        for (Kvell_Teacher__c p : [
+            SELECT Id,
+                (SELECT Date__c FROM Covers__r WHERE Date__c >= :today),
+                (SELECT Date__c FROM Stand_Ins__r WHERE Date__c >= :today),
+                (SELECT Effective_Until__c FROM Usual_Blocks__r WHERE Effective_Until__c = null OR Effective_Until__c >= :today),
+                (SELECT Id FROM Requests__r WHERE Status__c = 'New'),
+                (SELECT Effective_Until__c FROM Meetings__r WHERE Effective_Until__c = null OR Effective_Until__c >= :today),
+                (SELECT Date__c FROM Day_Changes__r WHERE Date__c >= :today)
+            FROM Kvell_Teacher__c WHERE Id IN :jobs WITH SYSTEM_MODE
+        ]) plans.put(p.Id, p);
+        return plans;
+    }
+
+    /**
+     * HIST-27: the history's line at the location of each of these jobs, as KvellDoor.log writes it, by whoever is signed in but past what they
+     * may write there; all in one save. Answers their ids, in the same order.
+     */
+    public static List<Id> log(List<Kvell_Teacher__c> jobs) {
+        KvellErase.mustBeAllowed();
+        List<Kvell_Change__c> lines = new List<Kvell_Change__c>();
+        for (Kvell_Teacher__c t : jobs) {
+            lines.add(new Kvell_Change__c(
+                Center__c = t.Center__c, Label__c = KvellErase.LABEL, Area__c = 'Teachers', Action__c = 'Removed', Group__c = KvellErase.GROUP_ID,
+                Records__c = JSON.serialize(KvellErase.lineOf(t.Id))
+            ));
+        }
+        insert as system lines;
+        List<Id> ids = new List<Id>();
+        for (Kvell_Change__c line : lines) ids.add(line.Id);
+        return ids;
     }
 }

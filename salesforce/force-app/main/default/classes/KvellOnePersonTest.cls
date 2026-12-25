@@ -303,6 +303,42 @@ private class KvellOnePersonTest {
         Test.stopTest();
     }
 
+    /** A line of this card's history that changed one of its details. */
+    private static Kvell_Change__c changing(String card, String field, String was, String now) {
+        return new Kvell_Change__c(
+            Center__c = places.get(card.substringBefore(' ')), Label__c = 'Changed a teacher', Area__c = 'Teachers', Action__c = 'Changed',
+            Records__c = JSON.serialize(new List<Object>{ new Map<String, Object>{
+                'o' => 'Kvell_Teacher__c', 'id' => cards.get(card), 'op' => 'update', 'name' => 'Ana Example',
+                'before' => new Map<String, Object>{ field => was }, 'after' => new Map<String, Object>{ field => now }
+            } })
+        );
+    }
+
+    // DATA-81: what changed while they were joined and is alike still is said, however far back in the history; what changed before is not.
+    @IsTest
+    static void whoeverTakesThemApartIsToldWhatStaysTheSame() {
+        moveOver();
+        List<String> both = new List<String>{ 'Maple Ana', 'Birch Ana' };
+        tie('p1', both);
+        update new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Id = (Id) cards.get('Maple Ana'), Email__c = 'ana@example.invalid', Mobile__c = '555-0142'),
+            new Kvell_Teacher__c(Id = (Id) cards.get('Birch Ana'), Email__c = 'ana@example.invalid', Mobile__c = '555-0143')
+        };
+        Kvell_Change__c before = changing('Maple Ana', 'Name', 'Annie Example', 'Ana Example');
+        List<Kvell_Change__c> lines = new List<Kvell_Change__c>{ before, changing('Birch Ana', 'Email__c', null, 'ana@example.invalid'), changing('Birch Ana', 'Mobile__c', null, '555-0143') };
+        for (Integer i = 0; i < 40; i++) lines.add(changing('Maple Bo', 'Email__c', null, 'bo' + i + '@example.invalid'));
+        insert lines;
+        Test.setCreatedDate(before.Id, Datetime.newInstanceGmt(2020, 1, 6, 12, 0, 0));
+        for (Integer i = 1; i < 3; i++) Test.setCreatedDate(lines[i].Id, Datetime.now().addMinutes(-10));
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answer = changedBy('Hana', apart('Birch Ana', both, fresh()));
+        Test.stopTest();
+        Assert.areEqual(new Map<String, Object>{
+            'ok' => true, 'said' => 'Their email was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
+        }, answer, 'the email alone');
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Email__c = 'ana@example.invalid'], 'and it stays at both');
+    }
+
     // DATA-70: the jobs whoever asks saw have to be those it is about, no more, no fewer and no others.
     @IsTest
     static void otherJobsThanTheySawIsWhy() {

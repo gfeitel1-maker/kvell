@@ -215,4 +215,186 @@ private class KvellEraseElsewhereTest {
         Test.stopTest();
         Assert.areEqual(before, JSON.serialize(teacher()), 'nothing is erased');
     }
+
+    // ---------- one person with several jobs (DATA-82) ----------
+
+    private static final List<String> NAMES = new List<String>{ 'Ana Example', 'Zoe Quill', 'Anna Sample' };
+    private static final Date LONG_PAST = Date.newInstance(2020, 1, 6);
+
+    /** Ana's jobs, in the order they were joined: Ana Example at Maple, Zoe Quill at Birch, Anna Sample at Cedar; moved over, and Dana let in to Maple when `opensMaple`. */
+    private static List<Id> threeJobs(String joinedAt, Boolean opensMaple) {
+        people = KvellTestAccess.people();
+        for (String place : new List<String>{ 'Birch', 'Cedar' }) KvellTestLocations.forPeopleChosen(place + ' Example', KvellTestAccess.ZONE);
+        Map<String, Id> places = KvellTestAccess.locations();
+        maple = places.get('Maple');
+        List<Kvell_Teacher__c> added = new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Center__c = places.get('Birch'), Name = NAMES[1], Role__c = 'Lead', Active__c = false, Email__c = 'zoe@example.invalid', Employee_Number__c = '41'),
+            new Kvell_Teacher__c(Center__c = places.get('Cedar'), Name = NAMES[2], Role__c = 'Lead', Active__c = false, Mobile__c = '555-0177', Employee_Number__c = '41')
+        };
+        insert added;
+        List<Id> jobs = new List<Id>{ teacher().Id, added[0].Id, added[1].Id };
+        List<Object> parts = new List<Object>();
+        for (Id place : places.values()) parts.add(KvellTestAccess.part((String) place, null));
+        Map<String, Object> position = KvellTestAccess.position((String) maple, people.get('Blake').Id, KvellTestAccess.day(-30), null);
+        position.put('Title', 'Director (was Zoe Quill)');
+        List<Object> letIns = new List<Object>();
+        if (opensMaple) letIns.add(KvellTestAccess.letIn((String) maple, people.get('Dana').Id, KvellTestAccess.day(-30), null));
+        KvellTestAccess.moveOver(KvellTestAccess.center(
+            parts, new List<Object>{ KvellTestAccess.user(people.get('Dana').Id, true), KvellTestAccess.user(people.get('Blake').Id, false) }, new List<Object>{ position }, letIns
+        ));
+        KvellTestAccess.giveToQueue();
+        KvellTestAccess.run(false);
+        List<SObject> rows = new List<SObject>();
+        for (Integer i = 0; i < jobs.size(); i++) {
+            rows.add(new Kvell_Person_Job__c(
+                Person__c = 'p1', Job__c = String.valueOf(jobs[i]), By__c = String.valueOf(people.get('Blake').Id),
+                At__c = i < 2 ? '2026-12-01T15:00:00.000Z' : joinedAt, Number__c = String.valueOf(41 + i)
+            ));
+        }
+        KvellTestAccess.past('insert', rows);
+        return jobs;
+    }
+
+    /** At each location one of every kind of record an erasure looks through, and 30 lines of history, each naming Ana as another location does. */
+    private static void namedEverywhere() {
+        List<Id> places = new List<Id>();
+        for (String place : new List<String>{ 'Maple', 'Birch', 'Cedar' }) places.add(KvellTestAccess.locations().get(place));
+        List<Kvell_Teacher__c> others = new List<Kvell_Teacher__c>();
+        List<Kvell_Room__c> rooms = new List<Kvell_Room__c>();
+        for (Integer i = 0; i < 3; i++) {
+            others.add(new Kvell_Teacher__c(Center__c = places[i], Name = 'Bo Float', Role__c = 'Float', Active__c = true, Employee_Number__c = String.valueOf(60 + i)));
+            rooms.add(new Kvell_Room__c(Center__c = places[i], Name = 'Blue Room', Active__c = true, Child_Count__c = 8));
+        }
+        insert others;
+        insert rooms;
+        Time nine = Time.newInstance(9, 0, 0, 0);
+        Time ten = Time.newInstance(10, 0, 0, 0);
+        List<Kvell_Program__c> programs = new List<Kvell_Program__c>();
+        List<Kvell_Age_Group__c> ageGroups = new List<Kvell_Age_Group__c>();
+        List<Kvell_Absence__c> absences = new List<Kvell_Absence__c>();
+        List<Kvell_Request__c> requests = new List<Kvell_Request__c>();
+        List<Kvell_Message__c> messages = new List<Kvell_Message__c>();
+        List<Kvell_Message_Template__c> templates = new List<Kvell_Message_Template__c>();
+        List<Kvell_Override__c> notes = new List<Kvell_Override__c>();
+        List<Kvell_Special_Day__c> specialDays = new List<Kvell_Special_Day__c>();
+        List<Kvell_Meeting__c> meetings = new List<Kvell_Meeting__c>();
+        List<Kvell_Daily_Count__c> counts = new List<Kvell_Daily_Count__c>();
+        List<Kvell_Calendar_Event__c> events = new List<Kvell_Calendar_Event__c>();
+        List<Kvell_Change__c> lines = new List<Kvell_Change__c>();
+        for (Integer i = 0; i < 3; i++) {
+            String name = NAMES[Math.mod(i + 1, 3)];
+            programs.add(new Kvell_Program__c(Center__c = places[i], Name = 'Gym', Active__c = true, Place__c = 'The hall', Start_Time__c = nine, End_Time__c = ten, Staff_Needed__c = 1));
+            ageGroups.add(new Kvell_Age_Group__c(Center__c = places[i], Name = 'Toddlers', Children_Per_Teacher__c = 4));
+            absences.add(new Kvell_Absence__c(Teacher__c = others[i].Id, Date__c = LONG_PAST, Reason__c = 'Lunch with ' + name));
+            requests.add(new Kvell_Request__c(Center__c = places[i], Teacher__c = others[i].Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Swap with ' + name));
+            messages.add(new Kvell_Message__c(Teacher__c = others[i].Id, Date__c = LONG_PAST, Status__c = 'Sent', Channel__c = 'Copy', Body__c = name + ' is out', Kind__c = 'New'));
+            templates.add(new Kvell_Message_Template__c(Center__c = places[i], Name = 'Staff meeting', Kind__c = 'Own', Body__c = 'Ask ' + name));
+            notes.add(new Kvell_Override__c(Room__c = rooms[i].Id, Date__c = LONG_PAST, Start_Time__c = nine, End_Time__c = ten, Note__c = name + ' knows'));
+            specialDays.add(new Kvell_Special_Day__c(Center__c = places[i], Name = 'Trip with ' + name, Date__c = LONG_PAST, Closed__c = true));
+            meetings.add(new Kvell_Meeting__c(Teacher__c = others[i].Id, Label__c = 'Talk with ' + name, Meeting_Key__c = 'm-' + i, Weekday__c = 'Monday', Start_Time__c = nine, End_Time__c = ten));
+            counts.add(new Kvell_Daily_Count__c(Room__c = rooms[i].Id, Date__c = LONG_PAST, Count__c = 7, Source__c = 'Counted by ' + name));
+            events.add(new Kvell_Calendar_Event__c(Center__c = places[i], Name = name + ' visits', First_Day__c = LONG_PAST, Last_Day__c = LONG_PAST));
+        }
+        insert programs;
+        insert ageGroups;
+        insert absences;
+        insert requests;
+        insert messages;
+        insert templates;
+        insert notes;
+        insert specialDays;
+        insert meetings;
+        insert counts;
+        insert events;
+        insert new Kvell_Support_Log__c(Code__c = 'K1A-2BC', Where__c = 'Changed ' + NAMES[2], Detail__c = 'Made up');
+        // Of each location's 30 lines three hold about 100 KB, three about 10 KB and the others little; all but the largest name her.
+        String big = noteRecords('Room note at 9:00. '.repeat(5200));
+        for (Integer n = 0; n < 30; n++) {
+            for (Integer i = 0; i < 3; i++) {
+                String name = NAMES[Math.mod(i + 1, 3)];
+                Boolean isBig = Math.mod(n, 10) == 0;
+                lines.add(new Kvell_Change__c(
+                    Center__c = places[i], Label__c = isBig ? 'Noted a room' : 'Noted a room for ' + name, Area__c = 'Rooms', Action__c = 'Added', Group__c = 'g-' + n,
+                    Records__c = isBig ? big : noteRecords((Math.mod(n, 10) == 5 ? 'Room note at 9:00. '.repeat(500) : '') + 'Ask ' + name)
+                ));
+            }
+        }
+        insert lines;
+    }
+
+    private static String noteRecords(String note) {
+        return JSON.serialize(new List<Object>{ new Map<String, Object>{
+            'o' => 'Kvell_Override__c', 'id' => 'a0X000000000001AAA', 'op' => 'create', 'name' => 'A note', 'before' => null, 'after' => new Map<String, Object>{ 'Note__c' => note }
+        } });
+    }
+
+    /** All the text an erasure looks through, but the largest lines of the history, which name nobody. */
+    private static String allText() {
+        return JSON.serialize(new List<Object>{
+            [SELECT Name, Email__c, Mobile__c FROM Kvell_Teacher__c], [SELECT Reason__c FROM Kvell_Absence__c], [SELECT Text__c FROM Kvell_Request__c], [SELECT Body__c FROM Kvell_Message__c],
+            [SELECT Body__c FROM Kvell_Message_Template__c], [SELECT Note__c FROM Kvell_Override__c], [SELECT Name FROM Kvell_Special_Day__c], [SELECT Label__c FROM Kvell_Meeting__c],
+            [SELECT Source__c FROM Kvell_Daily_Count__c], [SELECT Name FROM Kvell_Calendar_Event__c], [SELECT Where__c FROM Kvell_Support_Log__c],
+            [SELECT Label__c, Records__c FROM Kvell_Change__c WHERE Label__c != 'Noted a room'], [SELECT Body_1__c FROM Kvell_Access__c]
+        });
+    }
+
+    // DATA-82 HIST-31: three jobs, whatever is at each, take well under Salesforce's 100 queries, since every one is of all three at once.
+    @IsTest
+    static void threeJobsFitInOneErasure() {
+        List<Id> jobs = threeJobs('2026-12-01T15:00:00.000Z', false);
+        namedEverywhere();
+        Test.startTest(); // its own count of queries
+        Integer before = Limits.getQueries();
+        Map<String, Object> answer = erase('Dana', jobs[0], fresh());
+        Integer queries = Limits.getQueries() - before;
+        String used = queries + ' queries, ' + Limits.getDmlStatements() + ' saves, ' + Limits.getCpuTime() + ' ms, most heap ' + KvellErase.mostHeap;
+        Test.stopTest();
+        System.debug(LoggingLevel.WARN, 'KvellErase, one erasure of three jobs with 90 lines of history: ' + used);
+        Assert.areEqual(true, answer.get('ok'), used + ' ' + answer);
+        Assert.areEqual('Erased a person\'s details.', answer.get('said'), used);
+        Assert.isTrue(queries < 80, used);
+        String text = allText();
+        for (String gone : new List<String>{ 'Ana Example', 'Zoe Quill', 'Anna Sample', 'ana@example.invalid', 'zoe@example.invalid', '555-01' }) Assert.isFalse(text.contains(gone), gone + ' is left');
+        Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Id IN :jobs AND Erased__c = true AND Name = :KvellErase.FORMER], 'every job is erased');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and nobody is joined');
+        Set<Id> places = new Set<Id>();
+        for (Kvell_Change__c line : [SELECT Center__c FROM Kvell_Change__c WHERE Label__c = :KvellErase.LABEL]) places.add(line.Center__c);
+        Assert.areEqual(3, places.size(), 'each history has its line');
+        Assert.areEqual(maple, [SELECT Center__c FROM Kvell_Change__c WHERE Id = :String.valueOf(answer.get('entryId'))].Center__c, 'the answer names that of the one erased from');
+    }
+
+    // DATA-82: joined after they were found, though no job of theirs was saved since, is a change since.
+    @IsTest
+    static void someoneJoinedSinceTheyWereFoundIsNotErased() {
+        List<Id> jobs = threeJobs(KvellAccessNow.written(Datetime.now().addMinutes(10)), false);
+        String before = everything();
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answer = erase('Dana', jobs[0], fresh());
+        Test.stopTest();
+        Assert.areEqual('changed', answer.get('kind'), String.valueOf(answer));
+        Assert.areEqual(KvellEraseElsewhere.CHANGED, answer.get('message'));
+        Assert.areEqual(before, everything(), 'nothing is erased');
+        Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and they are joined still');
+    }
+
+    // DATA-82 HIST-31: the limits are for every job together; over one, none is erased, and someone who opens one of the departments isn't told how much there is.
+    @IsTest
+    static void tooMuchAtAllTheJobsTogetherErasesNone() {
+        List<Id> jobs = threeJobs('2026-12-01T15:00:00.000Z', true);
+        List<Kvell_Change__c> lines = new List<Kvell_Change__c>();
+        for (Id place : KvellTestAccess.locations().values()) lines.add(new Kvell_Change__c(Center__c = place, Label__c = 'Changed Zoe Quill', Area__c = 'Teachers', Action__c = 'Changed', Records__c = '[]'));
+        insert lines;
+        String before = everything();
+        Test.startTest(); // its own count of queries
+        KvellErase.MOST_REWRITTEN = 2; // one entry to rewrite at each of the three
+        Map<String, Object> answer;
+        System.runAs(people.get('Dana')) {
+            answer = KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'erase' => jobs[0], 'name' => 'Ana Example', 'seen' => fresh(), 'location' => maple }));
+        }
+        Test.stopTest();
+        Assert.areEqual('refused', answer.get('kind'), String.valueOf(answer));
+        Assert.areEqual(KvellEraseElsewhere.NOT_IN_ONE_GO, answer.get('message'));
+        Assert.areEqual(before, everything(), 'nothing is erased');
+        Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and they are joined still');
+    }
 }

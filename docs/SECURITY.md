@@ -37,7 +37,7 @@ in [protocol/access.md](protocol/access.md).
 | A request claims to be from a teacher it isn't. | Linking by address is only a convenience for the admin: an address that matches no active teacher, or more than one, saves with no teacher, and Time off shows it as unmatched. Anyone can type a teacher's address, so the admin still checks every request before accepting it, as with a forwarded email. | FORM-6 |
 | The page is framed by another site, or the link is listed by search engines. | The site file sets clickjack protection to same origin only, and the page asks search engines not to list it and sends no referrer. | FORM-11 |
 | The form is put online by mistake. | Kvell ships no site and no guest assignment; the form needs a person to create the site, give the guest the permission set and activate it. Until then the Apex answers that the form isn't taking requests; and since FORM-24 the location's form is off until it is ticked in Setup. | FORM-11, FORM-24, ACCESS-29 |
-| Someone emails Kvell's address pretending to be a teacher, or floods it. | Only while the location takes teachers' own mail (off by default); the sender's address must match exactly one active teacher; at most 3 a day from each; it lands as a New request for the admin to check, never as an absence. | LEAVE-82, LEAVE-51 |
+| Someone emails Kvell's address pretending to be a teacher, or floods it. | Only while the location takes teachers' own mail (off by default); the sender's address must match exactly one person among the active teachers (someone with several jobs is one); at most 3 a day from each; it lands as a New request for the admin to check, never as an absence. | LEAVE-82, LEAVE-51 |
 
 ### On Cloudflare (CLOUD-550)
 

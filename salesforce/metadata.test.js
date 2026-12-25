@@ -595,11 +595,13 @@ describe('Salesforce files', () => {
         expect(first('find')).toBe('if (!KvellAccessStore.movedOver() || !KvellAccess.canErase()) throw new KvellDoor.RefusalException(ONLY);');
         expect(first('erase')).toBe('KvellErase.mustBeAllowed();');
         for (const [q] of elsewhere.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
-        const plans = (src) => src.match(/\(SELECT Id FROM \w+__r WHERE [^)]+\)/g);
+        const plans = (src) => src.match(/\(SELECT \w+ FROM \w+__r WHERE [^)]+\)/g);
         expect(plans(elsewhere)).toHaveLength(6);
         expect(plans(elsewhere)).toEqual(plans(erase));
         expect(elsewhere).not.toMatch(/@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i);
-        expect([...elsewhere.replace(/\bFOR UPDATE\b/g, '').matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;'"]*;/gi)].map(([m]) => m)).toEqual(['insert as system entry;']);
+        expect([...elsewhere.replace(/\bFOR UPDATE\b/g, '').matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;'"]*;/gi)].map(([m]) => m)).toEqual(['insert as system lines;']);
+        // DATA-82: what it reads and writes for someone's other jobs asks who may first, too.
+        for (const name of ['held', 'plansOf', 'log']) expect([name, elsewhere.slice(elsewhere.search(new RegExp(`public static [\\w<>, ]+ ${name}\\(`))).split('\n')[1].trim()]).toEqual([name, 'KvellErase.mustBeAllowed();']);
         const using = (name) => shippedApex().filter(([f, src]) => f !== 'KvellErase.cls' && f !== 'KvellEraseElsewhere.cls' && new RegExp(`\\b${name}\\b`).test(bare(src))).map(([f]) => f).sort();
         expect(using('KvellEraseElsewhere')).toEqual(['KvellDoor.cls', 'KvellPeople.cls']);
         expect(using('KvellErase\\.carryOut')).toEqual([]);
@@ -1372,8 +1374,9 @@ describe('Salesforce files', () => {
             expect(at.filter(([, i]) => i < 0)).toEqual([]);
             expect(at).toEqual([...at].sort((a, b) => a[1] - b[1]));
         };
-        expect(saying(/\bKvellPersonJobs\b/i, 'KvellPersonJobs.cls')).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellOnePerson.cls', 'KvellPersonJobRecords.trigger']);
-        expect(saying(/\bKvellPersonJobs\s*\.\s*(putTogether|takeOut)\b/i)).toEqual(['KvellOnePerson.cls']);
+        expect(saying(/\bKvellPersonJobs\b/i, 'KvellPersonJobs.cls')).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellOnePerson.cls', 'KvellPersonJobRecords.trigger', 'KvellRequestEmail.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*putTogether\b/i)).toEqual(['KvellOnePerson.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*takeOut\b/i)).toEqual(['KvellErase.cls', 'KvellOnePerson.cls']);
         expect(saying(/\bKvellPersonJobs\s*\.\s*(hold|keep|whole|everyJob|sayingNothing|lengthOf|isUnread|marksOf)\b/i)).toEqual(['KvellElsewhere.cls']);
         expect(saying(/\bKvellPersonJobs\s*\.\s*teachersOfJobs\b/i)).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls']);
         const door = apex('KvellDoor');
@@ -1384,8 +1387,12 @@ describe('Salesforce files', () => {
         inOrder(method(door, 'undo'), 'undoneForNobodyErased(records);', 'numbersLocked();', 'numberLegacy();', 'undoTogether(');
         inOrder(method(door, 'undoTogether'), 'lockedAll(', 'numberStays(', 'savedSince(', 'renumbered(');
         expect(method(door, 'untouchedFromFile')).toMatch(/&& !KvellPersonJobs\.isAnyoneJoinedAt\(location\);$/);
-        inOrder(method(apex('KvellErase'), 'erase'), 'FOR UPDATE', 'sameName(', 'KvellPersonJobs.isJoined(personId)', 'carryOut(');
-        inOrder(method(apex('KvellEraseElsewhere'), 'erase'), 'FOR UPDATE', 'nothingPlanned(', 'KvellPersonJobs.isJoined(t.Id)', 'KvellErase.carryOut(');
+        inOrder(method(apex('KvellErase'), 'erase'), 'FOR UPDATE', 'sameName(', 'carryOut(');
+        inOrder(method(apex('KvellEraseElsewhere'), 'erase'), 'FOR UPDATE', 'nothingPlanned(', 'KvellErase.carryOut(');
+        // DATA-82: every job of theirs is held and asked of before anything is read or written, asked again before the first write, and apart before the history's lines.
+        const carryOut = method(apex('KvellErase'), 'carryOut');
+        inOrder(carryOut, 'KvellPersonJobs.isJoined(t.Id)', 'KvellPersonJobs.isOpenEverywhere(t.Id)', 'othersOf(', 'mayGoToo(', 'eraser.plan();', 'if (isJoined) mayGoToo(', 'nothingPlanned(', 'eraser.write();', 'KvellPersonJobs.takeOut(', 'KvellDoor.log(');
+        inOrder(method(apex('KvellErase'), 'othersOf'), 'KvellPersonJobs.areReadable()', 'KvellEraseElsewhere.held(', 'KvellPersonJobs.isJoinedSince(', 'KvellDoor.savedSince(');
 
         // Joining and taking apart: access, then the teachers, then the ID numbers, as every other change; all or nothing; and only as the person signed in.
         const one = apex('KvellOnePerson');
