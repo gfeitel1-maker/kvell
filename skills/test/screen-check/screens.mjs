@@ -59,6 +59,13 @@ const allOfThem = `for (const b of sr('c-kvell-stand-in').querySelectorAll('[dat
 const move = `nav('Setup'); await settle(); sr('c-kvell-setup').querySelector('[data-action=open-move]').click(); await settle(); if (!sr('c-kvell-move').querySelector('[data-title]')) throw new Error('the move shows nothing'); blurAll();`;
 // People and access open, its page read.
 const people = `nav('People and access'); await settle(); if (!sr('c-kvell-people').querySelector('section')) throw new Error('People and access shows nothing'); blurAll();`;
+// Someone found there by their whole name, and the warning before erasing them opened.
+const findToErase = (name) => `${people}
+    const form = () => sr('c-kvell-people-erase'); const field = form().querySelector('[data-field=name]'); field.value = '${name}';
+    field.dispatchEvent(new Event('input', { bubbles: true })); await settle(); form().querySelector('[data-action=find]').click(); await settle(); blurAll();
+    if (!form().querySelector('c-kvell-erase-person')) throw new Error('nobody is found to erase'); clickText('c-kvell-erase-person', /^Erase this person$/); await settle(); blurAll();
+    // Only its card is left, so the pictures are of it and not of the rest of a long page.
+    for (const card of sr('c-kvell-people').querySelectorAll('section')) if (!card.querySelector('[data-erase]')) card.style.display = 'none';`;
 
 // The preschool with people who have a second job (?center=joined): Tuesday in Coverage; Twos 1's pop-up there with Bea chosen, and no
 // other department named anywhere on the page; and Ana's week.
@@ -68,6 +75,30 @@ const awayPopUp = `${awayDay} sr('c-kvell-daily-view').querySelector('button.kv-
     [...pop().querySelectorAll('.card')].find((c) => /^Bea/.test(c.textContent.trim())).click(); await settle(); blurAll();
     if (!/Not available then, so this won't count/.test(pop().textContent)) throw new Error("SHOW-822: it doesn't say it won't count");`;
 const awayWeek = `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ana Fernsby/); await settle(); clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();`;
+
+// One person in two departments (SHOW-850 to SHOW-854), in the center whose access Kvell keeps, as whoever opens both (?center=access-sam, which opens
+// on a department with nobody yet, so Early childhood is chosen first): their card; the two cards side by side, found from Jordan's own; then joined, with the ID number chosen.
+const theirCard = `deep(document, 'c-kvell-app')[0].dispatchEvent(new CustomEvent('switchlocation', { detail: { id: 'early' } })); await settle();
+    nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Jordan Lindenmoss/); await settle();`;
+const bothCards = `${theirCard}
+    sr('c-kvell-teacher-card').querySelector('[data-fold=also]').click(); await settle();
+    const where = sr('c-kvell-also-works').querySelector('[data-field=department]'); where.value = 'camp'; where.dispatchEvent(new Event('change')); await settle();
+    const search = sr('c-kvell-teacher-picker').querySelector('input'); search.focus(); search.value = 'Jordan'; search.dispatchEvent(new Event('input', { bubbles: true })); await settle();
+    const other = [...sr('c-kvell-teacher-picker').querySelectorAll('[role=option]')].find((o) => /Jordan Thimbleton/.test(o.textContent)); if (!other) throw new Error('Jordan Thimbleton is not offered'); other.click(); await settle();
+    sr('c-kvell-also-works').querySelector('[data-action=see-both]').click(); await settle();`;
+const nowJoined = `${bothCards} sr('c-kvell-one-person').querySelector('input[name=keep]').click(); await settle();
+    sr('c-kvell-one-person').querySelector('[data-action=join]').click(); await settle(); await settle();
+    if (!sr('c-kvell-also-works').querySelector('[data-also]')) throw new Error('SHOW-853: the card names no other department');`;
+// Carmen, who has both jobs, gone from both (?center=joined-both, as the super admin who opens the two): nothing planned and inactive in each.
+const goneFromBoth = `let host = deep(document, 'c-kvell-app')[0];
+    for (const id of ['early', 'after', 'early']) {
+        if (host.location !== id) { host.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } })); await settle(); host = deep(document, 'c-kvell-app')[0]; }
+        const c = host.data.teachers.find((t) => t.name === 'Carmen Reedwell'); if (c.active === false) continue;
+        const changes = [...host.data.usualBlocks.filter((b) => b.teacherId === c.id).map((b) => ({ type: 'removeRecord', kind: 'usualBlock', id: b.id })), { type: 'saveRecord', kind: 'teacher', record: { id: c.id, active: false } }];
+        host.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes } } })); await settle(); await settle();
+    }`;
+const namesOther = (words) => `const other = sr('c-kvell-erase-person').querySelector('[data-part=elsewhere]');
+    if (!other || !${words}.test(other.textContent)) throw new Error('DATA-82: the other department is not named: ' + (other && other.textContent)); blurAll();`;
 
 // SHOW-763 (D239): one spacing rule. On every screen in the frame, at every size, the top bar's left edge and the cards'
 // under it start in one place: the bar's own edge wider than 900px, the start of its words in the title row at 900px
@@ -216,12 +247,7 @@ export const SCREENS = [
     { name: 'people-step-down', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=step-down]').click(); await settle(); blurAll();` },
     { name: 'people-name-out', center: 'access', sizes: ['1440', '375'], wide: `${people} sr('c-kvell-people').querySelector('[data-action=erase-name][data-id=chris]').click(); await settle(); blurAll();` },
     // Someone found by their whole name, in a department the super admin doesn't open: the warning, and nothing of where they work.
-    { name: 'people-erase', center: 'access', sizes: ['1440', '375'], wide: `${people}
-        const form = () => sr('c-kvell-people-erase'); const field = form().querySelector('[data-field=name]'); field.value = 'Frankie Hazelwick';
-        field.dispatchEvent(new Event('input', { bubbles: true })); await settle(); form().querySelector('[data-action=find]').click(); await settle(); blurAll();
-        if (!form().querySelector('c-kvell-erase-person')) throw new Error('nobody is found to erase'); clickText('c-kvell-erase-person', /^Erase this person$/); await settle(); blurAll();
-        // Only its card is left, so the pictures are of it and not of the rest of a long page.
-        for (const card of sr('c-kvell-people').querySelectorAll('section')) if (!card.querySelector('[data-erase]')) card.style.display = 'none';` },
+    { name: 'people-erase', center: 'access', sizes: ['1440', '375'], wide: findToErase('Frankie Hazelwick') },
     // What was done from the account, until a super admin has seen it: with "Seen", and to whoever it is about without.
     { name: 'people-to-see', center: 'access-named', sizes: ['1440', '375'], wide: `${people} if (!sr('c-kvell-people').querySelector('[data-to-see] [data-action=seen]')) throw new Error('nothing to say was seen');` },
     { name: 'people-ask', center: 'access-casey', sizes: ['1440', '375'], wide: `${people}
@@ -240,6 +266,21 @@ export const SCREENS = [
     { name: 'away-hours', center: 'joined', sizes: ['1440', '375'], wide: `nav('Time off'); await settle(); clickText('c-kvell-leave', /^Hours/); await settle(); const h = sr('c-kvell-payroll-hours'); [...h.querySelectorAll('[data-action=open]')].find((b) => /^Ana/.test(b.textContent)).click(); await settle(); blurAll();` },
     { name: 'away-older', center: 'joined-both', sizes: ['1440', '375'], wide: awayWeek },
     { name: 'away-older-pop-up', center: 'joined-both', sizes: ['1440', '375'], wide: awayPopUp },
+    // One person in two departments: the two cards with an ID number still to choose, the card once joined, taking them apart asked about,
+    // Role with the first and last day, and the warning before erasing someone with a job in both, on their card and on People and access.
+    { name: 'person-two-cards', center: 'access-sam', sizes: ['1440', '375'], wide: `${bothCards} blurAll();
+        if (!sr('c-kvell-one-person').querySelector('[data-action=join]').disabled) throw new Error('SHOW-852: yes can be said with no ID number chosen');` },
+    { name: 'person-joined', center: 'access-sam', sizes: ['1440', '375'], wide: `${nowJoined} blurAll();` },
+    { name: 'person-apart', center: 'access-sam', sizes: ['1440', '375'], wide: `${nowJoined} sr('c-kvell-also-works').querySelector('[data-action=two-people]').click(); await settle(); blurAll();
+        if (!sr('c-kvell-also-works').querySelector('[data-action=apart]')) throw new Error('SHOW-853: taking them apart is not asked about');` },
+    { name: 'person-days', center: 'access-sam', sizes: ['1440', '375'], wide: `${theirCard}
+        const card = sr('c-kvell-teacher-card'); card.querySelector('[data-fold=role]').click(); await settle(); blurAll();
+        if (!card.querySelector('[data-field=firstDay]') || !card.querySelector('[data-field=lastDay]')) throw new Error('SHOW-854: no first and last day');` },
+    { name: 'person-erase', center: 'joined-both', sizes: ['1440', '375'], wide: `${goneFromBoth} nav('Teachers'); await settle(); sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row').click(); await settle();
+        sr('c-kvell-teacher-card').querySelector('[data-fold=erase]').click(); await settle(); clickText('c-kvell-erase-person', /^Erase this person$/); await settle();
+        ${namesOther('/^They also work in After school\\./')}` },
+    { name: 'person-erase-people', center: 'joined-both', sizes: ['1440', '375'], wide: `${goneFromBoth} ${findToErase('Carmen Reedwell')}
+        ${namesOther('/^They work in .+ and .+\\. Erasing takes their details away in both\\.$/')}` },
     // The move to it (docs/engineering/access-move.md), in made-up centers: an ordinary one, one where everything needs an answer, before the
     // yes and ready for it, and the check after it; then the two quiet lines of Setup, the move's and the one of a center one person runs.
     { name: 'move-ordinary', center: 'move-ordinary', sizes: ['1440', '375'], wide: move },
