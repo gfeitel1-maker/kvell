@@ -66,6 +66,13 @@ export default class KvellPeopleErase extends LightningElement {
         return { ...NOBODY_YET, reading: this.finding, job: this.found?.id ?? null, jobs: this.found?.jobs ?? [] };
     }
 
+    /** Whether focus is in what goes when nobody is found any more: the warning, not the search. */
+    @api
+    get isInWarning() {
+        const root = this.template as ShadowRoot; // shadow DOM, so there (the cast)
+        return root.activeElement !== null && root.activeElement === root.querySelector('c-kvell-erase-person');
+    }
+
     typeName(event: Event & { target: HTMLInputElement }) {
         this.name = event.target.value;
         this.number = '';

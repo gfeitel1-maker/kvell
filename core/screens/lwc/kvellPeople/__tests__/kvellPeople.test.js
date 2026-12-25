@@ -260,7 +260,7 @@ describe('for a super admin', () => {
             });
         });
 
-        test('refused, it is said at once and nothing more can be sent until they are looked for again; not found then, it is said above', async () => {
+        test.each([['taking the focus that was on it', null], ['leaving the focus of someone who has gone on elsewhere', (el) => $(el, '[data-action=remove]')], ['leaving the focus in the box to find another', (el) => inside(el, '[data-field=name]')]])('refused, it is said at once and nothing more can be sent until they are looked for again; not found then, it is said above, %s', async (_, elsewhere) => {
             let answer;
             const held = {};
             const { el, asked } = await render('morgan', { alter: inSeniors({ name: 'Pat Example' }), held, calls: { erase: async () => ({ ok: false, kind: 'refused', message: 'Not yet. Nothing was erased.' }), find: (...given) => (answer ? new Promise((resolve) => (answer = resolve)) : held.center.people.find(...given)) } });
@@ -270,9 +270,12 @@ describe('for a super admin', () => {
             expect(asks(el, '[data-erase-status]').textContent).toBe('Not yet. Nothing was erased.');
             expect(asks(el, '[data-action=erase-yes]').disabled).toBe(true);
             const sent = asked.length;
+            const isOn = (at) => (at.getRootNode().activeElement ?? null) === at;
+            elsewhere?.(el).focus();
             answer({ ok: true, now: 'later', found: 'none' });
             await settle();
             expect([text(el, '[data-problem]'), asked.length]).toEqual(['Not yet. Nothing was erased.', sent]);
+            expect(isOn(elsewhere?.(el) ?? $(el, '[data-problem]'))).toBe(true);
         });
 
         test('it isn\'t there for someone in charge of a department', async () => {

@@ -126,7 +126,9 @@ export default class KvellPeople extends LightningElement {
         if (isGone && this.eraseProblem) {
             this.problem = this.eraseProblem;
             this.eraseProblem = '';
-            this.focusAfter = WHAT_IS_SAID;
+            // Still as drawn before: focus is lost only where it was in what goes, and is never taken from someone typing elsewhere.
+            const form = (this.template as ShadowRoot | null)?.querySelector<HTMLElement & { isInWarning?: boolean }>('[data-erase]');
+            if (form?.isInWarning) this.focusAfter = WHAT_IS_SAID;
         }
     }
 

@@ -122,8 +122,8 @@ export type SaveResult = { ok?: boolean, asked?: { message?: string }, nothing?:
 export default class KvellSalesforceApp extends LightningElement {
     data: Held | undefined;
     today: DateText | undefined;
-    refusal: string | undefined; // what was last refused, or may not have saved: only a new change or another location takes it away, never a read
-    readError: string | undefined; // what the last read says of itself: that it failed, or what is wrong with what it read
+    refusal: string | undefined; // what was refused, or may not have saved, since the last change began (changeBegins)
+    readError: string | undefined; // what the last read says of itself: that it failed, or what is wrong with what it read; the next that works takes it away
     latest = 0; // the newest load; an older one finishing late is ignored
     loading: DateRange | null = null; // the range being loaded, so repeated clicks don't load it again
     saved: Saved | undefined; // the answer to the last change sent with a token: { token, ok, error, said? }
@@ -343,7 +343,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.leaving = true;
         // Not the admin's choice when the one shown can't be opened any more, so what is said here goes along.
         this.unsaid = this.lost && this.refusal ? [this.refusal] : [];
-        this.clearSaid();
+        this.refusal = undefined;
         let last;
         let added;
         let changed;
@@ -367,22 +367,23 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** A refusal: shown at once, and on the way to another location said there too, since what shows here is going. */
     refused(words: string) {
-        this.clearSaid();
-        if (words !== this.shut) this.refusal = words; // said as long as it is so
+        // `shut` is said by itself for as long as it is so.
+        if (words !== this.shut && !this.refusal?.includes(words)) this.refusal = [this.refusal, words].filter(Boolean).join(' ');
         if (this.leaving) this.unsaid = [...this.unsaid, words];
     }
 
     /**
      * What the frame says is wrong: what was refused, then what the last read says of itself or, for as long as nothing more can be
-     * saved, why (ACCESS-47). They are held apart because a read may end at any moment, asked for by nobody.
+     * saved, why (ACCESS-47). A refusal is said until the next change of any kind begins or somebody chooses another location; what a
+     * read says, until the next read that works. A read may end at any moment, asked for by nobody, so neither is ever written into the other.
      */
     get error(): string | undefined {
         return [this.refusal, this.shut || this.readError].filter(Boolean).join(' ') || undefined;
     }
 
-    clearSaid() {
+    /** A change of any kind begins: whatever sends one says so here first, but for what Kvell sends of itself (redoTaken, workOut). */
+    changeBegins() {
         this.refusal = undefined;
-        this.readError = undefined;
     }
 
     /** The location shown from now on, loaded from scratch. */
@@ -421,7 +422,8 @@ export default class KvellSalesforceApp extends LightningElement {
         this.formLink = null;
         this.overview = null;
         this.reading = null;
-        this.clearSaid();
+        this.refusal = undefined;
+        this.readError = undefined;
         this.notice = said ? { text: said } : null;
         this.announced = '';
         return this.openOnToday();
@@ -573,6 +575,7 @@ export default class KvellSalesforceApp extends LightningElement {
                 return;
             }
             here.id = arrived;
+            here.name = this.nameOf(arrived) ?? data.center.name; // to name it once the list doesn't (SHOW-137)
             this.location = arrived;
             if (!this.gone) {
                 showLocation(arrived); // its own drafts, before any screen can show them (SHOW-137)
@@ -776,6 +779,7 @@ export default class KvellSalesforceApp extends LightningElement {
         const show: (work: Work) => void = (work) => {
             if (!this.gone) this.fileWork = work;
         };
+        if (detail.do === 'open') this.changeBegins();
         show({ doing: detail.do, done: 0, total: 0 }); // before anything is waited for, so pressed twice it is asked once
         await this.queue; // what was typed before it is in the file
         // `detail` is a save or an open past 'go' above (the cast). With no location shown the location is null:
@@ -847,12 +851,14 @@ export default class KvellSalesforceApp extends LightningElement {
     async handlePeopleWork(event: CustomEvent<PeopleWork> & { currentTarget: { dataset?: { visit?: string } } }) {
         if (this.isStale(event)) return;
         const { here } = this;
-        const asked = this.desk(event.detail);
-        if (event.detail.do === 'change' || event.detail.do === 'finish' || event.detail.do === 'erase') this.changingAccess = Promise.all([this.changingAccess, asked]);
+        const work = event.detail;
+        const isChange = work.do === 'change' || work.do === 'finish' || work.do === 'erase';
+        if (isChange) this.changeBegins();
+        const asked = this.desk(work);
+        if (isChange) this.changingAccess = Promise.all([this.changingAccess, asked]);
         const answer = await asked;
         // Its screen has gone, for another screen or another location, so what wasn't saved is said there (SHOW-137). A warning doesn't say it wasn't.
-        const work = event.detail;
-        const isGone = this.leaving || ((work.do === 'change' || work.do === 'finish' || work.do === 'erase') && work.isThere?.() === false);
+        const isGone = this.leaving || (isChange && work.isThere?.() === false);
         if (answer?.message && !answer.ok && isGone && here === this.here) this.refused(answer.kind === 'warn' ? `${answer.message} Nothing was saved.` : answer.message);
         // Refused as changed, what they open may have changed too, and that says whether someone's other jobs are asked for (DATA-82).
         const isToRead = work.do === 'erase' ? answer?.ok || answer?.kind === 'changed' : work.do === 'change' && answer?.ok;
@@ -876,11 +882,13 @@ export default class KvellSalesforceApp extends LightningElement {
         if (this.isStale(event)) return;
         const { here } = this;
         const work = event.detail;
+        const isChange = work.do === 'join' || work.do === 'apart';
+        if (isChange) this.changeBegins();
         const asked = this.personAsk(work);
-        if (work.do === 'join' || work.do === 'apart') this.changingAccess = Promise.all([this.changingAccess, asked]);
+        if (isChange) this.changingAccess = Promise.all([this.changingAccess, asked]);
         const answer = await asked;
         // Its card has gone, for another screen, another card or another location, so what wasn't saved is said here (SHOW-137).
-        const isGone = this.leaving || ((work.do === 'join' || work.do === 'apart') && work.isThere?.() === false);
+        const isGone = this.leaving || (isChange && work.isThere?.() === false);
         if (answer?.message && !answer.ok && isGone && here === this.here) this.refused(answer.message);
     }
 
@@ -916,7 +924,10 @@ export default class KvellSalesforceApp extends LightningElement {
     /** Its page opened, read, answered or said yes to. */
     handleMoveWork(event: CustomEvent<MoveWork> & { currentTarget: { dataset?: { visit?: string } } }) {
         // Closed even as its screens go, so it asks for nothing after them.
-        if (event.detail.do === 'close' || !this.isStale(event)) void this.mover(event.detail);
+        const work = event.detail;
+        if (work.do !== 'close' && this.isStale(event)) return;
+        if (!['open', 'close', 'read'].includes(work.do)) this.changeBegins();
+        void this.mover(work);
     }
 
     // ---------- the teacher form's link (FORM-26, FORM-27, FORM-29) ----------
@@ -934,6 +945,7 @@ export default class KvellSalesforceApp extends LightningElement {
     async askFormLink(make: 'new' | 'ifNone' | null) {
         const { here } = this;
         const ticket = ++this.formLinkTicket;
+        if (make) this.changeBegins();
         let link: FormLink;
         try {
             // Apex answers `unknown`; these methods answer the link (a FormLink).
@@ -1012,7 +1024,7 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** A change's turn has come: what the last one said is cleared, and nothing is looked for meanwhile. */
     begin() {
-        this.clearSaid();
+        this.changeBegins();
         this.saving++;
     }
 
@@ -1040,11 +1052,7 @@ export default class KvellSalesforceApp extends LightningElement {
         const failed = result.ok ? null : unknown ? unknownWords(change) : this.shut || result.message || messageOf(null);
         // An undo refused is said beside Undo, unless that frame is going.
         if (failed && (change.type !== 'undo' || this.leaving)) this.refused(failed);
-        if (result.draftProblem) {
-            const { error } = this;
-            this.refused(result.draftProblem);
-            if (error) this.refusal = `${error} ${result.draftProblem}`;
-        }
+        if (result.draftProblem) this.refused(result.draftProblem);
         if (this.shut) this.refusal = undefined; // what can't be saved any more says it all
         this.saving--;
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed, said: result.said };
