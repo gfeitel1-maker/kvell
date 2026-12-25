@@ -138,13 +138,17 @@ private class KvellElsewhereTest {
         KvellAccessStore.movedOver();
         Integer queries = Limits.getQueries();
         Integer startedAt = Limits.getCpuTime();
+        Integer heap = Limits.getHeapSize();
         Map<String, Object> found = told('Maple', 62, THIS_DAY.addDays(100), noRecords());
+        heap = Limits.getHeapSize() - heap;
         assertWithin(5, queries, startedAt, 'a load of two months and a new year\'s first');
         Test.stopTest();
         Assert.areEqual(new Set<String>{ 'notHere' }, found.keySet(), 'nothing is to be worked out again');
         List<Object> notHere = (List<Object>) found.get('notHere');
         // From Wednesday, December 23 to Tuesday, February 23 there are 45 weekdays; from Friday, April 2 to Monday, May 3, 22.
         Assert.areEqual(MANY * (45 + 22), notHere.size(), 'each weekday of each');
+        // What KvellElsewhere.mostTold goes by, with whatever else the load leaves behind.
+        Assert.isTrue(heap / notHere.size() <= 300, 'a stretch told takes ' + heap / notHere.size() + ' bytes');
         Assert.areEqual(new Set<String>{ 'teacherId', 'date', 'start', 'end' }, ((Map<String, Object>) notHere[0]).keySet(), 'who, when, and nothing else');
         Assert.areEqual('13:00', ((Map<String, Object>) notHere[0]).get('start'), 'when Birch has them');
     }
@@ -384,7 +388,7 @@ private class KvellElsewhereTest {
         KvellElsewhere.mostRead = 800000;
         KvellElsewhere.mostTold = 200;
         found = told('Maple', 7, null, noRecords());
-        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(found), 'whoever has more than an equal share is left out');
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(found), 'whoever has more than an equal share is left out, as the whole doesn\'t fit');
         Assert.areEqual(new List<String>{ String.valueOf(teachers[0].Id) }, found.get('mayHaveChanged'), 'and that is told the same way');
         Test.stopTest();
     }
@@ -488,6 +492,70 @@ private class KvellElsewhereTest {
         assertNotTold(teachers[0], 'after that, nothing');
         Test.stopTest();
         Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(told('Maple', 7, null, noRecords())), 'a load tells of the other alone');
+    }
+
+    // DATA-75: an ordinary location's people are all told of, however unevenly they need the room.
+    @IsTest
+    static void whereTheWholeFitsNobodyIsLeftOut() {
+        moveOver();
+        List<Kvell_Teacher__c> teachers = joined(2);
+        Kvell_Person_Job__c row = rowOf(teachers[2]);
+        putOn(row, longTimes('01:00', '2026-12-01'));
+        past('update', new List<Kvell_Person_Job__c>{ row });
+        Set<String> both = new Set<String>{ String.valueOf(teachers[0].Id), String.valueOf(teachers[1].Id) };
+        Integer whole = 0;
+        for (String place : new List<String>{ 'Maple', 'Birch' }) for (Kvell_Person_Job__c one : rowsAt(place)) whole += one.Length__c.intValue();
+        Integer stretches = rowOf(teachers[2]).Stretches__c.intValue() + rowOf(teachers[3]).Stretches__c.intValue();
+        // Hers is nearly all of it, and far over half.
+        Assert.isTrue(row.Length__c.intValue() > whole * 0.9, 'hers are ' + row.Length__c + ' characters of ' + whole);
+        Test.startTest();
+        KvellElsewhere.mostRead = whole;
+        KvellElsewhere.mostTold = stretches;
+        Map<String, Object> found = told('Maple', 7, null, noRecords());
+        Assert.areEqual(both, whoseTimes(found), 'the whole just fits, so each is told of');
+        Assert.isFalse(found.containsKey('mayHaveChanged'), 'and nobody was left out');
+        KvellElsewhere.mostRead = whole - 1;
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(told('Maple', 7, null, noRecords())), 'a character too long: equal shares');
+        KvellElsewhere.mostRead = whole;
+        KvellElsewhere.mostTold = stretches - 1;
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(told('Maple', 7, null, noRecords())), 'a stretch too many: the same');
+        Test.stopTest();
+    }
+
+    // DATA-75 DATA-79: someone else's change takes the whole over the room and back. Whoever drops out and comes back by it isn't said to have changed.
+    @IsTest
+    static void aWholeThatCrossesTheRoomTellsNobodyOfAnyoneElse() {
+        moveOver();
+        List<Kvell_Teacher__c> teachers = joined(2);
+        Kvell_Person_Job__c row = rowOf(teachers[2]);
+        putOn(row, longTimes('01:00', '2026-12-01'));
+        past('update', new List<Kvell_Person_Job__c>{ row });
+        Set<String> both = new Set<String>{ String.valueOf(teachers[0].Id), String.valueOf(teachers[1].Id) };
+        KvellElsewhere.mostTold = rowOf(teachers[2]).Stretches__c.intValue() + rowOf(teachers[3]).Stretches__c.intValue();
+        Test.startTest();
+        Assert.areEqual(both, whoseTimes(told('Maple', 7, null, noRecords())), 'the whole fits');
+        // The other is out at Birch for an hour of work Maple is told of already: one more to count, and nothing new to tell.
+        Kvell_Absence__c off = new Kvell_Absence__c(Teacher__c = teachers[3].Id, Date__c = THIS_DAY.addDays(1), Start_Time__c = Time.newInstance(13, 0, 0, 0), End_Time__c = Time.newInstance(14, 0, 0, 0));
+        insert off;
+        Map<String, Object> said = new Map<String, Object>{ 'Teacher__c' => String.valueOf(teachers[3].Id), 'Date__c' => '2026-12-24', 'Start_Time__c' => '13:00:00.000Z', 'End_Time__c' => '14:00:00.000Z' };
+        KvellElsewhere.forget();
+        KvellElsewhere.mark(places.get('Birch'), new List<Map<String, Object>>{ entry('Kvell_Absence__c', off.Id, 'create', null, said) });
+        assertNotTold(teachers[0], 'over the room, whoever dropped out');
+        assertNotTold(teachers[1], 'over the room, whoever was out');
+        Map<String, Object> found = told('Maple', 7, null, noRecords());
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(found), 'the one over her share dropped out');
+        Assert.areEqual(new List<String>{ String.valueOf(teachers[0].Id) }, found.get('mayHaveChanged'), 'which someone who opens both is told');
+        delete off;
+        KvellElsewhere.forget();
+        KvellElsewhere.mark(places.get('Birch'), new List<Map<String, Object>>{ entry('Kvell_Absence__c', off.Id, 'delete', said, null) });
+        assertNotTold(teachers[0], 'back under it, whoever came back');
+        assertNotTold(teachers[1], 'back under it, whoever was out');
+        Assert.areEqual(both, whoseTimes(told('Maple', 7, null, noRecords())), 'and both are told of again');
+        // Her own change that takes it over is another matter: Maple was told of her, and is no longer.
+        recordOut(teachers[2], 'Birch', THIS_DAY.addDays(1));
+        Assert.isNotNull(rowOf(teachers[0]).Told__c, 'what Maple is told of her changed');
+        Assert.isNull(rowOf(teachers[1]).Told__c, 'and nothing of the other did');
+        Test.stopTest();
     }
 
     // DATA-75: time out is counted before any is read, so however often someone was recorded out at Birch, Maple opens.
