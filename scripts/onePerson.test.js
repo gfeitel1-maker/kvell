@@ -280,6 +280,29 @@ describe('DATA-81 taken apart after their details went to every job', () => {
         expect(apart(door, 't1')).toEqual({ ok: true });
     });
 
+    test('of two people made one, what changed while two of them alone were joined, but nothing from before a pair first was', () => {
+        const FOUR = 'Holly, with four departments'; // t1 and t2 joined, and t3 and t7
+        const EVERY = ['t1', 't2', 't3', 't7'];
+        const more = (job, change) => {
+            const door = at(FOUR, change);
+            expect(join(door, 't1', 't3')).toEqual({ ok: true });
+            expect(door.jobsOf('t7', HANA).jobs.every((j) => Object.keys(j).join() === 'id,location,by,at,number')).toBe(true);
+            return apart(door, job).said;
+        };
+        const named = (d) => update(d, 't3', 'art', { Email__c: 'zoe@example.com' });
+        for (const job of ['t3', 't7']) expect(more(job, named)).toMatch(/^Their email was changed /);
+        for (const job of ['t1', 't2']) expect(more(job, named)).toBeUndefined();
+        // Alike by chance, each changed before the two people were made one.
+        const alone = (d) => {
+            apart(d, 't7');
+            apart(d, 't2');
+            for (const [id, place] of [['t1', 'kids'], ['t3', 'art']]) update(d, id, place, { Email__c: 'zoe@example.com' });
+            join(d, 't1', 't2');
+            join(d, 't3', 't7');
+        };
+        for (const job of EVERY) expect(more(job, alone)).toBeUndefined();
+    });
+
     test('nor where each has again what it had when joined, whichever way; but what one was given still is said', () => {
         const DETAILS = "Holly, Ana's details"; // Ana Example and Anna Example
         const back = at('Holly, Ana joined', (d) => {

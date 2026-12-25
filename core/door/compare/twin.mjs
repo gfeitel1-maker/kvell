@@ -897,7 +897,9 @@ function joinedFor(r, records) {
         const places = records.centers.map((x) => x.Id).filter(() => r.chance(0.7));
         const jobs = places.map((id) => r.pick(records.teachers.filter((t) => t.Center__c === id && !t.Erased__c && !rows.some((x) => x.Job === t.Id)).concat(null))).filter(Boolean);
         if (jobs.length < 2) continue;
-        rows.push(...jobs.map((t) => ({ Person, Job: t.Id, By: r.pick(Object.keys(PEOPLE)), At: r.pick(['2026-12-01T10:00:00.000Z', '2026-12-07T14:00:05.000Z']), Number: String(t.Employee_Number__c ?? 'x'), ...takenOf(r) })));
+        const moved = r.chance(0.3); // joined with some of the others since, while the run goes on
+        const before = () => (r.chance(0.9) ? { Before: [{ Person: r.pick(['new-7', 'new-7', 'new-8']), At: r.pick(['2026-12-01T10:00:00.000Z', '2026-12-07T14:00:03.000Z']) }] } : r.pick([{}, { Before: null }, { Before: 'odd' }, { Before: [null, 5, { Person: 'new-7' }, { At: '2026-12-01T10:00:00.000Z' }] }]));
+        rows.push(...jobs.map((t) => ({ Person, Job: t.Id, By: r.pick(Object.keys(PEOPLE)), At: r.pick(['2026-12-01T10:00:00.000Z', moved ? '2026-12-07T14:00:20.000Z' : '2026-12-07T14:00:05.000Z']), Number: String(t.Employee_Number__c ?? 'x'), ...takenOf(r), ...(moved ? before() : {}) })));
         for (const t of jobs) t.Employee_Number__c = `j${Person}`;
     }
     if (r.chance(0.8)) return rows;

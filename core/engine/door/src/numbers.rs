@@ -115,7 +115,7 @@ impl<H: Host> Door<H> {
             .iter()
             .filter_map(|r| self.find("teachers", &r.get("Job")))
             .find(|t| self.opens_record("teachers", t))
-            .unwrap_or(first);
+            .unwrap_or_else(|| first.clone());
         let center = self
             .centers()
             .iter()
@@ -127,9 +127,10 @@ impl<H: Host> Door<H> {
             Some(c) if !self.opens(&self.actor, c) => "Another teacher".to_string(),
             _ => self.name_of("teachers", &other.get("Id")),
         };
+        // `other` may not have it yet (DATA-81).
         refused(format!(
             "{who} already has ID number {}.",
-            number_text(&other.get(NUMBER))
+            number_text(&first.get(NUMBER))
         ))
     }
 
