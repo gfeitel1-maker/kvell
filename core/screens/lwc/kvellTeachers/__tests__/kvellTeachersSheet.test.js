@@ -141,4 +141,22 @@ describe('KIND-12 Teachers on another sheet', () => {
         await flush();
         expect($('[data-field="role"]').value).toBe('assistant');
     });
+
+    test('KIND-12 a stored role the sheet lacks is still listed on the card, and stays chosen', async () => {
+        await render(wordsFor({}, STRANGE));
+        await press('.kv-row[data-id="t-ori"]');
+        await press('[data-fold="role"]');
+        expect(roleChoices()).toEqual(['Admin', 'Under-zorp', 'Drifter', 'Spare zorp']);
+        expect($('[data-field="role"]').value).toBe('admin');
+    });
+
+    test('KIND-12 a new teacher on a sheet with no assistant has its first role', async () => {
+        const sheet = { ...STRANGE, roles: STRANGE.roles.filter((r) => r.value !== 'assistant') };
+        sheetOf.mockReturnValue(sheet);
+        await render(wordsFor({}, sheet));
+        el.barAction('add');
+        await flush();
+        expect($('[data-field="role"]').value).toBe('float');
+        expect(roleChoices()).toEqual(['Drifter', 'Spare zorp']);
+    });
 });
