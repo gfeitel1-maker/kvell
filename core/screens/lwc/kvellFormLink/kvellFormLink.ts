@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { escapeKeeps } from 'c/kvellAskFirst';
-import { word } from 'c/kvellWords';
+import { word, plural, Plural } from 'c/kvellWords';
 import { PART } from 'c/kvellPart';
 import type { Id } from 'kvell/types';
 
@@ -10,7 +10,11 @@ export function noSite(words?: import('c/kvellWords').CenterWords) {
     return PART.formNotOnline(word('center', words));
 }
 /** FORM-29 (D245): the question before a new link, in plain words. */
-export const NEW_LINK_QUESTION = 'Make a new link? The old link stops working at once, and teachers who have it will need the new one.';
+export function newLinkQuestion(words?: import('c/kvellWords').CenterWords) {
+    return `Make a new link? The old link stops working at once, and ${plural('teacher', words)} who have it will need the new one.`;
+}
+/** The question in Kvell's own words. */
+export const NEW_LINK_QUESTION = newLinkQuestion();
 
 export type FormLink = { location?: Id, state?: 'set' | 'none' | 'noSite' | 'elsewhere', link?: string | null, message?: string | null, note?: string | null, error?: string };
 
@@ -20,7 +24,7 @@ export type FormLink = { location?: Id, state?: 'set' | 'none' | 'noSite' | 'els
  * which asks first. Where there is no link yet, Make a link; where the page isn't online (Salesforce,
  * "noSite") or there is no form (one computer, "elsewhere"), only words, and no link.
  *
- * Inputs: `words`, the center's own (SETUP-191); `link`, as KvellFormLink.readLink answers it ({ location, state, link, message, note? }), or
+ * Inputs: `words`, the center's words (SETUP-191); `link`, as KvellFormLink.readLink answers it ({ location, state, link, message, note? }), or
  * { error } when it couldn't be read, or none while it is read; `justOn`, true when the switch was just
  * ticked (saved off): then a link is made at once if there is none (D269).
  * Events: `needformlink` { make } as it opens (make 'ifNone' when just ticked, else null) and when a link
@@ -110,7 +114,15 @@ export default class KvellFormLink extends LightningElement {
     }
 
     get question() {
-        return NEW_LINK_QUESTION;
+        return newLinkQuestion(this.words);
+    }
+
+    get linkLabel() {
+        return `The form's link for ${plural('teacher', this.words)}`;
+    }
+
+    get linkHint() {
+        return `${Plural('teacher', this.words)} open it to ask for ${word('timeOff', this.words)}, with no sign-in. Share it only with staff.`;
     }
 
     /** While a link is made its buttons say so but stay focusable, so focus is never dropped to the page. */

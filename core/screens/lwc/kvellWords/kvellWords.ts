@@ -1,4 +1,4 @@
-import { LAST_RESORT, sheetWords } from 'c/kvellKinds';
+import { LAST_RESORT, sheetWords, hasPiece } from 'c/kvellKinds';
 import type { Sheet, SheetWords, RoleValue } from 'c/kvellKinds';
 
 /**
@@ -136,6 +136,15 @@ export function wordsFor(ownWords: CenterWords, sheet: Sheet): Record<string, un
     return words;
 }
 
+/**
+ * What the Calendar's year is called (KIND-11): the center's word for a school year where the sheet has
+ * one, else "year". `many`: in the plural.
+ */
+export function yearWord(sheet: Sheet, centerWords?: CenterWords, many: boolean = false): string {
+    if (!hasPiece(sheet, 'schoolYear')) return many ? 'years' : 'year';
+    return many ? plural('schoolYear', centerWords) : word('schoolYear', centerWords);
+}
+
 /** Same, with the first letter capitalised, for headings and labels. */
 export function Word(key: string, centerWords?: CenterWords): string {
     return capital(word(key, centerWords));
@@ -173,6 +182,11 @@ export function aWord(key: string, centerWords?: CenterWords): string {
     const w = word(key, centerWords);
     const an = /^[aeiou]/i.test(w) && !A_BEFORE.test(w);
     return `${an ? 'an' : 'a'} ${w}`;
+}
+
+/** Same as aWord, capitalised, to start a sentence or a label: "A room", "An age group". */
+export function AWord(key: string, centerWords?: CenterWords): string {
+    return capital(aWord(key, centerWords));
 }
 
 /**

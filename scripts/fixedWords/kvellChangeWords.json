@@ -1,8 +1,5 @@
 {
-    "toMove": [
-        ": fewer children",
-        "a cover in their room"
-    ],
+    "toMove": [],
     "stays": {
         "Rooms": {
             "times": 4,

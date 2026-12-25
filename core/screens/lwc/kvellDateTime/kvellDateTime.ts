@@ -227,13 +227,14 @@ export function localToday(): DateText {
  * - `today` (a typed date, SETUP-77): the next such date from two months before today on, so in
  *   December "Jun 11" is next June and "Nov 30" last week; "today" and "tomorrow" are read too.
  * - `yearStart` (a school calendar's file, SETUP-45): the school year starting that September,
- *   September to December that year and January to August the next.
+ *   September to December that year and January to August the next. `firstMonth` (1 to 12) is the month
+ *   that year begins: 1 where there is no school year, so every date is in `yearStart` (KIND-11).
  * With neither, a date without a year isn't read. `textAfter` (a school calendar's cell, SETUP-45): words
  * after the date are left aside and a range is read as its first day, so "9/7/2026 (Labor Day)",
  * "Sep 7, 2026 - Labor Day", "December 21-January 1" and "Nov 26-27" are read; a typed date has no
  * text after it.
  */
-export function readDate(value: unknown, { today, yearStart, textAfter = false, date1904 = false }: { today?: string | null, yearStart?: number, textAfter?: boolean, date1904?: boolean } = {}): DateText | '' | null {
+export function readDate(value: unknown, { today, yearStart, firstMonth = 9, textAfter = false, date1904 = false }: { today?: string | null, yearStart?: number, firstMonth?: number, textAfter?: boolean, date1904?: boolean } = {}): DateText | '' | null {
     if (typeof value === 'number') {
         const serial = date1904 ? value + DAYS_1904 : value;
         return isSerial(serial) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * DAY_MS).toISOString().slice(0, 10) : null;
@@ -279,7 +280,7 @@ export function readDate(value: unknown, { today, yearStart, textAfter = false, 
         }
         return null;
     }
-    if (yearStart) return dateOf(m >= 9 ? yearStart : yearStart + 1, m, d);
+    if (yearStart) return dateOf(m >= firstMonth ? yearStart : yearStart + 1, m, d);
     return null;
 }
 

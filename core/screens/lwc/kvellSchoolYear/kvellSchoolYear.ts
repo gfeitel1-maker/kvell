@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { specialDayDates, openWeekdays, isOpenOn } from 'c/kvellRules';
-import { word, Word, aWord, count } from 'c/kvellWords';
+import { word, Word, aWord, AWord, count, yearWord } from 'c/kvellWords';
+import { sheetOf, hasPiece, yearFirstMonth } from 'c/kvellKinds';
 import { closedDayText } from 'c/kvellGrid';
 import { calendarNeeds } from 'c/kvellSummary';
 import { clock, shortDate, fullDate, monthDay, monthYear, weekdayOf } from 'c/kvellDateTime';
@@ -77,10 +78,10 @@ const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const pad: (n: number) => string = (n) => String(n).padStart(2, '0');
 const groupOf: (related: Readonly<Record<string, string[]>>, field: string) => string[][] = (related, field) => [related[field] ?? [field]];
 
-/** The school year a date falls in: the year its September is in. */
-function schoolYearOf(date: DateText) {
+/** The year shown that a date falls in: the year its first month is in (a school year's September). */
+function yearOf(date: DateText, firstMonth: number) {
     const [y, m] = date.split('-').map(Number);
-    return m >= 9 ? y : y - 1;
+    return m >= firstMonth ? y : y - 1;
 }
 
 /** What a special day does to a day's mark, strongest first: closed, closed for some rooms, closes early, opens late. */
@@ -93,8 +94,8 @@ function markOf(days: SpecialDay[]) {
 }
 
 /**
- * Calendar: where the school year is set up (D91). The year (September to August, with a year
- * switch) as twelve compact months; each day the center opens is a button marked when a special day
+ * Calendar: where the school year is set up (D91). The year (September to August, or January to
+ * December on a sheet with no school year, KIND-11; with a year switch) as twelve compact months; each day the center opens is a button marked when a special day
  * closes it (for the whole center or chosen rooms), opens it late or ends it early, and each month
  * says its special days in words under it, so no legend is needed (D55). Choosing a day opens its
  * details in the right-hand panel (the side-panel rule), where its special days are added, changed
@@ -123,7 +124,7 @@ export default class KvellSchoolYear extends LightningElement {
     _words: CenterWords | undefined;
     source: Records | undefined;
     _saved: Answer | undefined;
-    yearStart: number | null = null; // the school year shown, by the year its September is in; null for today's
+    yearStart: number | null = null; // the year shown, by the year its first month is in; null for today's
     chosen: DateText | null = null; // the date whose details are in the panel
     editorFocus: 'first' | 'error' | null = null; // 'first' or 'error': where focus goes in the special-day editor once drawn
     removing = NOT_ASKING; // the special day asking "Remove it?" (kvellAskFirst)
@@ -465,36 +466,58 @@ export default class KvellSchoolYear extends LightningElement {
         return openWeekdays(this.center);
     }
 
+    /** The department's sheet (kvellKinds). */
+    get sheet() {
+        return sheetOf(this.source?.center);
+    }
+
+    /** KIND-11: September for a school year, else January. */
+    get firstMonth() {
+        return yearFirstMonth(this.sheet);
+    }
+
     get year() {
         // Drawn only with today (hasData).
-        return this.yearStart ?? schoolYearOf(this.today as DateText);
+        return this.yearStart ?? yearOf(this.today as DateText, this.firstMonth);
     }
 
     get from() {
-        return `${this.year}-09-01`;
+        return `${this.year}-${pad(this.firstMonth)}-01`;
     }
 
     get to() {
-        return `${this.year + 1}-08-31`;
+        return plusDays(`${this.year + 1}-${pad(this.firstMonth)}-01`, -1);
+    }
+
+    /** "2026 to 2027", or "2027" for a year that starts in January. */
+    get yearSpan() {
+        return this.firstMonth === 1 ? `${this.year}` : `${this.year} to ${this.year + 1}`;
+    }
+
+    /** "school year", or "year" where there is none. */
+    get yearSaid() {
+        return yearWord(this.sheet, this.words);
     }
 
     // ---------- the year ----------
 
     get yearTitle() {
-        return `School year ${this.year} to ${this.year + 1}`;
+        const said = this.yearSaid;
+        return `${said.charAt(0).toUpperCase()}${said.slice(1)} ${this.yearSpan}`;
     }
 
     /**
      * D218: the year in the frame's top bar, between the same arrows as Coverage's date, with the same
-     * mark back to the school year today is in while another shows.
+     * mark back to the year today is in while another shows.
      */
     get bar(): import('c/kvellBar').Bar {
         // Asked only with today (hasData).
-        const away = this.year !== schoolYearOf(this.today as DateText);
-        return { dates: { label: `${this.year} to ${this.year + 1}`, previous: 'Previous year', next: 'Next year', group: 'Choose a school year', today: 'Back to this school year', away } };
+        const away = this.year !== yearOf(this.today as DateText, this.firstMonth);
+        const one = hasPiece(this.sheet, 'schoolYear') ? aWord('schoolYear', this.words) : 'a year';
+        return { dates: { label: this.yearSpan, previous: 'Previous year', next: 'Next year', group: `Choose ${one}`, today: `Back to this ${this.yearSaid}`, away } };
     }
 
-    /** The top bar's arrows and its mark back to this school year (D218). */
+    /** The top bar's arrows and its mark back to this year (D218). */
     @api
     barAction(key: string) {
         if (key === 'previous') this.previousYear();
@@ -512,7 +535,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     thisYear() {
         // Its button is drawn only with today (hasData).
-        this.moveYear(schoolYearOf(this.today as DateText));
+        this.moveYear(yearOf(this.today as DateText, this.firstMonth));
     }
 
     moveYear(year: number) {
@@ -585,15 +608,15 @@ export default class KvellSchoolYear extends LightningElement {
         return specialDayLine(d, this.words, this.roomNames(d));
     }
 
-    /** Twelve months, September to August: each day a button (or, on a day the center never opens, a quiet number), and its special days in words. */
+    /** Twelve months from the year's first: each day a button (or, on a day the center never opens, a quiet number), and its special days in words. */
     get months() {
         const byDate = this.byDate;
         const programDates = this.programsByDate;
         const stop = this.tabStop;
         const out = [];
         for (let i = 0; i < 12; i++) {
-            const m = ((8 + i) % 12) + 1;
-            const y = m >= 9 ? this.year : this.year + 1;
+            const m = ((this.firstMonth - 1 + i) % 12) + 1;
+            const y = m >= this.firstMonth ? this.year : this.year + 1;
             const first = `${y}-${pad(m)}-01`;
             const cells: object[] = [];
             for (let b = 1; b < weekdayOf(first); b++) cells.push({ key: `${first}-blank-${b}`, blank: true });
@@ -665,7 +688,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get yearProgramsTitle() {
-        return `${Word('programs', this.words)}, ${this.yearTitle.replace(/^School year /, '')}`;
+        return `${Word('programs', this.words)}, ${this.yearSpan}`;
     }
 
     /**
@@ -682,7 +705,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get yearNotesTitle() {
-        return `Special days, ${this.yearTitle.replace(/^School year /, '')}`;
+        return `Special days, ${this.yearSpan}`;
     }
 
     /** "Dec 7", "Dec 21 to 23", or for a repeat's days in the month, "Fridays, Dec 4 to 25". */
@@ -1156,7 +1179,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** SETUP-82: the center's special programs, active first, then by name (programs.ts). */
     get programRows() {
         // Drawn only with today (hasData).
-        return programRows({ data: this.source, from: this.from, to: this.to, today: this.today as DateText, chosenId: this.programId });
+        return programRows({ data: this.source, from: this.from, to: this.to, today: this.today as DateText, chosenId: this.programId, words: this.words });
     }
 
     get hasPrograms() {
@@ -1234,7 +1257,7 @@ export default class KvellSchoolYear extends LightningElement {
             if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
             this.programId = null;
             this.programEd = null;
-            if (notSaved(st)) this.refusedAway(st, key, (st.ed.draft.name ?? '').trim() || 'The special program');
+            if (notSaved(st)) this.refusedAway(st, key, (st.ed.draft.name ?? '').trim() || `The ${word('program', this.words)}`);
         }
         this.programId = null;
         this.programEd = null;
@@ -1297,6 +1320,22 @@ export default class KvellSchoolYear extends LightningElement {
     get whoStaff() {
         // Read only in the program's form, drawn while its editor is open.
         return (this.program as ProgramDraft).who === 'staff';
+    }
+
+    get whoGroupLabel() {
+        return AWord('ageGroup', this.words);
+    }
+
+    get groupLabel() {
+        return `${Word('ageGroup', this.words)} (required)`;
+    }
+
+    get chooseGroupLabel() {
+        return `Choose ${aWord('ageGroup', this.words)}`;
+    }
+
+    get childrenLabel() {
+        return `${Word('children', this.words)} (required)`;
     }
 
     get whereRoomLabel() {
@@ -1687,7 +1726,7 @@ export default class KvellSchoolYear extends LightningElement {
         else letGo(key);
         if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         this.placingEd = null;
-        if (notSaved(st)) this.refusedAway(st, key, `${nameOf(this.programs.find((x) => x.id === st.ed.draft.programId)) || 'The special program'} on ${shortDate(st.ed.draft.date)}`);
+        if (notSaved(st)) this.refusedAway(st, key, `${nameOf(this.programs.find((x) => x.id === st.ed.draft.programId)) || `The ${word('program', this.words)}`} on ${shortDate(st.ed.draft.date)}`);
     }
 
     /** Close (or Escape) puts the placing away, focus going back to the button that opened it. */

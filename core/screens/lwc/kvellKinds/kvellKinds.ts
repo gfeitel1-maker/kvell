@@ -72,6 +72,11 @@ export function hasPiece(sheet: Sheet, piece: Piece): boolean {
     return sheet.pieces.includes(piece);
 }
 
+/** The month the Calendar's year begins (1 to 12): September where the sheet has a school year, else January. */
+export function yearFirstMonth(sheet: Sheet): number {
+    return hasPiece(sheet, 'schoolYear') ? 9 : 1;
+}
+
 /** Every word a sheet says, its roles' among them, by Kvell's keys ("room", "substitutes"). */
 export function sheetWords(sheet: Sheet): Record<string, string> {
     const said: Record<string, string> = { ...sheet.words };
