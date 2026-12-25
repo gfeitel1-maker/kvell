@@ -341,6 +341,64 @@ private class KvellOnePersonTest {
         Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Email__c = 'ana@example.invalid'], 'and it stays at both');
     }
 
+    // DATA-81: lines as long as a line can be, after a run of short ones, are read few enough at a time to fit: 50 of them at once don't.
+    @IsTest
+    static void longLinesAfterShortOnesAreReadToo() {
+        moveOver();
+        List<String> both = new List<String>{ 'Maple Ana', 'Birch Ana' };
+        tie('p1', both);
+        update new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Id = (Id) cards.get('Maple Ana'), Email__c = 'ana@example.invalid'), new Kvell_Teacher__c(Id = (Id) cards.get('Birch Ana'), Email__c = 'ana@example.invalid')
+        };
+        List<Kvell_Change__c> brief = new List<Kvell_Change__c>();
+        for (Integer i = 0; i < 15; i++) brief.add(changing('Maple Bo', 'Email__c', null, 'bo' + i + '@example.invalid'));
+        insert brief;
+        for (Kvell_Change__c line : brief) Test.setCreatedDate(line.Id, Datetime.now().addMinutes(-10));
+        String big = JSON.serialize(new List<Object>{ new Map<String, Object>{
+            'o' => 'Kvell_Override__c', 'id' => 'a0X000000000001AAA', 'op' => 'create', 'name' => 'A note', 'before' => null,
+            'after' => new Map<String, Object>{ 'Note__c' => 'Room note at 9:00. '.repeat(6880) }
+        } });
+        Assert.isTrue(big.length() > 130000 && big.length() <= 131072, 'nearly as long as a line can be: ' + big.length());
+        for (Integer chunk = 0; chunk < 5; chunk++) {
+            List<Kvell_Change__c> rows = new List<Kvell_Change__c>();
+            for (Integer i = 0; i < 10; i++) rows.add(new Kvell_Change__c(Center__c = places.get('Maple'), Label__c = 'Noted a room', Area__c = 'Rooms', Action__c = 'Added', Records__c = big));
+            insert rows;
+        }
+        big = null; // the test's own copy
+        Kvell_Change__c last = changing('Birch Ana', 'Email__c', null, 'ana@example.invalid');
+        insert last;
+        Test.setCreatedDate(last.Id, Datetime.now().addMinutes(1)); // after them all
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answer = changedBy('Hana', apart('Birch Ana', both, fresh()));
+        Test.stopTest();
+        Assert.areEqual(new Map<String, Object>{
+            'ok' => true, 'said' => 'Their email was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
+        }, answer, 'what changed after them');
+    }
+
+    // DATA-81: in a history too long to look through it says what it found by where it stopped, and they are taken apart all the same.
+    @IsTest
+    static void whereItStopsItSaysWhatItHasFound() {
+        moveOver();
+        List<String> both = new List<String>{ 'Maple Ana', 'Birch Ana' };
+        tie('p1', both);
+        update new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Id = (Id) cards.get('Maple Ana'), Email__c = 'ana@example.invalid', Mobile__c = '555-0142'),
+            new Kvell_Teacher__c(Id = (Id) cards.get('Birch Ana'), Email__c = 'ana@example.invalid', Mobile__c = '555-0142')
+        };
+        List<Kvell_Change__c> lines = new List<Kvell_Change__c>{ changing('Birch Ana', 'Email__c', null, 'ana@example.invalid'), changing('Birch Ana', 'Mobile__c', null, '555-0142') };
+        insert lines;
+        for (Integer i = 0; i < 2; i++) Test.setCreatedDate(lines[i].Id, Datetime.now().addMinutes(i - 10));
+        KvellOnePerson.mostLooked = 1;
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answer = changedBy('Hana', apart('Birch Ana', both, fresh()));
+        Test.stopTest();
+        Assert.areEqual(new Map<String, Object>{
+            'ok' => true, 'said' => 'Their email was changed while they were joined, and is the same on their cards. Change it where it belongs to the other person.'
+        }, answer, 'not the mobile, whose line it didn\'t reach');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and nobody is joined');
+    }
+
     // DATA-81: of two people made one, what changed while two of them alone were joined is said between those two, and of a pair joined only since, nothing.
     @IsTest
     static void whatChangedBeforeMoreWereJoinedIsStillSaid() {

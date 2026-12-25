@@ -157,9 +157,9 @@ public with sharing class KvellOnePerson {
      * were first joined with each other. Kvell can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them
      * nothing new.
      *
-     * What each was then is what stood before the first change since, so the history since the earliest of those joins is read oldest first, a batch at a time,
-     * each as large as the one before it says there is room for, until that is known of each one alike: nothing is read when none is. A line as
-     * old as the join, to the second, counts. More than a transaction can read (`mostLooked`) isn't looked through, and nothing is said of it.
+     * What each was then is what stood before the first change since, so the history since the earliest of those joins is read oldest first, AT_ONCE lines
+     * at a time, until that is known of each one alike: nothing is read when none is. A line as old as the join, to the second, counts. Past
+     * `mostLooked` lines, half the processor time or the queries kept, it stops, and only what was found by then is said.
      */
     private static List<String> stillAlike(Kvell_Person_Job__c own, List<Kvell_Person_Job__c> others, Map<String, Kvell_Teacher__c> cards) {
         Map<String, Set<String>> unknown = new Map<String, Set<String>>(); // another job -> what is alike at it and this one, and not known to have changed
@@ -183,25 +183,24 @@ public with sharing class KvellOnePerson {
         Set<String> changed = new Set<String>();
         Datetime at = since;
         Set<Id> read = new Set<Id>(); // those of the second `at` read already
-        Integer size = FIRST_LINES;
         Integer left = mostLooked;
-        while (!unknown.isEmpty() && left > 0 && Limits.getLimitQueries() - Limits.getQueries() > QUERIES_KEPT) {
-            Integer most = Math.min(size, left);
+        while (!unknown.isEmpty() && left > 0 && isTimeLeft() && Limits.getLimitQueries() - Limits.getQueries() > QUERIES_KEPT) {
+            Integer most = Math.min(AT_ONCE, left);
             List<Kvell_Change__c> lines = [
                 SELECT Id, CreatedDate, Records__c FROM Kvell_Change__c
                 WHERE Center__c IN :places AND CreatedDate >= :at AND Id NOT IN :read
                 WITH USER_MODE ORDER BY CreatedDate, Id LIMIT :most
             ];
             left -= lines.size();
-            Integer length = 0;
-            for (Kvell_Change__c line : lines) {
+            for (Integer i = 0; i < lines.size() && isTimeLeft(); i++) {
+                Kvell_Change__c line = lines[i];
+                lines[i] = null; // each let go once read
                 if (line.CreatedDate != at) {
                     at = line.CreatedDate;
                     read = new Set<Id>();
                 }
                 read.add(line.Id);
                 if (line.Records__c == null) continue;
-                length += line.Records__c.length();
                 for (String job : cards.keySet()) {
                     if (!line.Records__c.contains(job)) continue;
                     for (Map<String, Object> touched : touchedIn(line.Records__c, job)) {
@@ -222,21 +221,26 @@ public with sharing class KvellOnePerson {
                 }
             }
             if (lines.size() < most) break;
-            size = Math.max(1, Math.min(MOST_LINES, LINES_LENGTH / Math.max(LEAST_LENGTH, length / lines.size() * 2)));
         }
         List<String> said = new List<String>();
         for (String field : KvellPersonJobs.DETAILS.keySet()) if (changed.contains(field)) said.add(field);
         return said;
     }
 
-    /** The lines read first, before anything says how long they are, the most read at once, and how much text of them, each reckoned at no less than this. */
-    private static final Integer FIRST_LINES = 15;
-    private static final Integer MOST_LINES = 500;
-    private static final Integer LINES_LENGTH = 1000000;
-    private static final Integer LEAST_LENGTH = 1000;
-    /** The most lines looked through in all, and the queries kept for what taking apart does after. */
+    /** Whether less than half the processor time a call may take is used, so taking apart has the rest: a long line that names them takes long to read. */
+    private static Boolean isTimeLeft() {
+        return Limits.getCpuTime() * 2 < Limits.getLimitCpuTime();
+    }
+
+    /**
+     * The lines read at once. Nothing says how long a line is before it is read, whatever those before it were, and a call that holds more than
+     * 6 MB is ended with nothing caught. So it is as many as fit when each is as long as a line can be: 15 of 131,072 characters are 2 MB, and 4
+     * if Salesforce takes two bytes for each, with room to read one as values.
+     */
+    private static final Integer AT_ONCE = 15;
+    /** The most lines looked through in all (40 queries), and the queries kept for what taking apart does after. */
     @TestVisible
-    private static Integer mostLooked = 20000;
+    private static Integer mostLooked = 600;
     private static final Integer QUERIES_KEPT = 30;
 
     /** What a line of the history says of this teacher, in its order. */
