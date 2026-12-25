@@ -72,6 +72,16 @@ export function ratioOf(n: unknown): string {
     return `1 to ${figure(n)}`;
 }
 
+/**
+ * The ratio a room's age groups ask of it, the strictest of theirs (D40): "1 to 6", "1 to ?" when one of
+ * them can't be used. "" for a room with need lines (R64): a line may set a ratio in their place, and which
+ * holds is the rules' to say (SETUP-175).
+ */
+export function roomRatio(room: Room, ageGroups: readonly AgeGroup[]): string {
+    if (room.needs?.length) return '';
+    return ratioOf(Math.min(...ageGroups.filter((g) => room.ageGroupIds?.includes(g.id)).map((g) => g.childrenPerTeacher ?? NaN)));
+}
+
 /** An age group's ratio and nap figure: "1 to 4, nap 1 to 8" (no nap figure when it is the same). */
 export function ratioText(ageGroup: AgeGroup, words?: CenterWords): string {
     const nap = ageGroup.napChildrenPerTeacher;

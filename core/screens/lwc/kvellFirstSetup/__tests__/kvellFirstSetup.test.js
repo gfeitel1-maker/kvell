@@ -249,6 +249,16 @@ describe('SETUP-174 to SETUP-177 each card', () => {
         expect($$(el, '[data-room]').map((r) => [r.dataset.room, r.querySelector('.kv-tag').textContent])).toEqual([['r1', 'Toddlers · 1 to 6'], ['r2', 'Toddlers, Twos · 1 to 6'], ['r3', 'Twos · 1 to 8']]);
     });
 
+    test('SETUP-175 a room with need lines names its age groups without a ratio, which a line may replace', async () => {
+        const el = render(withCenter({
+            ageGroups: [{ id: 'tod', name: 'Toddlers', childrenPerTeacher: 6 }],
+            rooms: [{ id: 'r1', name: 'Wrens', childCount: 12, ageGroupIds: ['tod'], displayOrder: 1, needs: [{ childrenPerPerson: 4 }] }]
+        }));
+        $(el, '[data-card="rooms"]').click();
+        await flush();
+        expect($(el, '[data-room="r1"] .kv-tag').textContent).toBe('Toddlers');
+    });
+
     test('SETUP-175 a new age group is saved first, then taken by the room once the records hold it', async () => {
         const el = render(withCenter({ rooms: [{ id: 'r2', name: 'Robins', childCount: 6, ageGroupIds: [] }] }));
         const saves = listen(el, 'save');
