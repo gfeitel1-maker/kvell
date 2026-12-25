@@ -525,6 +525,35 @@ private class KvellElsewhereTest {
         Test.stopTest();
     }
 
+    /** A load of Maple, with a hundred people whose other job is at Birch, in this time zone: how many of them it tells of. */
+    private static void toldAcross(String zoneOfBirch, Integer told) {
+        moveOver();
+        update new Kvell_Center__c(Id = places.get('Birch'), Time_Zone__c = zoneOfBirch);
+        joined(MANY);
+        Test.startTest();
+        KvellAccessStore.movedOver();
+        Integer queries = Limits.getQueries();
+        Integer startedAt = Limits.getCpuTime();
+        Map<String, Object> found = told('Maple', 7, null, noRecords());
+        assertWithin(5, queries, startedAt, 'a load with Birch in ' + zoneOfBirch);
+        Test.stopTest();
+        Assert.areEqual(told, whoseTimes(found).size(), 'told of, with Birch in ' + zoneOfBirch);
+        Object leftOut = found.get('mayHaveChanged');
+        Assert.areEqual(MANY - told, leftOut == null ? 0 : ((List<Object>) leftOut).size(), 'and left out, with Birch in ' + zoneOfBirch);
+    }
+
+    // DATA-75: a time zone of another name whose clocks show the same time takes no more room.
+    @IsTest
+    static void aHundredSharedPeopleBetweenTwoZonesWithTheSameClocks() {
+        toldAcross('America/Detroit', MANY);
+    }
+
+    // DATA-75
+    @IsTest
+    static void aHundredSharedPeopleBetweenTwoZonesAnHourApart() {
+        toldAcross('America/Chicago', 85); // 12,000 by 140
+    }
+
     // DATA-75: where many need alike, only as many as don't fit are left out.
     @IsTest
     static void onlyTheExcessIsLeftOut() {
@@ -568,33 +597,33 @@ private class KvellElsewhereTest {
 
     // DATA-75 DATA-76 DATA-78: Salesforce's own limit, so that the room never fills up with the years.
     @IsTest
-    static void nothingIsToldKeptOrCountedOfDaysMoreThanAYearAgo() {
+    static void nothingIsToldKeptOrCountedOfDaysMoreThanAHundredAgo() {
         moveOver();
         List<Kvell_Teacher__c> teachers = joined(1);
-        // Joined long ago; 400 days before December 23, 2026 is Tuesday, November 18, 2025, and three days more are kept.
+        // Joined long ago; 100 days before December 23, 2026 is Monday, September 14, and three days more are kept.
         List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>{ rowOf(teachers[0]), rowOf(teachers[1]) };
-        for (Kvell_Person_Job__c row : rows) row.At__c = '2025-06-01T15:00:00.000Z';
-        putOn(rows[1], weekdays('13:00', '15:00').replace('2026-12-01', '2025-06-01').replace('"days":[]', '"days":[{"date":"2025-10-01","times":[]},{"date":"2025-11-20","times":[]}]'));
+        for (Kvell_Person_Job__c row : rows) row.At__c = '2026-06-01T15:00:00.000Z';
+        putOn(rows[1], weekdays('13:00', '15:00').replace('2026-12-01', '2026-06-01').replace('"days":[]', '"days":[{"date":"2026-08-03","times":[]},{"date":"2026-09-16","times":[]}]'));
         past('update', rows);
         List<Kvell_Absence__c> off = new List<Kvell_Absence__c>();
-        for (Integer i = 0; i < 100; i++) off.add(new Kvell_Absence__c(Teacher__c = teachers[1].Id, Date__c = Date.newInstance(2025, 11, 14).addDays(-i)));
+        for (Integer i = 0; i < 100; i++) off.add(new Kvell_Absence__c(Teacher__c = teachers[1].Id, Date__c = Date.newInstance(2026, 9, 10).addDays(-i)));
         insert off;
         KvellElsewhere.mostTold = 100;
         Test.startTest();
         Map<String, Object> found;
         System.runAs(people.get('Hana')) {
             KvellElsewhere.forget();
-            found = KvellElsewhere.toldIn(noRecords(), places.get('Maple'), Date.newInstance(2025, 11, 3), Date.newInstance(2025, 11, 21), null, new Set<Id>(places.values()));
+            found = KvellElsewhere.toldIn(noRecords(), places.get('Maple'), Date.newInstance(2026, 8, 31), Date.newInstance(2026, 9, 17), null, new Set<Id>(places.values()));
         }
         List<String> days = new List<String>();
         for (Object one : (List<Object>) found.get('notHere')) days.add((String) ((Map<String, Object>) one).get('date'));
-        Assert.areEqual(new List<String>{ '2025-11-18', '2025-11-19', '2025-11-21' }, days, 'none before, and the time out of before isn\'t counted, or there would be no room');
-        recordOut(teachers[1], 'Birch', Date.newInstance(2025, 11, 5));
+        Assert.areEqual(new List<String>{ '2026-09-14', '2026-09-15', '2026-09-17' }, days, 'none before, and the time out of before isn\'t counted, or there would be no room');
+        recordOut(teachers[1], 'Birch', Date.newInstance(2026, 9, 2));
         assertNotTold(teachers[0], 'a day out too long ago');
         markAgain(teachers[1], '2026-12-23');
         Assert.isTrue(isKept('Birch', teachers[1], weekdays('13:00', '15:00').replace('2026-12-01', '2026-12-23')), 'worked out again, the same');
         Kvell_Person_Job__c kept = rowOf(teachers[1]);
-        Assert.isTrue(kept.Taken__c.contains('"from":"2025-11-15"') && !kept.Taken__c.contains('2025-10-01') && kept.Taken__c.contains('2025-11-20'), 'what is older went: ' + kept.Taken__c);
+        Assert.isTrue(kept.Taken__c.contains('"from":"2026-09-11"') && !kept.Taken__c.contains('2026-08-03') && kept.Taken__c.contains('2026-09-16'), 'what is older went: ' + kept.Taken__c);
         assertNotTold(teachers[0], 'and that is no news');
         // One never worked out is wanted from then on, not from the join.
         Kvell_Person_Job__c never = rowOf(teachers[0]);
@@ -604,7 +633,53 @@ private class KvellElsewhereTest {
         never.Version__c = null;
         past('update', new List<Kvell_Person_Job__c>{ never });
         List<Object> jobs = (List<Object>) ((Map<String, Object>) told('Maple', 7, null, noRecords()).get('redo')).get('jobs');
-        Assert.areEqual('2025-11-15', ((Map<String, Object>) jobs[0]).get('from'), 'from the first day kept');
+        Assert.areEqual('2026-09-11', ((Map<String, Object>) jobs[0]).get('from'), 'from the first day kept');
+        Test.stopTest();
+    }
+
+    /** A whole day out moved from one day to another, saved and marked. */
+    private static void moveOut(Kvell_Absence__c off, Date toDay) {
+        Map<String, Object> before = new Map<String, Object>{ 'Date__c' => String.valueOf(off.Date__c).left(10) };
+        off.Date__c = toDay;
+        update off;
+        KvellElsewhere.forget();
+        KvellElsewhere.mark(places.get('Birch'), new List<Map<String, Object>>{ entry('Kvell_Absence__c', off.Id, 'update', before, new Map<String, Object>{ 'Date__c' => String.valueOf(toDay).left(10) }) });
+    }
+
+    // DATA-75 DATA-78 DATA-79: the first day kept and counted is Friday, September 11, and the first told Monday, September 14.
+    @IsTest
+    static void aDayOutMovedAcrossTheFirstDayKeptIsCountedOnItsOwnSideAlone() {
+        moveOver();
+        List<Kvell_Teacher__c> teachers = joined(2);
+        Kvell_Teacher__c atMaple = teachers[0];
+        List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>{ rowOf(atMaple), rowOf(teachers[2]) };
+        for (Kvell_Person_Job__c row : rows) row.At__c = '2026-06-01T15:00:00.000Z';
+        past('update', rows);
+        Kvell_Absence__c off = new Kvell_Absence__c(Teacher__c = teachers[2].Id, Date__c = Date.newInstance(2026, 9, 9));
+        insert off;
+        KvellElsewhere.mostTold = 140; // the two of them just fit, with no time out counted
+        Test.startTest();
+        moveOut(off, Date.newInstance(2026, 9, 10));
+        Assert.isNull(rowOf(atMaple).Told__c, 'counted neither before nor after: she is told of as she was');
+        moveOut(off, Date.newInstance(2026, 9, 11));
+        Assert.isNotNull(rowOf(atMaple).Told__c, 'counted after and not before: there is no room for her any more');
+        Assert.areEqual(new Set<String>{ String.valueOf(teachers[1].Id) }, whoseTimes(told('Maple', 7, null, noRecords())), 'and a load counts it so');
+        forgetTold(atMaple);
+        moveOut(off, Date.newInstance(2026, 9, 12));
+        Assert.isNull(rowOf(atMaple).Told__c, 'counted before and after: left out as she was');
+        moveOut(off, Date.newInstance(2026, 9, 10));
+        Assert.isNotNull(rowOf(atMaple).Told__c, 'counted before and not after: there is room for her again');
+        Assert.areEqual(2, whoseTimes(told('Maple', 7, null, noRecords())).size(), 'and a load tells of both');
+        forgetTold(atMaple);
+        KvellElsewhere.mostTold = 12000;
+        moveOut(off, Date.newInstance(2026, 9, 13));
+        Assert.isNull(rowOf(atMaple).Told__c, 'kept, but told to nobody');
+        moveOut(off, Date.newInstance(2026, 9, 14));
+        Assert.isNotNull(rowOf(atMaple).Told__c, 'the first day told');
+        forgetTold(atMaple);
+        moveOut(off, Date.newInstance(2026, 9, 13));
+        Assert.isNotNull(rowOf(atMaple).Told__c, 'and gone from it');
+        Assert.isNull(rowOf(teachers[1]).Told__c, 'nothing of the other');
         Test.stopTest();
     }
 

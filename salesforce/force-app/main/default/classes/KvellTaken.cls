@@ -15,6 +15,8 @@ public class KvellTaken {
     public static final Integer WHOLE_DAY = 1440;
 
     private static final Integer MOST_WEEKS = 8; // R45: the longest cycle
+    private static final Integer WEEK = 7 * 1440; // in minutes
+    private static final Integer WEEKS_COMPARED = 627; // twelve years, in which a date falls on every day of the week
     private static final Integer APART = 10000;
     private static final Date FIRST_DAY = Date.newInstance(1970, 1, 1);
     private static final Pattern A_DAY = Pattern.compile('\\d{4}-\\d{2}-\\d{2}');
@@ -26,6 +28,7 @@ public class KvellTaken {
     private static Map<String, Integer> minutes = new Map<String, Integer>();
     private static Map<String, Integer> shifts = new Map<String, Integer>();
     private static Map<String, List<Integer>> unlike = new Map<String, List<Integer>>();
+    private static Map<String, Boolean> pairs = new Map<String, Boolean>();
     private static Map<Integer, String> timeTexts = new Map<Integer, String>();
 
     // ---------- days and times ----------
@@ -527,6 +530,43 @@ public class KvellTaken {
             unlike.put(key, first == null ? null : new List<Integer>{ first, last });
         }
         return unlike.get(key);
+    }
+
+    /**
+     * Whether the clocks of two zones ever show another time, from this day on for twelve years: New York's and Chicago's do, New York's and
+     * Detroit's don't. Worked out once for two zones, a week at a time, and to the minute in a week in which they change.
+     */
+    public static Boolean clocksDiffer(String one, String other, Integer firstDay) {
+        if (one.equals(other)) return false;
+        String key = (one < other ? one + '|' + other : other + '|' + one) + '|' + firstDay;
+        if (!pairs.containsKey(key)) pairs.put(key, isEverApart(one, other, firstDay * WHOLE_DAY));
+        return pairs.get(key);
+    }
+
+    private static Boolean isEverApart(String one, String other, Integer firstMinute) {
+        Integer ahead = clockAhead(one, firstMinute);
+        if (ahead != clockAhead(other, firstMinute)) return true;
+        for (Integer i = 1; i <= WEEKS_COMPARED; i++) {
+            Integer minute = firstMinute + i * WEEK;
+            Integer next = clockAhead(one, minute);
+            if (next != clockAhead(other, minute) || (next != ahead && !changeAtOnce(one, other, minute - WEEK, minute, ahead))) return true;
+            ahead = next;
+        }
+        return false;
+    }
+
+    /** Whether two zones' clocks, alike at both of these moments (`ahead` at the first) and changed between them, change in the same minute. */
+    private static Boolean changeAtOnce(String one, String other, Integer before, Integer after, Integer ahead) {
+        Integer lastBefore = before;
+        Integer firstAfter = after;
+        while (firstAfter - lastBefore > 1) {
+            Integer middle = (lastBefore + firstAfter) / 2;
+            Integer now = clockAhead(one, middle);
+            if (now != clockAhead(other, middle)) return false;
+            if (now == ahead) lastBefore = middle;
+            else firstAfter = middle;
+        }
+        return true;
     }
 
     /** How many minutes the clocks of a zone are ahead of GMT at a moment. */

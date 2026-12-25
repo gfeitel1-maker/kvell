@@ -215,11 +215,11 @@ private class KvellApiTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
-    /** Weekdays from one time to another, from December 1 on, as the rules write them. */
-    private static Map<String, Object> weekdays(String startAt, String endAt) {
+    /** Weekdays from one time to another, from this day on, as the rules write them. */
+    private static Map<String, Object> weekdays(Date firstDay, String startAt, String endAt) {
         String day = '[{"start":"' + startAt + '","end":"' + endAt + '"}]';
         return (Map<String, Object>) JSON.deserializeUntyped(
-            '{"version":1,"stretches":[{"from":"2026-12-01","to":null,"weeks":[[' + String.join(new List<String>{ day, day, day, day, day, '[]', '[]' }, ',') + ']]}],"days":[]}'
+            '{"version":1,"stretches":[{"from":"' + String.valueOf(firstDay).left(10) + '","to":null,"weeks":[[' + String.join(new List<String>{ day, day, day, day, day, '[]', '[]' }, ',') + ']]}],"days":[]}'
         );
     }
 
@@ -244,19 +244,22 @@ private class KvellApiTest {
         KvellTestAccess.giveToQueue();
         KvellTestAccess.run(false);
         List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
-        String afternoons = JSON.serialize(weekdays('13:00', '15:00'));
+        // Last week, whenever this runs: its days are still kept.
+        Date lastWeek = MONDAY.addDays(7 * (MONDAY.daysBetween(Date.today()) / 7 - 1));
+        Date joinedOn = lastWeek.addDays(-6);
+        String afternoons = JSON.serialize(weekdays(joinedOn, '13:00', '15:00'));
         for (String job : new List<String>{ ana, String.valueOf(other.Id) }) {
             rows.add(new Kvell_Person_Job__c(
-                Person__c = 'p1', Job__c = job, By__c = String.valueOf(hana.Id), At__c = '2026-12-01T15:00:00.000Z', Number__c = '1',
+                Person__c = 'p1', Job__c = job, By__c = String.valueOf(hana.Id), At__c = String.valueOf(joinedOn).left(10) + 'T15:00:00.000Z', Number__c = '1',
                 Taken__c = job == ana ? null : afternoons, Length__c = job == ana ? null : afternoons.length(), // here it was never worked out
                 Stretches__c = job == ana ? null : KvellTaken.read(afternoons).mostInALoad(), Version__c = job == ana ? null : KvellTaken.RULES_VERSION
             ));
         }
         KvellTestAccess.past('insert', rows);
 
-        Map<String, String> week = new Map<String, String>{ 'from' => '2026-12-07', 'to' => '2026-12-11', 'location' => 'Test Center' };
+        Map<String, String> week = new Map<String, String>{ 'from' => String.valueOf(lastWeek).left(10), 'to' => String.valueOf(lastWeek.addDays(4)).left(10), 'location' => 'Test Center' };
         Map<String, String> look = new Map<String, String>{ 'day' => String.valueOf(Date.today()), 'location' => 'Birch Example', 'since' => JSON.serialize(Datetime.now().addHours(-1)).replace('"', '') };
-        Map<String, Object> kept = weekdays('09:00', '12:00');
+        Map<String, Object> kept = weekdays(joinedOn, '09:00', '12:00');
         kept.put('teacherId', ana);
         Test.startTest();
         System.runAs(hana) {
@@ -264,8 +267,8 @@ private class KvellApiTest {
             Assert.areEqual(new Set<String>{ 'ok', 'now', 'me', 'location', 'records', 'notHere', 'redo' }, answer.keySet(), 'what a read holds');
             List<Object> notHere = (List<Object>) answer.get('notHere');
             Assert.areEqual(5, notHere.size(), 'five afternoons');
-            Assert.areEqual(new Map<String, Object>{ 'teacherId' => ana, 'date' => '2026-12-07', 'start' => '13:00', 'end' => '15:00' }, notHere[0], 'who and when, and no more');
-            Assert.areEqual(new List<Object>{ new Map<String, Object>{ 'teacherId' => ana, 'from' => '2026-12-01', 'mark' => 0 } }, ((Map<String, Object>) answer.get('redo')).get('jobs'), 'whose times are to be worked out');
+            Assert.areEqual(new Map<String, Object>{ 'teacherId' => ana, 'date' => String.valueOf(lastWeek).left(10), 'start' => '13:00', 'end' => '15:00' }, notHere[0], 'who and when, and no more');
+            Assert.areEqual(new List<Object>{ new Map<String, Object>{ 'teacherId' => ana, 'from' => String.valueOf(joinedOn).left(10), 'mark' => 0 } }, ((Map<String, Object>) answer.get('redo')).get('jobs'), 'whose times are to be worked out');
             Assert.isFalse(get('history', look).containsKey('told'), 'nothing told yet');
             Map<String, Object> done = post(new Map<String, Object>{ 'action' => 'taken', 'taken' => new List<Object>{ kept }, 'seen' => fresh(), 'location' => 'Test Center' });
             Assert.areEqual(new Map<String, Object>{ 'ok' => true }, done, 'they are kept, with no line in the history');
@@ -275,7 +278,7 @@ private class KvellApiTest {
         }
         Test.stopTest();
         Kvell_Person_Job__c saved = [SELECT Taken__c, Redo__c FROM Kvell_Person_Job__c WHERE Job__c = :ana];
-        Assert.areEqual(weekdays('09:00', '12:00'), (Map<String, Object>) JSON.deserializeUntyped(saved.Taken__c), 'as they were sent');
+        Assert.areEqual(weekdays(joinedOn, '09:00', '12:00'), (Map<String, Object>) JSON.deserializeUntyped(saved.Taken__c), 'as they were sent');
         Assert.isNull(saved.Redo__c, 'nothing is waiting any more');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c], 'nobody did anything');
     }
