@@ -1,7 +1,7 @@
 # One person with several jobs
 
 How Kvell's doors keep that two or more teachers, each in a department of their own, are one person (DATA-69 to DATA-74), and change or erase that person's details at every job (DATA-81, DATA-82). All three doors join and take apart: the Rust one, `memoryDoor.js` and Salesforce's ("On Salesforce", below).
-**Salesforce's door doesn't give details to every job, nor erase them, yet:** "What Apex must do", below.
+How Salesforce changes and erases them: "How Salesforce does it", below.
 No screen offers it yet, `core/door/host.ts` answers no call for it and no Apex a screen can call does, so nobody can reach it: not a screen, not the connector.
 
 A teacher (`Kvell_Teacher__c`) stays what they were: one department's record of someone, with its own name, contact, role and usual week. Here each is called a job. Only someone with two jobs or more has anything new.
@@ -116,41 +116,38 @@ One erasure takes every job, whichever they are erased from (DATA-82).
 - **Only Kvell writes it.** A trigger (`KvellPersonJobRecords`) refuses every save, delete and restore but `KvellPersonJobs`' own.
 - **The locks,** in the order every other change takes them: the access records, the teachers, the ID numbers' record (an Undo takes them so too). So of two joins at once the second waits, then finds what the first did. When the wait is too long the answer is the same one sentence.
   A change of an ID number, and an erasure, ask who is joined once they hold the teacher.
-- **What it costs:** one small query in a change of an ID number, an erasure, a refusal of a number someone has, or a look at whether a location opened from a file may go; and none in a center not moved over. A load, a look for changes and most changes ask it too, for the times someone can't be there ([access-taken.md](access-taken.md), "What it costs").
+- **What it costs:** one small query in a change of an ID number, an erasure, a refusal of a number someone has, or a look at whether a location opened from a file may go, or a change of a teacher's name, email or mobile; and none in a center not moved over. For someone who is joined, a few more: "How Salesforce does it", below. A load, a look for changes and most changes ask it too, for the times someone can't be there ([access-taken.md](access-taken.md), "What it costs").
 - **What goes wrong inside** is kept for support ("One person's jobs"), and whoever asked is told the same one sentence.
 - **A teacher deleted in Salesforce's own pages** by whoever administers it leaves a row that names nobody, so none of it can be read, as above, until the row is put right.
 
-## What Apex must do
+## How Salesforce does it
 
-Nothing here is built. Until it is, `KvellDoor` refuses another ID number while joined, for everyone; a name, email or mobile stays in its department; `KvellErase` and `KvellEraseElsewhere` refuse anyone joined; and `KvellRequestEmail` drops a joined person's email. Two shared cases that Salesforce plays, the refusals of an erasure, have another job still active, so that they are right before and after.
-The new shared cases are listed in `KvellAccessDoorCasesTest` as not played ([access-salesforce.md](access-salesforce.md)): take each out of the list as it is built.
+None of this has run in an org yet: its tests' first run is the dry run.
 
-**Details (DATA-81).**
+**Details (DATA-81),** in `KvellDoor.detailsToEveryJob`.
 
-- After the change's own writes and its line, and in the same transaction: for each teacher updated, the fields of the four whose value really changed, then the rows of that person (`KvellPersonJobs`), then whether the question's `open` says yes to every one's department.
-- The other jobs' rows are locked with the first, before any is read to compare: all the teachers of one person, by id, in one query. The order of the locks stays: the access records, the teachers, the ID numbers' record.
-- `KvellPersonJobs.isJoined`'s refusal of an ID number is asked only when the above says no. The number is still checked against everyone else's (DATA-65).
-- The writes and lines for the other departments are in system mode by one save for all of them, not one for each. A department's line says the maker, as every line does.
-- Taking apart (`KvellOnePerson`) answers `said`: the lines of the history since the join, of those teachers, at their own departments, say which of the three changed. One query, bounded by the date of the join.
+- It comes after the change's own writes and its line, in the same transaction: for each teacher updated, the fields of the four whose value really changed, then the rows of that person (`KvellPersonJobs`), then whether whoever asks opens every one's department (`isOpenEverywhere`). A change that alters none of the four asks nothing more.
+- **All the other jobs are locked, saved and given their line by one query and two saves,** as whoever is signed in, not in system mode: they open every department, and the door then writes nothing past anyone's own permissions.
+- **The other jobs are locked after the first,** once who is joined is known, so nobody pays to be asked it before. Two such changes of one person at once, from two departments, can each hold what the other waits for. Salesforce then refuses one of them, and it is told that someone else is saving. Nothing is half saved.
+- An ID number is refused (DATA-72) only when they don't open every department. It is still checked against everyone else's (DATA-65).
+- Taking apart (`KvellOnePerson`) reads the history of both departments since the join, the newest first, in batches, only while a detail is the same on both cards and not yet known to have changed, and answers `said`. In a very long history (20,000 lines, or few queries left) it stops, and says what it has found.
 
-**Erasing (DATA-82).**
+**Erasing (DATA-82),** in `KvellErase.carryOut`, for an erasure at a location and from elsewhere alike.
 
-- **Three jobs must fit in one erasure's queries.** By the arithmetic at the top of `KvellErase.cls`, not measured, one erasure in a center moved over takes about 48 of a transaction's 100, and about 33 of those are for each job. Job after job, two would take about 81 and three about 114, so three could never be erased.
-  So every query that takes one location or one teacher must take all of theirs: `Center__c IN :places`, `Teacher__c IN :jobs`. The rows are then put in each department's own pile and worked on as now. What is planned, with its six subqueries, is asked once for all the jobs, each time it is asked.
-  The history's batches are over all the departments' entries together, oldest first; each entry is matched with its own department's names to look for and names protected.
-- **The first read of every department comes before the second of any,** since what was theirs at one is looked for at all.
-- **A test must count the queries** (`Limits.getQueries()`) for someone with three jobs in a center moved over, with something in every kind of record looked through, and hold the count well under 100. Nobody may be able to join anyone on a screen before it passes.
-- **The limits of HIST-31 are for all the jobs together:** 20,000 entries read, 2,000 rewritten, 2,000 of any other kind, and the rows, heap and time. Over any of them it refuses whole, "This person has too much history for Kvell to erase in one go. Nothing was erased." (from elsewhere, its own sentence), and never erases some of the jobs.
-- What another job needs is read in system mode, since whoever erases may not open it. Nothing read that way goes into an answer but as the table above says.
-- What is left at the department erased from is worked out a second time from that job's own names, addresses and mobiles, for a super admin who doesn't open them all: both answers come from what was read already, so it takes no query. The name of someone removed is compared as "Erasing them" says.
-- Each other job is judged by its own department's date: cases 444 to 446 have the two a day apart.
-- All the teachers are locked at once, by id, after the access records. The checks of the other jobs are asked again just before the first write, as the first job's are now.
+- **Every query and every save is for all the jobs together** (`Center__c IN :places`, `Teacher__c IN :jobs`), so three jobs take about what one does. The rows go to their own department's `Pile`, which works out by itself, asking nothing, what is looked for there, what is protected and what changes.
+  By the arithmetic at the top of `KvellErase.cls` one job takes about 48 of a transaction's 100 queries, and several about ten more, however many they are. Job after job, three would have taken about 114.
+- **A test counts them:** `KvellEraseElsewhereTest.threeJobsFitInOneErasure`, three jobs in a center moved over, with something in every kind of record and 200 characters to 100 KB in each line of a history of 90, must end under 80 queries. Nobody may be able to join anyone on a screen before it passes in an org.
+- **The first read of every department comes before the second of any,** since what was theirs at one is looked for at all. The history's batches are over all the departments' lines together, oldest first.
+- **The limits of HIST-31 are for all the jobs together:** 20,000 entries read, 2,000 rewritten, 2,000 of any other kind, and the rows, heap and time. Over any of them it refuses whole, "This person has too much history for Kvell to erase in one go. Nothing was erased.", and never erases some of the jobs. To someone who doesn't open every department of theirs, and from elsewhere, it is "Kvell can't erase this person in one go. Nothing was erased.", since how much there is may be of another.
+- What another job needs is read, and its line written, in system mode (`KvellEraseElsewhere`), since whoever erases may not open it. Nothing read that way goes into an answer but as the table above says.
+- What is left at the department erased from is worked out a second time from that job's own names, addresses and mobiles, for a super admin who doesn't open them all: both come from what was read already.
+- What is planned is asked once for all the jobs, from the earliest of their days on, and each is judged by its own department's date.
+- The other jobs are locked at once, after the access records and the first. The access lock lets one erasure or join through at a time. The checks of all of them are asked again just before the first write.
 
 **A teacher's own email (LEAVE-82).** Only Salesforce takes one, so nothing in the other two doors matches an address among every location's. Their time-off form looks only at its own location's teachers (FORM-6), where a person has one job at most, so it links the right job already; a Rust test holds it.
 
-- `KvellRequestEmail.AsTeacher` finds the active teachers with the address among every location's, and drops the email unless there is one. Someone with two jobs and one address is two. When every one found is a job of one person (`KvellPersonJobs`, all rows readable), they must count as one, and the request is made for the job at the location whose address it came to, when that is one of them and takes teachers' mail. The query's `LIMIT 2` must go: a limit of 200 is plenty, and more than that is no match.
-- Anyone else with the address among them, or rows that can't be read, and it is dropped as now. The reply stays the same to everyone. The day's limit of 3 counts all of that person's jobs together.
-- LEAVE-82 then says, in place of "matches exactly one active teacher, among every location's": "matches exactly one person among every location's active teachers, one with several jobs (DATA-69) counting once". It is changed with the Apex, since until then it isn't so.
+- `KvellRequestEmail.AsTeacher` finds the active teachers with the address among every location's. When there are several and every one is a job of one person (all rows readable), they count as one, and the request is for the job at the location whose address it came to, when that takes teachers' mail. More than 200 is no match.
+- Anyone else with the address among them, or rows that can't be read, and it is dropped. The reply is the same to everyone. The day's limit of 3 counts all of that person's jobs together. Who is joined is asked only when more than one teacher has the address.
 
 ## Keeping it
 
@@ -160,5 +157,5 @@ On Salesforce it is records, so nothing here is needed there; an older version i
 `kept.ts` keeps a state that has `joined` under a third name, `state joined`, and leaves under both older ones, `state` and `state over`, the text that isn't JSON ([access-move.md](access-move.md), "Going back to an older version of Kvell"). A Kvell that knows `access` and not `joined` would read the state, leave
 `joined` out and write the rest back; now it can't read it, says so and writes nothing. The first save with `joined` reads it back and is taken back if it isn't what was made, and a state without it is never written over one with it. `rustDoor.ts` names it among the parts of the state it reads.
 
-All three doors are held to the same answers by the last cases of `KvellAccessDoorCases.json`, whose `keeps` says who is joined, every ID number and each line of the history afterwards. Salesforce plays those it can: not the six whose `joined` its records can't hold (text, and a job joined twice), nor what it doesn't do yet.
+All three doors are held to the same answers by the last cases of `KvellAccessDoorCases.json`, whose `keeps` says who is joined, every ID number and each line of the history afterwards. Salesforce plays those it can: not the six whose `joined` its records can't hold (text, and a job joined twice), nor 423, whose answer has a time only its own clock can give; `KvellAccessSavesTest` holds that one.
 Rust and `memoryDoor.js` are held by the random twin run too, which joins and takes apart as well.
