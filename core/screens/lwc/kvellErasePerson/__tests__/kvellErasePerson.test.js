@@ -322,6 +322,7 @@ describe('DATA-82 someone with a job in another department too', () => {
         const { el, work } = await asked({ data: center() });
         await type(el, 'Erin Leftwood');
         expect([work, yes(el).disabled, $(el, '[data-part="loading"]'), elsewhere(el)]).toEqual([[], false, null, null]);
+        expect($(el, '.kv-ask .kv-status').matches(':empty')).toBe(true); // so it takes no space, and the question looks as it did
     });
 
     test('TEACH-669 DATA-82 after any refusal, and with new records, they are asked for again, and nothing can be erased until they are read', async () => {

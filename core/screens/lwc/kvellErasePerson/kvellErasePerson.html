@@ -17,7 +17,7 @@
             <p data-part="hours">{hoursFirst}</p>
             <p lwc:if={notice} class="kv-warning" data-part="name-left">{notice}</p>
             <p lwc:if={places} class="kv-warning" data-part="places">{places}</p>
-            <div role="status">
+            <div class="kv-status" role="status">
                 <p lwc:if={isLoading} class="kv-label" data-part="loading">Loading…</p>
                 <p lwc:if={elsewhere} class="kv-warning" data-part="elsewhere">{elsewhere}</p>
             </div>
