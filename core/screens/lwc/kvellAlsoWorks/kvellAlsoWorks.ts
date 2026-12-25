@@ -234,7 +234,15 @@ export default class KvellAlsoWorks extends LightningElement {
         if ((theirs?.reading && !theirs.jobs) || this.other?.reading) return 'Loading…';
         const answer = theirs?.answer;
         if (!answer?.ok || this.asking) return '';
-        return answer.did === 'join' ? 'They are one person from today.' : ['They are two people again.', answer.said].filter(Boolean).join(' ');
+        return answer.did === 'join' ? 'They are one person from today.' : ['They are two people again.', answer.said, this.unsure].filter(Boolean).join(' ');
+    }
+
+    /** DATA-81: the details the door couldn't tell of, only as what both cards show. */
+    get unsure() {
+        const { said, unsure = [] } = this.theirs?.answer ?? {};
+        if (!unsure.length) return '';
+        const isOne = unsure.length === 1;
+        return `Their ${listed(unsure)} ${isOne ? 'is' : 'are'} the same on their cards${said ? ' too' : ''}. If ${isOne ? 'it' : 'one'} belongs to the other person, change it.`;
     }
 
     get refused() {

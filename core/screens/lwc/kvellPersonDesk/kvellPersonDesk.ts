@@ -22,8 +22,8 @@ export type PersonWork = { do: 'jobs', job: Id } | { do: 'cards', job: Id, locat
 /** a load's `redo` (DATA-76): whose times are to be worked out again, from which day, the mark asked by, and every one-day record of theirs from then on */
 export type Redo = { jobs: { teacherId: Id, from: DateText, mark?: number }[], covers: SalesforceLists[string], dayChanges: SalesforceLists[string] };
 
-/** what became of a change, in the door's words: `said`, what taking apart has to say of their details */
-export type PersonAnswer = { did: 'join' | 'apart', ok: boolean, message?: string, said?: string };
+/** what became of a change, in the door's words: `said`, what taking apart has to say of their details; `unsure`, on Salesforce, the details the same on their cards of which it couldn't tell ("email") */
+export type PersonAnswer = { did: 'join' | 'apart', ok: boolean, message?: string, said?: string, unsure?: string[] };
 
 /** what the card and the compare page are given: whose card it is (`job`), their jobs (null until read), the department looked in, the two compared, and the last change's answer */
 export type Person = { job: Id | null, reading: boolean, error: string, jobs: Job[] | null, other: Other | null, comparing: { other: Id, jobs: Job[] } | null, sending: boolean, answer: PersonAnswer | null };
@@ -176,8 +176,8 @@ export function personDesk(calls: PersonCalls, show: (person: Person) => void, w
         let isUnknown = false;
         try {
             const seen = earliest([await calls.seen(job), ...read]);
-            const said = await calls.change(work.do === 'join' ? { do: 'join', one: job, other: work.other, keep: work.keep, ...about, seen } : { do: 'apart', job, ...about, seen }) as { ok?: boolean, message?: string, said?: string }; // KvellOnePerson's answer
-            answer = { did: work.do, ok: said?.ok === true, ...(said?.message ? { message: said.message } : {}), ...(said?.said ? { said: said.said } : {}) };
+            const said = await calls.change(work.do === 'join' ? { do: 'join', one: job, other: work.other, keep: work.keep, ...about, seen } : { do: 'apart', job, ...about, seen }) as { ok?: boolean, message?: string, said?: string, unsure?: string[] }; // KvellOnePerson's answer
+            answer = { did: work.do, ok: said?.ok === true, ...(said?.message ? { message: said.message } : {}), ...(said?.said ? { said: said.said } : {}), ...(said?.unsure?.length ? { unsure: said.unsure } : {}) };
         } catch (e) {
             isUnknown = words.isUnknown(e);
             answer = { did: work.do, ok: false, message: isUnknown ? words.unknown : words.of(e) };

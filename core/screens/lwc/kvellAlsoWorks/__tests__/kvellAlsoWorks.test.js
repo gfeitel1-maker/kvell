@@ -128,6 +128,18 @@ describe('SHOW-853 someone with a job elsewhere', () => {
         await flush();
         expect([$(el, '[role="status"]').textContent, el.shadowRoot.activeElement]).toEqual(['They are two people again. Their mobile stays on both cards.', $(el, '[data-status]')]);
     });
+
+    // As for `said`, the words are the same however many jobs they had: this card's was taken out, and the others are one other person.
+    test.each([
+        ['one', { unsure: ['email'] }, 'Their email is the same on their cards. If it belongs to the other person, change it.'],
+        ['two', { unsure: ['email', 'mobile'] }, 'Their email and mobile are the same on their cards. If one belongs to the other person, change it.'],
+        ['three', { unsure: ['name', 'email', 'mobile'] }, 'Their name, email and mobile are the same on their cards. If one belongs to the other person, change it.'],
+        ['one, after what it says', { said: 'Look at the name.', unsure: ['mobile'] }, 'Look at the name. Their mobile is the same on their cards too. If it belongs to the other person, change it.'],
+        ['two, after what it says', { said: 'Look at the name.', unsure: ['email', 'mobile'] }, 'Look at the name. Their email and mobile are the same on their cards too. If one belongs to the other person, change it.']
+    ])('SHOW-853 DATA-81 the details the door can\'t tell of are said to be the same on their cards, and no more: %s', async (_, answer, words) => {
+        const { el } = await render(held({ answer: { did: 'apart', ok: true, ...answer } }));
+        expect($(el, '[role="status"]').textContent).toBe(`They are two people again. ${words}`);
+    });
 });
 
 describe('SHOW-852 back from the two cards', () => {

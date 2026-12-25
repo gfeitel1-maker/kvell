@@ -106,6 +106,7 @@ One erasure takes every job, whichever they are erased from (DATA-82).
 
 - `c/kvellPersonDesk` makes the calls for every part, as `c/kvellPeopleDesk` does for People and access: `KvellOnePerson.jobsOf`, `KvellOnePerson.save`, and the ordinary `KvellController.loadCenter` of the other department, over one day, for its cards. So the search shows only what this person could read by opening that department.
 - What is sent as `seen` is the oldest moment anything on the page was read: the records, the jobs or the other department's cards. `jobs` is every job either card was said to have.
+- What taking apart answers is said on the card (SHOW-853): `said` as it is, then the details in `unsure`, which only Salesforce answers, when the history since the join is too long to read to its end: "Their email and mobile are the same on their cards. If one belongs to the other person, change it." ("the same on their cards too" after a `said`.) The words are the same for two jobs and for more.
 - In a center moved over with several departments, the card has First day and Last day for everyone (SHOW-850, SHOW-854). A load says `severalDepartments: true` to whoever opens only one of them, and nothing about which.
 - The frame gives the card `departments` with the records, those the load says this person opens, only when it also gives `peopleAndAccess` and they open more than one. Only then is there the section.
 - Only the Teachers screen passes a card what it needs for the section. A card opened from a room or a week has the two days, and not the section.

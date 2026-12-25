@@ -101,6 +101,19 @@ describe('SHOW-850 to SHOW-853 one person in two departments, from the card', ()
         expect($(also(el), '[data-status]').textContent).toMatch(/^They are two people again\./);
     });
 
+    test('SHOW-853 DATA-81 the details Salesforce can\'t tell of come through to the card, after what it says', async () => {
+        const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
+        await toCompare(el, 'Jordan Thimbleton');
+        [...compare(el).shadowRoot.querySelectorAll('input')][0].dispatchEvent(new CustomEvent('change'));
+        await settle();
+        await press(compare(el), '[data-action="join"]');
+        const change = door.changePerson;
+        door.changePerson = (...given) => ({ ...change(...given), said: 'Look at the name.', unsure: ['email', 'mobile'] }); // as KvellOnePerson answers past the history it reads
+        await press(also(el), '[data-action="two-people"]');
+        await press(also(el), '[data-action="apart"]');
+        expect($(also(el), '[data-status]').textContent).toBe('They are two people again. Look at the name. Their email and mobile are the same on their cards too. If one belongs to the other person, change it.');
+    });
+
     test('SHOW-852 Cancel goes back to the card with what was chosen still there, and nothing saved', async () => {
         const { el, door } = await open('sam', 'early', 'Jordan Lindenmoss');
         await toCompare(el, 'Jordan Thimbleton');

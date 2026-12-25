@@ -73,6 +73,13 @@ describe('SHOW-851 to SHOW-853 one person in several departments: the calls, mad
         await apart.work({ do: 'apart', job: 'e1' });
         expect(apart.calls.change).toHaveBeenCalledWith({ do: 'apart', job: 'e1', jobs: ['e1', 'c1'], seen: LATE });
         expect(apart.last().answer).toEqual({ did: 'apart', ok: true, said: 'Look at the mobile.' });
+
+        // DATA-81: and which details it can't tell of; none of them is as if it hadn't said.
+        for (const [unsure, passed] of [[['name', 'email'], { unsure: ['name', 'email'] }], [[], {}]]) {
+            apart.calls.change.mockResolvedValueOnce({ ok: true, said: 'Look at the mobile.', unsure });
+            await apart.work({ do: 'apart', job: 'e1' });
+            expect(apart.last().answer).toEqual({ did: 'apart', ok: true, said: 'Look at the mobile.', ...passed });
+        }
     });
 
     test('SHOW-853 an answer that never came may have saved, and says so; anything else that failed is said in its words', async () => {
