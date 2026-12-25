@@ -459,6 +459,8 @@ export function needUnknownWords(planned: { needUnknown?: string | null } | null
             return { why: `the ${w('ratio')} can't be worked out`, fix: `the ${w('ratio')} needs fixing` };
         case 'noAgeGroup':
             return { why: `it has no ${w('ageGroup')}`, fix: `it has no ${w('ageGroup')}; choose its ${w('ageGroup')}` };
+        case 'badNeedLine':
+            return { why: "the staff it needs can't be worked out", fix: 'one of the lines saying what it needs must be fixed' };
         case 'missingAgeGroup':
             return { why: `its ${w('ageGroup')} isn't on the list`, fix: `its ${w('ageGroup')} isn't on the list; choose another` };
         default:

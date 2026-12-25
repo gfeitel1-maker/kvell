@@ -10,7 +10,7 @@ use crate::dates::{
     SLOT_MINUTES, SLOTS, Time, check_time_pair, check_times, to_minutes, to_time, weekday_of,
     whole_number,
 };
-use crate::early_childhood::{AgeGroup, is_lead, ratio_need};
+use crate::early_childhood::{AgeGroup, is_lead};
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{
@@ -25,11 +25,13 @@ use std::rc::Rc;
 mod center_records;
 mod judge;
 mod locate;
+mod need;
 mod prepare;
 mod times;
 pub(crate) use center_records::*;
 pub(crate) use judge::*;
 pub(crate) use locate::*;
+pub(crate) use need::*;
 pub(crate) use prepare::*;
 pub(crate) use times::*;
 
@@ -95,6 +97,8 @@ pub struct Room {
     pub age_group_ids: Result<Vec<Value>, Thrown>,
     /// R24: its own usual hours, as the center's fill in what it leaves out.
     pub own_hours: Option<Result<(i32, i32), &'static str>>,
+    /// R64: the lines saying what it needs, beside its children and age groups.
+    pub needs: NeedLines,
 }
 
 impl Room {
@@ -108,6 +112,7 @@ impl Room {
             age_group_ids: items(&rec.get("ageGroupIds").or_else(list(vec![])))
                 .map(<[Value]>::to_vec),
             own_hours: own_hours(center, rec),
+            needs: NeedLines::read(&rec.get("needs")),
         }
     }
 }
@@ -449,6 +454,8 @@ pub struct JudgedPlace {
     pub entry: Option<usize>,
     children: Value,
     pub required: Vec<Option<f64>>,
+    /// R64: the need line behind each slot's need, by its name; empty when none is.
+    by: Vec<Option<Value>>,
     pub present: Vec<i32>,
     pub leads: Vec<i32>,
     need_unknown: Value,
@@ -598,14 +605,14 @@ fn analyse_with(
         for i in 0..ctx.rooms.len() {
             if ctx.rooms[i].active {
                 let t = tally.get(&ctx.rooms[i].id).cloned().unwrap_or_default();
-                places.push(judge_room(&mut ctx, i, t)?);
+                places.push(judge_place(&mut ctx, Place::Room(i), t)?);
             }
         }
     }
     // R27: each special program running that day comes after the rooms.
     for i in 0..ctx.running.len() {
         let t = tally.get(&ctx.running[i].id).cloned().unwrap_or_default();
-        places.push(judge_program(&mut ctx, i, t));
+        places.push(judge_place(&mut ctx, Place::Program(i), t)?);
     }
     not_needed_covers(&mut ctx, &places, &whereabouts)?;
     if !public {
