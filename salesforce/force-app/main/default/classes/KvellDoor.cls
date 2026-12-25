@@ -39,7 +39,7 @@ public with sharing class KvellDoor {
     private static String hereZone; // its time zone, as arrive found it
     private static Set<Id> atHome = new Set<Id>(); // records already found to be there
 
-    /** One change from a screen, as JSON: { label, area, action, from, group, seen, words, steps }, { undo, words }, { erase, name, seen, location } (HIST-25) or, in a center moved over, { taken, seen, location } (DATA-76). */
+    /** One change from a screen, as JSON: { label, area, action, from, group, seen, words, steps }, { undo, words }, { erase, name, seen, location, jobs } (HIST-25; `jobs`, those shown of someone with several, DATA-82) or, in a center moved over, { taken, seen, location } (DATA-76). */
     public static Map<String, Object> apply(String changeJson) {
         Map<String, Object> change;
         try {

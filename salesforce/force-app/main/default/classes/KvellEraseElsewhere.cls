@@ -6,7 +6,8 @@
  * It asks who may first, before it reads anything, and tells nothing of the department: `find` answers only that one person, or
  * none, or several, have a whole name, and every reason they can't be erased yet is one sentence (NOT_YET), since each would say
  * something of its schedule. The name typed is looked at before whether the person changed: answered otherwise, any id would tell
- * whether it is someone there, and when they last changed. It answers as core/door/memoryDoor.js does.
+ * whether it is someone there, and when they last changed. That another job of theirs changed is one of those reasons too: only a change of
+ * the one found is said as one. It answers as core/door/memoryDoor.js does.
  */
 public without sharing class KvellEraseElsewhere {
     @TestVisible
@@ -99,7 +100,7 @@ public without sharing class KvellEraseElsewhere {
         if (KvellErase.isStillActive(t, today)) throw new KvellDoor.RefusalException(NOT_YET);
         nothingPlanned(t.Id, today);
         try {
-            return KvellErase.carryOut(t, today, seen, true);
+            return KvellErase.carryOut(t, today, seen, true, change.get('jobs'));
         } catch (KvellDoor.RefusalException e) {
             if (e.getMessage() != KvellErase.TOO_MUCH) throw e;
             throw new KvellDoor.RefusalException(NOT_IN_ONE_GO);

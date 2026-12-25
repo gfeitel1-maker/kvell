@@ -48,7 +48,7 @@ private class KvellAccessDoorCasesTest {
         'a day off with one of its two times alone, which Salesforce refuses to save' => new List<Integer>{ 351, 409, 410 },
         'a usual time moved to another teacher, which Salesforce doesn\'t allow' => new List<Integer>{ 407 },
         'who changed another job and when, which Salesforce says by a first name and its own clock (KvellAccessSavesTest has it)' => new List<Integer>{ 423 },
-        'the jobs an erasure is told of, and a number given up in the same save, which Salesforce doesn\'t do yet' => new List<Integer>{ 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460 }
+        'a number given up in the same save, which Salesforce doesn\'t do yet' => new List<Integer>{ 458, 459, 460 }
     };
     /** The cases whose earlier calls are refused, every one of them: what a refusal leaves is what they show. */
     private static final Set<Integer> REFUSED_BEFORE = new Set<Integer>{ 23, 24, 185, 186 };
@@ -57,7 +57,7 @@ private class KvellAccessDoorCasesTest {
     /** The cases where a teacher's times elsewhere changed since the call's records were read. */
     private static final Set<Integer> TOLD_SINCE = new Set<Integer>{ 388, 389, 391 };
     /** The cases where what an earlier call changed is what changed since the call's records were read. */
-    private static final Set<Integer> READ_BETWEEN = new Set<Integer>{ 435, 436, 437 };
+    private static final Set<Integer> READ_BETWEEN = new Set<Integer>{ 435, 436, 437, 455, 456, 457 };
     /** The case that undoes not an earlier call's own entry but the line it left in another department. */
     private static final Set<Integer> UNDOES_THE_OTHER = new Set<Integer>{ 448 };
     /** The case of so many calls that its first two are made before the test's own count of queries starts. */
@@ -686,7 +686,7 @@ private class KvellAccessDoorCasesTest {
         Assert.areEqual(461, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(30, listed.size(), 'the 431 others have a method each');
+        Assert.areEqual(21, listed.size(), 'the 440 others have a method each');
     }
 
     @IsTest
@@ -2842,5 +2842,50 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case448() {
         play(448);
+    }
+
+    @IsTest
+    static void case449() {
+        play(449);
+    }
+
+    @IsTest
+    static void case450() {
+        play(450);
+    }
+
+    @IsTest
+    static void case451() {
+        play(451);
+    }
+
+    @IsTest
+    static void case452() {
+        play(452);
+    }
+
+    @IsTest
+    static void case453() {
+        play(453);
+    }
+
+    @IsTest
+    static void case454() {
+        play(454);
+    }
+
+    @IsTest
+    static void case455() {
+        play(455);
+    }
+
+    @IsTest
+    static void case456() {
+        play(456);
+    }
+
+    @IsTest
+    static void case457() {
+        play(457);
     }
 }

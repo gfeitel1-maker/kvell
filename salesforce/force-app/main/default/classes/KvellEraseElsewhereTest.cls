@@ -57,7 +57,11 @@ private class KvellEraseElsewhereTest {
     }
 
     private static Map<String, Object> erase(String first, Id teacherId, Object seen, String name) {
-        String change = JSON.serialize(new Map<String, Object>{ 'erase' => teacherId, 'name' => name, 'seen' => seen, 'elsewhere' => true });
+        return erase(first, new Map<String, Object>{ 'erase' => teacherId, 'name' => name, 'seen' => seen, 'elsewhere' => true });
+    }
+
+    private static Map<String, Object> erase(String first, Map<String, Object> sent) {
+        String change = JSON.serialize(sent);
         Map<String, Object> answer;
         System.runAs(people.get(first)) {
             answer = KvellController.applyChange(change);
@@ -363,16 +367,32 @@ private class KvellEraseElsewhereTest {
         Assert.areEqual(maple, [SELECT Center__c FROM Kvell_Change__c WHERE Id = :String.valueOf(answer.get('entryId'))].Center__c, 'the answer names that of the one erased from');
     }
 
-    // DATA-82: joined after they were found, though no job of theirs was saved since, is a change since.
+    // DATA-82: joined after they were found, though no job of theirs was saved since, is told as one still active is. A `jobs` that is no list is as none.
     @IsTest
     static void someoneJoinedSinceTheyWereFoundIsNotErased() {
         List<Id> jobs = threeJobs(KvellAccessNow.written(Datetime.now().addMinutes(10)), false);
         String before = everything();
         Test.startTest(); // its own count of queries
-        Map<String, Object> answer = erase('Dana', jobs[0], fresh());
+        Map<String, Object> answer = erase('Dana', new Map<String, Object>{ 'erase' => jobs[0], 'name' => 'Ana Example', 'seen' => fresh(), 'elsewhere' => true, 'jobs' => 'text' });
         Test.stopTest();
-        Assert.areEqual('changed', answer.get('kind'), String.valueOf(answer));
-        Assert.areEqual(KvellEraseElsewhere.CHANGED, answer.get('message'));
+        Assert.areEqual('refused', answer.get('kind'), String.valueOf(answer));
+        Assert.areEqual(NOT_YET, answer.get('message'), 'never that it is a change');
+        Assert.areEqual(before, everything(), 'nothing is erased');
+        Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and they are joined still');
+    }
+
+    // DATA-82: whatever is named beside the one found, theirs, anyone's or no id at all, someone who doesn't open every department is answered the same.
+    @IsTest
+    static void namingAnotherJobTellsNothingOfWhoseItIs() {
+        List<Id> jobs = threeJobs('2026-12-01T15:00:00.000Z', true);
+        String before = everything();
+        Test.startTest(); // its own count of queries
+        for (List<Object> named : new List<List<Object>>{ new List<Object>{ jobs[0], jobs[1], jobs[2] }, new List<Object>{ jobs[0], 'no id\'s text', 7 }, new List<Object>{ null } }) {
+            Map<String, Object> answer = erase('Dana', new Map<String, Object>{ 'erase' => jobs[0], 'name' => 'Ana Example', 'seen' => fresh(), 'location' => maple, 'jobs' => named });
+            Assert.areEqual('changed', answer.get('kind'), named + ': ' + answer);
+            Assert.areEqual(KvellErase.CHANGED, answer.get('message'), String.valueOf(named));
+        }
+        Test.stopTest();
         Assert.areEqual(before, everything(), 'nothing is erased');
         Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and they are joined still');
     }

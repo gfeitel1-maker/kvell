@@ -138,12 +138,14 @@ public without sharing class KvellPersonJobs {
      * they open the department of each.
      */
     public static Boolean isOpenEverywhere(Id teacher) {
-        List<Kvell_Person_Job__c> theirs = withJob((String) teacher);
-        if (theirs.isEmpty()) return true;
-        if (!areReadable()) return false;
+        return !isJoined(teacher) || (areReadable() && isEachOpen(teacher));
+    }
+
+    /** Whether whoever is signed in opens the department of every job of this person's that is known, whether or not the rest can be read. */
+    public static Boolean isEachOpen(Id teacher) {
         Map<String, String> departments = departmentsOfJobs();
         Set<String> places = new Set<String>();
-        for (Kvell_Person_Job__c one : theirs) places.add(departments.get(one.Job__c));
+        for (Kvell_Person_Job__c one : withJob((String) teacher)) places.add(departments.get(one.Job__c));
         return areAllOpen(places);
     }
 

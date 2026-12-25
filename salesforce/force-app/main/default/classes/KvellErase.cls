@@ -3,7 +3,7 @@
  * records.md DATA-67, file.md FILE-22; D282, D291), answering as the in-memory door (core/door/memoryDoor.js, its
  * erase, lookFor and takeOut) does, held to the same shared cases (KvellDoorCasesTest).
  *
- * KvellDoor.apply sends a change { erase, name, seen, location } here, after arriving at the location, inside its
+ * KvellDoor.apply sends a change { erase, name, seen, location, jobs } here, after arriving at the location, inside its
  * savepoint: a refusal or any failure leaves everything as it was (HIST-31). `erase` checks who asks first
  * (ACCESS-52: an overseer; in a center moved over to People and access, a super admin who opens the location); the one
  * other way in, `keepErased` (a Kvell file's erased people, FILE-22), can only mark teachers the same
@@ -80,10 +80,10 @@ public with sharing class KvellErase {
     public static final String LABEL = 'Erased a person\'s details';
     public static final String GROUP_ID = 'erase';
     public static final String NOTHING = 'Nothing was erased.';
-    /** DATA-82: of someone with several jobs, at a location whoever asks opens, whatever keeps another job from it. */
+    /** DATA-82: of someone with several jobs, at a location whoever asks opens, whatever keeps another job from it, a change of it too. */
     @TestVisible
     private static final String NOT_YET = 'This person\'s details can\'t be erased yet. ' + NOTHING;
-    /** DATA-82: said when it is another of their jobs that changed, and nothing of which. */
+    /** DATA-82: said when it is another of their jobs that changed, to someone who opens them all, or when their jobs aren't those whoever asks saw. */
     @TestVisible
     private static final String CHANGED = 'Something about this person changed since you opened it. ' + NOTHING;
     /** DATA-82: what was left at a location whoever erased may not open, whatever it is. */
@@ -292,7 +292,7 @@ public with sharing class KvellErase {
             throw new KvellDoor.RefusalException('The name typed doesn\'t match. ' + NOTHING);
         }
         try {
-            return carryOut(t, today, seen, false);
+            return carryOut(t, today, seen, false, change.get('jobs'));
         } catch (KvellDoor.RefusalException e) {
             // How much there is may be of a department whoever asks doesn't open (DATA-82).
             if (e.getMessage() != TOO_MUCH || KvellPersonJobs.isOpenEverywhere(personId)) throw e;
@@ -317,27 +317,39 @@ public with sharing class KvellErase {
     /**
      * The erasure itself, for `erase` and KvellEraseElsewhere alone, once each has made its checks of `t`, whose row it has
      * locked, on `today` at its location. `elsewhere`, whoever is signed in may not open that location: what they can't
-     * read or write there is read and written by KvellEraseElsewhere, and the answer names no place.
+     * read or write there is read and written by KvellEraseElsewhere, and the answer names no place. `jobsSeen` is what the change says of the
+     * jobs whoever asks was shown, whatever that is: it is compared as text, and never used in a query.
      *
      * Someone with several jobs is erased at every one of them, or at none (DATA-82), this one first. What the others are asked, and what is
      * told of them, hangs on whether whoever is signed in opens the department of each (`isTold`): to anyone else nothing may say where or
      * what (docs/engineering/access-one-person.md, "Erasing them"). Who is joined is asked with the access lock held, which joining takes too.
+     *
+     * One taken apart since they were read leaves no other sign than `jobsSeen`. So another job named there refuses it as changed unless they are
+     * exactly the person's now, and always to someone who doesn't open them all, who could else ask who is joined; and so does none named, last of
+     * all, to someone who opens them all.
      */
-    public static Map<String, Object> carryOut(Kvell_Teacher__c t, Date today, Datetime seen, Boolean elsewhere) {
+    public static Map<String, Object> carryOut(Kvell_Teacher__c t, Date today, Datetime seen, Boolean elsewhere, Object jobsSeen) {
         mustBeAllowed();
         List<Kvell_Teacher__c> jobs = new List<Kvell_Teacher__c>{ t };
         Map<Id, Date> days = new Map<Id, Date>{ t.Id => today };
         Boolean isJoined = KvellPersonJobs.isJoined(t.Id);
-        Boolean isTold = isJoined && !elsewhere && KvellPersonJobs.isOpenEverywhere(t.Id);
+        Boolean isOpen = isJoined && KvellPersonJobs.isEachOpen(t.Id);
+        Boolean isTold = isOpen && !elsewhere;
+        String since = elsewhere ? KvellEraseElsewhere.CHANGED : CHANGED;
+        List<Object> saw = jobsSeen instanceof List<Object> ? (List<Object>) jobsSeen : new List<Object>();
+        Boolean sawAnother = false;
+        for (Object job : saw) if (job == null || !String.valueOf(t.Id).equals(job)) sawAnother = true;
+        if (sawAnother && !(isOpen && areTheJobsOf(t.Id, saw))) throw new KvellDoor.ChangedSinceException(since);
         if (isJoined) {
-            for (Kvell_Teacher__c other : othersOf(t, seen, elsewhere)) {
+            for (Kvell_Teacher__c other : othersOf(t, seen, elsewhere, isTold)) {
                 jobs.add(other);
                 days.put(other.Id, todayIn(KvellLocations.zoneOf(other.Center__r)));
             }
             mayGoToo(jobs, days, elsewhere, isTold);
+            if (isOpen && !sawAnother) throw new KvellDoor.ChangedSinceException(since); // they open them all, and weren't shown them
         }
         // Everything outside the history is found and worked out first; nothing is written until all of it is.
-        Eraser eraser = new Eraser(jobs, isJoined && !elsewhere && !isTold);
+        Eraser eraser = new Eraser(jobs, isJoined && !isTold);
         eraser.plan();
         // Checked again with the rows still locked, just before the first write (HIST-25).
         if (isJoined) mayGoToo(jobs, days, elsewhere, isTold);
@@ -372,12 +384,21 @@ public with sharing class KvellErase {
 
     // ---------- a person's other jobs (DATA-82) ----------
 
+    /** Whether these are the ids of every job of this person's, no more and no fewer, in any order. */
+    private static Boolean areTheJobsOf(Id job, List<Object> saw) {
+        List<Kvell_Person_Job__c> theirs = KvellPersonJobs.withJob(String.valueOf(job));
+        for (Kvell_Person_Job__c one : theirs) if (!saw.contains(one.Job__c)) return false;
+        return saw.size() == theirs.size();
+    }
+
     /**
      * The person's other jobs, in the order they were joined, locked. Refused when who is joined can't be read; and when any of their jobs, this
-     * one too, was changed or joined since `seen`, which is said and not which. Read past what whoever is signed in may open.
+     * one too, was changed or joined since `seen`: said to someone who opens them all (`isTold`), and not which. To anyone else it is what one
+     * still active is, or trying one `seen` after another would find when. Read past what whoever is signed in may open.
      */
-    private static List<Kvell_Teacher__c> othersOf(Kvell_Teacher__c t, Datetime seen, Boolean elsewhere) {
-        if (!KvellPersonJobs.areReadable()) throw new KvellDoor.RefusalException(elsewhere ? KvellEraseElsewhere.NOT_YET : NOT_YET);
+    private static List<Kvell_Teacher__c> othersOf(Kvell_Teacher__c t, Datetime seen, Boolean elsewhere, Boolean isTold) {
+        String notYet = elsewhere ? KvellEraseElsewhere.NOT_YET : NOT_YET;
+        if (!KvellPersonJobs.areReadable()) throw new KvellDoor.RefusalException(notYet);
         List<Id> ids = KvellPersonJobs.sameAs(t.Id);
         ids.remove(ids.indexOf(t.Id));
         Map<Id, Kvell_Teacher__c> locked = KvellEraseElsewhere.held(new Set<Id>(ids));
@@ -388,7 +409,8 @@ public with sharing class KvellErase {
             if (!isChanged && KvellDoor.savedSince(other, seen)) isChanged = true;
             others.add(other);
         }
-        if (isChanged) throw new KvellDoor.ChangedSinceException(elsewhere ? KvellEraseElsewhere.CHANGED : CHANGED);
+        if (isChanged && isTold) throw new KvellDoor.ChangedSinceException(CHANGED);
+        if (isChanged) throw new KvellDoor.RefusalException(notYet);
         return others;
     }
 
@@ -477,26 +499,13 @@ public with sharing class KvellErase {
     /**
      * An erasure's answer, sentence by sentence (memoryDoor's saidOf): of the department erased from as of anyone; of another of theirs
      * (DATA-82) by its name to someone who opens them all, else that something may be left, as of what only another job told of the first
-     * (`isMore`), said once however many there are. From `elsewhere`, all of it as of one department.
+     * (`isMore`), said once however many there are. From `elsewhere`, of the first in the words for one that may not be open.
      */
     private static List<String> saidOf(List<Pile> jobs, Boolean elsewhere, Boolean isTold) {
         List<String> said = new List<String>{ LABEL + '.' };
-        if (elsewhere) {
-            String left = '';
-            List<Place> stillIn = new List<Place>();
-            Set<String> kept = new Set<String>();
-            for (Pile job : jobs) {
-                if (left == '') left = job.full.look.left;
-                stillIn.addAll(job.full.stillIn);
-                kept.addAll(job.full.kept);
-            }
-            String words = leftSaid(left, stillIn, kept, true);
-            if (words != '') said.add(words);
-            return said;
-        }
         for (Integer i = 0; i < jobs.size(); i++) {
             Found one = jobs[i].told();
-            String words = leftSaid(one.look.left, one.stillIn, one.kept, false);
+            String words = leftSaid(one.look.left, one.stillIn, one.kept, elsewhere);
             if (words == '') continue;
             if (i > 0) words = isTold ? jobs[i].person.Center__r.Name + ': ' + words : LEFT_ELSEWHERE;
             if (!said.contains(words)) said.add(words);
