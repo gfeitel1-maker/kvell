@@ -15,7 +15,7 @@
  *
  * Each run is made twice: over a center as every center is now, then over one moved over (`--moved`: only
  * those), whose saved state holds made-up access records, now and then broken, and whose calls are also
- * accessPage, changeAccess and findToErase (docs/engineering/access-door.md). Now and then a center is moved over in the middle of a
+ * accessPage, changeAccess and findToErase (docs/engineering/access-door.md), nameSuperAdmin and triedToName. Now and then a center is moved over in the middle of a
  * run (moveLook, moveOver, moveCheck: docs/engineering/access-move.md), with answers mostly to what is asked, and goes on so.
  *
  * Allowed: an error JavaScript throws by itself (a TypeError, a RangeError) may be any error in Rust, and
@@ -104,6 +104,8 @@ const CALLS = {
     fileSoFar: (door, [group], by) => door.file.soFar(group, { by }),
     accessPage: (door, args, by) => door.accessPage({ by }),
     changeAccess: (door, [change], by) => door.changeAccess(change, { by }),
+    nameSuperAdmin: (door, [user]) => door.nameSuperAdmin(user),
+    triedToName: (door) => door.triedToName(),
     findToErase: (door, [name, number], by) => door.findToErase(name, number, { by }),
     moveLook: (door, [answers, from], by) => door.moveLook(answers, { ...from, by }),
     moveOver: (door, [answers, from], by) => door.moveOver(answers, { ...from, by }),
@@ -870,6 +872,9 @@ function accessCall(c) {
         [3, () => change(from(supers.map(([by]) => by)), { do: 'eraseName', user: r.pick([someone(), ...entries('users').filter((u) => u.Removed === true).map((u) => u.Id)]) })],
         [1, () => change(from(supers.map(([by]) => by)), { do: 'stepDown' })],
         [2, () => change(from(supers.map(([by]) => by)), { do: 'addPosition', part: idOf('parts'), title: r.pick(['Lead', 'Lead', 'For KAI  example\'s room', 'Helps Kim Sample', 'ERIN  twin\'s room', 'Kai Examples', ' ', 'T'.repeat(81), 'Odd \uFFFD', 'Odd \uD800']) })],
+        [2, () => ((waits) => change(from(supers.map(([by]) => by)), { do: 'seen', to: r.chance(0.8) ? waits.at(-1) : r.pick([null, 0, waits[0], '0', 99]) }))(supers[0]?.[1].toSee ?? [])],
+        [1, () => ({ call: 'nameSuperAdmin', by: c.by(), args: [r.chance(0.95) ? someone() : r.pick([null, '', 5])] })],
+        [1, () => ({ call: 'triedToName', by: c.by(), args: [] })],
         [2, () => ({ call: 'findToErase', by: from(supers.map(([by]) => by)), args: [r.chance(0.7) ? someTeacher()?.Name ?? null : r.pick([...NAMES, ' kim  SAMPLE ', 'Kim', '', 5, null]), r.pick([null, null, someTeacher()?.Employee_Number__c ?? null, '1'])] })],
         [2, () => ((t) => ({ call: 'apply', by: from(supers.map(([by]) => by)), args: [{ erase: t?.Id ?? 't9', name: r.chance(0.9) ? t?.Name : 'Kim', seen: r.chance(0.9) ? now : c.seen(), elsewhere: true }] }))(someTeacher())],
         [1, () => ({ call: 'changeAccess', by: c.by(), args: [r.pick([null, 'odd', 5, [], {}, { do: 'fly' }, { do: 'stepDown', '\uDC00': 1 }])] })],

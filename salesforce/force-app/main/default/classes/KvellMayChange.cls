@@ -1,5 +1,6 @@
 /**
- * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, taking a name out, stepping down.
+ * Changes to access (docs/engineering/access-changes.md): asking, deciding, ending, removing, taking a name out, stepping down,
+ * and a super admin having seen what was done from the account.
  * change(center, asker, change, now) takes a center's access records and answers what they are after one change,
  * or why not. Rust (core/engine/access) and JavaScript (core/door/changeAccess.ts) answer it too, all three held
  * to core/door/cases/staticresources/KvellAccessChangeCases.json. Who may do each is KvellMay's to say, always;
@@ -9,6 +10,7 @@
  * 'unreadable'. Only one of Salesforce's own limits (time, memory, depth), which Apex can't catch, could stop it, and
  * then nothing is saved. change works on a copy of the records, so what it is given stays as it was, and changing what it
  * answers never changes that either; changeGiven works on what it is given. A field that is missing isn't one that is null (containsKey, not get).
+ * nameSuper is the way back in (docs/engineering/access-move.md), for KvellWayBack alone: no change anyone can ask for, so change never comes to it.
  * Ids and names are compared with equals, or as the keys of a Set or Map, since == on text ignores capitals in Apex.
  */
 public with sharing class KvellMayChange {
@@ -17,7 +19,7 @@ public with sharing class KvellMayChange {
     private static final String GONE = 'gone';
     private static final String LAST_SUPER_ADMIN = 'lastSuperAdmin';
 
-    private static final Set<String> CHANGES = new Set<String>{ 'ask', 'decide', 'withdraw', 'end', 'remove', 'eraseName', 'stepDown', 'addPosition' };
+    private static final Set<String> CHANGES = new Set<String>{ 'ask', 'decide', 'withdraw', 'end', 'remove', 'eraseName', 'stepDown', 'addPosition', 'seen' };
     public static final List<String> LISTS_WITH_IDS = new List<String>{ 'parts', 'users', 'positions', 'letIns', 'requests' };
     /** The fields each kind of request uses. The ask names each the same, but for its first letter, a small one. */
     private static final Map<String, List<String>> WANTS = new Map<String, List<String>>{
@@ -116,6 +118,51 @@ public with sharing class KvellMayChange {
         return found;
     }
 
+    /**
+     * The way back in: `user` is a super admin. Whether that may be is whoever calls this to have settled; here is only what it does, on the very
+     * records it is given, as in changeGiven. Someone in `users` keeps what they have. Someone new, or removed before, comes with nothing: whatever
+     * was left in their name goes first, and is said. `now` is { at, id, account }, and `by`, who ran it, where that is known. It answers { ok: true, center }, or { ok: false, why }.
+     */
+    public static Map<String, Object> nameSuper(Map<String, Object> center, String user, Map<String, Object> now) {
+        try {
+            if (!areReadable(center, now)) return refused(UNREADABLE);
+            KvellMayChange one = new KvellMayChange(center, user, null, now);
+            String why = one.nameAsker();
+            if (why != null) return refused(why);
+            addTo(center, 'record', one.entry);
+            return new Map<String, Object>{ 'ok' => true, 'center' => center };
+        } catch (Exception e) {
+            return refused(UNREADABLE); // as in changeGiven: nothing is known to come here
+        }
+    }
+
+    /** For nameSuper, where the one asked about is the one named: null when they now are a super admin, or the word for why not. */
+    private String nameAsker() {
+        String person = removedPerson(asker);
+        Boolean isNew = KvellMay.idOf(asker) != null && !isInUsers(asker);
+        if (me == null && person == null && !isNew) return 'unknownPerson';
+        if (me != null && KvellMay.isSuper(me)) return 'already';
+        entry = new Map<String, Object>{ 'At' => now.get('at'), 'What' => 'named', 'User' => asker, 'Account' => now.get('account'), 'WayBack' => true };
+        if (now.get('by') != null) entry.put('By', now.get('by'));
+        if (isNew) entry.put('NewPerson', true);
+        if (person != null) entry.put('Back', true);
+        if (me != null) {
+            me.put('Super', true);
+            return null;
+        }
+        Set<String> theirs = new Set<String>{ asker };
+        takeAway(theirs);
+        closeRequests(theirs, new Set<String>{ 'AskedBy' }, null);
+        if (isNew) {
+            addTo(center, 'users', new Map<String, Object>{ 'Id' => asker, 'Person' => newId, 'Super' => true, 'Removed' => false });
+            return null;
+        }
+        everyone.get(asker).put('Super', true);
+        everyone.get(asker).put('Removed', false);
+        for (Map<String, Object> signIn : entriesOf(person)) signIn.remove('Erased'); // known by their name again, as after a yes
+        return null;
+    }
+
     private String decisionOn(Map<String, Object> asked) {
         try {
             Map<String, Object> request = requests.get(KvellMay.idOf(asked.get('Id')));
@@ -133,18 +180,27 @@ public with sharing class KvellMayChange {
 
     /** The first check of all: the records, the change and the moment can be read, and the new id is new. */
     private static Boolean canBeRead(Map<String, Object> center, Map<String, Object> change, Map<String, Object> now) {
-        if (center == null || change == null || now == null) return false;
+        return change != null && areReadable(center, now) && KvellMay.dayNumber(now.get('day')) != null && CHANGES.contains(KvellMay.idOf(change.get('do')));
+    }
+
+    private static Boolean areReadable(Map<String, Object> center, Map<String, Object> now) {
+        if (center == null || now == null) return false;
         String id = KvellMay.idOf(now.get('id'));
-        if (KvellMay.dayNumber(now.get('day')) == null || !(now.get('at') instanceof String) || id == null) return false;
-        if (!isListOrNothing(center.get('record'))) return false;
+        if (!(now.get('at') instanceof String) || id == null) return false;
+        if (!isListOrNothing(center.get('record')) || !hasItsLists(center)) return false;
         for (String name : LISTS_WITH_IDS) {
-            if (!isListOrNothing(center.get(name))) return false;
             for (Map<String, Object> held : KvellMay.records(center.get(name))) {
                 if (id.equals(KvellMay.idOf(held.get('Id')))) return false;
                 if (name.equals('users') && id.equals(KvellMay.idOf(held.get('Person')))) return false;
             }
         }
-        return CHANGES.contains(KvellMay.idOf(change.get('do')));
+        return true;
+    }
+
+    /** Whether each list of the records is one, or isn't there. */
+    public static Boolean hasItsLists(Map<String, Object> center) {
+        for (String name : LISTS_WITH_IDS) if (!isListOrNothing(center.get(name))) return false;
+        return true;
     }
 
     public static Boolean isListOrNothing(Object value) {
@@ -180,6 +236,7 @@ public with sharing class KvellMayChange {
         if (what.equals('remove')) return removePerson();
         if (what.equals('eraseName')) return eraseName();
         if (what.equals('stepDown')) return stepDown();
+        if (what.equals('seen')) return seen();
         return addPosition();
     }
 
@@ -353,6 +410,7 @@ public with sharing class KvellMayChange {
         for (Map<String, Object> signIn : theirs) signIn.put('Erased', true);
         startEntry('erasedName');
         entry.put('User', user);
+        entry.put('Person', person); // so an older copy that doesn't have this sign-in yet still knows whose name it was
         return null;
     }
 
@@ -386,6 +444,20 @@ public with sharing class KvellMayChange {
         entry.put('Position', newId);
         entry.put('Part', part);
         entry.put('Title', title);
+        return null;
+    }
+
+    /**
+     * Gives and takes nothing. `now.toSee`, the door's to say, is the newest place that waits: what came since isn't seen by saying so of what was there before.
+     * `now.aboutYou` is the door's too: some of it is about whoever asks, and there is another super admin, whom none of it is about, to see it.
+     */
+    private String seen() {
+        if (!saysYes(act('runAccess'))) return NOT_ALLOWED;
+        Object newest = now.get('toSee');
+        Object to = change.get('to');
+        if (!(newest instanceof Integer) || !(to instanceof Integer) || (Integer) newest != (Integer) to) return GONE;
+        if (isTrue(now.get('aboutYou'))) return 'aboutYou';
+        startEntry('seen');
         return null;
     }
 

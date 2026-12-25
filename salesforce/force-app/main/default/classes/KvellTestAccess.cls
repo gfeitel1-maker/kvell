@@ -57,6 +57,21 @@ public without sharing class KvellTestAccess {
         for (Id department : departments) Assert.isTrue(KvellAccessDepartments.giveToQueue(department), 'a department given to the queue');
     }
 
+    /** That the copy beside the move is the records as they are kept, to the letter, and at the newest entry; with none at all, that nothing was ever saved here. */
+    public static void assertCopied(Boolean isSaved, String what) {
+        List<Kvell_Move__c> copies = [SELECT Copy_1__c, Copy_2__c, Copy_3__c, Copy_4__c, Copy_Place__c FROM Kvell_Move__c WHERE Copy_Place__c != null];
+        if (copies.isEmpty()) {
+            Assert.isFalse(isSaved, what + ': there is no copy');
+            return;
+        }
+        Kvell_Access__c kept = [SELECT Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c];
+        List<String> records = new List<String>{ kept.Body_1__c, kept.Body_2__c, kept.Body_3__c, kept.Body_4__c };
+        List<String> copied = new List<String>{ copies[0].Copy_1__c, copies[0].Copy_2__c, copies[0].Copy_3__c, copies[0].Copy_4__c };
+        for (Integer i = 0; i < 4; i++) Assert.isTrue(records[i] == null ? copied[i] == null : records[i].equals(copied[i]), what + ': piece ' + (i + 1) + ' of the copy is not the records\'');
+        List<Kvell_Access_Entry__c> last = [SELECT Seq__c FROM Kvell_Access_Entry__c ORDER BY Seq__c DESC LIMIT 1];
+        Assert.areEqual(last.isEmpty() ? -1 : last[0].Seq__c.intValue(), copies[0].Copy_Place__c.intValue(), what + ': the copy\'s place');
+    }
+
     /** The center moved over by someone else in the middle of a call: what that call has read already it still remembers. */
     public static void moveOverMeanwhile() {
         pastTheTriggers('insert', new List<SObject>{ new Kvell_Access__c(Key__c = 'center', Body_1__c = '{}') });

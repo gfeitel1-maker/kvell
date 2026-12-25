@@ -295,7 +295,7 @@ private class KvellPeopleTest {
         Integer queries = Limits.getQueries();
         Test.stopTest();
         Assert.areEqual(
-            new Set<String>{ 'ok', 'me', 'day', 'zone', 'parts', 'users', 'positions', 'letIns', 'requests', 'record', 'people', 'pointOut', 'salesforce' }, page.keySet(), 'its fields'
+            new Set<String>{ 'ok', 'me', 'day', 'zone', 'parts', 'users', 'positions', 'letIns', 'requests', 'record', 'people', 'pointOut', 'toSee', 'salesforce' }, page.keySet(), 'its fields'
         );
         Assert.areEqual((String) idOf('Casey'), page.get('me'), 'who asks');
         Assert.areEqual(KvellTestAccess.day(0), page.get('day'), 'the center\'s day');

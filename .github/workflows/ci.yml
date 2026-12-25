@@ -54,6 +54,7 @@ jobs:
       # a moved one, from the commit it names (OLDER), which this checkout, a shallow one, doesn't have.
       - run: git fetch --no-tags --depth=1 origin "$(sed -n "s/^const OLDER = '\(.*\)';$/\1/p" cloudflare/move.test.mjs)"
       - run: node --no-warnings --test cloudflare/move.test.mjs
+      - run: node --no-warnings --test cloudflare/wayBack.test.mjs
       - run: node --no-warnings --test cloudflare/trial/trial.test.mjs
       - run: node --no-warnings --test salesforce/connect/hooks.test.mjs
       - run: node --no-warnings --test skills/tools/browser.test.mjs

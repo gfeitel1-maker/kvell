@@ -1,7 +1,7 @@
 // Changes to access in JavaScript (docs/engineering/access-changes.md): every case of the shared table
 // (KvellAccessChangeCases.json), then rules by hand, odd input, and what must hold after any change.
 // Every name is invented.
-import { change } from '../changeAccess.ts';
+import { change, isToSeeAbout, nameSuper, toSee } from '../changeAccess.ts';
 import { may } from '../mayAccess.ts';
 import table from '../cases/staticresources/KvellAccessChangeCases.json';
 
@@ -57,6 +57,52 @@ describe('changes to access, the shared cases', () => {
 
     test.each(table.cases)('$name', (c) => {
         expect(make(table.centers[c.center], c.by, c.change, c.now)).toStrictEqual(c.answer);
+    });
+});
+
+describe('the way back in, the shared cases', () => {
+    test('the table has some, each named once and about a center it holds', () => {
+        expect(table.named.length).toBeGreaterThan(0);
+        expect(new Set(table.named.map((c) => c.name)).size).toBe(table.named.length);
+        expect(table.named.filter((c) => !Object.hasOwn(table.centers, c.center)).map((c) => c.name)).toEqual([]);
+    });
+
+    test.each(table.named)('$name', (c) => {
+        expect(nameSuper(freeze(copy(table.centers[c.center])), c.user, freeze(c.now))).toStrictEqual(c.answer);
+    });
+
+    test('no change anyone can ask for names a super admin', () => {
+        for (const what of ['nameSuper', 'named', 'putBack', 'triedToName']) expect(make(center(), 'u1', { do: what, user: 'u9' })).toEqual(why('unreadable'));
+    });
+
+    test('odd records name nobody', () => {
+        for (const odd of [null, undefined, 5, 'odd', []]) expect(nameSuper(odd, 'u9', at())).toEqual(why('unreadable'));
+        expect(nameSuper(center(), 'u9', null)).toEqual(why('unreadable'));
+    });
+
+    test('what waits to be seen is all that was done from the account since a super admin last said so', () => {
+        const [named, put, tried, seen] = [{ What: 'named', WayBack: true }, { What: 'putBack' }, { What: 'triedToName' }, { What: 'seen' }];
+        const byMove = { What: 'named' };
+        expect([[], [byMove, named], [named, seen], [named, seen, put, byMove, tried], [null, 5, tried], undefined].map(toSee)).toEqual([[], [1], [], [2, 4], [2], []]);
+    });
+
+    test('some of it is about whoever it named or who did it, by any sign-in of theirs, while there is a super admin none of it is about', () => {
+        const users = [{ Id: 'a', Person: 'p1', Super: true }, { Id: 'a2', Person: 'p1' }, { Id: 'b', Person: 'p2', Super: true }, { Id: 'c', Person: 'p3' }];
+        const about = (record, by, some = users) => isToSeeAbout({ users: some, record }, by);
+        const named = { What: 'named', WayBack: true, User: 'a', By: 'c' };
+        const tried = { What: 'triedToName' };
+        const putBack = { What: 'putBack', By: 'b' };
+        expect(['a', 'b', 'c'].map((by) => about([named, tried], by))).toEqual([true, false, false]); // c, who did it, is no super admin
+        expect(about([{ ...named, User: 'a2' }], 'a')).toBe(true);
+        expect(about([putBack], 'b')).toBe(true);
+        expect([about([tried], 'a'), about([named, { What: 'seen' }, tried], 'a'), about([{ What: 'named', User: 'a' }], 'a')]).toEqual([false, false, false]);
+        // With nobody left whom none of it is about, whoever is there may: one it names, or who did it, by any sign-in, is no such other.
+        const all = [[named, putBack], [{ ...named, User: 'a2', By: 'b' }]];
+        for (const record of all) expect(['a', 'b'].map((by) => about(record, by))).toEqual([false, false]);
+        const third = [...users, { Id: 'd', Person: 'p4', Super: true }];
+        for (const record of all) expect(['a', 'b', 'd'].map((by) => about(record, by, third))).toEqual([true, true, false]);
+        for (const gone of [{ Removed: true }, { Super: false }]) expect(about([named], 'a', users.map((u) => (u.Id === 'b' ? { ...u, ...gone } : u)))).toBe(false);
+        for (const odd of [null, 5, {}, { users: 'odd', record: 'odd' }]) expect(isToSeeAbout(odd, 'a')).toBe(false);
     });
 });
 

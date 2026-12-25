@@ -6,6 +6,9 @@
  * about who may, nor who may read the access record: KvellMay answers that. may, opens and counts ask it about whoever is
  * signed in; whoever reads or saves here for anything else must ask it themselves.
  *
+ * Every save of the records keeps the same text once more in the move's record, with the place of the newest entry, so there is a
+ * copy that is never behind (docs/engineering/access-move.md, "The way back in"). Only KvellWayBack puts it back.
+ *
  * No center is moved over yet. The one way to move one is moveOver(), which KvellMove alone calls, and nobody can open a move
  * outside a test. A test can also make the record that says so (`openInTest`).
  */
@@ -23,6 +26,8 @@ public without sharing class KvellAccessStore {
     private static final String KEY = 'center';
     /** The fields the text is cut across, in order, and the most characters one of them, or an entry, holds. */
     private static final List<SObjectField> BODIES = new List<SObjectField>{ Kvell_Access__c.Body_1__c, Kvell_Access__c.Body_2__c, Kvell_Access__c.Body_3__c, Kvell_Access__c.Body_4__c };
+    /** Where the copy keeps each of those pieces. */
+    private static final List<SObjectField> COPIES = new List<SObjectField>{ Kvell_Move__c.Copy_1__c, Kvell_Move__c.Copy_2__c, Kvell_Move__c.Copy_3__c, Kvell_Move__c.Copy_4__c };
     @TestVisible
     private static Integer most = 131072;
     @TestVisible
@@ -45,8 +50,12 @@ public without sharing class KvellAccessStore {
     private static Boolean saving = false;
     /** True only while takeNamesOut() writes entries over, so their trigger lets that through. */
     private static Boolean takingOut = false;
-    /** True only while moveOver() makes the record, so its trigger lets that one through. */
+    /** True only while moveOver() or putBack() makes the record, so its trigger lets that one through. */
     private static Boolean beginning = false;
+    /** True only while this class writes the copy, so the trigger of the move's record lets that through. */
+    private static Boolean copying = false;
+    /** Whether lockToPutBack() holds what putBack() is to write over, until it does. */
+    private static Boolean heldToPutBack = false;
     /**
      * Lets a test, and nothing else, past the triggers: to make the record that moves a center over, or to lose it. It is
      * private, so outside this class only test code can set it, and it counts only while a test runs. Nothing here sets it.
@@ -160,7 +169,17 @@ public without sharing class KvellAccessStore {
      * UnreadableException when there is no record to lock or it can't be read, so no change is made on what isn't known.
      */
     public static Map<String, Object> lock() {
+        List<Kvell_Access__c> rows = lockedRows();
+        Map<String, Object> center = recordsIn(rows);
+        if (center == null) throw new UnreadableException();
+        locked = rows[0].Id;
+        return center;
+    }
+
+    /** The record, or none, held until this transaction ends, and the place the next entry takes. */
+    private static List<Kvell_Access__c> lockedRows() {
         locked = null;
+        heldToPutBack = false;
         forget();
         List<Kvell_Access__c> rows;
         try {
@@ -170,15 +189,12 @@ public without sharing class KvellAccessStore {
             if (isBusy(e)) throw new BusyException();
             throw e;
         }
-        Map<String, Object> center = recordsIn(rows);
-        if (center == null) throw new UnreadableException();
         // The highest place held and one more, read here and not in save(): should the lock be let go before the save, whoever
         // changes access in between takes this place, and the save is refused.
         List<Kvell_Access_Entry__c> last = [SELECT Seq__c FROM Kvell_Access_Entry__c WITH SYSTEM_MODE ORDER BY Seq__c DESC LIMIT 1];
         nextPlace = last.isEmpty() ? 0 : last[0].Seq__c + 1;
         if (Test.isRunningTest() && takenInTest) nextPlace = 0;
-        locked = rows[0].Id;
-        return center;
+        return rows;
     }
 
     /** Whether a query that locks a record failed because someone else holds it. */
@@ -188,7 +204,7 @@ public without sharing class KvellAccessStore {
 
     /**
      * Saves the records after one change, as KvellMayChange answers them: `record` holds that change's one entry, which is
-     * added to the access record, and everything else is kept exactly as given. Both are saved or neither is. Each save
+     * added to the access record, and everything else is kept exactly as given, and once more as the copy. All of it is saved or none is. Each save
      * needs a lock() of its own just before it; without one, or with anything that can't be kept whole, UnreadableException.
      * Salesforce lets the lock go at a rollback past lock() and at a callout, and this class isn't told: a caller that does
      * either must lock again, and decide again on what that reads. If it doesn't and someone else's change was saved in
@@ -210,11 +226,110 @@ public without sharing class KvellAccessStore {
         try {
             update as system row;
             insert as system entry;
+            copy(row, entry.Seq__c);
         } catch (Exception e) {
             Database.rollback(asItWas);
             throw e;
         } finally {
             saving = false;
+        }
+    }
+
+    // ---------- the copy ----------
+
+    /**
+     * The very pieces just saved, once more, in the move's record, with the place of the newest entry there is. It is the last part of each
+     * save of the records, whose lock is held, so two copies never wait on each other. A center with no record of a move (a test's) gets one that holds nothing else.
+     */
+    private static void copy(Kvell_Access__c row, Decimal newest) {
+        Kvell_Move__c copy = new Kvell_Move__c(Copy_Place__c = newest);
+        for (Kvell_Move__c held : lockedCopy()) copy.Id = held.Id;
+        for (Integer i = 0; i < COPIES.size(); i++) copy.put(COPIES[i], row.get(BODIES[i]));
+        copying = true;
+        try {
+            if (copy.Id == null) {
+                copy.Key__c = KEY;
+                insert as system copy;
+            } else {
+                update as system copy;
+            }
+        } finally {
+            copying = false;
+        }
+    }
+
+    /** The move's record, held until this transaction ends, without the long texts in it; none where there is none. */
+    private static List<Kvell_Move__c> lockedCopy() {
+        try {
+            return [SELECT Id FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE];
+        } catch (QueryException e) {
+            if (isBusy(e)) throw new BusyException();
+            throw e;
+        }
+    }
+
+    /** For the trigger of the move's record alone (KvellMove.guard): whether it is the copy that is being written. */
+    public static Boolean isCopying() {
+        return copying;
+    }
+
+    /** Whether there is any copy: with the record and every entry gone, all that says the center was moved over. */
+    public static Boolean hasCopy() {
+        return ![SELECT Id FROM Kvell_Move__c WHERE Copy_Place__c != null WITH SYSTEM_MODE LIMIT 1].isEmpty();
+    }
+
+    /**
+     * For KvellWayBack.putBack alone, which asks who may: locks what is there, and answers { records, copy, behind }: the records and the copy, each
+     * null when there is none or it isn't one JSON object, and whether the copy isn't at the newest entry there is.
+     */
+    public static Map<String, Object> lockToPutBack() {
+        List<Kvell_Access__c> rows = lockedRows();
+        lockedCopy();
+        List<Kvell_Move__c> kept = [SELECT Copy_1__c, Copy_2__c, Copy_3__c, Copy_4__c, Copy_Place__c FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE];
+        Decimal place = kept.isEmpty() ? null : kept[0].Copy_Place__c;
+        if (!rows.isEmpty()) locked = rows[0].Id;
+        heldToPutBack = true;
+        return new Map<String, Object>{
+            'records' => recordsIn(rows), 'copy' => kept.isEmpty() ? null : recordsFrom(kept[0], COPIES), 'behind' => place == null || place != nextPlace - 1
+        };
+    }
+
+    /**
+     * Keeps these records in place of ones that were lost or can't be read, with these entries after the newest there is, and the copy, all of it or none.
+     * UnreadableException unless KvellWayBack is what asks and lockToPutBack() came just before, or when anything doesn't fit.
+     */
+    public static void putBack(Map<String, Object> center, List<Object> made) {
+        Id record = locked;
+        Boolean isHeld = heldToPutBack;
+        locked = null;
+        heldToPutBack = false;
+        forget();
+        if (!KvellWayBack.isPuttingBack() || !isHeld || center == null || made.isEmpty()) throw new UnreadableException();
+        Map<String, Object> kept = center.clone();
+        kept.remove('record');
+        Kvell_Access__c row = new Kvell_Access__c(Id = record);
+        putBodies(row, kept);
+        List<Kvell_Access_Entry__c> entries = entriesFrom(made, nextPlace);
+
+        Savepoint asItWas = Database.setSavepoint();
+        beginning = record == null;
+        saving = true;
+        try {
+            if (record == null) {
+                row.Key__c = KEY;
+                insert as system row;
+            } else {
+                update as system row;
+            }
+            insert as system entries;
+            copy(row, entries[entries.size() - 1].Seq__c);
+        } catch (Exception e) {
+            Database.rollback(asItWas);
+            throw e;
+        } finally {
+            saving = false;
+            beginning = false;
+            moved = null;
         }
     }
 
@@ -236,17 +351,13 @@ public without sharing class KvellAccessStore {
         kept.remove('record');
         Kvell_Access__c row = new Kvell_Access__c(Key__c = KEY);
         putBodies(row, kept);
-        List<Kvell_Access_Entry__c> entries = new List<Kvell_Access_Entry__c>();
-        for (Object one : firstEntries) {
-            Kvell_Access_Entry__c entry = entryFrom(new List<Object>{ one });
-            entry.Seq__c = entries.size();
-            entries.add(entry);
-        }
+        List<Kvell_Access_Entry__c> entries = entriesFrom(firstEntries, 0);
         beginning = true;
         saving = true;
         try {
             insert as system row;
             insert as system entries;
+            copy(row, entries.size() - 1);
         } finally {
             saving = false;
             beginning = false;
@@ -254,7 +365,10 @@ public without sharing class KvellAccessStore {
         }
         Boolean same = true;
         Kvell_Access__c saved = [SELECT Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Id = :row.Id WITH SYSTEM_MODE];
+        Kvell_Move__c copied = [SELECT Copy_1__c, Copy_2__c, Copy_3__c, Copy_4__c, Copy_Place__c FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE];
         for (SObjectField body : BODIES) same = same && isSameText((String) row.get(body), (String) saved.get(body));
+        for (Integer i = 0; i < BODIES.size(); i++) same = same && isSameText((String) row.get(BODIES[i]), (String) copied.get(COPIES[i]));
+        same = same && copied.Copy_Place__c == entries.size() - 1;
         List<Kvell_Access_Entry__c> there = [SELECT Body__c FROM Kvell_Access_Entry__c WITH SYSTEM_MODE ORDER BY Seq__c];
         same = same && there.size() == entries.size();
         for (Integer i = 0; same && i < entries.size(); i++) same = isSameText(entries[i].Body__c, there[i].Body__c);
@@ -266,7 +380,7 @@ public without sharing class KvellAccessStore {
         return String.isEmpty(one) || String.isEmpty(other) ? String.isEmpty(one) && String.isEmpty(other) : one.equals(other);
     }
 
-    /** For the record's trigger alone: whether moveOver() is what is making it. */
+    /** For the record's trigger alone: whether moveOver(), or putBack(), is what is making it. */
     public static Boolean isBeginning() {
         return beginning;
     }
@@ -288,21 +402,22 @@ public without sharing class KvellAccessStore {
     /**
      * For an erasure alone (KvellErase, which has asked who may), under a lock() of its own: these names taken out of the only
      * places here that hold words someone typed, a position's Title and a part's Name, and of the entries that copied them.
-     * It is the one time an entry is changed: its Body__c, those two fields and nothing else in it. Answers the records as they
+     * It is the one time an entry is changed: its Body__c, those two fields and nothing else in it. The copy loses them with the records. Answers the records as they
      * are then. UnreadableException without a lock, or when something would no longer fit.
      */
     public static Map<String, Object> takeNamesOut(TakesOut names) {
         Id record = locked;
         locked = null;
         if (record == null) throw new UnreadableException();
-        Map<String, Object> center = recordsIn([SELECT Id, Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Id = :record WITH SYSTEM_MODE]);
+        List<Kvell_Access__c> rows = [SELECT Id, Body_1__c, Body_2__c, Body_3__c, Body_4__c FROM Kvell_Access__c WHERE Id = :record WITH SYSTEM_MODE];
+        Map<String, Object> center = recordsIn(rows);
         if (center == null) throw new UnreadableException();
+        Kvell_Access__c row = rows[0];
         Boolean inParts = takenFrom(center.get('parts'), 'Name', names);
         Boolean inPositions = takenFrom(center.get('positions'), 'Title', names);
         if (inParts || inPositions) {
             Map<String, Object> kept = center.clone();
             kept.remove('record');
-            Kvell_Access__c row = new Kvell_Access__c(Id = record);
             putBodies(row, kept);
             saving = true;
             try {
@@ -311,6 +426,7 @@ public without sharing class KvellAccessStore {
                 saving = false;
             }
         }
+        copy(row, nextPlace - 1); // always: an older copy, put there past Kvell, may hold a name the records don't
         List<Kvell_Access_Entry__c> changed = new List<Kvell_Access_Entry__c>();
         for (Kvell_Access_Entry__c entry : [SELECT Id, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('addedPosition', 'removedPart', 'moved') WITH SYSTEM_MODE]) {
             Object held = entryIn(entry);
@@ -336,6 +452,55 @@ public without sharing class KvellAccessStore {
             takingOut = false;
         }
         return center;
+    }
+
+    /**
+     * For KvellMove.takeNamesOut alone, which holds the move's record: the same names out of a copy that is all there is left of the access
+     * records, so putting it back doesn't bring them back. One that can't be read is never put back, and is left.
+     */
+    public static void takeNamesOutOfCopy(TakesOut names) {
+        List<Kvell_Move__c> kept = [SELECT Copy_1__c, Copy_2__c, Copy_3__c, Copy_4__c, Copy_Place__c FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE];
+        Map<String, Object> center = kept.isEmpty() ? null : recordsFrom(kept[0], COPIES);
+        if (center == null) return;
+        Boolean inParts = takenFrom(center.get('parts'), 'Name', names);
+        Boolean inPositions = takenFrom(center.get('positions'), 'Title', names);
+        if (!inParts && !inPositions) return;
+        center.remove('record');
+        Kvell_Access__c row = new Kvell_Access__c(); // never saved: only its pieces are copied
+        putBodies(row, center);
+        copy(row, kept[0].Copy_Place__c);
+    }
+
+    /**
+     * For KvellWayBack alone, on every copy put back: what erasures did that it may not know of. A position's title and a part's name are as
+     * the entries that copied them say, which an erasure rewrites and nothing else changes. An erasure adds no entry, so a copy at the newest
+     * one's place may be from before it too. Taking someone's own name out does add one, so only in a copy that is behind has whoever ever had it
+     * taken out, by any sign-in of theirs, it out again, until they are let back in. What no entry holds stays as the copy has it.
+     */
+    public static void takeOutWhatWasErased(Map<String, Object> center, Boolean isBehind) {
+        Map<String, Map<String, Object>> parts = KvellMay.heldOnce(KvellMay.records(center.get('parts')));
+        Map<String, Map<String, Object>> positions = KvellMay.heldOnce(KvellMay.records(center.get('positions')));
+        Set<String> erased = new Set<String>(); // people
+        for (Kvell_Access_Entry__c entry : [SELECT Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('erasedName', 'addedPosition', 'moved') WITH SYSTEM_MODE]) {
+            Object held = entryIn(entry);
+            if (!(held instanceof Map<String, Object>)) continue;
+            Map<String, Object> fields = (Map<String, Object>) held;
+            String what = KvellMay.idOf(fields.get('What'));
+            // By the person the entry says: the copy may be from before the sign-in it names, and hold only another of theirs.
+            if ('erasedName'.equals(what)) erased.add(KvellMay.idOf(fields.get('Person')));
+            if ('addedPosition'.equals(what)) sayAs(positions.get(KvellMay.idOf(fields.get('Position'))), 'Title', fields);
+            if (!'moved'.equals(what)) continue;
+            for (Map<String, Object> part : KvellMay.records(fields.get('Parts'))) sayAs(parts.get(KvellMay.idOf(part.get('Id'))), 'Name', part);
+            for (Map<String, Object> position : KvellMay.records(fields.get('Positions'))) sayAs(positions.get(KvellMay.idOf(position.get('Id'))), 'Title', position);
+        }
+        erased.remove(null);
+        if (!isBehind) return;
+        for (Map<String, Object> user : KvellMay.records(center.get('users'))) if (erased.contains(KvellMay.idOf(user.get('Person')))) user.put('Erased', true);
+    }
+
+    /** This text of a record as an entry has it, when both have one. */
+    private static void sayAs(Map<String, Object> one, String field, Map<String, Object> said) {
+        if (one != null && one.get(field) instanceof String && said.get(field) instanceof String) one.put(field, said.get(field));
     }
 
     /** These names taken out of one field of each record in a list, changed in place; whether any was. Anything that is no list, record or text is left as it is. */
@@ -404,6 +569,33 @@ public without sharing class KvellAccessStore {
         return places;
     }
 
+    /**
+     * The places of what was done from the account that waits for a super admin to say they have seen it, in order: someone named by the way back
+     * in, or the copy put back, since the last time one did. The move's own `named` entries come before any of those, and aren't among them.
+     */
+    public static List<Integer> toSee() {
+        List<Integer> places = new List<Integer>(waitingToBeSeen().keySet());
+        places.sort();
+        return places;
+    }
+
+    /** The same, each entry by its place. */
+    public static Map<Integer, Map<String, Object>> waitingToBeSeen() {
+        Map<Integer, Map<String, Object>> waiting = new Map<Integer, Map<String, Object>>();
+        for (Kvell_Access_Entry__c entry : [
+            SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('named', 'putBack', 'triedToName', 'seen') WITH SYSTEM_MODE ORDER BY Seq__c DESC LIMIT 200
+        ]) {
+            Object held = entryIn(entry);
+            if (!(held instanceof Map<String, Object>)) continue;
+            Map<String, Object> fields = (Map<String, Object>) held;
+            String what = KvellMay.idOf(fields.get('What'));
+            if ('seen'.equals(what)) break;
+            Object isWayBack = fields.get('WayBack');
+            if ('putBack'.equals(what) || 'triedToName'.equals(what) || ('named'.equals(what) && isWayBack instanceof Boolean && (Boolean) isWayBack)) waiting.put(entry.Seq__c.intValue(), fields);
+        }
+        return waiting;
+    }
+
     /** Every entry that removed someone by one of these sign-ins, in the record's order. */
     public static List<Map<String, Object>> removalsOf(Set<String> signIns) {
         List<Map<String, Object>> found = new List<Map<String, Object>>();
@@ -457,7 +649,7 @@ public without sharing class KvellAccessStore {
 
     /**
      * For the two objects' triggers alone: refuses these rows, whoever saves them, a system administrator too. Only this class
-     * gets through, and only with what it does (`isOurs`): the record made by moveOver(), a change to it, a new entry, or an entry
+     * gets through, and only with what it does (`isOurs`): the record made by moveOver() or putBack(), a change to it, a new entry, or an entry
      * written over by takeNamesOut(). So deleting or restoring the record, or an entry, is refused always.
      */
     public static void guard(List<SObject> rows, Boolean isOurs) {
@@ -468,10 +660,14 @@ public without sharing class KvellAccessStore {
 
     /** The records in the one row's text; null when there is no row, or its text isn't one JSON object. */
     private static Map<String, Object> recordsIn(List<Kvell_Access__c> rows) {
-        if (rows.isEmpty()) return null;
+        return rows.isEmpty() ? null : recordsFrom(rows[0], BODIES);
+    }
+
+    /** The same of the text cut across these fields of one row, the record's own or the copy's. */
+    private static Map<String, Object> recordsFrom(SObject row, List<SObjectField> fields) {
         String text = '';
-        for (SObjectField body : BODIES) {
-            String piece = (String) rows[0].get(body);
+        for (SObjectField field : fields) {
+            String piece = (String) row.get(field);
             if (piece != null) text += piece;
         }
         if (text.length() == 0) return null;
@@ -491,6 +687,17 @@ public without sharing class KvellAccessStore {
     private static void putBodies(Kvell_Access__c row, Map<String, Object> kept) {
         List<String> pieces = cut(JSON.serialize(kept));
         for (Integer i = 0; i < BODIES.size(); i++) row.put(BODIES[i], i < pieces.size() ? pieces[i] : null);
+    }
+
+    /** These entries, in order, from this place on. */
+    private static List<Kvell_Access_Entry__c> entriesFrom(List<Object> made, Decimal first) {
+        List<Kvell_Access_Entry__c> entries = new List<Kvell_Access_Entry__c>();
+        for (Object one : made) {
+            Kvell_Access_Entry__c entry = entryFrom(new List<Object>{ one });
+            entry.Seq__c = first + entries.size();
+            entries.add(entry);
+        }
+        return entries;
     }
 
     /** The one entry a change made, ready to add but for its place. */

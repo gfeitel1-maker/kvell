@@ -5,7 +5,7 @@
 //! none, and works as it always has.
 
 use kvell_access::names::holds_full_name;
-use kvell_access::{Answer, change, may};
+use kvell_access::{Answer, change, may, name_super};
 use kvell_rules::Value;
 use kvell_rules::value::{list, record, text};
 
@@ -51,6 +51,9 @@ fn words(why: &str) -> &'static str {
             "Kvell needs at least one super admin. Make someone else a super admin first."
         }
         "namesSomeone" => "A title is what the position is called, not who holds it.",
+        "aboutYou" => {
+            "Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first."
+        }
         "shown" => "Something changed since you opened this. Please look at it again.",
         "oneSuperAdmin" => "This leaves one super admin, who will decide alone.",
         _ => RELOAD, // unreadable
@@ -369,6 +372,7 @@ impl<H: Host> Door<H> {
                     "pointOut",
                     list(made_alone.map(|(i, _)| Value::Number(i as f64)).collect()),
                 ),
+                ("toSee", list(to_see(&access))),
             ]);
         } else {
             let may_ask = |part: &Value| {
@@ -501,6 +505,12 @@ impl<H: Host> Door<H> {
             let names_someone = self.names_someone(&access, asked.get_ref("title"));
             now = now.with("titleNames", names_someone.into());
         }
+        if does.is("seen") {
+            let about_them = is_to_see_about(&access, &by);
+            now = now
+                .with("toSee", to_see(&access).pop().unwrap_or(Value::Null))
+                .with("aboutYou", about_them.into());
+        }
         let answer = change(&handed, &by, asked, &now);
         if !answer.get_ref("ok").truthy() {
             if takes_name_out && answer.get_ref("why").is("already") {
@@ -539,6 +549,48 @@ impl<H: Host> Door<H> {
             ("alone", answer.get("alone")),
             ("id", if is_kept { id } else { Value::Null }),
         ]))
+    }
+
+    // ---------- The way back in (docs/engineering/access-move.md) ----------
+
+    /// `user` is a super admin, named from the account and by nobody Kvell can tell. For cloudflare/wayBack.ts
+    /// alone, which settles that it may be.
+    pub fn name_super_admin(&mut self, user: &Value) -> Result<Value, String> {
+        let Some(access) = self.access.clone() else {
+            return Ok(no("notMoved"));
+        };
+        self.tick(1000.0);
+        let now = record(vec![
+            ("at", self.now()?.into()),
+            ("id", self.take_access_id(&access)),
+            ("account", "cloudflare".into()),
+        ]);
+        let done = name_super(&access, user, &now);
+        if !done.get_ref("ok").truthy() {
+            return Ok(done);
+        }
+        self.access = Some(done.get("center"));
+        Ok(record(vec![("ok", true.into())]))
+    }
+
+    /// Kept in the access record, for every super admin to see: someone tried that from the account, and it
+    /// came to nothing.
+    pub fn tried_to_name(&mut self) -> Result<Value, String> {
+        let Some(access) = self.access.clone() else {
+            return Ok(no("notMoved"));
+        };
+        let held = access.get_ref("record");
+        if access.as_object().is_none() || !(held.is_nullish() || held.as_array().is_some()) {
+            return Ok(no("unreadable"));
+        }
+        self.tick(1000.0);
+        let entry = record(vec![
+            ("At", self.now()?.into()),
+            ("What", "triedToName".into()),
+            ("Account", "cloudflare".into()),
+        ]);
+        self.access = Some(with_added(&access, "record", entry));
+        Ok(record(vec![("ok", true.into())]))
     }
 
     /// Whether a title holds the full name of anyone on the page.
@@ -755,6 +807,11 @@ impl<H: Host> Door<H> {
     }
 }
 
+/// { ok: false, why }, for whoever stands between the door and a person.
+fn no(why: &str) -> Value {
+    record(vec![("ok", false.into()), ("why", why.into())])
+}
+
 fn unreadable<T>() -> Step<T> {
     refused(format!("{RELOAD} {NOTHING}"))
 }
@@ -917,6 +974,50 @@ fn last_removed_at(access: &Value, id: &Value) -> Value {
         .filter(|e| e.get_ref("What").is("removed") && is_theirs(e.get_ref("User")))
         .last()
         .map_or(Value::Null, |e| e.get("At").or_else(Value::Null))
+}
+
+/// The places in the access record of what someone who runs the account did there and no super admin has said
+/// they have seen: all of it since one last did.
+fn to_see(access: &Value) -> Vec<Value> {
+    waiting_to_be_seen(items(access, "record"))
+        .map(|(i, _)| Value::Number(i as f64))
+        .collect()
+}
+
+fn waiting_to_be_seen(record: &[Value]) -> impl Iterator<Item = (usize, &Value)> {
+    let seen = record.iter().rposition(|e| e.get_ref("What").is("seen"));
+    let after = seen.map_or(0, |i| i + 1);
+    record.iter().enumerate().skip(after).filter(|(_, e)| {
+        let what = e.get_ref("What");
+        what.is("putBack")
+            || what.is("triedToName")
+            || (what.is("named") && matches!(e.get_ref("WayBack"), Value::Bool(true)))
+    })
+}
+
+/// Whether any of what waits to be seen named this super admin or was done by them, by any sign-in of
+/// theirs, while there is another whom none of it is about: they may not put away the word of it themselves.
+/// When every super admin is one it is about, any of them may, or nobody ever could. Asked of the records as
+/// they are stored, so one whose sign-in is turned off for now is still another.
+fn is_to_see_about(access: &Value, by: &Value) -> bool {
+    let named: Vec<&Value> = waiting_to_be_seen(items(access, "record"))
+        .flat_map(|(_, e)| [e.get_ref("User"), e.get_ref("By")])
+        .collect();
+    let about: Vec<&Value> = entries(access, "users")
+        .filter(|user| {
+            let id = user.get_ref("Id");
+            is_id(id) && named.iter().any(|named| named.same(id))
+        })
+        .map(|user| user.get_ref("Person"))
+        .collect();
+    let is_about = |user: &Value| about.iter().any(|p| p.same(user.get_ref("Person")));
+    let runs_access = record(vec![("do", "runAccess".into())]);
+    let mut supers = entries(access, "users").filter(|user| {
+        may(access, user.get_ref("Id"), &runs_access, &ANY_DAY.into()) == Answer::Yes
+    });
+    let is_about_them = with_id(access, "users", by).any(is_about)
+        && may(access, by, &runs_access, &ANY_DAY.into()) == Answer::Yes;
+    is_about_them && supers.any(|user| !is_about(user))
 }
 
 /// The parts a request is for: the first is the one it would open.
