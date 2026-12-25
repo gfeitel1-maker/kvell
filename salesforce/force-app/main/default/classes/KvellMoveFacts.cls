@@ -168,12 +168,17 @@ public without sharing class KvellMoveFacts {
         }
     }
 
-    /** The account Kvell's own email address runs as. */
     private void readMail() {
+        mail = mailAccount();
+    }
+
+    /** The account Kvell's own email address runs as; null when there is none. Three queries. */
+    public static Id mailAccount() {
+        if (Test.isRunningTest() && mailInTest != null) return mailInTest;
         Set<Id> readers = new Map<Id, ApexClass>([SELECT Id FROM ApexClass WHERE Name = 'KvellRequestEmail' WITH SYSTEM_MODE]).keySet();
         Set<Id> services = new Map<Id, EmailServicesFunction>([SELECT Id FROM EmailServicesFunction WHERE ApexClassId IN :readers WITH SYSTEM_MODE]).keySet();
-        for (EmailServicesAddress address : [SELECT RunAsUserId FROM EmailServicesAddress WHERE FunctionId IN :services WITH SYSTEM_MODE ORDER BY Id LIMIT 1]) mail = address.RunAsUserId;
-        if (Test.isRunningTest() && mailInTest != null) mail = mailInTest;
+        for (EmailServicesAddress address : [SELECT RunAsUserId FROM EmailServicesAddress WHERE FunctionId IN :services WITH SYSTEM_MODE ORDER BY Id LIMIT 1]) return address.RunAsUserId;
+        return null;
     }
 
     private void readRoles() {

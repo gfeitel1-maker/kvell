@@ -502,7 +502,7 @@ test('what this repository sends asks whether the center is moved over, and an o
     });
 });
 
-test('an older version is refused by an org whose center is moved over, before anything is sent, and goes to one that is not', () => {
+test('ACCESS-76 an older version is refused by an org whose center is moved over, before anything is sent, and goes to one that is not', () => {
     scratch((dir) => {
         put(dir, 'new/classes/KvellAccess.cls', `public class KvellAccess { static void a() { ${ASKS} } }`);
         put(dir, 'old/classes/KvellAccess.cls', 'public class KvellAccess {}');

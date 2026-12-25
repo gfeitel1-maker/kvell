@@ -1,4 +1,4 @@
-import { choosable, planDay, usualRoomBlocks, isOpenOn, repeatOf } from 'c/kvellRules';
+import { onTheList, startsOn, planDay, usualRoomBlocks, isOpenOn, repeatOf } from 'c/kvellRules';
 import { weekDays, spoken } from 'c/kvellGrid';
 import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
@@ -12,7 +12,9 @@ import type { CenterWords } from 'c/kvellWords';
 /** one piece of a teacher's usual week: the days one room (or none) at one set of hours */
 export type Card = { key: string, teacherId: Id, name: string, role: string, kind: 'room' | 'onShift' | 'none', roomId: Id | null,
   blockIds: Id[], weekdays: number[], start: TimeText | null, end: TimeText | null, from: DateText | null, until: DateText | null, cycle: string,
-  pieces: number };
+  pieces: number,
+  /** their first day, while it is still to come (DATA-68) */
+  starts: DateText | null };
 /** a room's column */
 export type Column = { id: Id, name: string, group: string, inactive: boolean, cards: Card[] };
 /** the rooms of one age group (or of several, together) */
@@ -72,7 +74,7 @@ function onBoard(b: UsualBlock) {
  */
 export function boardOf(data: Records | null | undefined, today: DateText): Board {
     const words = data?.words;
-    const teachers = (data?.teachers ?? []).filter((t) => choosable(t, today));
+    const teachers = (data?.teachers ?? []).filter((t) => onTheList(t, today));
     const byTeacher = new Map(teachers.map((t) => [t.id, t]));
     const rooms = sortPlaces(data?.rooms ?? []);
     const roomIds = new Set(rooms.map((r) => r.id));
@@ -89,7 +91,7 @@ export function boardOf(data: Records | null | undefined, today: DateText): Boar
         const key = [t.id, kind, inRoom ?? '', b.start, b.end, from ?? '', until ?? '', weeks].join('|');
         const card = pieces.get(key) ?? {
             key, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind, roomId: inRoom,
-            blockIds: [], weekdays: [], start: b.start, end: b.end, from, until, cycle: weekWords(b, data), pieces: 0
+            blockIds: [], weekdays: [], start: b.start, end: b.end, from, until, cycle: weekWords(b, data), pieces: 0, starts: startsOn(t, today)
         };
         card.blockIds.push(b.id);
         if (!card.weekdays.includes(Number(b.weekday))) card.weekdays.push(Number(b.weekday));
@@ -103,7 +105,7 @@ export function boardOf(data: Records | null | undefined, today: DateText): Boar
     // ROOMS-701: an active teacher with no room and no hours on shift is one card with no days.
     for (const t of teachers) {
         if (placed.has(t.id) || all.some((c) => c.teacherId === t.id)) continue;
-        all.push({ key: `${t.id}|none`, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind: 'none', roomId: null, blockIds: [], weekdays: [], start: null, end: null, from: null, until: null, cycle: '', pieces: 1 });
+        all.push({ key: `${t.id}|none`, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind: 'none', roomId: null, blockIds: [], weekdays: [], start: null, end: null, from: null, until: null, cycle: '', pieces: 1, starts: startsOn(t, today) });
     }
     all.sort(cardOrder);
     const groups = youngestFirst(data?.ageGroups, rooms);
@@ -152,14 +154,17 @@ export function daysWords(days: readonly number[]) {
 
 /**
  * ROOMS-701: what a card says under its name: its role, and its hours when the teacher has more than one
- * piece, its start or end when it has one ahead ("from Jan 5", "until Jan 4").
+ * piece, its start or end when it has one ahead ("from Jan 5", "until Jan 4"), and their first day while it is
+ * still to come ("starts Jan 4", DATA-68): the counts leave them out until then.
  */
 export function cardLine(card: Card, today: DateText) {
     const parts = [card.role];
     // R45: in a center whose weeks take turns, which of them ("Week 1"), so a teacher in both weeks isn't two cards alike.
     if (card.cycle) parts.push(card.cycle);
     if (card.pieces > 1 && card.start && card.end) parts.push(spoken(card.start, card.end));
-    if (card.from) parts.push(`from ${shortDate(card.from, today)}`);
+    if (card.starts) parts.push(`starts ${shortDate(card.starts, today)}`);
+    // A piece on the schedule by the day they start says that day alone.
+    if (card.from && !(card.starts && card.from <= card.starts)) parts.push(`from ${shortDate(card.from, today)}`);
     if (card.until) parts.push(`until ${shortDate(card.until, today)}`);
     return parts.join(' · ');
 }

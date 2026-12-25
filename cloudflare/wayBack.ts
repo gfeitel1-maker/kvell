@@ -11,7 +11,7 @@
  * of those used, ended or run out, which never do anything again. A center where none was ever seen keeps nothing.
  */
 import type { Door, Known } from 'kvell/door';
-import { daysAfter, digestOf, earliestDay, latestDay, NAMED_EMAIL, plain } from '../core/door/moveDesk.ts';
+import { daysAfter, digestOf, earliestDay, latestDay, NAMED_EMAIL, plain, sayingAgain } from '../core/door/moveDesk.ts';
 import { isDate, isRecord, isSuper, records, userWhoCounts } from '../core/door/mayAccess.ts';
 
 const DAY = 86400000;
@@ -36,6 +36,7 @@ export const SAYS = {
 };
 export const notAll = (signIns: number): string =>
     `Kvell: KVELL_NEW_SUPER_ADMIN must list as lost every email that Kvell has marked as a super admin: ${signIns} emails in all. It doesn't, so it names nobody and never will.`;
+export const stillWaits = (since: number): string => `Kvell: KVELL_NEW_SUPER_ADMIN has been waiting since ${new Date(since).toISOString().slice(0, 10)}. No super admin has opened Kvell since.`;
 /** Said to a super admin whose opening Kvell couldn't be kept: they are never let past as if they hadn't. */
 export const NOT_KEPT = "Kvell couldn't write something down that it has to keep. Please try again in a minute.";
 
@@ -81,11 +82,7 @@ export function wayBack(place: WayBackPlace): WayBack {
     let lost = new Set<unknown>();
     let isReady: Promise<void> | null = null;
     let held: Kept | undefined; // as it is kept; undefined until it is read
-    const said = new Set<string>();
-    function logOnce(words: string): void {
-        if (!said.has(words)) place.log(words);
-        said.add(words);
-    }
+    const say = sayingAgain(place);
 
     /** Whether the setting could begin to wait now. */
     function isUsable(kept: Kept): boolean {
@@ -127,10 +124,10 @@ export function wayBack(place: WayBackPlace): WayBack {
         }
 
         if (setting && now.waiting?.setting !== digest && !isNamed) {
-            if (!asked) logOnce(SAYS.notOne);
+            if (!asked) say(SAYS.notOne);
             else if (now.spent.includes(digest)) {
-                if (!says.length) logOnce(SAYS.over);
-            } else if (!isUsable(now)) logOnce(asked.day > latestDay(time) ? SAYS.notYet : SAYS.tooLate);
+                if (!says.length) say(SAYS.over);
+            } else if (!isUsable(now)) say(asked.day > latestDay(time) ? SAYS.notYet : SAYS.tooLate);
             else if (opened.next) end(digest, SAYS.opened);
             else if (!isListed) end(digest, notAll(supers.length));
             else {
@@ -138,6 +135,7 @@ export function wayBack(place: WayBackPlace): WayBack {
                 says.push(SAYS.waits);
             }
         }
+        if (waits && now.waiting === waits && waits.setting === digest) say(stillWaits(waits.at));
         if (!says.length) return;
         for (let i = 0; i < tried; i++) place.door().triedToName();
         if (tried || isNamed) place.save(now);
@@ -160,7 +158,7 @@ export function wayBack(place: WayBackPlace): WayBack {
             if (!setting && !held.waiting) return;
             const { access } = place.door().state();
             if (access === undefined) {
-                logOnce(SAYS.notMoved);
+                say(SAYS.notMoved);
                 return;
             }
             const users = records(isRecord(access) ? access.users : null);

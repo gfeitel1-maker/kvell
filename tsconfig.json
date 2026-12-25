@@ -134,6 +134,15 @@
             "c/kvellMessages": [
                 "./core/screens/lwc/kvellMessages/kvellMessages"
             ],
+            "c/kvellMove": [
+                "./core/screens/lwc/kvellMove/kvellMove"
+            ],
+            "c/kvellMoveDesk": [
+                "./core/screens/lwc/kvellMoveDesk/kvellMoveDesk"
+            ],
+            "c/kvellMoveWords": [
+                "./core/screens/lwc/kvellMoveWords/kvellMoveWords"
+            ],
             "c/kvellNav": [
                 "./core/screens/lwc/kvellNav/kvellNav"
             ],

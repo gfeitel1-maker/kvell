@@ -280,6 +280,10 @@ impl<H: Host> Door<H> {
         {
             return false;
         }
+        // DATA-73: joining someone there counts as a change, which its history may not show.
+        if self.has_joined_at(location) {
+            return false;
+        }
         let from_file: Vec<Value> = self
             .done_at(location)
             .flat_map(|e| e.get("records").as_array().unwrap_or(&[]).to_vec())

@@ -1,6 +1,6 @@
 <template>
     <!-- SETUP-170 to SETUP-180 (D190): until the center is set up, the first setup in place of every screen. -->
-    <c-kvell-first-setup lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} location={location} onsave={passSave} onopenfile={openKvellFile} onopenpeople={openPeople} onlocation={pickLocation} onfinished={setupFinished}></c-kvell-first-setup>
+    <c-kvell-first-setup lwc:if={settingUp} data={data} today={today} saved={saved} locations={locations} location={location} onsave={passSave} onopenfile={openKvellFile} onopenpeople={openPeople} onopenmove={openMove} onlocation={pickLocation} onfinished={setupFinished}></c-kvell-first-setup>
     <div lwc:else class={appClass}>
         <!-- The list of screens: on the left, or on a phone a full-screen menu with the search above it (SHOW-68). -->
         <div class={sideClass} role={menuRole} aria-modal={menuModal} aria-labelledby={menuLabelledBy} onkeydown={menuKey}>
@@ -260,6 +260,7 @@
                     </div>
                 </div>
                 <c-kvell-people lwc:if={isPeople} class="page" onbar={takeBar} people={people} onpeoplework={passPeopleWork}></c-kvell-people>
+                <c-kvell-move lwc:if={isMove} class="page" onbar={takeBar} move={move} onmovework={passMoveWork}></c-kvell-move>
                 <c-kvell-room-week lwc:if={isRoom} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 <c-kvell-teacher-week lwc:if={isTeacher} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>

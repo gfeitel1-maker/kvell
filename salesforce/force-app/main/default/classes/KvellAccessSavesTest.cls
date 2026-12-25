@@ -169,7 +169,7 @@ private class KvellAccessSavesTest {
 
     // ---------- adding a location ----------
 
-    // It is the queue's, a part with nothing above it, open from today to whoever added it and to nobody else.
+    // ACCESS-69: It is the queue's, a part with nothing above it, open from today to whoever added it and to nobody else.
     @IsTest
     static void aLocationAddedIsOpenToWhoeverAddedItAlone() {
         moveOver();
@@ -421,7 +421,7 @@ private class KvellAccessSavesTest {
         } };
     }
 
-    // A person undoes their own change while they open its location, and not once they don't.
+    // ACCESS-57: A person undoes their own change while they open its location, and not once they don't.
     @IsTest
     static void aChangeIsUndoneOnlyWhereThePersonStillOpens() {
         moveOver();
@@ -544,7 +544,7 @@ private class KvellAccessSavesTest {
         Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Where__c = :KvellRequestEmail.SUSPICIOUS_WHERE], 'each one not taken is flagged');
     }
 
-    // So is a teacher's own, where the location takes them.
+    // ACCESS-67: So is a teacher's own, where the location takes them.
     @IsTest
     static void aTeachersOwnMailIsTaken() {
         moveOver();

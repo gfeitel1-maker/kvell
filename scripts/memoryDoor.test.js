@@ -464,8 +464,9 @@ describe('R36 R45: the keeper\'s own test of whether a usual block repeats onto 
 
 describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation rules refuse of times and ratios, in their words', () => {
     const OBJECTS = path.join(__dirname, '../salesforce/force-app/main/default/objects');
-    // The rules of times and ratios: those on 5-minute marks, an end after its start, a ratio of at least 1.
-    const HELD = /^(On_Five_Minutes|Open_On_Five_Minutes|Hours_On_Five_Minutes|Nap_On_Five_Minutes|End_After_Start|Close_After_Open|Nap_End_After_Start|Ratio_At_Least_One)$/;
+    // The rules of times and ratios: those on 5-minute marks, an end after its start, a ratio of at least 1;
+    // and a teacher's first day before the day they are inactive from (DATA-68).
+    const HELD = /^(On_Five_Minutes|Open_On_Five_Minutes|Hours_On_Five_Minutes|Nap_On_Five_Minutes|End_After_Start|Close_After_Open|Nap_End_After_Start|Ratio_At_Least_One|First_Day_Before_Inactive)$/;
     const salesforce = fs.readdirSync(OBJECTS).flatMap((o) => {
         const folder = path.join(OBJECTS, o, 'validationRules');
         if (!fs.existsSync(folder)) return [];
@@ -482,7 +483,7 @@ describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation 
         o,
         rule: r.rule,
         message: r.message,
-        fields: [...new Set([...(r.after ?? []), ...(r.also ?? []), ...(r.five ?? []), ...(r.atLeastOne ?? [])])].sort()
+        fields: [...new Set([...(r.after ?? []), ...(r.also ?? []), ...(r.five ?? []), ...(r.atLeastOne ?? []), ...(r.later ?? [])])].sort()
     })));
     const byName = (a, b) => (a.o + a.rule < b.o + b.rule ? -1 : 1);
 
@@ -501,6 +502,10 @@ describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation 
         expect(salesforceRefuses('Kvell_Day_Change__c', { Usual_Start_Time__c: '10:00', Usual_End_Time__c: '09:00' })).toBe('End Time must be after Start Time.');
         const ratio = (n, nap) => salesforceRefuses('Kvell_Age_Group__c', { Children_Per_Teacher__c: n, Nap_Children_Per_Teacher__c: nap });
         expect([ratio(4, null), ratio(0, null), ratio('0', null), ratio(4, 0), ratio(0.5, ''), ratio('', '')]).toEqual([null, ...Array(4).fill('A ratio must be at least 1 child per teacher.'), null]);
+
+        const days = (first, inactive) => salesforceRefuses('Kvell_Teacher__c', { First_Day__c: first, Inactive_From__c: inactive });
+        const early = 'The first day must be before the day they are inactive from.';
+        expect([days('2027-01-04', '2027-01-05'), days('2027-01-04', '2027-01-04'), days('2027-01-05', '2027-01-04'), days('2027-01-05', null), days('', '2027-01-04')]).toEqual([null, early, early, null, null]);
 
         // An update is held to them over what the record held: a special program's start moved after its end.
         const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });

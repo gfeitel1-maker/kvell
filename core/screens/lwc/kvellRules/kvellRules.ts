@@ -50,8 +50,8 @@
  *   everyFewWeeks, repeatLanding, weekOfCycle, cycleWeeks (R45), specialDaysOn, specialDayDates, programDayOccurs, programDayDates,
  *   openWeekdays, isOpenOn, whyClosed, isUsableRatio, compareNames, coverPlaceId.
  * Each is the question of the same name in the rules (core/engine/rules/src/lib.rs), pinned by the
- * rules' cases (core/engine/rules/cases). Two are answered on this side, from what the rules are given:
- * compareNames is the names order the rules ask the page for (R35, kvellEngine), and REPEATS the
+ * rules' cases (core/engine/rules/cases). A few are answered on this side: hasLeft, choosable, onTheList and
+ * startsOn from activeOn; and, from what the rules are given, two more: compareNames is the names order the rules ask the page for (R35, kvellEngine), and REPEATS the
  * repeats a usual block may have (R36), held to the rules by the doorway's tests.
  *
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
@@ -513,6 +513,15 @@ export const groupStandInOptions: (options: readonly (StandInOption | Frozen<Sta
 // R5: a missing date leaves only Active to go by (the rules check inactiveFrom only against a date);
 // a missing teacher is not active.
 export const activeOn: (teacher: Teacher | null | undefined, date: DateText | null | undefined) => boolean = (teacher, date) => ask('activeOn', teacher, date);
+/**
+ * R5 (DATA-68): whether a teacher has left by `date`: marked inactive, or inactive from a day on or before it (a
+ * missing teacher has). A plain list of names, or the word "inactive", asks this; a plan or a choice for a date asks
+ * activeOn. They differ only for someone whose first day is still to come: not active yet, and not gone. So it is
+ * the rules' activeOn with the first day set aside.
+ */
+export const hasLeft: (teacher: Teacher | null | undefined, date: DateText | null | undefined) => boolean = (teacher, date) => !activeOn(teacher?.firstDay ? { ...teacher, firstDay: null } : teacher, date);
+/** R5 (DATA-68): the first day of someone who hasn't started by `date` and hasn't left, for saying "starts Sep 1"; else null. */
+export const startsOn = (teacher: Teacher | null | undefined, date: DateText | null | undefined): DateText | null => (teacher?.firstDay && !activeOn(teacher, date) && !hasLeft(teacher, date) ? teacher.firstDay : null);
 
 /**
  * TEACH-670 (HIST-29): whether a person can be chosen for something on `date`: active then (activeOn) and not erased.
@@ -522,6 +531,11 @@ export const activeOn: (teacher: Teacher | null | undefined, date: DateText | nu
  * asks activeOn, so they keep counting (TEACH-671).
  */
 export const choosable = (teacher: Teacher | null | undefined, date: DateText | null | undefined): boolean => Boolean(teacher) && !teacher?.erased && activeOn(teacher, date);
+/**
+ * TEACH-670 (R5, DATA-68): whether a person is in a list of names to choose from that is about no date: not gone by
+ * `today` (hasLeft), so someone who starts later is there, and not erased.
+ */
+export const onTheList = (teacher: Teacher | null | undefined, today: DateText | null | undefined): boolean => Boolean(teacher) && !teacher?.erased && !hasLeft(teacher, today);
 
 /** TEACH-670: a filter that keeps the options (anything with a `teacherId`) of people not erased in `data`. */
 function notErased(data: Records): (option: { teacherId?: Id | null }) => boolean {

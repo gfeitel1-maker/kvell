@@ -35,6 +35,21 @@ pub fn prepare_day(records: &CenterRecords, date: &Value, order: &dyn TextOrder)
     // R29: a cover names a room or a special program; inside the rules both are its place.
     let covers = on_date("covers")?.iter().map(Cover::read).collect();
     let overrides = on_date("overrides")?;
+    let mut not_here = Vec::new();
+    for r in on_date("notHere")? {
+        let (start, end) = (Time::read(r.get_ref("start")), Time::read(r.get_ref("end")));
+        // R61: times that can't be used count for nothing, and are said.
+        if let Some(refused) = check_time_pair(&start, &end) {
+            early.add(vec![
+                ("rule", s("R61")),
+                ("kind", s(refused)),
+                ("teacherId", r.get("teacherId")),
+                ("recordKind", s("notHere")),
+            ]);
+            continue;
+        }
+        not_here.push((r.get("teacherId"), start.get()?, end.get()?));
+    }
     let day_changes = on_date("dayChanges")?;
     let mut ctx = Ctx {
         // R2: a weekday the center isn't open (special days may close more, below).
@@ -61,6 +76,7 @@ pub fn prepare_day(records: &CenterRecords, date: &Value, order: &dyn TextOrder)
         usual_blocks: Vec::new(),
         blocks_by_teacher: KeyMap::new(),
         absences,
+        not_here,
         covers,
         overrides_by_room: KeyMap::new(),
         problems: early,

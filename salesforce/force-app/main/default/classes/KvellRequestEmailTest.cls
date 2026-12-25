@@ -245,6 +245,23 @@ private class KvellRequestEmailTest {
         System.assertEquals('Email', [SELECT Source__c FROM Kvell_Request__c WHERE From__c = :ADMIN_ADDRESS].Source__c, 'forwarded by email');
     }
 
+    // LEAVE-82 DATA-68
+    @IsTest
+    static void theOwnEmailOfSomeoneWhoHasNotStartedYetIsTakenToo() {
+        User admin = user(ADMIN_ADDRESS, true);
+        teachersMail();
+        KvellRequestEmail.replyFromForTest = '0D2000000000001AAA';
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Ana Example'];
+        ana.First_Day__c = Date.today().addDays(30);
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            update ana;
+        }
+        System.assertEquals(true, handle(admin, email('ana@center.example.invalid', 'Out Wednesday', 'I need Wednesday off, Dec 9.', null)).success, 'taken');
+        List<Kvell_Request__c> saved = requests();
+        System.assertEquals(1, saved.size(), 'saved: only someone who has left is not');
+        System.assertEquals(ana.Id, saved[0].Teacher__c, 'linked to the teacher it matched');
+    }
+
     // LEAVE-82
     @IsTest
     static void aTeachersOwnMailStopsAtTheDaysLimitAndIsTakenOnlyWhereTheLocationTakesIt() {

@@ -290,7 +290,7 @@ test('CLOUD-3 each call is answered as the admin who made it, whoever called jus
     assert.deepEqual(history.body.value.entries.map((e) => [e.label, e.by]), [['Sent a message', 'Sam'], ['Drafted a message', 'Sam']]);
 });
 
-test('CLOUD-2 CLOUD-3 in a center moved over, being signed in, remembered by name or an all-locations admin makes nobody a user, and a change to access is kept before it is said', async () => {
+test('CLOUD-2 CLOUD-3 ACCESS-67 in a center moved over, being signed in, remembered by name or an all-locations admin makes nobody a user, and a change to access is kept before it is said', async () => {
     const k = kvell({ clock: () => NOW });
     const RILEY = 'riley.example@example.org';
     await addCenter(k, DANA);
@@ -614,20 +614,24 @@ test('CLOUD-6 a written skill puts Kvell on a center\'s account behind Access, o
         for (const m of fs.readFileSync(new URL(file, here), 'utf8').matchAll(/env\.([A-Z_]+)/g)) read.add(m[1]);
     }
     read.delete('KVELL_LOCAL_PERSON'); // only on the builder's own computer (CLOUD-1)
-    read.delete('KVELL_MOVE'); // read, but no move can be opened before the last pull request of docs/engineering/access-move.md, which writes its skill
-    read.delete('KVELL_NEW_SUPER_ADMIN'); // the same: the way back in does nothing before then
     const config = JSON.parse(fs.readFileSync(new URL('wrangler.jsonc', here), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
     read.delete(config.assets.binding); // the screens and the place, named in wrangler.jsonc itself
     for (const b of config.durable_objects.bindings) read.delete(b.name);
-    const set = new Set([...skill.matchAll(/wrangler secret put ([A-Z_]+)/g)].map((m) => m[1]));
+    // Those that move a center over, or name a super admin again, are set by a skill of their own.
+    const over = fs.readFileSync(new URL('../cloudflare/skills/move-over-cloudflare/SKILL.md', here), 'utf8');
+    const setBy = (text) => [...new Set([...text.matchAll(/wrangler secret put ([A-Z_]+)/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(setBy(over), ['KVELL_MOVE', 'KVELL_NEW_SUPER_ADMIN']);
+    const set = new Set([...setBy(skill), ...setBy(over)]);
     assert.deepEqual([...set].sort(), [...read].sort());
     assert.match(skill, /free plan/);
     // Access goes in front, and is checked: nobody before it (403), its login after (302), then a real sign-in.
     assert.match(skill, /Turn Access on/);
     assert.match(skill, /`403`[\s\S]*`302`[\s\S]*The center signs in/);
     assert.match(skill, /wrangler logout/); // the builder's computer keeps no way into the center's account
-    for (const m of skill.matchAll(/npx wrangler (deploy|secret put)(?! --dry-run)/g)) {
-        assert.match(skill.slice(Math.max(0, m.index - 40), m.index), /CLOUDFLARE_ACCOUNT_ID=/); // the center's account, named
+    for (const text of [skill, over]) {
+        for (const m of text.matchAll(/npx wrangler (deploy|secret|tail)(?! --dry-run)/g)) {
+            assert.match(text.slice(Math.max(0, m.index - 40), m.index), /CLOUDFLARE_ACCOUNT_ID=/); // the center's account, named
+        }
     }
     assert.equal(config.vars, undefined); // no setting written in the file
     assert.equal(config.keep_vars, true); // putting Kvell there again keeps the center's settings

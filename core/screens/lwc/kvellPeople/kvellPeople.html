@@ -17,6 +17,57 @@
         </div>
         <p lwc:elseif={isLoading} class="kv-card kv-surface kv-empty" role="status">Loading…</p>
 
+        <!-- What whoever runs the account did there, by nobody's yes here: said until a super admin has seen it. -->
+        <section lwc:if={toSee} class="kv-card kv-surface card" aria-labelledby="to-see-title" data-to-see>
+            <div class="kv-list-head">
+                <h2 id="to-see-title" class="kv-title">{fromAccount}</h2>
+            </div>
+            <p class="kv-panel-card kv-label">No super admin said yes to this here. If you didn't expect it, ask whoever runs the account.</p>
+            <ul class="kv-plain-list">
+                <template for:each={toSee.rows} for:item="e">
+                    <li key={e.key} class="kv-row kv-row_still row">
+                        <div class="kv-row-what"><b>{e.head}</b>
+                            <span lwc:if={e.line}>{e.line}</span>
+                            <template for:each={e.details} for:item="line"><span key={line}>{line}</span></template>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+            <div class="kv-panel-card kv-form">
+                <p lwc:if={toSee.olderLine} class="kv-label">{toSee.olderLine}</p>
+                <template lwc:if={toSee.canSay}>
+                    <p class="kv-label">Once one super admin has seen it, it goes from here for all of them. It stays in the access record.</p>
+                    <div class="kv-actions">
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="seen" aria-disabled={busy} onclick={saySeen}>Seen</button>
+                    </div>
+                </template>
+                <p lwc:else class="kv-status" data-about-you>Some of this is about you, so another super admin has to say they have seen it. If the other super admins have left, remove them first.</p>
+            </div>
+        </section>
+
+        <!-- What the center's move left to do there (docs/engineering/access-move.md): said until it is done. -->
+        <section lwc:if={unfinished} class="kv-card kv-surface card" aria-labelledby="unfinished-title" data-unfinished>
+            <div class="kv-list-head">
+                <h2 id="unfinished-title" class="kv-title">{unfinished.title}</h2>
+            </div>
+            <ul class="kv-plain-list">
+                <template for:each={unfinished.steps} for:item="s">
+                    <li key={s.key} class="kv-row kv-row_still row">
+                        <div class="kv-row-what"><b>{s.title}</b>
+                            <template for:each={s.lines} for:item="line"><span key={line}>{line}</span></template>
+                        </div>
+                        <span class="kv-tag kv-tag_problem">Not done</span>
+                    </li>
+                </template>
+            </ul>
+            <div class="kv-panel-card">
+                <div class="kv-actions">
+                    <button lwc:if={unfinished.isByHand} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="check-move" onclick={read}>Check again</button>
+                    <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="finish-move" aria-disabled={busy} onclick={finish}>Put this right</button>
+                </div>
+            </div>
+        </section>
+
         <template lwc:if={view}>
             <!-- One request, whole, before anyone says yes to it. -->
             <template lwc:if={decision}>

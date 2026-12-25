@@ -9,8 +9,8 @@
  * Every save of the records keeps the same text once more in the move's record, with the place of the newest entry, so there is a
  * copy that is never behind (docs/engineering/access-move.md, "The way back in"). Only KvellWayBack puts it back.
  *
- * No center is moved over yet. The one way to move one is moveOver(), which KvellMove alone calls, and nobody can open a move
- * outside a test. A test can also make the record that says so (`openInTest`).
+ * The one way to move a center over is moveOver(), which KvellMove's switch alone calls. A test can also make the record that says
+ * so (`openInTest`).
  */
 public without sharing class KvellAccessStore {
     /** Someone else is changing access, and Salesforce stopped waiting for them. Nothing was saved. */
@@ -118,13 +118,50 @@ public without sharing class KvellAccessStore {
     }
 
     /**
-     * What whoever is signed in may see of People and access, for its place in the menu: 'all' of it (a super admin), what they may
-     * 'ask' for (someone in charge of a part), or 'none'. As the other doors' load answers it (docs/engineering/access-door.md).
+     * What whoever is signed in may see of People and access, for its place in the menu: 'all' of it (a super admin), 'one' when they
+     * are the only one there is and nothing waits there for them, what they may 'ask' for (someone in charge of a part), or 'none'.
+     * As the other doors' load answers it (docs/engineering/access-door.md).
      */
     public static String peopleAndAccess() {
-        if (may(new Map<String, Object>{ 'do' => 'runAccess' }) == 'yes') return 'all';
+        if (may(new Map<String, Object>{ 'do' => 'runAccess' }) == 'yes') return isOneAdmin(known) ? 'one' : 'all';
         Map<String, Object> center = knownNow();
         return KvellMay.asksFor(center, UserInfo.getUserId(), KvellAccessNow.day(center)).isEmpty() ? 'none' : 'ask';
+    }
+
+    /**
+     * One department, one person among the users, no request waiting, nothing done from the account to be seen, nobody new who could sign
+     * in but those the move left out and the account Kvell's own mail runs as, nothing the move left to do, and nothing of Kvell's a removal left in Salesforce. What the records say is looked at first, so a center with a
+     * second person costs no query; the rest is one for the departments, one for what waits to be seen, three for who can sign in, and those KvellMove.left makes,
+     * with those KvellAccessInSalesforce.left makes only where someone was removed.
+     */
+    private static Boolean isOneAdmin(Map<String, Object> center) {
+        if (!KvellMay.records(center.get('requests')).isEmpty()) return false;
+        List<Map<String, Object>> users = KvellMay.records(center.get('users'));
+        Map<String, Map<String, Object>> counting = KvellMay.counting(users);
+        Set<String> removed = KvellAccessNow.removed(center);
+        Set<String> listed = new Set<String>();
+        Set<String> persons = new Set<String>();
+        for (Map<String, Object> user : users) {
+            String id = KvellMay.idOf(user.get('Id'));
+            listed.add(id);
+            if (removed.contains(id)) continue;
+            if (!counting.containsKey(id)) return false; // an entry only that page can say anything of
+            persons.add(KvellMay.idOf(user.get('Person')));
+        }
+        if (persons.size() != 1 || KvellAccessNow.departmentNames().size() != 1 || !waitingToBeSeen().isEmpty()) return false;
+        Set<String> strangers = KvellAccessNow.known();
+        strangers.removeAll(listed);
+        if (center.get('leftOut') instanceof List<Object>) {
+            for (Object id : (List<Object>) center.get('leftOut')) strangers.remove(KvellMay.idOf(id));
+        }
+        if (!strangers.isEmpty()) strangers.remove((String) KvellMoveFacts.mailAccount());
+        if (!strangers.isEmpty() || !KvellMove.left().isEmpty()) return false;
+        // What that page has a "Try again" for. An account still on, or let in by a set that isn't Kvell's, would keep the page there for good.
+        for (Object one : KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed)).values()) {
+            Map<String, Object> theirs = (Map<String, Object>) one;
+            if (theirs.get('sets') == true || theirs.get('shares') == true || theirs.get('group') == true) return false;
+        }
+        return true;
     }
 
     /** The records to ask of about whoever is signed in: as read, with that person as removed when they are turned off. */
@@ -579,11 +616,11 @@ public without sharing class KvellAccessStore {
         return places;
     }
 
-    /** The same, each entry by its place. */
+    /** The same, each entry by its place: read from the newest, in batches of 200, however many there are, and no further than the last `seen`. */
     public static Map<Integer, Map<String, Object>> waitingToBeSeen() {
         Map<Integer, Map<String, Object>> waiting = new Map<Integer, Map<String, Object>>();
         for (Kvell_Access_Entry__c entry : [
-            SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('named', 'putBack', 'triedToName', 'seen') WITH SYSTEM_MODE ORDER BY Seq__c DESC LIMIT 200
+            SELECT Seq__c, Body__c FROM Kvell_Access_Entry__c WHERE What__c IN ('named', 'putBack', 'triedToName', 'seen') WITH SYSTEM_MODE ORDER BY Seq__c DESC
         ]) {
             Object held = entryIn(entry);
             if (!(held instanceof Map<String, Object>)) continue;

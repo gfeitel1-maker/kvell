@@ -1091,7 +1091,14 @@ describe('Salesforce files', () => {
             expect([name, store.slice(store.indexOf(`public static ${name}(`)).split('\n')[1].trim()]).toEqual([name, 'Map<String, Object> center = knownNow();']);
         }
         // And the place People and access has in the menu, which asks may first.
-        expect(store).toMatch(/public static String peopleAndAccess\(\) \{\s+if \(may\([^;]+return 'all';\s+Map<String, Object> center = knownNow\(\);/);
+        expect(store).toMatch(/public static String peopleAndAccess\(\) \{\s+if \(may\([^;]+return isOneAdmin\(known\) \? 'one' : 'all';\s+Map<String, Object> center = knownNow\(\);/);
+        // What a removal left in Salesforce, and what was done from the account, are said only there, so each keeps that place.
+        const isOneAdmin = store.slice(store.indexOf('Boolean isOneAdmin(')).split('\n    }')[0];
+        expect(isOneAdmin).toContain('KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed))');
+        expect(isOneAdmin).toContain('!waitingToBeSeen().isEmpty()) return false;');
+        // However many were done, each is waited for: the other keepers count them all.
+        const waiting = store.slice(store.indexOf('waitingToBeSeen() {')).split('\n    }')[0];
+        expect(waiting).toMatch(/ORDER BY Seq__c DESC\s+\]/);
         expect(store.match(/\bknownNow\(\)/g)).toHaveLength(5);
         const knownNow = store.slice(store.indexOf('Object> knownNow() {')).split('\n    }')[0];
         expect(knownNow).toMatch(/KvellAccessNow\.isOff\(/);
@@ -1206,7 +1213,7 @@ describe('Salesforce files', () => {
         expect(apex('KvellAccessDepartments').match(/Database\.\w+\([^)]*\)/g)).toEqual(['Database.update(locations, false, AccessLevel.SYSTEM_MODE)']);
         expect(saying(/\bKvellAccessDepartments\s*\.\s*giveToQueue\b/i)).toEqual(['KvellMoveTidy.cls']);
         expect(saying(/\bKvellAccessDepartments\s*\.\s*takeFrom\b/i)).toEqual(['KvellPeople.cls']);
-        expect(saying(/\bKvellAccessInSalesforce\b/i, 'KvellAccessInSalesforce.cls')).toEqual(['KvellAccessJob.cls', 'KvellMove.cls', 'KvellMoveFacts.cls', 'KvellPeople.cls']);
+        expect(saying(/\bKvellAccessInSalesforce\b/i, 'KvellAccessInSalesforce.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessStore.cls', 'KvellMove.cls', 'KvellMoveFacts.cls', 'KvellPeople.cls']);
         expect(saying(/\bKvellPeople\b/i, 'KvellPeople.cls')).toEqual(['KvellMove.cls']);
         for (const name of ['KvellAccessSets', 'KvellAccessInSalesforce', 'KvellAccessShows']) {
             for (const [q] of apex(name).matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([name, q, /WITH SYSTEM_MODE/.test(q)]).toEqual([name, q, true]);
@@ -1214,7 +1221,7 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('a center\'s move is kept by KvellMove alone, opened by nothing a screen or the connector can call and by nobody outside a test, and each call asks who asks first', () => {
+    test('a center\'s move is kept by KvellMove alone, opened by nothing a screen or the connector can call and by nobody who doesn\'t run the account, and each call asks who asks first', () => {
         const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
         const move = apex('KvellMove');
         const method = (name) => move.slice(move.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
@@ -1237,11 +1244,19 @@ describe('Salesforce files', () => {
         expect(saying(/\bKvellMove\b/i, 'KvellMove.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessStore.cls', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellMoveLook.cls', 'KvellMoveRecord.trigger', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
         expect(move).toContain('if ((saving || KvellAccessStore.isCopying()) && isOurs) return;');
         expect(facts('Copy_Place__c', ['type', 'precision', 'scale'])).toEqual(['Number', '9', '0']);
-        // The flag is private, counts only in a test, and is asked before anything else; test classes alone set it.
-        expect(move).toMatch(/@TestVisible\s+private static Boolean movesInTest = false;/);
-        expect(move.split('\n').filter((l) => l.includes('movesInTest')).map((l) => l.trim())).toEqual(['private static Boolean movesInTest = false;', 'return Test.isRunningTest() && movesInTest;']);
-        expect(method('openFor').split('\n').slice(1, 4).map((l) => l.trim())).toEqual(['if (!mayMove()) throw new RefusedException(NOT_YET);', 'String me = UserInfo.getUserId();', 'if (!runsTheAccount(me)) throw new RefusedException(NOT_THE_RUNNER);']);
-        expect(method('isTheirs')).toContain('return mayMove() && row != null && KvellAccessNow.moment() < row.Ends_At__c && UserInfo.getUserId().equals(row.Opened_By__c) && runsTheAccount(row.Opened_By__c);');
+        // Who runs the account is asked before anything else, and takes both rights; the page is for whoever opened it, while they still hold them.
+        expect(method('openFor').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['String me = UserInfo.getUserId();', 'if (!runsTheAccount(me)) throw new RefusedException(NOT_THE_RUNNER);']);
+        for (const name of ['open', 'takeOver']) expect(method(name).split('\n').slice(1).map((l) => l.trim())).toEqual([`openFor(${name === 'takeOver'});`]);
+        expect(method('runsTheAccount')).toContain('return giveBoth(sets) && [SELECT Id FROM UserLogin WHERE UserId = :person AND IsFrozen = true WITH SYSTEM_MODE LIMIT 1].isEmpty();');
+        expect(method('runsTheAccount')).toContain('WHERE AssigneeId = :person AND Assignee.IsActive = true WITH SYSTEM_MODE');
+        // Each right from its own field, wherever a set comes from: only giveBoth reads them.
+        const both = method('giveBoth');
+        for (const [right, field] of [['changesAll', 'PermissionsModifyAllData'], ['managesUsers', 'PermissionsManageUsers']]) {
+            expect(both).toContain(`${right} = ${right} || one.${field};`);
+            expect(move.match(new RegExp(`\\.${field}\\b`, 'g'))).toHaveLength(2); // there, and in the query of what each person holds
+        }
+        expect(both).toContain('return changesAll && managesUsers;');
+        expect(method('isTheirs')).toContain('return row != null && KvellAccessNow.moment() < row.Ends_At__c && UserInfo.getUserId().equals(row.Opened_By__c) && runsTheAccount(row.Opened_By__c);');
         expect(method('page').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['Kvell_Move__c row = kept();', "if (!isTheirs(row)) throw KvellAnswers.refusal(WHY.get('notYours'));"]);
         const changed = method('changed');
         const order = ['locked();', "'notYours'", "'unreadable'", "'moved'", "'notMoved'", 'settle(row);', "'holding'", "'notHere'"].map((said) => changed.indexOf(said));
@@ -1268,8 +1283,8 @@ describe('Salesforce files', () => {
         expect(erases.indexOf('KvellMove.holdForErasing();')).toBeGreaterThan(0);
         expect(erases.indexOf('KvellMove.holdForErasing();')).toBeLessThan(erases.indexOf('KvellAccessParts.hold('));
         expect(apex('KvellErase')).toContain('KvellMove.takeNamesOut(eraser.namesLookedFor());');
-        // The record that moves a center over is made only inside the switch, and only while a move can be opened at all.
-        expect(move).toContain('return switching && mayMove();');
+        // The record that moves a center over is made only inside the switch.
+        expect(move).toContain('return switching;');
         expect(move).toMatch(/switching = true;\s+try \{\s+KvellAccessStore\.moveOver\([^;]*;\s+\} finally \{\s+switching = false;/);
         expect(move.match(/\bswitching = true;/g)).toHaveLength(1);
         const makes = apex('KvellAccessStore');
@@ -1288,7 +1303,13 @@ describe('Salesforce files', () => {
         expect(stays.match(/\bKvell\w+/g).filter((w) => !/^Kvell_Access(_Entry)?__c$/.test(w))).toEqual(['KvellStaysMovedTest']);
     });
 
-    test('the way back in is for the Developer Console alone: nothing shipped calls it, no permission set names it, and each of its two asks the move\'s flag, then who runs the account, before anything is read', () => {
+    test('ACCESS-68 the connector names nothing that changes who has access: not People and access, not the move, not the way back in', () => {
+        const connector = walk(path.join(repo, 'salesforce/connect')).filter((f) => /\.(m?js|ts)$/.test(f) && !/__tests__|node_modules/.test(f));
+        expect(connector.length).toBeGreaterThan(2);
+        expect(connector.filter((f) => /KvellPeople|KvellMove|KvellWayBack|Kvell_Access/i.test(fs.readFileSync(f, 'utf8'))).map((f) => path.basename(f))).toEqual([]);
+    });
+
+    test('the way back in is for the Developer Console alone: nothing shipped calls it, no permission set names it, and each of its two asks who runs the account before anything is read', () => {
         const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
         const back = apex('KvellWayBack');
         const method = (name) => back.slice(back.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
@@ -1302,17 +1323,17 @@ describe('Salesforce files', () => {
         expect(others.length).toBeGreaterThan(100);
         expect(others.filter((f) => /KvellWayBack(?!\.putBack ever reads it)/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.basename(f))).toEqual([]);
         for (const name of ['nameSuperAdmin', 'putBack']) expect([name, method(name).split('\n')[1].trim()]).toEqual([name, 'mustBeTheRunner();']);
-        expect(method('mustBeTheRunner').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['if (!KvellMove.mayMove()) throw new RefusedException(NOT_YET);', 'if (!KvellMove.runsTheAccount(UserInfo.getUserId())) throw new RefusedException(NOT_THE_RUNNER);']);
+        expect(method('mustBeTheRunner').split('\n').slice(1, 2).map((l) => l.trim())).toEqual(['if (!KvellMove.runsTheAccount(UserInfo.getUserId())) throw new RefusedException(NOT_THE_RUNNER);']);
         // Who can sign in is asked under the lock, before whoever is named is looked at.
         const names = method('nameSuperAdmin');
         const order = ['KvellAccessStore.lock()', 'canBeRead(center)', 'KvellAccessNow.known()', 'whoCanSignIn(center, known)', 'if (!still.isEmpty())', 'accountOf(username, known)', 'name(center, person)', 'KvellAccessStore.save(center)'].map((said) => names.indexOf(said));
         expect(order.includes(-1)).toBe(false);
         expect(order).toEqual([...order].sort((a, b) => a - b));
-        // What is put back is put back by one call, inside its own flag, which counts only while the move's does.
+        // What is put back is put back by one call, inside its own flag.
         expect(saying(/\bKvellAccessStore\s*\.\s*(putBack|lockToPutBack|hasCopy)\b/i)).toEqual(['KvellWayBack.cls']);
         expect(back).toMatch(/puttingBack = true;\s+try \{\s+KvellAccessStore\.putBack\([^;]*;[\s\S]*?\} finally \{\s+puttingBack = false;/);
         expect(back.match(/\bputtingBack = true;/g)).toHaveLength(1);
-        expect(back).toContain('return puttingBack && KvellMove.mayMove();');
+        expect(back).toContain('return puttingBack;');
         // An erasure adds no entry, so every copy put back is held to the entries' titles and names; whose name was taken out, by person, only one that is behind.
         expect(method('putBack')).toMatch(/if \(isBehind\) \{[^{}]*openNothing\(center\);\s+\}\s+KvellAccessStore\.takeOutWhatWasErased\(center, isBehind\);/);
         expect(back.match(/takeOutWhatWasErased/g)).toHaveLength(1);
@@ -1321,7 +1342,7 @@ describe('Salesforce files', () => {
         expect(takesOut).toMatch(/if \(!isBehind\) return;\s+for \([^;]*'users'\)\)\) if \(erased\.contains\(KvellMay\.idOf\(user\.get\('Person'\)\)\)\) user\.put\('Erased', true\);\s*$/);
         expect(apex('KvellAccessStore')).toContain('if (!KvellWayBack.isPuttingBack() || !isHeld || center == null || made.isEmpty()) throw new UnreadableException();');
         expect(saying(/\bKvellMayChange\s*\.\s*nameSuper\b/i)).toEqual(['KvellWayBack.cls']);
-        expect(saying(/\bKvellMove\s*\.\s*(mayMove|runsTheAccount)\b/i, 'KvellMove.cls')).toEqual(['KvellWayBack.cls']);
+        expect(saying(/\bKvellMove\s*\.\s*runsTheAccount\b/i, 'KvellMove.cls')).toEqual(['KvellWayBack.cls']);
         for (const [q] of back.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         expect(back).not.toMatch(/\b(insert|update|upsert|delete|undelete|merge) as\b|\bDatabase\./i);
     });
@@ -1425,6 +1446,50 @@ describe('Salesforce files', () => {
             const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
             expect([file, code.match(/(?<![\w.])\d{10,}(?![\dLl.])/g)]).toEqual([file, null]);
         }
+    });
+
+    test('every location, person, age group, absence and cover Apex makes in one go names each field Salesforce requires', () => {
+        for (const api of ['Kvell_Center__c', 'Kvell_Teacher__c', 'Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c']) {
+            const required = objects.find((o) => o.api === api).fields.filter((f) => (text(f.doc, 'required') === 'true' && !text(f.doc, 'defaultValue')) || text(f.doc, 'type') === 'MasterDetail').map((f) => text(f.doc, 'fullName'));
+            let made = 0;
+            for (const file of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) {
+                const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
+                for (const start of code.matchAll(new RegExp(`new ${api}\\((?!\\s*(?:\\)|Id\\s*=))`, 'g'))) {
+                    let to = start.index + start[0].length;
+                    for (let depth = 1; depth > 0 && to < code.length; to++) depth += code[to] === '(' ? 1 : code[to] === ')' ? -1 : 0;
+                    const values = code.slice(start.index, to);
+                    expect([file, values, required.filter((name) => !new RegExp(`\\b${name}\\s*=`).test(values))]).toEqual([file, values, []]);
+                    made++;
+                }
+            }
+            expect([api, made > 0]).toEqual([api, true]);
+        }
+    });
+
+    // Both compile or read as fine here and cost a whole run there: a null message fails an assertion that holds, and a query written
+    // inside a call fits a record and a list alike, so Salesforce can't tell which method is meant.
+    const nullMessages = (code) => [...code.matchAll(/for \(String (\w+) : new List<String>\{([^}]*)\}\)\s*(\{?)/g)].filter(([, , items]) => /(?:^|,)\s*null\s*(?:,|$)/.test(items)).flatMap((loop) => {
+        const from = loop.index + loop[0].length;
+        let to = from;
+        if (loop[3]) for (let depth = 1; depth > 0 && to < code.length; to++) depth += code[to] === '{' ? 1 : code[to] === '}' ? -1 : 0;
+        else to = code.indexOf(';', from) + 1;
+        return code.slice(from, to).match(new RegExp(`\\b(?:Assert|System)\\.\\w+\\([^;]*,\\s*${loop[1]}\\s*\\);`, 'g')) ?? [];
+    });
+    const eitherWay = (code, names) => code.match(new RegExp(`\\b(?:${names.join('|')})\\([^;]*?,\\s*(?:new List<SObject>\\(\\s*)?\\[\\s*SELECT\\b[^\\]]*\\]\\s*\\)`, 'g')) ?? [];
+
+    test('what Salesforce refuses in Apex tests: a message that can be null, and a query written inside a call that takes a record or a list', () => {
+        const classes = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls')).map((f) => [f, fs.readFileSync(path.join(root, 'classes', f), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''")]);
+        const takes = (type) => classes.flatMap(([, code]) => [...code.matchAll(new RegExp(`static \\w+ (\\w+)\\([^)]*\\b${type} \\w+\\)`, 'g'))].map((m) => m[1]));
+        const lists = takes('List<SObject>');
+        const both = [...new Set(takes('(?<!<)SObject').filter((name) => lists.includes(name)))].sort();
+        expect(both).toEqual(['past', 'plainly']);
+        for (const [file, code] of classes) expect([file, nullMessages(code), eitherWay(code, both)]).toEqual([file, [], []]);
+        // The two as they were first written, so a check that stopped looking would show.
+        expect(nullMessages("for (String name : new List<String>{ '', null }) Assert.areEqual('', find(name).get(''), name);")).toHaveLength(1);
+        expect(nullMessages("for (String name : new List<String>{ null, '' }) { if (a) { b(); } Assert.isTrue(ok(name), name); }")).toHaveLength(1);
+        expect(nullMessages("for (String name : new List<String>{ null, '' }) { Assert.isTrue(ok(name), '' + name); }")).toEqual([]);
+        expect(eitherWay("past('', [SELECT Id FROM Kvell_Access__c]);", both)).toHaveLength(1);
+        expect(eitherWay("past('', rows);", both)).toEqual([]);
     });
 
     // Salesforce allows a test 100 queries, and KvellAccessStoreTest spends four on each center it saves and reads back.

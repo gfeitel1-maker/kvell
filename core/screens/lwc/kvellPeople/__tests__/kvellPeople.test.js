@@ -18,10 +18,11 @@ const settle = async () => {
 };
 
 /** The screen as `me`, over a door of its own; `calls`, any of the door's calls to answer otherwise; `alter`, the access records first. */
-async function render(me, { calls = {}, alter = () => {}, ...props } = {}) {
-    const kept = accessCenter(DAY, NOW);
+async function render(me, { calls = {}, alter = () => {}, held = {}, key, ...props } = {}) {
+    const kept = accessCenter(DAY, NOW, key);
     alter(kept.access, kept.data);
     const center = previewCenter(kept.data, { me, users: kept.users, today: DAY, at: NOW, access: kept.access, emails: kept.emails });
+    held.center = center; // for a call that answers over the door's own
     const el = mount('c-kvell-people', KvellPeople, props);
     const asked = [];
     const desk = peopleDesk({ ...center.people, ...calls }, (people) => (el.people = people), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
@@ -49,15 +50,94 @@ afterEach(clearPage);
 
 test('who a key opens the made-up center as', () => {
     expect(['access', 'access-casey', 'access-nobody', 'demo', null, 'access-constructor'].map(accessPerson)).toEqual(['morgan', 'casey', null, null, null, null]);
+    expect(['access-named', 'access-named-riley', 'access-named-nobody'].map(accessPerson)).toEqual(['morgan', 'riley', null]);
 });
 
 describe('for a super admin', () => {
-    test('everything, requests first', async () => {
+    test('ACCESS-64 everything, requests first', async () => {
         const { el } = await render('morgan');
         expect(cards(el)).toEqual(['Waiting for a yes', 'Who is in charge', 'Let in by hand', 'Super admins', 'Made a super admin by one person alone', 'Everyone who signs in', "Erase a person's details", "Outside Kvell's walls", 'Access record']);
         expect(card(el, 'Waiting for a yes').querySelectorAll('[data-action=look]')).toHaveLength(3);
         expect(card(el, 'Who is in charge').querySelectorAll('.kv-tag_problem')).toHaveLength(3);
         expect($(el, 'h1')).toBeNull();
+    });
+
+    describe('what was done from the account', () => {
+        const seen = (el) => press(el, '[data-action=seen]');
+
+        test('ACCESS-77 it is said at the top until one super admin says they have seen it, and then only in the record', async () => {
+            const { el, asked, center } = await render('morgan', { key: 'access-named' });
+            expect(cards(el)[0]).toBe('Done by whoever runs your Salesforce account');
+            expect([...$(el, '[data-to-see]').querySelectorAll('b')].map((b) => b.textContent)).toEqual(['Riley Example made a super admin from the account', expect.stringMatching(/^Someone who runs the \w+ account tried to name a new super admin$/)]);
+            await seen(el);
+            expect(asked.at(-1).change).toEqual({ do: 'seen', to: 8 });
+            expect($(el, '[data-to-see]')).toBeNull();
+            expect(text(el, '[data-said]')).toBe('Seen. It stays in the access record.');
+            expect(focused(el)).toBe($(el, '[data-said]'));
+            expect($(el, '[data-entry]').textContent).toContain('Morgan Example said they have seen it');
+            expect(center.door.accessPage({ by: 'dana' }).toSee).toEqual([]);
+            clearPage();
+            expect($((await render('morgan')).el, '[data-to-see]')).toBeNull();
+        });
+
+        test('whoever it is about is told that another super admin has to, and has no button', async () => {
+            const { el } = await render('riley', { key: 'access-named' });
+            expect($(el, '[data-action=seen]')).toBeNull();
+            expect(text(el, '[data-about-you]')).toMatch(/^Some of this is about you, so another super admin has to say they have seen it\./);
+        });
+
+        test('it isn\'t over a decision, and is there again after', async () => {
+            const { el } = await render('morgan', { key: 'access-named' });
+            await press(el, '[data-action=look]');
+            expect($(el, '[data-to-see]')).toBeNull();
+            await press(el, '[data-action=back]');
+            expect($(el, '[data-to-see]')).not.toBeNull();
+        });
+
+        test('the door\'s own refusal is said in its words, and one that came late says which it was', async () => {
+            const { el, center } = await render('morgan', { key: 'access-named', calls: { change: async () => ({ ok: false, kind: 'refused', why: 'aboutYou', message: 'Some of this is about you. Nothing was saved.' }) } });
+            await seen(el);
+            expect(text(el, '[data-problem]')).toBe('Some of this is about you. Nothing was saved.');
+            expect(focused(el)).toBe($(el, '[data-problem]'));
+            expect(center.door.changeAccess({ do: 'seen', to: 8 }, { by: 'riley' }).message).toBe('Some of this is about you, so another super admin has to say they have seen it. If the other super admins have left, remove them first. Nothing was saved.');
+            clearPage();
+
+            const late = await render('morgan', { key: 'access-named' });
+            late.center.door.triedToName();
+            await seen(late.el);
+            expect(text(late.el, '[data-problem]')).toBe('Something more was done from the account since you opened this. Please look at it again. Nothing was saved.');
+            expect($(late.el, '[data-to-see]').querySelectorAll('li')).toHaveLength(3);
+            late.center.door.changeAccess({ do: 'seen', to: 9 }, { by: 'dana' });
+            await seen(late.el);
+            expect(text(late.el, '[data-problem]')).toBe('Another super admin has seen it already. Nothing was saved.');
+            expect($(late.el, '[data-to-see]')).toBeNull();
+        });
+    });
+
+    describe("while the center's move isn't finished", () => {
+        const unfinished = async (moveLeft) => {
+            const held = {};
+            const finish = jest.fn(async () => ({ ok: true }));
+            const made = await render('morgan', { calls: { page: async () => ({ ...await held.center.people.page(), salesforce: { from: 0, sharesAt: new Date(NOW).toISOString(), moveLeft } }), finish }, held });
+            return { ...made, finish };
+        };
+
+        test('it says so at the top, with what is left, and puts right what Kvell can', async () => {
+            const { el, finish } = await unfinished([{ What: 'location', Location: 'camp' }]);
+            expect(cards(el)[0]).toBe("The move isn't finished in Salesforce");
+            expect(text(el, '[data-unfinished]')).toContain('Camp still has its old owner or shares in Salesforce');
+            await press(el, '[data-action=finish-move]');
+            expect(finish).toHaveBeenCalledWith(null);
+        });
+
+        test('what only a person can do is looked at again instead; with nothing left it is gone', async () => {
+            const { el, finish } = await unfinished([{ What: 'oldPermission', User: 'lee', Group: 'Office Staff' }]);
+            expect($(el, '[data-action=finish-move]')).toBeNull();
+            await press(el, '[data-action=check-move]');
+            expect(finish).not.toHaveBeenCalled();
+            clearPage();
+            expect($((await unfinished([])).el, '[data-unfinished]')).toBeNull();
+        });
     });
 
     describe('erasing the details of someone in a department she doesn\'t open', () => {
@@ -233,6 +313,20 @@ describe('for a super admin', () => {
         expect(center.door.accessPage().people.find((p) => p.id === 'chris')).toMatchObject({ name: null, standing: 'removed', erased: true });
     });
 
+    test('a name Kvell came to know again is offered to be taken out again, and says why', async () => {
+        const kept = accessCenter(DAY, NOW);
+        const own = previewCenter(kept.data, { me: 'morgan', users: kept.users, today: DAY, at: NOW, access: kept.access });
+        const page = async () => {
+            const given = await own.people.page();
+            return { ...given, people: given.people.map((p) => (p.id === 'chris' ? { ...p, erased: true } : p)) };
+        };
+        const { el } = await render('morgan', { calls: { page } });
+        expect(text(el, '[data-removed=chris]')).toContain('Kvell knows their name again, as they can sign in.');
+        await press(el, '[data-action=erase-name][data-id=chris]');
+        expect(cards(el)).toEqual(['Take their name out again?']);
+        expect(text(el, '[data-action=take-yes]')).toBe('Take it out again');
+    });
+
     test('a name taken out by someone else meanwhile isn\'t sent again, and is said to be gone', async () => {
         const { el, center } = await render('morgan');
         await press(el, '[data-action=erase-name][data-id=chris]');
@@ -244,7 +338,7 @@ describe('for a super admin', () => {
         expect(el.shadowRoot.textContent).not.toContain('Chris');
     });
 
-    test('leaving one super admin waits for a yes to the door\'s own warning', async () => {
+    test('ACCESS-60 leaving one super admin waits for a yes to the door\'s own warning', async () => {
         const { el, center } = await render('morgan');
         await press(el, '[data-action=remove][data-id=dana]');
         await press(el, '[data-action=take-yes]');
@@ -542,6 +636,26 @@ describe('while the door is asked, and when it can\'t be', () => {
         expect(focused(el)?.textContent).toBe('Jordan Example: let in to Camp');
     });
 
+    test('a page that can\'t be read is tried again once at a time, and what is wrong is focused while it lasts', async () => {
+        const now = { fails: ['page'], words: { page: 'No connection.' } };
+        const { el, asked } = await over('morgan', now);
+        expect(cards(el)).toEqual([]);
+        await press(el, '[data-action=read]');
+        expect(focused(el)).toBe($(el, '[data-error]'));
+        now.fails = [];
+        let go;
+        now.wait = new Promise((resolve) => (go = resolve));
+        const before = asked.length;
+        const again = $(el, '[data-action=read]');
+        again.click();
+        again.click();
+        await settle();
+        expect(asked).toHaveLength(before + 1);
+        go();
+        await settle();
+        expect(focused(el)).toBe($(el, '[data-title]'));
+    });
+
     test('asked with both calls lost: what became of the ask is said once, and what was filled in is back with the page', async () => {
         for (const [me, form, change] of [['casey', 'place', { do: 'ask', want: 'letIn', part: 'camp', user: 'lee', from: DAY, to: null }], ['morgan', 'super', { do: 'ask', want: 'super', user: 'lee' }]]) {
             const now = {};
@@ -588,6 +702,64 @@ describe('what only Salesforce\'s page says', () => {
         expect(card(el, "Outside Kvell's walls").textContent).toContain('over 3 hours');
         await press(el, '[data-action=finish-all]');
         expect(finish).toHaveBeenCalledWith(null);
+    });
+
+    test('while that check is being started nothing else is: not a second one, nor a card, nor a search', async () => {
+        let go;
+        const finish = jest.fn(() => new Promise((resolve) => (go = () => resolve({ ok: true }))));
+        const { el, asked } = await over({ sharesAt: null }, { finish });
+        await press(el, '[data-action=finish-all]');
+        await press(el, '[data-action=finish-all]');
+        await press(el, '[data-action=remove][data-id=dana]');
+        const erase = $(el, '[data-erase]');
+        erase.dispatchEvent(new CustomEvent('find', { detail: { name: 'Chris Example', number: null } }));
+        await settle();
+        expect(finish).toHaveBeenCalledTimes(1);
+        expect(asked.map((w) => w.do)).toEqual(['finish']);
+        expect(cards(el)).toContain('Everyone who signs in');
+        go();
+        await settle();
+        expect(text(el, '[data-said]')).toMatch(/^Kvell has started\./);
+    });
+
+    test('entries older than those held are counted, and brought once asked for, with the focus on the first of them; asked for once', async () => {
+        const entry = (What, more = {}) => ({ At: '2026-12-05T14:00:00Z', By: 'dana', What, ...more });
+        const older = jest.fn(async () => ({ from: 0, record: [entry('approved', { Want: 'super', User: 'sam', Alone: true }), entry('steppedDown')] }));
+        const page = inSalesforce({ from: 2 });
+        const kept = accessCenter(DAY, NOW);
+        const own = previewCenter(kept.data, { me: 'morgan', users: kept.users, today: DAY, at: NOW, access: kept.access });
+        const { el } = await render('morgan', { calls: { older, page: async () => ({ ...(await page(own.people.page)), record: [entry('steppedDown')], pointOut: [0], toSee: [1, 2] }) } });
+        expect(card(el, 'Made a super admin by one person alone').textContent).toContain('1 more is in the older entries of the access record below.');
+        expect($(el, '[data-to-see]').textContent).toContain('1 more is in the older entries');
+        $(el, '[data-action=older]').focus();
+        await press(el, '[data-action=older]');
+        expect(older).toHaveBeenCalledWith(2);
+        expect(el.shadowRoot.querySelectorAll('[data-entry]')).toHaveLength(3);
+        expect(focused(el)).toBe(el.shadowRoot.querySelectorAll('[data-entry]')[1]);
+        expect(el.shadowRoot.textContent).not.toContain('in the older entries');
+    });
+
+    test('older entries that can\'t be brought say so, and none that come leave the focus on the record; asked for once', async () => {
+        const now = { fails: true };
+        const older = jest.fn(async () => {
+            await now.wait;
+            if (now.fails) throw new Error('No connection.');
+            return { from: 0, record: [] };
+        });
+        const { el } = await over({ from: 40 }, { older });
+        let go;
+        now.wait = new Promise((resolve) => (go = resolve));
+        await press(el, '[data-action=older]');
+        expect($(el, '[data-action=older]').getAttribute('aria-disabled')).toBe('true');
+        await press(el, '[data-action=older]');
+        expect(older).toHaveBeenCalledTimes(1);
+        go();
+        await settle();
+        expect(card(el, 'Access record').querySelector('[role=alert]').textContent).toBe('No connection.');
+        now.fails = false;
+        await press(el, '[data-action=older]');
+        expect($(el, '[data-action=older]')).toBeNull();
+        expect(focused(el)).toBe($(el, '[data-record-title]'));
     });
 });
 

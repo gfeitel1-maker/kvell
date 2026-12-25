@@ -45,7 +45,8 @@ Covers: V6.3.2, V13.2.2 (2)
   `sf data query --target-org <alias> --query "SELECT Name, Username, UserType, LastLoginDate FROM User WHERE IsActive = true AND UserType = 'Standard' ORDER BY Name"`.
 - [person] Should be: only the people the center means to run Salesforce; each a named person,
   none shared or generic ("admin", "office", "it"), none unused for months. The email service's
-  run-as user (SF-7) holds no more than Kvell Admin and, with several locations, Kvell Overseer.
+  run-as user (SF-7) holds no more than Kvell Admin and, with several locations, Kvell Overseer;
+  in a center moved over to People and access, no more than Kvell Admin.
 
 ### SF-2 Kvell's own access, as designed (a)
 
@@ -54,7 +55,7 @@ Covers: V8.4.1 (1)
 - [agent-read] Who holds each Kvell permission set:
   `sf data query --target-org <alias> --query "SELECT PermissionSet.Name, Assignee.Name, Assignee.UserType, Assignee.IsActive FROM PermissionSetAssignment WHERE PermissionSet.Name IN ('Kvell_Admin','Kvell_Overseer','Kvell_Time_Off_Form') ORDER BY PermissionSet.Name"`.
   Should be: Kvell Admin only the admin team, all active; Kvell Overseer only the people the center
-  named (section 2); Kvell Time Off Form only the site's guest (`UserType` `Guest`), never a person
+  named (section 2), and nobody in a center moved over to People and access; Kvell Time Off Form only the site's guest (`UserType` `Guest`), never a person
   (ACCESS-1).
 - [agent-read] Nothing sees past a location:
   `sf data query --target-org <alias> --query "SELECT Parent.Name, Parent.IsOwnedByProfile, SobjectType FROM ObjectPermissions WHERE SobjectType IN ('Kvell_Absence__c','Kvell_Access__c','Kvell_Access_Entry__c','Kvell_Age_Group__c','Kvell_Calendar_Event__c','Kvell_Center__c','Kvell_Change__c','Kvell_Cover__c','Kvell_Daily_Count__c','Kvell_Day_Change__c','Kvell_Form_Link__c','Kvell_Meeting__c','Kvell_Message_Template__c','Kvell_Message__c','Kvell_Override__c','Kvell_Program_Day__c','Kvell_Program__c','Kvell_Request__c','Kvell_Room_Age_Group__c','Kvell_Room__c','Kvell_Special_Day_Room__c','Kvell_Special_Day__c','Kvell_Support_Log__c','Kvell_Teacher__c','Kvell_Usual_Block__c') AND (PermissionsViewAllRecords = true OR PermissionsModifyAllRecords = true)"`.
@@ -313,7 +314,7 @@ Covers: V11.1.1, V11.1.2, V13.1.4, V13.3.4 (4)
 
 - [agent-read] In `cloudflare/`: `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret list` (names only).
   Should be: `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` there (or set as variables in the dashboard);
-  `KVELL_OVERSEERS` there; no `KVELL_FORM_KEY` (each location's form key is made and kept by Kvell
+  `KVELL_OVERSEERS` there, but gone in a center moved over to People and access; no `KVELL_FORM_KEY` (each location's form key is made and kept by Kvell
   itself, CLOUD-552; one left from an older Kvell is no longer read, and is deleted as SKILL.md
   section 4 says).
 - [person] The center's list of its secrets and when each is replaced: each location's form link,

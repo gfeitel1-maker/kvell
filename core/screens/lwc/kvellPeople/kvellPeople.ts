@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { tellBar } from 'c/kvellBar';
 import { escapeKeeps } from 'c/kvellAskFirst';
+import { PART } from 'c/kvellPart';
 import { peopleView } from 'c/kvellPeopleWords';
 import type { DateText, Id } from 'kvell/types';
 import type { People, PeopleAnswer, PeopleWork } from 'c/kvellPeopleDesk';
@@ -12,12 +13,15 @@ let tokens = 0; // each change's own token, so only the answer to it settles it
 const ENTRIES = 25; // of the access record at a time
 const WHAT_IS_SAID = 'what is said'; // focused: what was just said, or where nothing was, the first card's title
 
+/** How many more there are than the entries held show. */
+const inOlder = (count: number): string => (count ? `${count} more ${count === 1 ? 'is' : 'are'} in the older entries of the access record below.` : '');
+
 /** What is waiting for the door's answer: what kind of change it was, whom it is about, the request it is about by its title, what is said once the door says it is done, the parts it closes to oneself where it is one's own access, whether this page goes with it, what is said where it isn't there to be done any more, and an erasure's own token (c/kvellErasePerson's). */
-type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'erase' | 'other', user?: Id, request?: string, done: string, own?: Id[], isLast?: boolean, gone?: string, erasure?: unknown };
+type Sent = { token: number, about: 'place' | 'super' | 'decide' | 'remove' | 'erase' | 'seen' | 'other', user?: Id, request?: string, done: string, own?: Id[], isLast?: boolean, gone?: string, erasure?: unknown };
 
 /**
  * People and access (docs/engineering/access-door.md; the picture agreed is the wiki's people-and-access-picture.html). For a super
- * admin: the requests waiting and what a yes to each would open and to whom, who is in charge, who is let in by hand, the super admins,
+ * admin: what was done from the account until one of them has seen it, the requests waiting and what a yes to each would open and to whom, who is in charge, who is let in by hand, the super admins,
  * everyone who signs in and removing them, erasing the details of someone whose department they don't open, ending one position or let-in, stepping down, what is outside Kvell's walls, and the access record. For someone in charge of a department:
  * who can open it, asking for someone, and what they asked for; with several, who is in charge of each too. The door decides which of the two its page is, and everything here
  * is worded from that page alone (c/kvellPeopleWords).
@@ -207,6 +211,7 @@ export default class KvellPeople extends LightningElement {
     refusal(answer: PeopleAnswer, sent: Sent): string {
         if (answer.kind === 'changed' && sent.gone && this.view && !this.take) return `${sent.gone} Nothing was saved.`;
         if (answer.why !== 'gone' || !this.view) return answer.message ?? '';
+        if (sent.about === 'seen') return this.view.toSee() ? 'Something more was done from the account since you opened this. Please look at it again. Nothing was saved.' : 'Another super admin has seen it already. Nothing was saved.';
         return `${sent.request ? `${sent.request}. That request` : 'That'} isn't there any more. Nothing was saved.`;
     }
 
@@ -416,6 +421,21 @@ export default class KvellPeople extends LightningElement {
         this.focusAfter = '[data-action="add-super"]';
     }
 
+    /** What was done from the account and nobody has seen yet; not over a card that has the page to itself. */
+    get toSee() {
+        const found = this.decision || this.taking ? null : this.view?.toSee() ?? null;
+        return found && { ...found, olderLine: inOlder(found.older) };
+    }
+
+    get fromAccount() {
+        return PART.people.fromAccount;
+    }
+
+    saySeen() {
+        const { toSee } = this;
+        if (toSee) this.send({ do: 'seen', to: toSee.to }, { about: 'seen', done: 'Seen. It stays in the access record.' });
+    }
+
     get aloneMade() {
         return this.view?.madeAlone() ?? { rows: [], older: 0 };
     }
@@ -425,8 +445,7 @@ export default class KvellPeople extends LightningElement {
     }
 
     get aloneOlder() {
-        const { older } = this.aloneMade;
-        return older ? `${older} more ${older === 1 ? 'is' : 'are'} in the older entries of the access record below.` : '';
+        return inOlder(this.aloneMade.older);
     }
 
     // ---------- everyone, and taking access away ----------
@@ -568,6 +587,11 @@ export default class KvellPeople extends LightningElement {
 
     get outside() {
         return this.view?.outside ?? [];
+    }
+
+    /** What the center's move left to do; not over a decision or a warning, which has the page to itself. */
+    get unfinished() {
+        return this.decision || this.taking ? null : this.view?.moveUnfinished() ?? null;
     }
 
     get late() {

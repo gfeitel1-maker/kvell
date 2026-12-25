@@ -78,6 +78,21 @@ describe('ROOMS-700 ROOMS-701 the board: a column per room by age group, a card 
         ]);
     });
 
+    test('ROOMS-701 DATA-68 a card of someone whose first day is still to come says the day; once they start, or on another\'s card, nothing', () => {
+        const starting = (firstDay, more = {}) => {
+            const data = center(more);
+            return { ...data, teachers: data.teachers.map((t) => (['t-ben', 't-eli'].includes(t.id) ? { ...t, firstDay } : t)) };
+        };
+        const lineOf = (data, id) => cardLine(cardOf(boardOf(data, MONDAY), id), MONDAY);
+        expect([lineOf(starting('2027-01-04'), 't-ben'), lineOf(starting('2027-01-04'), 't-eli'), lineOf(starting('2027-01-04'), 't-ana')])
+            .toEqual(['Assistant · starts Mon, Jan 4, 2027', 'Substitute · starts Mon, Jan 4, 2027', 'Lead']);
+        expect(lineOf(starting(MONDAY), 't-ben')).toBe('Assistant');
+        // A piece starting by then says only the day they start; one starting after it says both.
+        const from = (effectiveFrom) => ({ usualBlocks: [block('b', 't-ben', 'r-tod', 1, '07:00', '18:00', { effectiveFrom })] });
+        expect(lineOf(starting('2027-01-04', from('2027-01-04')), 't-ben')).toBe('Assistant · starts Mon, Jan 4, 2027');
+        expect(lineOf(starting('2027-01-04', from('2027-01-11')), 't-ben')).toBe('Assistant · starts Mon, Jan 4, 2027 · from Mon, Jan 11, 2027');
+    });
+
     test('a room no longer there is no room: its piece is Not placed; an inactive room is drawn only while someone works in it', () => {
         const data = center();
         data.rooms = [...data.rooms, { id: 'r-shut', name: 'Shut', displayOrder: 3, active: false, ageGroupIds: ['pre'] }, { id: 'r-shut2', name: 'Shut too', displayOrder: 4, active: false, ageGroupIds: ['pre'] }];

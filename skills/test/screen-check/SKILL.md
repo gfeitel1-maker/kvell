@@ -24,7 +24,10 @@ What it takes is listed in `screens.mjs`:
 - Time off and To send
 - Setup, Setup's History (the day's changes, then Back up or move, D262), and Setup's New school year
 - People and access, in a made-up center whose access Kvell keeps itself (`access`): a super admin's whole screen, and at 1440 and
-  on a phone one request to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees (`access-casey`)
+  on a phone one request to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees (`access-casey`);
+  and the same with something done from the account that waits to be seen (`access-named`)
+- The move to People and access, in made-up centers (`core/preview/centers/move.js`), at 1440 and on a phone: an ordinary one, one with
+  everything to answer, the same ready for the yes, the check after it, and Setup's two quiet lines (the move's, and "Let someone else use Kvell" in a center one person runs)
 - The first setup in the empty center: its box, and its four cards after "Start by hand"
 - Coverage with the menu folded to icons, its counts as badges on them (D206), at 1440 only
 - In the center whose schedules repeat over several weeks (`cycle`): Coverage's day, Teachers with a person open, and the Calendar with a meeting open
@@ -36,7 +39,7 @@ taking its pictures: the top bar's left edge and the leftmost card's under it mu
 cycle and the views' controls, side by side, must be at least the house spacing (8px) apart, never touching. A screen out of line stops the run ("could not finish"), naming the screen and both edges: fix the
 frame or the screen, never the pictures.
 
-All of them are taken with the demo center (the 10-room school, D274; the split-shift one with the split-shift center, the cycle ones with the cycle center, People and access with the access one, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:
+All of them are taken with the demo center (the 10-room school, D274; the split-shift one with the split-shift center, the cycle ones with the cycle center, People and access with the access one, the move with its own, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:
 - 1440 by 900 (a computer);
 - 1280 by 720 (a short laptop);
 - 375 by 812 (a phone).

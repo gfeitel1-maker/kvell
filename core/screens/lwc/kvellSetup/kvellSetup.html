@@ -220,6 +220,9 @@
                     </div>
                     <c-kvell-remove-location data={data} locations={locations} saved={saved}></c-kvell-remove-location>
                 </template>
+                <!-- Quiet ways to a page the list of screens doesn't have: the move while one is open, and People and access while one person runs everything. -->
+                <button lwc:if={opensMove} class="kv-link kv-link_forward kv-focus" data-action="open-move" onclick={openMove}>Move to People and access</button>
+                <button lwc:if={isOneAdmin} class="kv-link kv-link_forward kv-focus" data-action="let-someone" onclick={openPeople}>Let someone else use Kvell</button>
             </template>
 
             <template lwc:if={isWhoOpens}>

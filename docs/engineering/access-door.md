@@ -1,13 +1,13 @@
 # Access at the door
 
-How Kvell's doors use [the access question](access-question.md) and [changes to access](access-changes.md) (ACCESS-54 to ACCESS-71, planned). Those two pages decide who may and what a
+How Kvell's doors use [the access question](access-question.md) and [changes to access](access-changes.md) (ACCESS-54 to ACCESS-71). Those two pages decide who may and what a
 change does; this one says what a door reads, saves, answers and refuses around them. It is for the Rust door and `memoryDoor.js`; Salesforce's follows.
-**No center has been moved over, and nothing here can move one** (that comes later), so nothing changes for anyone yet.
+**No center has been moved over yet.** One is moved only by whoever runs its account ([access-move.md](access-move.md)); until then nothing here changes for anyone there.
 
 ## Moved over or not
 
 A door's saved state may hold `access`: the center's access records. **A door whose state has no `access` works exactly as today**, in every answer and everything it keeps. A door whose state has it, whatever it
-holds, null too, is moved over: one that can't be read opens nothing. Only the move puts it there ([access-move.md](access-move.md)), which nobody can open yet, and nothing takes it away. A Kvell file, `load`, a history entry and an Undo never hold any of it,
+holds, null too, is moved over: one that can't be read opens nothing. Only the move puts it there ([access-move.md](access-move.md)), which only whoever runs the account can open, and nothing takes it away. A Kvell file, `load`, a history entry and an Undo never hold any of it,
 and it is never one of `records`' lists, which `load` and a Kvell file read whole.
 
 `access` holds `parts`, `users`, `positions`, `letIns`, `requests`, `record`, and `zone`, the time zone whose day is "today" for access. A `zone` that isn't text, is empty or is unknown gives no day, so every answer is a no: never this
@@ -38,7 +38,7 @@ stored; and it puts back only their `Removed` before saving, left out again when
 - **A location removed** (ACCESS-48): after today's checks, refused when any entry in `parts` has its part as `Under`, "Another department is under this one. Move it first. Nothing was saved." Otherwise its part goes, with every position and let-in whose `Part` it is and every
   waiting request whose `Part` or `Under` it is, or whose `Position` is one of those; one entry: `At`, `By`, `What` `removedPart`, `Part`, `Name` (the location's), and what went, as `access-changes.md` writes it, with `Positions` (`Position`, `Title`, as they were) before the rest.
 - **Both** are refused as `unreadable`, before anything else here is looked at, when one of the lists in `access` is given and isn't a list.
-- **A load says what they may see of People and access**, for its place in the menu: `peopleAndAccess`, `"all"` for a super admin (the question's `runAccess`), `"ask"` for anyone else who may ask for some part, `"none"` for the rest, and when no day can be read. In a center not moved over the field isn't there at all. It also has `move: true`, moved over or not, for whoever a move is open to ([access-move.md](access-move.md), "The calls the page makes").
+- **A load says what they may see of People and access**, for its place in the menu: `peopleAndAccess`, `"all"` for a super admin (the question's `runAccess`), `"one"` for one who runs everything alone with nothing waiting there for them ([access-move.md](access-move.md), "A center with one department and one admin"), `"ask"` for anyone else who may ask for some part, `"none"` for the rest, and when no day can be read. In a center not moved over the field isn't there at all. It also has `move: true`, moved over or not, for whoever a move is open to ([access-move.md](access-move.md), "The calls the page makes").
 - **Erasing a person's details** needs the question's `erase`, and still a location they open, but for the one way in "Erasing a person" below: "Only a super admin can erase a person's details. Nothing was erased." `canErase` is the question's `erase`.
 
 All or nothing, as ever: a refused change leaves `access` as it was too, and so does a call that throws or can't be kept.
@@ -124,6 +124,7 @@ The names looked for are worked out from the person's own location, as for the r
 | `whichPerson` | Please say whether this is someone new or another sign-in of someone here. |
 | `lastSuperAdmin` | Kvell needs at least one super admin. Make someone else a super admin first. |
 | `namesSomeone` | A title is what the position is called, not who holds it. |
+| `aboutYou` | Some of this is about you, so another super admin has to say they have seen it. If the other super admins have left, remove them first. |
 | `unreadable` | That didn't go through. Please reload the page and try again. |
 | `shown` | Something changed since you opened this. Please look at it again. |
 | `oneSuperAdmin` | This leaves one super admin, who will decide alone. |
@@ -134,11 +135,12 @@ The names looked for are worked out from the person's own location, as for the r
 refusal or a warning is said in the door's words, and after any answer but a warning the page is read again first. So for `gone` the screen leaves out the door's "Please reload the page", and names the request.
 The door can't tell what a removal's card listed, so the page is read again just before a removal, an ending or a stepping down is sent, and one that would do anything else is shown again instead. A yes or no pressed just before another location is chosen is waited for, and one refused is said there (SHOW-137). What only one part can say (who sees past Kvell there, what a removal leaves) is `c/kvellPart`'s `people`.
 
-- The list of screens has it only where the load's `peopleAndAccess` is `"all"` or `"ask"`. A load without the field, from a center not moved over, changes nothing on any screen, and none of the calls is made.
+- The list of screens has it only where the load's `peopleAndAccess` is `"all"` or `"ask"`. Where it is `"one"` the list leaves it out, and a quiet line at the end of Setup's Your Center, "Let someone else use Kvell", opens it. A load without the field, from a center not moved over, changes nothing on any screen, and none of the calls is made.
 - A department whose first setup isn't finished shows only that (SETUP-180), so the first setup has a way to People and access where it is offered.
 - Someone who opens no location but has `"all"` or `"ask"` gets this screen by itself, with a button to look again.
 - In a center moved over, Setup's "Who can open this location" only points to it, and never calls `whoCanOpen`.
-- `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department.
+- What `toSee` names is at the top for a super admin, with "Seen", until one of them presses it. One the door would refuse has no button, and is told that another super admin has to; where some of it is in entries the page doesn't hold it can't tell, so the button is there and the door says why.
+- `?center=access` in the preview opens a made-up center moved over (`core/preview/centers/access.js`); `?center=access-casey` opens it as someone in charge of one department, and `?center=access-named` opens it with something to see.
 - A super admin ends one let-in, or one person's being in charge, by "End" beside it, and steps down by "Step down" beside their own name; each is a card of its own first, with what it does, what they then no longer open, and what stays. Ending takes every time that person holds that position. The only super admin has no "Step down", and is told why.
   Where ending one's own access or stepping down closes what is on screen, what is shown next says it was done, never that someone took it away.
 - **Taking a name out:** "Everyone who signs in" lists those removed whose name Kvell knows, each with "Take their name out", which opens a card of its own first, as removing does, with what still names them ("nameStays" in `c/kvellPart` says it of each part). From then on they are "an erased person" on every line, old ones too, whatever name the door gives.
@@ -150,7 +152,7 @@ The door can't tell what a removal's card listed, so the page is read again just
 
 ## Keeping it
 
-`state()` holds `access`, last, only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
+`state()` holds `access`, after everything but `joined` ([one person with several jobs](access-one-person.md)), only when moved over. `core/door/kept.ts` keeps the access record one row an entry, as history is, only ever added to, since the rest of the state is written again whole at every change: the kept state holds `record` as an empty list, and reading
 puts the rows back in it. The one time a row is written over is an erasure, which rewrites the entries that held the person's name, in the same save. A `record` that isn't a list stays in the state as it is. The table for it is made only for a center moved over, so any other keeps exactly what it does today. **A state without `access` is never written over one that has it:** `kept.ts` throws instead, as
 for any save that fails, since a center that lost it would open as before (`rustDoor.ts` names each field of the state it reads, and would drop this one). An
 older version of Kvell has no such check and would do exactly that. So a state with `access` is kept under a name of its own, `state over`, and under `state` is left a text that isn't JSON: an older version can't read it, says so to everyone and writes nothing ([access-move.md](access-move.md), "Going back to an older version of Kvell"). A

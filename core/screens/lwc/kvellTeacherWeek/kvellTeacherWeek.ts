@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn, onRulesBack } from 'c/kvellRules';
+import { blockAppliesOn, everyFewWeeks, problemSubjects, openWeekdays, dayStatus, coverFor, groupCoverOptions, activeOn, hasLeft, startsOn, onRulesBack } from 'c/kvellRules';
 import { startDay, backToWeek } from 'c/kvellRoundUp';
 import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, takenOutText, weekDays, closedDayText, unworkableText } from 'c/kvellGrid';
@@ -1196,6 +1196,8 @@ function problemText(p: (Problem | Frozen<Problem>) & ProblemNames, data: Record
     // R39 (TEACH-64): an absence with only one of its two times, said on the day it counts.
     if (p.kind === 'oneTimeAbsence') return `${oneTimeAbsenceText(p, words)} Confirm or fix its times in ${Word('timeOff', words)}.`;
     if (p.kind === 'inactiveTeacher') return p.coverId ? `Inactive, so their ${word('cover', words)} doesn't count.` : `Inactive, so their ${schedule} doesn't count.`;
+    // R5 (DATA-68): only a cover is said; their usual schedule waits for their first day.
+    if (p.kind === 'notStarted') return `They haven't started by then, so their ${word('cover', words)} doesn't count.`;
     // SHOW-130: a cover naming a special program on a day it doesn't run, or naming a room too, staffs nothing.
     if (p.kind === 'programNotRunning' || p.kind === 'twoPlaces') {
         const cover = (data.covers ?? []).find((c) => c.id === (p.coverId ?? p.recordId));
@@ -1425,8 +1427,10 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
     // "qualified as lead" only when the role isn't lead, as the Teachers list says it (TEACH-1, U17).
     if (teacher.qualifiedLead && teacher.role !== 'lead') facts.push(`qualified as ${word('lead', words)}`);
     // R5 (D153): as of today; one stopping on a later day is still active now, and that day is said.
-    const active = activeOn(teacher, today);
-    const stops = active && isDate(teacher.inactiveFrom) ? `Inactive from ${shortDate(teacher.inactiveFrom, today)}` : '';
+    const left = hasLeft(teacher, today);
+    const first = startsOn(teacher, today); // TEACH-672: a first day still to come
+    const starts = first ? `Starts ${shortDate(first, today)}` : '';
+    const stops = !left && isDate(teacher.inactiveFrom) ? `Inactive from ${shortDate(teacher.inactiveFrom, today)}` : '';
     const named = teacher.name?.trim();
     return {
         ready: true,
@@ -1440,11 +1444,11 @@ export function buildWeek({ data, today, teacherId, offset }: Input) {
         // No plural is made by adding "s" to the center's word (TEACH-24): "notes" carries it.
         problemsWord: `${Word('problem', words)} notes`,
         facts: facts.join(' · '),
-        inactiveNote: !active ? 'Inactive' : stops,
+        inactiveNote: left ? 'Inactive' : [starts, stops].filter(Boolean).join(' · '),
         // Named by the days it shows, first to last ("Dec 7 to 11, 2026"), as one room's week (U17).
         weekLabel: weekLabel(days[0].date, days[days.length - 1].date),
-        // Leave refuses an inactive teacher, so the button isn't offered for one (TEACH-17).
-        canRecordAbsence: active && !readOnly,
+        // Leave refuses an inactive teacher, so the button isn't offered for one (TEACH-17), nor for one who hasn't started.
+        canRecordAbsence: activeOn(teacher, today) && !readOnly,
         absenceLabel: `Record ${word('absence', words)}`,
         columns,
         dayChanges,

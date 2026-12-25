@@ -66,8 +66,17 @@ impl CenterRecords {
         }
     }
 
-    /// The same center with no covers, absences or meetings: its usual days (R60). For records a day has
-    /// been planned from: a meetings list that couldn't be read would still be refused here.
+    /// The same center with other times people can't be here (R61).
+    pub fn with_not_here(&self, not_here: Value) -> CenterRecords {
+        CenterRecords {
+            data: self.data.with("notHere", not_here),
+            ..self.clone()
+        }
+    }
+
+    /// The same center with no covers, absences, meetings or times people can't be here: its usual days
+    /// (R60). For records a day has been planned from: a meetings list that couldn't be read would still be
+    /// refused here.
     pub fn usual_only(&self) -> CenterRecords {
         let none = || list(Vec::new());
         CenterRecords {
@@ -75,6 +84,7 @@ impl CenterRecords {
                 .data
                 .with("covers", none())
                 .with("absences", none())
+                .with("notHere", none())
                 .with("meetings", none()),
             lists: self.lists.clone().map(|lists| {
                 let mut lists = Lists::clone(&lists);

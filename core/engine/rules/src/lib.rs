@@ -43,9 +43,11 @@ mod plan;
 mod records;
 mod requests;
 mod sort;
+mod taken;
 pub mod value;
 
 pub use order::{PlainOrder, TextOrder};
+pub use taken::{TAKEN_QUESTIONS, TAKEN_VERSION};
 pub use value::Value;
 
 use value::{list, text};
@@ -87,7 +89,9 @@ impl Thrown {
 
 pub type Answer<T> = Result<T, Thrown>;
 
-/// The rules' questions, by their names in the rules (scripts/coverCases/questions.js).
+/// The rules' questions, by their names in the rules (scripts/coverCases/questions.js). When someone is
+/// taken (R62, R63) is asked by three more, `TAKEN_QUESTIONS`, kept apart: the random comparison asks every
+/// question here and holds it to its recording, so one added here means recording it again.
 pub const QUESTIONS: [&str; 44] = [
     "planDay",
     "dayStatus",
@@ -200,6 +204,9 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
             std::cmp::Ordering::Equal => 0,
             std::cmp::Ordering::Greater => 1,
         }),
+        "takenOn" => taken::taken_on(&a, &b, &c, order)?,
+        "takenFrom" => taken::taken_from(&a, &b, &c, order)?,
+        "takenBetween" => taken::taken_between(&a, &b, &c)?,
         other => {
             return Err(Thrown {
                 name: "Error",

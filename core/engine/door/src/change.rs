@@ -129,10 +129,12 @@ impl<H: Host> Door<H> {
         let rewritten = self.rewritten.clone();
         let last = self.id_last; // the center's last ID number, put back too
         let access = self.access.clone(); // and who has access
+        let joined = self.joined.clone(); // and who has several jobs
         let out = work(self);
         if out.is_err() {
             self.id_last = last;
             self.access = access;
+            self.joined = joined;
             self.kept.back(kept);
             self.history.back(entries);
             self.rewritten = rewritten;

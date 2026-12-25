@@ -122,6 +122,66 @@ private class KvellAccessStoreTest {
         }
     }
 
+    // ---------- the only admin there is ----------
+
+    // The account Kvell's mail runs as is nobody new; anyone else who could sign in brings People and access back.
+    @IsTest
+    static void theMailAccountIsNobodyNew() {
+        User dana;
+        User mail;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            dana = KvellTestAccess.person('Dana', new List<String>{ 'Kvell_Admin' }, null);
+            mail = KvellTestAccess.person('Morgan', new List<String>{ 'Kvell_Admin' }, null);
+        }
+        Kvell_Center__c maple = new Kvell_Center__c(Name = 'Maple Room', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday', Time_Zone__c = 'America/New_York');
+        insert maple;
+        Set<String> strangers = KvellAccessNow.known(); // the org's own admins, whom the move left out
+        strangers.removeAll(new Set<String>{ (String) dana.Id, (String) mail.Id });
+        Map<String, Object> center = KvellTestAccess.center(
+            new List<Object>{ KvellTestAccess.part('whole', null), KvellTestAccess.part((String) maple.Id, 'whole') },
+            new List<Object>{ KvellTestAccess.user(dana.Id, true) }, new List<Object>{ KvellTestAccess.position('whole', dana.Id, '2026-01-01', null) }, new List<Object>()
+        );
+        center.put('leftOut', new List<String>(strangers));
+        KvellTestAccess.moveOver(center);
+        System.runAs(dana) {
+            Assert.areEqual('all', KvellAccessStore.peopleAndAccess(), 'someone new could sign in');
+            KvellMoveFacts.mailInTest = mail.Id;
+            Assert.areEqual('one', KvellAccessStore.peopleAndAccess(), 'they are only the account Kvell\'s mail runs as');
+        }
+    }
+
+    // Someone removed whose Kvell Admin Salesforce still gives keeps People and access there, which is where that is said; their account being on doesn't.
+    @IsTest
+    static void whatARemovalLeftIsSomethingWaiting() {
+        User dana;
+        User sam;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            dana = KvellTestAccess.person('Dana', new List<String>{ 'Kvell_Admin' }, null);
+            sam = KvellTestAccess.person('Sam', new List<String>{ 'Kvell_Admin' }, null);
+        }
+        Kvell_Center__c maple = new Kvell_Center__c(Name = 'Maple Room', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday', Time_Zone__c = 'America/New_York');
+        insert maple;
+        Set<String> strangers = KvellAccessNow.known(); // the org's own admins, whom the move left out
+        strangers.removeAll(new Set<String>{ (String) dana.Id, (String) sam.Id });
+        Map<String, Object> removed = KvellTestAccess.user(sam.Id, false);
+        removed.put('Removed', true);
+        Map<String, Object> center = KvellTestAccess.center(
+            new List<Object>{ KvellTestAccess.part('whole', null), KvellTestAccess.part((String) maple.Id, 'whole') },
+            new List<Object>{ KvellTestAccess.user(dana.Id, true), removed }, new List<Object>{ KvellTestAccess.position('whole', dana.Id, '2026-01-01', null) }, new List<Object>()
+        );
+        center.put('leftOut', new List<String>(strangers));
+        KvellTestAccess.moveOver(center);
+        System.runAs(dana) {
+            Assert.areEqual('all', KvellAccessStore.peopleAndAccess(), 'Salesforce still gives Sam Kvell Admin');
+        }
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :sam.Id AND PermissionSet.Name = 'Kvell_Admin'];
+        }
+        System.runAs(dana) {
+            Assert.areEqual('one', KvellAccessStore.peopleAndAccess(), 'only Sam\'s account is still on');
+        }
+    }
+
     // ---------- moved over or not ----------
 
     // A center not moved over is told so for two small queries, once, and nothing the store does moves it over.
@@ -374,17 +434,14 @@ private class KvellAccessStoreTest {
     static void oneWayInMakesTheRecord() {
         Map<String, Object> center = record('{"zone":"America/New_York","parts":[{"Id":"p1","Name":"  Center  ","Under":null}],"users":[]}');
         List<Object> first = new List<Object>{ record('{"What":"moved","At":"2026-12-01T15:00:00.000Z"}'), record('{"What":"named","User":"u1"}') };
-        // Whoever calls it: only inside the switch, and not even there while no move can be opened.
-        for (Boolean inSwitch : new List<Boolean>{ false, true }) {
-            KvellMove.switching = inSwitch;
-            try {
-                KvellAccessStore.moveOver(center, first);
-                Assert.fail('moved over past the switch: ' + inSwitch);
-            } catch (KvellAccessStore.UnreadableException e) {
-                Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Access__c], 'nothing is made');
-            }
+        // Whoever calls it: only inside the switch.
+        try {
+            KvellAccessStore.moveOver(center, first);
+            Assert.fail('moved over past the switch');
+        } catch (KvellAccessStore.UnreadableException e) {
+            Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Access__c], 'nothing is made');
         }
-        KvellMove.movesInTest = true;
+        KvellMove.switching = true;
         for (List<Object> bad : new List<List<Object>>{ new List<Object>(), null }) {
             try {
                 if (bad == null) KvellAccessStore.moveOver(null, first);

@@ -73,7 +73,7 @@ private class KvellMoveSwitchTest {
         Test.stopTest();
     }
 
-    // A save that fails at its very end leaves nothing of the switch, says so, and can be said yes to again.
+    // ACCESS-75: A save that fails at its very end leaves nothing of the switch, says so, and can be said yes to again.
     @IsTest
     static void aSwitchThatFailsKeepsNothing() {
         KvellTestMove.meet();
@@ -126,7 +126,7 @@ private class KvellMoveSwitchTest {
         Test.stopTest();
     }
 
-    // Between the switch and the tidying an owner with no share of their own saves their location's settings, and still opens it.
+    // ACCESS-75: Between the switch and the tidying an owner with no share of their own saves their location's settings, and still opens it.
     @IsTest
     static void anOwnerWithNoShareSavesBeforeTheTidying() {
         KvellTestMove.meet();

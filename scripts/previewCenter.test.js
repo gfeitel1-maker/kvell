@@ -268,6 +268,23 @@ describe('the preview answers the page of a center\'s move as Cloudflare does (d
         expect(Object.keys((await center.move.page()).answers)).toEqual(['One']);
     });
 
+    test("the made-up centers of ?center=move and the others: one played as Salesforce, one the door's own, and one a single person runs", async () => {
+        const { moveCenter, moveKey } = require('../core/preview/centers/move.js');
+        expect(['move', 'one-admin', 'demo', 'access', null, 'constructor'].map(moveKey)).toEqual(['move', 'one-admin', null, null, null, null]);
+        const made = (key) => {
+            const { data, ...more } = moveCenter(key, MONDAY, AT);
+            return previewCenter(data, { ...more, overseers: [more.me], today: MONDAY, at: AT });
+        };
+        for (const [key, stage, left] of [['move', 'draft', 4], ['move-ready', 'draft', 0], ['move-ordinary', 'draft', 0], ['move-done', 'moved', undefined], ['move-door', 'draft', 4]]) {
+            const center = made(key);
+            await center.move.arrive('dana');
+            const page = await center.move.page();
+            expect([key, page.stage, page.ask?.length, center.read().move]).toEqual([key, stage, left, true]);
+        }
+        const one = made('one-admin');
+        expect([one.move, one.data().peopleAndAccess, one.peopleAlone()]).toEqual([undefined, 'one', false]);
+    });
+
     test('someone the setting doesn\'t name is refused, and told of nothing', async () => {
         const center = moving({ setting: '2026-12-07 dana@example.com' });
         await expect(center.move.page()).rejects.toThrow("There's no move here for you to look at.");

@@ -28,7 +28,7 @@ pub(crate) fn number_text(v: &Value) -> String {
 }
 
 /// DATA-65: the same text ignoring letter case ("007" is not "7").
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
 
@@ -86,9 +86,16 @@ impl<H: Host> Door<H> {
     /// DATA-65: refused when another teacher holds `wanted`, naming them unless their location is one
     /// this admin can't open.
     pub(crate) fn not_held(&self, wanted: &str, except: &Value) -> Step<()> {
-        let Some(other) = self.holder_of(wanted, except) else {
+        let Some(first) = self.holder_of(wanted, except) else {
             return Ok(());
         };
+        // Of one person's jobs, the one this admin can open, so nothing says there is another.
+        let other = self
+            .jobs_with(&first.get("Id"))
+            .iter()
+            .filter_map(|r| self.find("teachers", &r.get("Job")))
+            .find(|t| self.opens_record("teachers", t))
+            .unwrap_or(first);
         let center = self
             .centers()
             .iter()
@@ -108,6 +115,7 @@ impl<H: Host> Door<H> {
 
     /// A teacher's number set to `value` (teacher `id` holding `current`): checked, as it is kept.
     pub(crate) fn number_set(&self, value: &Value, id: &Value, current: &Value) -> Step<Value> {
+        self.number_stays(value, id, current, crate::change::NOTHING)?;
         let v = number_text(value);
         if v.is_empty() {
             return refused(NEEDS_A_NUMBER);

@@ -24,6 +24,10 @@
  * (docs/engineering/access-move.md, "Going back to an older version of Kvell"): an older Kvell, which would drop `access` and write
  * the rest back, can't read it, says so, and writes nothing. The save that moves a center over reads `access` back before it is done.
  *
+ * Once two teachers were joined as one person (the state holds `joined`, docs/engineering/access-one-person.md) it moves again in the
+ * same way, to `state joined`, with those words under both older names: a Kvell that knows `access` and not `joined` would drop who
+ * has several jobs. A state without `joined` is never written over one with it, and the first save with it reads it back.
+ *
  * A history entry or the state can outgrow what one SQLite value may hold on Cloudflare (2 MB): one
  * longer than PIECE is kept in pieces (the `pieces` table), and its own row says so (CLOUD-2).
  */
@@ -31,9 +35,10 @@ import type { Door, DoorState, HistoryEntry, Problem, Row, Sql } from 'kvell/doo
 
 export const PIECE = 400000; // characters: at most 1.2 MB of UTF-8 each, under Cloudflare's 2 MB a value
 const IN_PIECES = '@pieces';
-/** Where the state is kept, and where it is once a center is moved over; and what is left in the first place then. */
+/** Where the state is kept, where it is once a center is moved over, and where once anyone there has several jobs; and what is left in the older places then. */
 const STATE = 'state';
 const STATE_OVER = 'state over';
+const STATE_JOINED = 'state joined';
 const NEWER = 'Moved over to People and access. This needs a newer Kvell.';
 /** HIST-10: at most this many problems a person an hour are kept, as KvellAnswers.LOGS_PER_HOUR. */
 export const PROBLEMS_PER_HOUR = 50;
@@ -94,6 +99,7 @@ export function keptIn(sql: Sql) {
     let written = new Map<string, string>(); // JSON [list, id] -> the JSON last written
     let changesWritten = 0;
     let accessKept: boolean | null = null; // whether the state kept holds `access`; null until it is known
+    let joinedKept: boolean | null = null; // whether it holds `joined`, likewise
     let accessWritten = 0; // how many entries of the access record are kept
     let lastSeq = 0; // the seq of the last entry kept (entries of a removed location leave gaps)
 
@@ -108,7 +114,7 @@ export function keptIn(sql: Sql) {
     const remember = (key: string, value: unknown): void => sql.transaction(() => put(key, value));
 
     /** The state as it is kept: its access record apart. */
-    const stateKept = () => (recall(STATE_OVER) ?? recall(STATE)) as DoorState | null; // what write() put there
+    const stateKept = () => (recall(STATE_JOINED) ?? recall(STATE_OVER) ?? recall(STATE)) as DoorState | null; // what write() put there
 
     /** The state kept, with its access record put back, and how many entries of that are kept a row each. */
     function wholeState(): { state: DoorState | null; entries: number } {
@@ -123,6 +129,7 @@ export function keptIn(sql: Sql) {
     function readState(): DoorState | null {
         const { state, entries } = wholeState();
         accessKept = state?.access !== undefined;
+        joinedKept = state?.joined !== undefined;
         accessWritten = entries;
         return state;
     }
@@ -138,14 +145,13 @@ export function keptIn(sql: Sql) {
             }
             for (let i = accessWritten; i < record.length; i++) sql.run('INSERT INTO access (seq, data) VALUES (?, ?)', i + 1, stored(`access ${i + 1}`, JSON.stringify(record[i])));
         }
-        if (state.access === undefined) {
-            put(STATE, state);
-            return;
-        }
-        put(STATE_OVER, record ? withRecord(state, []) : state);
-        sql.run(KEEP, STATE, stored(`kept ${STATE}`, NEWER));
-        // The save that moves a center over: what was kept is what was made, or nothing is.
-        if (!accessKept && JSON.stringify(wholeState().state?.access) !== JSON.stringify(state.access)) throw new Error('Who has access was not kept as it was made.');
+        const older = state.joined !== undefined ? [STATE, STATE_OVER] : state.access !== undefined ? [STATE] : [];
+        put([STATE, STATE_OVER, STATE_JOINED][older.length], record ? withRecord(state, []) : state);
+        for (const name of older) sql.run(KEEP, name, stored(`kept ${name}`, NEWER));
+        // The save that moves a center over, and the one that first joins two teachers: what was kept is what was made, or nothing is.
+        const isAsMade = (part: 'access' | 'joined') => JSON.stringify(wholeState().state?.[part]) === JSON.stringify(state[part]);
+        if (state.access !== undefined && !accessKept && !isAsMade('access')) throw new Error('Who has access was not kept as it was made.');
+        if (state.joined !== undefined && !joinedKept && !isAsMade('joined')) throw new Error('Who has several jobs was not kept as it was made.');
     }
 
     /** Everything kept, as the door takes it: { records, history, state }. */
@@ -186,8 +192,13 @@ export function keptIn(sql: Sql) {
         let added: HistoryEntry[] = [];
         let dropped = 0;
         const state = door.state();
-        accessKept ??= stateKept()?.access !== undefined;
+        if (accessKept === null || joinedKept === null) {
+            const kept = stateKept();
+            accessKept = kept?.access !== undefined;
+            joinedKept = kept?.joined !== undefined;
+        }
         if (accessKept && state.access === undefined) throw new Error('What was given to keep has lost who has access.');
+        if (joinedKept && state.joined === undefined) throw new Error('What was given to keep has lost who has several jobs.');
         for (const [list, rows] of Object.entries(door.records)) {
             for (const r of rows) now.set(JSON.stringify([list, r.Id]), JSON.stringify(r));
         }
@@ -230,6 +241,7 @@ export function keptIn(sql: Sql) {
         door.keptRewritten?.();
         written = now;
         accessKept = state.access !== undefined;
+        joinedKept = state.joined !== undefined;
         accessWritten = accessRecordOf(state)?.length ?? accessWritten;
         changesWritten += added.length - dropped;
         lastSeq += added.length;

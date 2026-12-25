@@ -28,7 +28,9 @@ const NAMES_A_PART = /salesforce|cloudflare|windows|one computer|this computer|m
 /** Text that names a part but is never shown: each with why. */
 const NOT_SHOWN = {
     // The value Salesforce keeps for the Email channel, read from and written to the records.
-    'core/screens/lwc/kvellRecords/kvellRecords.ts': ['Salesforce Email']
+    'core/screens/lwc/kvellRecords/kvellRecords.ts': ['Salesforce Email'],
+    // The reason the move's calls give for someone opening a location by the part's own settings; what is shown for it is c/kvellPart's.
+    'core/screens/lwc/kvellMoveWords/kvellMoveWords.ts': ['salesforce']
 };
 const PARTS = {
     salesforce: 'salesforce/force-app/main/default/lwc/kvellPart/kvellPart.ts',
@@ -191,16 +193,27 @@ test('SHOW-800 the guard catches a part named in a script or a template', () => 
 test('SHOW-800 every part gives c/kvellPart the same words, and every build hands the screens its own', () => {
     const parts = Object.fromEntries(Object.entries(PARTS).map(([name, file]) => [name, require(path.join(root, file)).PART]));
     for (const [name, part] of Object.entries(parts)) {
-        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'emailIn', 'formNotOnline', 'hostCopies', 'otherAccess', 'people']]);
+        expect([name, Object.isFrozen(part), Object.keys(part).sort()]).toEqual([name, true, ['channels', 'emailHow', 'emailIn', 'formNotOnline', 'hostCopies', 'move', 'otherAccess', 'people']]);
         // D276: Copy is everywhere; a way no part has built is in none.
         expect([name, part.channels.includes('copy'), part.channels.every((c) => ['email', 'copy'].includes(c))]).toEqual([name, true, true]);
         expect([name, typeof part.emailHow, typeof part.otherAccess, typeof part.formNotOnline('co-op'), typeof part.hostCopies]).toEqual([name, 'string', 'string', 'string', 'string']);
         expect(part.formNotOnline('co-op')).toContain("your co-op's own step");
         // People and access: every line is there to say, and nothing is said of what a part doesn't look up.
-        expect([name, Object.isFrozen(part.people), Object.keys(part.people).sort()]).toEqual([name, true, ['late', 'left', 'nameOut', 'nameStays', 'notListed', 'outside', 'removing', 'stays']]);
+        expect([name, Object.isFrozen(part.people), Object.keys(part.people).sort()]).toEqual([name, true, ['fromAccount', 'late', 'left', 'nameOut', 'nameStays', 'notListed', 'outside', 'removing', 'stays']]);
         expect([name, part.people.outside(null).length, part.people.stays('Jordan').length, part.people.left({})]).toEqual([name, 1, 1, []]);
         expect([name, part.people.outside(null)[0]]).toEqual([name, expect.stringContaining("Kvell can't stop them.")]);
     }
+    // A center's move: the same words to say on each part that has one, and the preview plays either by what its page holds.
+    const moves = Object.fromEntries(['salesforce', 'cloudflare'].map((name) => [name, parts[name].move()]));
+    expect(Object.keys(moves.cloudflare).sort()).toEqual(Object.keys(moves.salesforce).sort());
+    expect(parts.windows.move()).toBeNull();
+    expect([parts.preview.move({ salesforce: {} }), parts.preview.move({ cloudflare: {} })]).toEqual([moves.salesforce, moves.cloudflare]);
+    expect(JSON.stringify(moves.salesforce)).not.toMatch(/cloudflare/i);
+    expect(JSON.stringify(moves.cloudflare)).not.toMatch(/salesforce/i);
+    // What is to be taken out of a group is described, and what must stay in it is named.
+    const out = moves.salesforce.left({ What: 'oldPermission', name: 'Morgan Example', place: '', group: 'Office Staff' });
+    expect(out.byHand).toBe(true);
+    expect(out.lines.join(' ')).toContain('take out the Kvell permission set that isn\'t "Kvell Admin" or "Kvell Time Off Form"');
     // What each part says of Email (Setup's ways to send).
     expect(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, [part.channels, part.emailIn, part.emailHow]]))).toEqual({
         salesforce: [['email', 'copy'], true, 'Email is sent through Salesforce, which has a daily limit.'],

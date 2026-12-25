@@ -711,6 +711,8 @@ function playAccess(door, { by, do: name, with: given }) {
         if (name === 'whoCanOpen') return clone(door.whoCanOpen(given?.location ?? given, as));
         if (name === 'accessPage') return clone(door.accessPage(as));
         if (name === 'findToErase') return clone(door.findToErase(given.name, given.number, as));
+        if (name === 'changePerson') return clone(door.changePerson(given, as));
+        if (name === 'jobsOf') return clone(door.jobsOf(given.job, as));
         return clone(name === 'changeAccess' ? door.changeAccess(given, as) : door.apply(given, as));
     } catch (e) {
         return { throws: e.message };
@@ -724,10 +726,14 @@ test('the keeper in Rust, as built, answers every case of access at the door, an
             const base = accessTable.bases[c.base];
             const door = rustDoor(clone(base.records), { wasm, whole, ...optionsOf(base) });
             for (const call of c.earlier ?? []) playAccess(door, call);
-            const kept = () => clone({ records: door.records, history: door.history, access: door.state().access ?? null });
+            const kept = () => clone({ records: door.records, history: door.history, access: door.state().access ?? null, joined: door.state().joined ?? null });
             const before = kept();
             assert.deepEqual(playAccess(door, c.call), c.answer, c.name);
             if (c.access) assert.deepEqual(kept().access, c.access, c.name);
+            if (c.keeps) {
+                const { records, history, joined } = kept();
+                assert.deepEqual({ joined, numbers: Object.fromEntries(records.teachers.map((t) => [t.Id, t.Employee_Number__c])), history: history.map(({ location, label, byId }) => ({ location, label, byId })), idLast: door.state().idLast }, c.keeps, c.name);
+            }
             if (c.unchanged) assert.deepEqual(kept(), before, c.name);
             assert.equal('access' in door.state(), 'access' in base.state, c.name);
         }

@@ -4,7 +4,7 @@ What the records, shares, jobs and Apex classes are on Salesforce for a center m
 [access-question.md](access-question.md), what a change does is [access-changes.md](access-changes.md), what a door does around them is
 [access-door.md](access-door.md). This page changes none of their answers; where Salesforce can't follow one exactly, the end says what it does.
 
-**No center is moved over yet.** One thing can move one, the switch of [access-move.md](access-move.md) (`KvellMove`), and outside a test nobody can open a move: a flag private to that class says so, which only test code can set and which counts only while a test runs.
+**No center is moved over yet.** One thing can move one, the switch of [access-move.md](access-move.md) (`KvellMove`), which only someone with both Modify All Data and Manage Users can open, from the Developer Console. It has never been done in a real org; how is [move-over](../../salesforce/skills/move-over/SKILL.md).
 
 Facts marked (step 0) ran on the real org. Facts marked (to check) are from Salesforce's published behaviour or are estimates, and the first dry run has to show them.
 
@@ -73,9 +73,9 @@ Two new objects. No permission set of Kvell's gives any right to either; Apex re
 A center is moved over when `Kvell_Access__c` has its record, **or** any `Kvell_Access_Entry__c` exists. The second is for a record lost some way the trigger didn't see: the center is then moved over with nothing readable, and opens nothing. With no record to lock, every change to access is refused as `unreadable`, and none is made.
 
 - `KvellAccessStore.movedOver()` is the only place that decides. It is asked once a transaction, at most two queries of one row, and remembered.
-- **Only the switch moves one,** by `KvellAccessStore.moveOver`: the record and the first entries, read back in the same save and refused whole unless they are exactly what was given. It refuses unless `KvellMove` says that the switch is under way, and that a move can be opened at all. `metadata.test.js` holds that `KvellMove` alone calls it, once. A test may also make one past the triggers, through `KvellTestAccess`, a test class no shipped code can use.
+- **Only the switch moves one,** by `KvellAccessStore.moveOver`: the record and the first entries, read back in the same save and refused whole unless they are exactly what was given. It refuses unless `KvellMove` says that the switch is under way. `metadata.test.js` holds that `KvellMove` alone calls it, once. A test may also make one past the triggers, through `KvellTestAccess`, a test class no shipped code can use.
 - **One way only.** The record can't be deleted through a trigger, and no class has a call that removes it.
-- **The way back in** (ACCESS-62), when no super admin who can sign in is left or the records are lost, is `KvellWayBack`, run by hand in the Developer Console by whoever runs the account, and by nothing else (access-move.md). Like a move, it refuses outside a test yet.
+- **The way back in** (ACCESS-62), when no super admin who can sign in is left or the records are lost, is `KvellWayBack`, run by hand in the Developer Console by whoever runs the account, and by nothing else (access-move.md). It has never been used in a real org.
 - If both objects were emptied, Kvell would answer as before the move, until the copy is put back. Every department would still be owned by the empty queue and kept to chosen people, so only those with today's all-locations permission would open anything.
 - **A center not moved over:** each class asks `movedOver()` first and, on no, runs today's lines as they are. The one new event, before update on a location, then does nothing at all. The added cost is those two small queries. Erasing keeps three fewer in reserve (`KvellErase`), so a history of any size is erased or refused as today; only a center moved over keeps five more, for the access records and their copy. A load, an erasure, and a change of who opens a location, or that adds or removes one, pay one more, which asks whether there is a move (access-move.md); an erasure while there is one pays up to two more, for a copy left there. Its owners, `Only_People_Chosen__c`, shares and every answer stay. The scheduled job ends at once. The one test whose count of queries takes them in (`KvellCalendarEventTest`, its first change) is raised by exactly that, and the check in `metadata.test.js` that pins the `KvellCenter` trigger's events gains `before update`. No other test there is today changes.
 
@@ -294,9 +294,9 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 ## The shared door cases
 
-`KvellAccessDoorCasesTest` plays the 254 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
+`KvellAccessDoorCasesTest` plays the 346 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 247**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 258**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
@@ -307,13 +307,14 @@ A test clock gives the case's time. A case with an unreadable access writes that
 - 92 undoes a change to access: here it names that change's own entry.
 - 191 and 192 undo a change kept from before the move, which the test makes as whoever made it.
 
-**Not played: 7**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
+**Not played: 88**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
 
 | Cases | Why Apex can't |
 |---|---|
 | 73, 74, 77 | a record that belongs to no location, which Salesforce doesn't allow |
 | 110, 111, 188 | a new id already in use, but Salesforce or chance picks them |
 | 120 | a `record` that isn't a list; here it is records |
+| 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345 | two teachers joined as one person, which Salesforce doesn't do yet |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 
@@ -331,7 +332,7 @@ Each needs the Salesforce dry run, a security review, and every existing test un
 
 **Also left for the move, and needed before any center is moved:**
 
-- **The way back in** (ACCESS-62), and what puts back a record that is lost or can't be read. Built since: `KvellWayBack`, never compiled or run yet.
+- **The way back in** (ACCESS-62), and what puts back a record that is lost or can't be read. Built since: `KvellWayBack`, whose Apex had two compile errors in a test, since fixed.
 - The queue made where the package didn't bring it.
 - A look by hand for dashboards on Kvell's records that run as one chosen person, beside unticking the hierarchy.
 

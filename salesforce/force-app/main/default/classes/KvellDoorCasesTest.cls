@@ -2,7 +2,8 @@
  * Kvell's door cases against Salesforce's door (review R7): the table the in-memory door answers in
  * scripts/memoryDoor.test.js (core/door/cases/staticresources/KvellDoorCases.json, here the static
  * resource KvellDoorCases), sent to KvellDoor, so both record keepers are held to one contract. One
- * test method per case, so each has Salesforce's limits to itself. Every name is invented.
+ * test method per case, so each has Salesforce's limits to itself. Dana's and Jordan's accounts alone are made once, for all of
+ * them: Salesforce puts them back after each case. Every name is invented.
  *
  * As the table's runner does: the table's records are made, with the second location's when a case
  * says `also`; the `earlier` changes are sent by the admin named (u1 Dana, u2 Jordan); then `change`
@@ -79,8 +80,25 @@ private class KvellDoorCasesTest {
         return found == null ? new List<Object>() : (List<Object>) found;
     }
 
-    /** An admin with Kvell's permission set, and the overseers' too when `overseer` (made before any Kvell record; MIXED_DML). */
-    private static User admin(String firstName, Boolean overseer) {
+    /** The two admins every case has. A case makes its own records, and gives the old permission itself, so it finds nothing of another's. */
+    @TestSetup
+    static void danaAndJordan() {
+        admin('Dana');
+        admin('Jordan');
+    }
+
+    /** The two by table id, those in `overseers` given the old permission too (before any Kvell record; MIXED_DML). */
+    private static Map<String, User> admins(Set<String> overseers) {
+        Map<String, User> byName = new Map<String, User>();
+        for (User u : [SELECT Id, FirstName FROM User WHERE Username LIKE 'kvell.cases.%']) byName.put(u.FirstName, u);
+        Assert.areEqual(new Set<String>{ 'Dana', 'Jordan' }, byName.keySet(), 'the two admins made for every case');
+        Map<String, User> users = new Map<String, User>{ 'u1' => byName.get('Dana'), 'u2' => byName.get('Jordan') };
+        for (String who : overseers) give(users.get(who), 'Kvell_Overseer');
+        return users;
+    }
+
+    /** An admin with Kvell's permission set (made before any Kvell record; MIXED_DML). */
+    private static User admin(String firstName) {
         Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         User u = new User(
             Alias = 'kvdc', Email = 'kvell.cases@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = firstName,
@@ -90,14 +108,17 @@ private class KvellDoorCasesTest {
         );
         System.runAs(new User(Id = UserInfo.getUserId())) {
             insert u;
-            List<String> sets = overseer ? new List<String>{ 'Kvell_Admin', 'Kvell_Overseer' } : new List<String>{ 'Kvell_Admin' };
-            List<PermissionSet> found = [SELECT Id FROM PermissionSet WHERE Name IN :sets];
-            System.assertEquals(sets.size(), found.size(), 'missing permission set');
-            for (PermissionSet kvell : found) {
-                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
-            }
         }
+        give(u, 'Kvell_Admin');
         return u;
+    }
+
+    private static void give(User u, String setName) {
+        List<PermissionSet> found = [SELECT Id FROM PermissionSet WHERE Name = :setName];
+        System.assertEquals(1, found.size(), 'missing permission set');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = found[0].Id);
+        }
     }
 
     /**
@@ -106,7 +127,7 @@ private class KvellDoorCasesTest {
      * them, and is never widened. Made, as every user, outside the main transaction (MIXED_DML).
      */
     private static User remover(String firstName, Set<String> deleted) {
-        User u = admin(firstName, false);
+        User u = admin(firstName);
         System.runAs(new User(Id = UserInfo.getUserId())) {
             PermissionSet removes = new PermissionSet(Name = 'Kvell_Test_Remover_' + Math.abs(Crypto.getRandomInteger()), Label = 'Kvell test remover');
             insert removes;
@@ -344,7 +365,7 @@ private class KvellDoorCasesTest {
         if (c.get('overseers') != null) {
             for (Object who : (List<Object>) c.get('overseers')) overseers.add((String) who);
         }
-        Map<String, User> users = new Map<String, User>{ 'u1' => admin('Dana', overseers.contains('u1')), 'u2' => admin('Jordan', overseers.contains('u2')) };
+        Map<String, User> users = admins(overseers);
         List<Object> earlier = c.get('earlier') == null ? new List<Object>() : (List<Object>) c.get('earlier');
         // ACCESS-9: an earlier change that removes what Kvell Admin can't is sent by Dana's double, who also may.
         Set<String> deleted = removedBy(earlier);
@@ -363,10 +384,12 @@ private class KvellDoorCasesTest {
         Map<String, Object> answer;
         Integer changes = 0; // the earlier changes that aren't an Undo, each kept in the history
         Test.startTest();
-        // What the admin read: after the table's records were saved (to the second, as Salesforce keeps it).
-        nextSecond();
+        // What the admin read: after the table's records were saved (to the second, as Salesforce keeps it). A case waits only where
+        // something compares the two: a change read from the start, an earlier change (an Undo asks what was saved since it), the newest record.
+        Boolean fromStart = c.get('seen') == 'start';
+        if (fromStart || !earlier.isEmpty() || c.get('madeAt') != null) nextSecond();
         String startSeen = stamp(Datetime.now());
-        if (!earlier.isEmpty()) nextSecond();
+        if (fromStart) nextSecond();
         List<String> entries = new List<String>();
         for (Object raw : earlier) {
             Map<String, Object> e = (Map<String, Object>) raw;
@@ -493,8 +516,8 @@ private class KvellDoorCasesTest {
 
     @IsTest
     static void everyCaseInTheTableHasItsTestHere() {
-        Assert.areEqual(191, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
-        Assert.areEqual(38, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
+        Assert.areEqual(198, cases().size(), 'KvellDoorCases has a case with no test method here: add one for each new case');
+        Assert.areEqual(40, fieldCases().size(), 'KvellDoorCases has a field case with no test method here: add one for each new field case');
     }
 
     @IsTest
@@ -1580,6 +1603,48 @@ private class KvellDoorCasesTest {
         play(190);
     }
 
+    // HIST-25 DATA-68
+    @IsTest
+    static void case192() {
+        play(191);
+    }
+
+    // HIST-26 DATA-68
+    @IsTest
+    static void case193() {
+        play(192);
+    }
+
+    // DATA-68 DATA-62
+    @IsTest
+    static void case194() {
+        play(193);
+    }
+
+    // DATA-68 DATA-62
+    @IsTest
+    static void case195() {
+        play(194);
+    }
+
+    // DATA-68
+    @IsTest
+    static void case196() {
+        play(195);
+    }
+
+    // DATA-68 HIST-6
+    @IsTest
+    static void case197() {
+        play(196);
+    }
+
+    // DATA-68 HIST-6
+    @IsTest
+    static void case198() {
+        play(197);
+    }
+
     // DATA-47
     @IsTest
     static void field01() {
@@ -1805,5 +1870,17 @@ private class KvellDoorCasesTest {
     @IsTest
     static void field38() {
         playField(37);
+    }
+
+    // DATA-47 DATA-68
+    @IsTest
+    static void field39() {
+        playField(38);
+    }
+
+    // DATA-47 DATA-68
+    @IsTest
+    static void field40() {
+        playField(39);
     }
 }

@@ -30,7 +30,7 @@ public with sharing class KvellPeople {
         'whichPerson' => 'Please say whether this is someone new or another sign-in of someone here.',
         'lastSuperAdmin' => 'Kvell needs at least one super admin. Make someone else a super admin first.',
         'namesSomeone' => 'A title is what the position is called, not who holds it.',
-        'aboutYou' => 'Some of this is about you, so another super admin has to say they have seen it. If the others have gone, remove them first.',
+        'aboutYou' => 'Some of this is about you, so another super admin has to say they have seen it. If the other super admins have left, remove them first.',
         'unreadable' => 'That didn\'t go through. Please reload the page and try again.',
         'shown' => 'Something changed since you opened this. Please look at it again.',
         'oneSuperAdmin' => 'This leaves one super admin, who will decide alone.'

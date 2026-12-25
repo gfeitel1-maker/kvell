@@ -24,12 +24,11 @@ private class KvellWayBackTest {
         for (String name : new List<String>{ 'Maple Example', 'Birch Example' }) KvellTestLocations.forPeopleChosen(name, KvellTestAccess.ZONE);
     }
 
-    /** Who and what was made, and the way back in as it will be once a center can be moved. */
+    /** Who and what was made. */
     private static void meet() {
         places = KvellTestAccess.locations();
         people = KvellTestAccess.people();
         for (User one : [SELECT FirstName, Username FROM User WHERE Id IN :people.values()]) usernames.put(one.FirstName, one.Username);
-        KvellMove.movesInTest = true;
     }
 
     private static String idOf(String first) {
@@ -161,17 +160,7 @@ private class KvellWayBackTest {
 
     // ---------- who may not ----------
 
-    // Nobody uses it before a center can be moved: the same flag, asked before anything else.
-    @IsTest
-    static void nobodyUsesItOutsideATest() {
-        moveOver();
-        freeze('Casey');
-        freeze('Robin');
-        KvellMove.movesInTest = false;
-        for (Boolean putsBack : new List<Boolean>{ false, true }) refused(KvellWayBack.NOT_YET, 'Riley', putsBack, usernames.get('Jordan'), 'puts back: ' + putsBack);
-    }
-
-    // Holding Kvell Admin, being a super admin or being in charge isn't enough: it takes someone who runs the account, looked up at that moment.
+    // ACCESS-77: Holding Kvell Admin, being a super admin or being in charge isn't enough: it takes someone who runs the account, looked up at that moment.
     @IsTest
     static void onlyWhoeverRunsTheAccountUsesIt() {
         moveOver();
@@ -180,6 +169,9 @@ private class KvellWayBackTest {
         for (Boolean putsBack : new List<Boolean>{ false, true }) {
             for (String first : new List<String>{ 'Casey', 'Dana', 'Jordan' }) refused(KvellWayBack.NOT_THE_RUNNER, first, putsBack, usernames.get('Jordan'), first + ', puts back: ' + putsBack);
         }
+        freeze('Riley');
+        refused(KvellWayBack.NOT_THE_RUNNER, 'Riley', false, usernames.get('Jordan'), 'nor someone frozen who runs it');
+        freeze('Riley', false);
         System.runAs(new User(Id = UserInfo.getUserId())) {
             update new User(Id = people.get('Riley').Id, ProfileId = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1].Id);
         }
@@ -203,7 +195,7 @@ private class KvellWayBackTest {
 
     // ---------- naming ----------
 
-    // While one super admin can sign in it says who and does nothing. Once none can it names one, says by whom, and can't be used again.
+    // ACCESS-62 ACCESS-77: While one super admin can sign in it says who and does nothing. Once none can it names one, says by whom, and can't be used again.
     @IsTest
     static void itNamesOneOnlyWhileNobodyElseCanAndOnce() {
         moveOver();
@@ -229,7 +221,7 @@ private class KvellWayBackTest {
         Test.stopTest();
     }
 
-    // Every super admin is shown it at the top of the page until one says they have seen it, which is kept too. The one named can't, though the others are frozen.
+    // ACCESS-77: Every super admin is shown it at the top of the page until one says they have seen it, which is kept too. The one named can't, though the others are frozen.
     @IsTest
     static void itIsShownUntilItIsSeen() {
         moveOver();

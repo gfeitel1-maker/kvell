@@ -31,8 +31,7 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         ]);
         const frame = require('../../../scripts/lib/sourceFiles').readSource(require('path').join(__dirname, '../../screens/lwc/kvellSalesforceApp/kvellSalesforceApp.ts'));
         const imported = [...frame.matchAll(/from '@salesforce\/apex\/(\w+\.\w+)'/g)].map((m) => m[1]).sort();
-        // The page of a center's move comes to the screens with the last pull request of docs/engineering/access-move.md.
-        expect(imported).toEqual(host.names.filter((n) => !n.startsWith('KvellMove.')).sort());
+        expect(imported).toEqual([...host.names].sort());
         expect(host.changes('KvellController.applyChange') && host.changes('KvellController.sendMessages') && !host.changes('KvellController.loadCenter')).toBe(true);
         return expect(host.call('Nothing.here')).rejects.toMatchObject({ body: { message: "That isn't something Kvell does." } });
     });

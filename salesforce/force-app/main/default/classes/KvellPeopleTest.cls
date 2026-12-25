@@ -269,7 +269,7 @@ private class KvellPeopleTest {
         for (String first : new List<String>{ 'Casey', 'Dana', 'Sam' }) Assert.isFalse(byField(given, 'id', idOf(first)).containsKey('email'), first + ' is the only one of that name');
     }
 
-    // A super admin sees all of it: names, how each person stands, what a yes to each request would be and show, and what Salesforce shows past Kvell.
+    // ACCESS-64 ACCESS-66: A super admin sees all of it: names, how each person stands, what a yes to each request would be and show, and what Salesforce shows past Kvell.
     @IsTest
     static void aSuperAdminSeesEverything() {
         meet();
@@ -337,7 +337,7 @@ private class KvellPeopleTest {
         System.debug(LoggingLevel.INFO, 'The page: ' + queries + ' queries');
     }
 
-    // Someone in charge is given only the parts they may ask for, and nothing that says more; everyone else is refused, each in their words.
+    // ACCESS-57 ACCESS-71: Someone in charge is given only the parts they may ask for, and nothing that says more; everyone else is refused, each in their words.
     @IsTest
     static void othersSeeOnlyWhatTheyMayAskFor() {
         meet();
@@ -553,7 +553,7 @@ private class KvellPeopleTest {
 
     // ---------- removing someone ----------
 
-    // The first save is the whole refusal, of every sign-in: no access, no share of any reason, no department owned. The second takes Kvell's own two permission sets and no other.
+    // ACCESS-60: The first save is the whole refusal, of every sign-in: no access, no share of any reason, no department owned. The second takes Kvell's own two permission sets and no other.
     @IsTest
     static void removingSomeoneTakesEverySignIn() {
         meet();

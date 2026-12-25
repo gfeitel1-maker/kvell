@@ -100,10 +100,10 @@ interface RecordsAnswer {
 /** One change to an ordered map (Ordered::edits in Rust): an operation 0 to 3, then what it takes. */
 type Edit = unknown[];
 
-/** `state.since`: the state whole, or each map's edits; `access` whole either way, and only in a center moved over (docs/engineering/access-door.md). */
+/** `state.since`: the state whole, or each map's edits; `access` whole either way, and only in a center moved over (docs/engineering/access-door.md); `joined` too, only once anyone was (access-one-person.md). */
 interface StateAnswer {
     full?: DoorState;
-    patch: { time: number; n: number; idLast: number; touched: Edit[]; chosen: Edit[]; removed: Edit[]; access?: unknown };
+    patch: { time: number; n: number; idLast: number; touched: Edit[]; chosen: Edit[]; removed: Edit[]; access?: unknown; joined?: unknown };
 }
 
 /** What a call to the place's own answers threw (`place`), or what unwound through the keeper. */
@@ -218,7 +218,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'findToErase', 'moveLook', 'moveCheck', 'know', 'email', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'findToErase', 'jobsOf', 'moveLook', 'moveCheck', 'know', 'email', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
@@ -338,7 +338,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         const got = call<StateAnswer>('state.since', { since: stateHeld !== null });
         if (got.full) stateHeld = got.full;
         else {
-            const { time, n, idLast, touched, chosen, removed, access } = got.patch;
+            const { time, n, idLast, touched, chosen, removed, access, joined } = got.patch;
             // Each edit is [operation, index or key, …] as Ordered::edits writes it, read here by the operation.
             const replay = (items: unknown[], edits: Edit[], keysOnly: boolean) => {
                 for (const e of edits) {
@@ -354,10 +354,10 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
             replay((stateHeld as DoorState).touched, touched, false);
             replay((stateHeld as DoorState).chosen, chosen, true);
             replay((stateHeld as DoorState).removed, removed, false);
-            Object.assign(stateHeld as DoorState, { time, n, idLast, access });
+            Object.assign(stateHeld as DoorState, { time, n, idLast, access, joined });
         }
-        const { time, n, touched, chosen, removed, idLast, access } = stateHeld as DoorState; // held, by one way or the other, just above
-        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast, ...(access === undefined ? {} : { access }) };
+        const { time, n, touched, chosen, removed, idLast, access, joined } = stateHeld as DoorState; // held, by one way or the other, just above
+        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast, ...(access === undefined ? {} : { access }), ...(joined === undefined ? {} : { joined }) };
     }
 
     return {
@@ -428,6 +428,9 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
             if ((answer as { ok?: unknown } | null)?.ok && asked?.do === 'eraseName') forget(asked.user);
             return answer;
         },
+        /** One person with several jobs (docs/engineering/access-one-person.md), as memoryDoor answers it. */
+        changePerson: (change, { by } = {}) => call('changePerson', { change, by }),
+        jobsOf: (job, { by } = {}) => call<ReturnType<Door['jobsOf']>>('jobsOf', { job, by }),
         /** The way back in (docs/engineering/access-move.md), as memoryDoor answers it, for cloudflare/wayBack.ts alone. */
         nameSuperAdmin: (user) => call<ReturnType<Door['nameSuperAdmin']>>('nameSuperAdmin', { user }),
         triedToName: () => call<ReturnType<Door['triedToName']>>('triedToName'),

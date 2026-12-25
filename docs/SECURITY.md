@@ -99,6 +99,18 @@ The same form, the same checks and the same answers, with Cloudflare's pieces in
 One Salesforce may hold several locations, each with its own staff (D119, D126). Salesforce keeps them
 apart (`docs/data.md`, Locations), so a wall doesn't rest on Kvell's own code asking.
 
+This is so in a center not moved over to People and access, and none has been yet. In one that is, super admins decide who
+opens what (ACCESS-54 to ACCESS-72), and Kvell itself refuses everyone else, whatever Salesforce shows them. Moving one:
+
+| Threat | Protection | Statement |
+| --- | --- | --- |
+| Someone moves a center over who shouldn't, or gives themselves access by it. | Only whoever runs the account can open a move, from outside Kvell; the page names every difference, and nothing is moved without a yes to exactly that. Nobody else is shown it. | ACCESS-73, ACCESS-74 |
+| A move that stops half way opens something. | It is one save, all or nothing. | ACCESS-75 |
+| An older Kvell, put there afterwards, forgets who was removed. | On Cloudflare it can't read what is kept, and writes nothing. On Salesforce the org's own test refuses the deploy. Kvell can't stop a deploy with the tests turned off, or Cloudflare's own copy from before the move being put back. | ACCESS-76 |
+| Someone who runs the account makes a super admin quietly. | Only when none can sign in, or on Cloudflare none opened Kvell for 14 days; it works once, and every super admin is shown it. | ACCESS-77 |
+
+In a center not moved over:
+
 | Threat | Protection | Statement |
 | --- | --- | --- |
 | An admin of one location reads or changes another's records, in Kvell or past it (a report, a list, Salesforce's own pages). | Locations are private, and every record is controlled by its location. Kvell's Apex reads and saves as the admin; the door also refuses any record of another location. | ACCESS-42, HIST-21 |

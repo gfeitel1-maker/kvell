@@ -48,7 +48,7 @@ const center = () => ({
 });
 const letIn = (user, more = {}) => ({ do: 'ask', want: 'letIn', part: 'kids', user, from: DAY, ...more });
 
-describe('changes to access, the shared cases', () => {
+describe('ACCESS-58 ACCESS-59 ACCESS-60 ACCESS-65 changes to access, the shared cases', () => {
     test('the table has cases, each named once and about a center it holds', () => {
         expect(table.cases.length).toBeGreaterThan(0);
         expect(new Set(table.cases.map((c) => c.name)).size).toBe(table.cases.length);
@@ -60,7 +60,7 @@ describe('changes to access, the shared cases', () => {
     });
 });
 
-describe('the way back in, the shared cases', () => {
+describe('ACCESS-77 the way back in, the shared cases', () => {
     test('the table has some, each named once and about a center it holds', () => {
         expect(table.named.length).toBeGreaterThan(0);
         expect(new Set(table.named.map((c) => c.name)).size).toBe(table.named.length);
@@ -71,7 +71,7 @@ describe('the way back in, the shared cases', () => {
         expect(nameSuper(freeze(copy(table.centers[c.center])), c.user, freeze(c.now))).toStrictEqual(c.answer);
     });
 
-    test('no change anyone can ask for names a super admin', () => {
+    test('ACCESS-63 no change anyone can ask for names a super admin', () => {
         for (const what of ['nameSuper', 'named', 'putBack', 'triedToName']) expect(make(center(), 'u1', { do: what, user: 'u9' })).toEqual(why('unreadable'));
     });
 
@@ -107,7 +107,7 @@ describe('the way back in, the shared cases', () => {
 });
 
 describe('changes to access, the rules by hand', () => {
-    test('someone new is asked for, and a yes that says who they are adds them and lets them in', () => {
+    test('ACCESS-58 someone new is asked for, and a yes that says who they are adds them and lets them in', () => {
         const asked = make(center(), 'u3', letIn('u9'));
         const request = { Want: 'letIn', Part: 'kids', User: 'u9', From: DAY, AskedBy: 'u3', AskedAt: AT };
         expect(asked).toStrictEqual({
@@ -179,7 +179,7 @@ describe('changes to access, the rules by hand', () => {
         expect(make(both, 'u1', yes).ok).toBe(true);
     });
 
-    test('removing takes every sign-in, and warns when one super admin is left', () => {
+    test('ACCESS-60 ACCESS-62 removing takes every sign-in, and warns when one super admin is left', () => {
         const c = center();
         c.letIns.push({ Id: 'l2', User: 'u5', Part: 'kids', From: '2026-12-01' });
         c.requests = [{ Id: 'r1', Want: 'letIn', User: 'u9', SameAs: 'u5', Part: 'kids', From: DAY, AskedBy: 'u3', AskedAt: AT }];
@@ -360,7 +360,7 @@ describe('changes to access, what is always true', () => {
     const opened = (c) => USERS.flatMap((u) => PARTS.filter((part) => may(c, u, { do: 'open', part }, DAY) === 'yes').map((part) => `${u} ${part}`));
     const supers = (c) => c.users.filter((u) => may(c, u.Id, { do: 'runAccess' }, DAY) === 'yes');
 
-    test('through many changes: the record grows by one, a super admin stays, and only an approved request opens anything', () => {
+    test('ACCESS-62 ACCESS-65 through many changes: the record grows by one, a super admin stays, and only an approved request opens anything', () => {
         const next = numbers(7);
         const pick = (list) => list[next(list.length)];
         const done = {};

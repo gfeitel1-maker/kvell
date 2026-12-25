@@ -17,7 +17,7 @@ import { personOf } from './person.ts';
 import { kvellHost } from '../core/door/host.ts';
 import { PIECE, keptIn } from '../core/door/kept.ts';
 import { memoryDoor } from '../core/door/memoryDoor.js';
-import { moveDesk, moveSetting, NOT_A_MOVE, NOT_YET } from '../core/door/moveDesk.ts';
+import { ALREADY_MOVED, moveDesk, moveSetting, NOT_A_MOVE, NOT_THEIRS, NOT_YET, SPENT, TOO_LATE } from '../core/door/moveDesk.ts';
 import { rustDoor } from '../core/door/rustDoor.ts';
 import { randomFrom } from '../core/engine/compare/centers.mjs';
 
@@ -110,7 +110,7 @@ const calling = (answer) => async (as, name, params = {}) => {
 };
 
 /** Kvell on Cloudflare. */
-async function onCloudflare(center, { move = OPENED, old = [], openMoves = true } = {}) {
+async function onCloudflare(center, { move = OPENED, old = [] } = {}) {
     const store = storage();
     keep(store, center);
     const clock = { now: START };
@@ -118,7 +118,7 @@ async function onCloudflare(center, { move = OPENED, old = [], openMoves = true 
     const k = { store, clock, env, door: () => (k.place.open(), k.place.door) };
     k.restart = (change = {}) => {
         Object.assign(env, change);
-        k.place = new Place({ storage: store }, { ...env }, { clock: () => clock.now, wasm: KEEPER, openMoves });
+        k.place = new Place({ storage: store }, { ...env }, { clock: () => clock.now, wasm: KEEPER });
     };
     k.restart();
     k.call = calling((name, params, person) => k.place.answer(name, params, person, 'https://kvell.example'));
@@ -315,7 +315,7 @@ for (const [where, open] of Object.entries(KVELLS)) {
     }
 }
 
-test('nobody is brought over without a yes: what isn\'t answered stops the move, whoever is left', async () => {
+test('ACCESS-74 nobody is brought over without a yes: what isn\'t answered stops the move, whoever is left', async () => {
     const copy = COPIES['9: twelve remembered, four of them shut out since, and two who never came'];
     const k = await onCloudflare(await centerOf(copy), { old: copy.old });
     const { ask, mark, center } = await page(k);
@@ -362,7 +362,7 @@ for (const [where, open] of Object.entries(KVELLS)) {
         }
     };
     for (const [what, make] of Object.entries(facts)) {
-        test(`the yes stops when a fact changed since the look, ${where}: ${what}`, async () => {
+        test(`ACCESS-74 the yes stops when a fact changed since the look, ${where}: ${what}`, async () => {
             const k = await open(await centerOf(THREE), { old: THREE.old });
             const { mark } = await answered(k, HOW);
             const done = await make(k);
@@ -415,7 +415,7 @@ test('a change to who opens a location that comes while the yes is being checked
 
 // ---------- the switch ----------
 
-test('a write made to fail at every point of the switch leaves everything as it was, and the next yes moves it', async () => {
+test('ACCESS-75 a write made to fail at every point of the switch leaves everything as it was, and the next yes moves it', async () => {
     const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
     const { mark } = await answered(k, HOW);
     const before = everything(k.store);
@@ -437,7 +437,7 @@ test('a write made to fail at every point of the switch leaves everything as it 
     assert.equal((await page(k)).stage, 'done');
 });
 
-test('records that don\'t read back as they were made move nothing', async () => {
+test('ACCESS-75 records that don\'t read back as they were made move nothing', async () => {
     const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
     const { mark } = await answered(k, HOW);
     const before = everything(k.store);
@@ -479,7 +479,7 @@ test('the switch keeps the access records, one line for each location, and nothi
 });
 
 for (const [where, open] of Object.entries(KVELLS)) {
-    test(`the move's line can't be undone, and a change from before it still can, ${where}`, async () => {
+    test(`ACCESS-68 the move's line can't be undone, and a change from before it still can, ${where}`, async () => {
         const k = await open(await centerOf({ locations: [{ id: 'a', owner: 'pat' }], known: ['pat'] }), {});
         const made = await rename(k, 'pat', 'a', 'Room renamed');
         await moved(k, { supers: ['pat'] });
@@ -527,8 +527,10 @@ test('an erasure while the move is a draft takes what was typed into it away too
     const now = await page(k);
     assert.deepEqual([now.answers, now.draft, now.cloudflare.typedGone], [{ One: true }, 2, true], 'and the page is told');
     assert.equal((await change(k, { do: 'yes', mark })).why, 'shown');
-    assert.deepEqual(await change(k, { do: 'answer', draft: 2, answers: { One: true, Name: 'Example center' } }), { ok: true });
-    assert.equal((await page(k)).cloudflare.typedGone, false, 'until the next answer');
+    assert.deepEqual(await change(k, { do: 'answer', draft: 2, answers: { One: false } }), { ok: true });
+    assert.equal((await page(k)).cloudflare.typedGone, true, 'whatever else is answered');
+    assert.deepEqual(await change(k, { do: 'answer', draft: 3, answers: { One: false, Titles: [{ Location: 'a', Title: 'Lead' }] } }), { ok: true });
+    assert.equal((await page(k)).cloudflare.typedGone, false, 'until a name or a title is typed');
 });
 
 test('a draft so long that it is kept in pieces is kept whole or not at all, whichever write fails', async () => {
@@ -568,19 +570,19 @@ test('someone added whose name couldn\'t be kept isn\'t in the list, and adding 
     assert.equal(await isListed(), true);
 });
 
-for (const openMoves of [true, false]) {
-    test(`two changes at once as the place starts, and the first write fails: neither is said saved unless it is, with the flag ${openMoves ? 'on' : 'off'} (CLOUD-2)`, async () => {
-        const k = await onCloudflare(await centerOf(THREE), { old: THREE.old, move: '', openMoves });
+for (const [move, failAt] of [['', 1], [OPENED, 1], [OPENED, 2], [OPENED, 3], [OPENED, 4]]) { // with a move open, that each of them came is written too
+    test(`two changes at once as the place starts, and write ${failAt} fails: neither is said saved unless it is, with ${move ? 'a move open' : 'no move'} (CLOUD-2)`, async () => {
+        const k = await onCloudflare(await centerOf(THREE), { old: THREE.old, move });
         const seen = k.door().now();
         k.restart();
-        Object.assign(k.store, { writes: 0, failAt: 1 });
+        Object.assign(k.store, { writes: 0, failAt });
         const calls = await Promise.all([['dana', 'a', 'By Dana'], ['sam', 'b', 'By Sam']].map(async ([as, l, Name]) => [await personOf(at(as)), { label: 'A change', seen, location: l, steps: [{ op: 'update', o: 'Kvell_Room__c', id: `room-${l}`, fields: { Name } }] }]));
         const said = await Promise.all(calls.map(([person, change]) => k.place.answer('KvellController.applyChange', { change }, person, '')));
         k.store.failAt = null;
         k.restart();
         const names = k.door().records.rooms.map((r) => r.Name);
         assert.deepEqual(said.map((s) => s.ok), ['By Dana', 'By Sam'].map((name) => names.includes(name)));
-        assert.deepEqual(said[0], { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write it down. Nothing was changed." });
+        if (!move) assert.deepEqual(said[0], { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write it down. Nothing was changed." });
     });
 }
 
@@ -647,7 +649,7 @@ test('a center so large that its records are kept in pieces is moved, and reads 
 
 // ---------- the setting, and who sees the page ----------
 
-test('KVELL_MOVE is a day and one full email address, and anything else opens nothing and is said in the log', async () => {
+test('ACCESS-73 KVELL_MOVE is a day and one full email address, and anything else opens nothing and is said in the log', async () => {
     assert.deepEqual(moveSetting('2027-03-02 pat@example.com'), { day: '2027-03-02', email: 'pat@example.com' });
     assert.deepEqual(moveSetting('  2027-03-02   Pat@Example.com '), { day: '2027-03-02', email: 'pat@example.com' });
     const wrong = ['everyone', 'pat@example.com', '2027-03-02', '2027-03-02 everyone', '2027-03-02 *@example.com', '2027-03-02 @example.com', '2027-03-02 example.com', '2027-02-30 pat@example.com', '3/2/2027 pat@example.com', '2027-03-02 pat@example.com sam@example.com', '2027-03-02 pat@example.com,sam@example.com', 'pat@example.com 2027-03-02'];
@@ -666,6 +668,37 @@ test('KVELL_MOVE is a day and one full email address, and anything else opens no
         assert.deepEqual(await logged(async () => assert.deepEqual(await page(k), { refused: NO_MOVE })), []);
         assert.equal(k.place.kept.recall('move'), null);
     }
+});
+
+test('whenever nobody is shown a move its setting asks for, the log says why, naming nobody, and says it again a minute later', async () => {
+    const center = await centerOf(THREE);
+    const k = await onCloudflare(center, { old: THREE.old, move: `2027-03-02 ${at('pta')}` }); // a slip for pat
+    const seen = async (move, as) => { // what the log is written with is taken hold of as the place is made
+        const said = await logged(async () => {
+            k.restart({ KVELL_MOVE: move });
+            for (let i = 0; i < 3; i++) await load(k, as);
+        });
+        const again = await logged(async () => {
+            k.restart();
+            await load(k, as);
+            k.clock.now += 61000; // whoever only now follows the log
+            await load(k, as);
+        });
+        assert.deepEqual(again, [...said, ...said], move);
+        assert.ok(!said.join().includes('@') || said[0] === NOT_A_MOVE, move);
+        return said;
+    };
+    assert.deepEqual(await seen(`2027-03-02 ${at('pta')}`, 'pat'), [NOT_THEIRS]);
+    assert.deepEqual(await seen(`2027-02-10 ${at('pat')}`, 'pat'), [TOO_LATE]);
+    assert.deepEqual(await seen(`2027-03-02 ${at('pat')}`, 'pat'), []);
+    assert.deepEqual(await seen(`2027-03-02 ${at('riley')}`, 'riley'), []);
+    assert.deepEqual(await seen(`2027-03-02 ${at('pat')}`, 'pat'), [SPENT]); // the same day and email again, once replaced
+    assert.deepEqual(await seen(`2027-03-01 ${at('pat')}`, 'pat'), []); // the day before opens it, the same day
+    assert.equal((await page(k)).stage, 'draft');
+    await moved(k, HOW);
+    assert.deepEqual(await seen(`2027-03-01 ${at('pat')}`, 'pat'), []);
+    assert.deepEqual(await seen(`2027-03-02 ${at('sam')}`, 'sam'), [ALREADY_MOVED]);
+    assert.deepEqual(await seen('', 'sam'), []);
 });
 
 test('a move opens once its day has come somewhere, lasts 14 days from it, and then the page and the draft are gone', async () => {
@@ -704,7 +737,7 @@ test('a new day in the setting keeps the answers, but a super admin has to open 
     assert.deepEqual(await change(k, { do: 'yes', mark: now.mark }), { ok: true });
 });
 
-test('only whoever the setting names sees the page or is told of it, and a new name throws the draft away and says so', async () => {
+test('ACCESS-73 only whoever the setting names sees the page or is told of it, and a new name throws the draft away and says so', async () => {
     const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
     for (const as of ['dana', 'sam', 'robin']) {
         assert.deepEqual(await page(k, as), { refused: NO_MOVE });
@@ -727,7 +760,7 @@ test('only whoever the setting names sees the page or is told of it, and a new n
     assert.deepEqual(await page(k), { refused: NO_MOVE });
 });
 
-test('a used KVELL_MOVE put back opens nothing, the check opens for 14 days more without it, and deleting KVELL_OVERSEERS changes nothing', async () => {
+test('ACCESS-73 a used KVELL_MOVE put back opens nothing, the check opens for 14 days more without it, and deleting KVELL_OVERSEERS changes nothing', async () => {
     const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
     await moved(k, HOW);
     const { setting, spent } = k.place.kept.recall('move');
@@ -762,12 +795,15 @@ test('a setting of overseers that isn\'t only emails is said on the page, and gi
     assert.ok(now.people.every((p) => p.Old === false));
 });
 
-test('outside a test no move can be opened: nothing shipped sets the flag, and without it both calls refuse everyone and no load says a thing', async () => {
-    const k = await onCloudflare(await centerOf(THREE), { old: THREE.old, openMoves: false });
-    assert.deepEqual(await page(k), { refused: NO_MOVE });
-    assert.equal((await change(k, { do: 'look' })).why, 'notYours');
-    assert.ok(!('move' in (await load(k, 'pat'))));
+test('ACCESS-73 with no KVELL_MOVE there is no move for anyone, whoever has the old permission, and nothing but Cloudflare and the preview offers one', async () => {
+    const k = await onCloudflare(await centerOf(THREE), { old: THREE.old, move: '' });
+    for (const as of ['pat', ...THREE.old, 'kai', 'robin']) {
+        assert.deepEqual(await page(k, as), { refused: NO_MOVE });
+        for (const what of ['look', 'answer', 'add', 'yes', 'goOn', 'sayLooked']) assert.equal((await change(k, { do: what }, as)).why, 'notYours', `${as} ${what}`);
+        assert.ok(!('move' in (await load(k, as))));
+    }
     assert.equal(k.place.kept.recall('move'), null);
+    assert.equal(k.door().state().access, undefined);
     // Kvell on one computer gives the host no move at all.
     const host = kvellHost(memoryDoor({}, { me: 'u1' }), { me: 'u1' });
     assert.equal((await host.call('KvellMove.change', { change: '{"do":"yes","mark":"x"}' })).why, 'notYours');
@@ -775,9 +811,111 @@ test('outside a test no move can be opened: nothing shipped sets the flag, and w
     const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'core', 'cloudflare', 'windows', 'salesforce'], { cwd: ROOT, encoding: 'utf8' }).split('\n')
         .filter((f) => /\.(ts|js|mjs|cjs)$/.test(f) && !/\.d\.ts$|\.test\.m?js$|__tests__|\/dist\/|\/public\//.test(f));
     assert.ok(files.length > 40);
-    const naming = files.filter((f) => /openMoves|moveDesk\(|\bmove: \{/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
-    assert.deepEqual(naming.sort(), ['cloudflare/place.ts', 'core/door/moveDesk.ts', 'core/preview/previewCenter.js']);
-    assert.ok(!/openMoves: (true|[a-z])/.test(fs.readFileSync(path.join(ROOT, 'cloudflare/worker.ts'), 'utf8')));
+    // The door's desk, not the screen's own (c/kvellMoveDesk), which only asks the two calls.
+    const opensOne = /import \{[^}]*\bmoveDesk\b[^}]*\} from '[^']*door\/moveDesk|export function moveDesk\(place|\bmove: \{/;
+    const naming = files.filter((f) => opensOne.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+    assert.deepEqual(naming.sort(), ['cloudflare/place.ts', 'core/door/moveDesk.ts', 'core/preview/centers/move.js', 'core/preview/previewCenter.js']);
+});
+
+/** A shared case's center, kept as Cloudflare keeps one, and what its change and the earlier ones refer to. */
+function sharedCase(table, c) {
+    const records = c.empty ? {} : clone(table.records);
+    if (c.also) {
+        for (const list of ['ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays']) for (const r of records[list]) r.Center__c = 'c1';
+        for (const [list, more] of Object.entries(clone(table.also))) records[list] = [...(records[list] ?? []), ...more];
+    }
+    for (const [list, byId] of Object.entries(c.set ?? {})) {
+        for (const [id, fields] of Object.entries(byId)) {
+            const r = records[list].find((x) => x.Id === id);
+            Object.assign(r, fields);
+            for (const [field, value] of Object.entries(fields)) if (value === null) delete r[field];
+        }
+    }
+    const removed = [];
+    for (const id of c.gone ?? []) {
+        for (const list of Object.keys(records)) {
+            const r = records[list].find((x) => x.Id === id);
+            if (r) removed.push([id, r.Center__c ?? null]);
+            records[list] = records[list].filter((x) => x !== r);
+        }
+    }
+    return { records, removed, idLast: c.startLast ?? (c.empty ? 0 : c.also ? table.alsoLast : table.last) };
+}
+/** Whether `have` holds what `want` says, whatever else it holds. */
+function holds(have, want) {
+    if (Array.isArray(want)) return Array.isArray(have) && have.length === want.length && want.every((w, i) => holds(have[i], w));
+    if (want && typeof want === 'object') return Boolean(have) && typeof have === 'object' && Object.entries(want).every(([field, w]) => holds(have[field], w));
+    return Object.is(have, want);
+}
+const NOON = Date.UTC(2026, 11, 7, 14); // when the shared cases are played
+
+test('ACCESS-73 a center not moved over answers and keeps every shared case as before, with a move open for someone else as with none', async () => {
+    const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'core/door/cases/staticresources/KvellDoorCases.json'), 'utf8'));
+    const email = (id) => `${id}@example.com`;
+    const today = '2026-12-07';
+    let [answeredAsSaid, ofAll] = [0, 0];
+    async function played(c, settings) {
+        const { records, removed, idLast } = sharedCase(table, c);
+        const store = storage();
+        const { u1, ...others } = table.users;
+        const people = Object.fromEntries(Object.entries({ u1, ...others }).map(([id, name]) => [id, { email: email(id), name }]));
+        const begun = rustDoor(records, { wasm: KEEPER, start: NOON, me: null, users: table.users, overseers: [], saved: { idLast, removed } });
+        keptIn(sqlOf(store)).write(begun, { people });
+        const place = new Place({ storage: store }, { KVELL_OVERSEERS: (c.overseers ?? []).map(email).join(','), ...settings }, { clock: () => NOON, wasm: KEEPER });
+        const call = async (id, name, params) => {
+            try {
+                return clone((await place.answer(name, params, { id, email: email(id), name: table.users[id] ?? 'Someone' }, 'https://kvell.example')) ?? null);
+            } catch (e) {
+                if (!e.body) throw e;
+                return { refused: e.body.message.replace(/\w{3}-\w{3}\.$/, '') }; // a support code is made by chance
+            }
+        };
+        const refs = {};
+        const made = [];
+        const entry = (n) => (n === '$last' ? made.at(-1) : n === '$first' ? made[0] : made[Number(n.slice(1)) - 1]);
+        const resolve = (x) => JSON.parse(JSON.stringify(x), (_, v) => (typeof v === 'string' && v.startsWith('$made.') ? refs[v.slice(6)] : v));
+        place.open();
+        const first = place.door.now();
+        const said = [];
+        for (const e of [...(c.earlier ?? []), { change: c.change, isLast: true }]) {
+            const asked = resolve(e.change);
+            const as = e.by ?? 'u1';
+            const seen = !e.isLast ? place.door.now() : c.seen === 'start' ? first : c.seen === 'same' ? place.door.history.at(-1).at : place.door.now();
+            const answer = asked.send
+                ? await call(as, 'KvellController.sendMessages', { messageIds: asked.send, label: asked.label })
+                : await call(as, 'KvellController.applyChange', { change: asked.undo ? { ...asked, undo: entry(asked.undo) } : { seen, ...asked } });
+            if (answer?.message) answer.message = answer.message.replace(/\w{3}-\w{3}\.$/, '');
+            Object.assign(refs, answer?.ids ?? {});
+            made.push(answer?.entryId ?? place.door.history.at(-1)?.id);
+            said.push(answer);
+        }
+        for (const id of Object.keys(table.users)) {
+            said.push(await call(id, 'KvellController.loadCenter', { fromDate: today, toDate: '2026-12-18', locationId: null }));
+            for (const [name, params] of [['KvellController.loadHistory', { day: today }], ['KvellPeople.page', {}], ['KvellMove.page', {}], ['KvellMove.change', { change: '{"do":"look"}' }]]) said.push(await call(id, name, params));
+            for (const { Id } of place.door.records.centers ?? []) said.push(await call(id, 'KvellAccess.whoCanOpen', { locationId: Id }));
+        }
+        const { records: after, history } = place.door;
+        const ended = clone([after, history, place.door.state()]);
+        const isOpen = await place.answer('KvellMove.page', {}, await personOf(at('pat')), '').then((now) => now.ok, () => false);
+        return { said, after: ended, last: said[c.earlier?.length ?? 0], isOpen };
+    }
+    for (const c of [...table.cases, ...table.fieldCases]) {
+        const plain = await played(c, {});
+        let open;
+        const log = await logged(async () => (open = await played(c, { KVELL_MOVE: `${today} ${at('pat')}`, KVELL_NEW_SUPER_ADMIN: `${today} ${at('riley')} lost ${at('dana')}` })));
+        assert.ok(log.some((words) => String(words).includes("this center isn't moved over")), 'the way back in is asked too, and names nobody');
+        assert.deepEqual([plain.isOpen, open.isOpen], [false, true], c.name); // Pat's page is there all the while
+        assert.deepEqual({ ...open, isOpen: false }, plain, c.name);
+        assert.ok(!plain.said.some((s) => s && 'move' in s), c.name);
+        assert.equal(plain.after[2].access, undefined, c.name);
+        if (c.change.send) continue; // a send is answered through the host with the messages, not the door's own answer
+        ofAll++;
+        const wanted = { ...c, ...(c.keepers?.rust ?? {}) }.answer;
+        if (holds(plain.last, wanted)) answeredAsSaid++;
+        else assert.fail(`${c.name}: ${JSON.stringify(plain.last)}`);
+    }
+    assert.equal(answeredAsSaid, ofAll);
+    assert.ok(ofAll > 200);
 });
 
 // ---------- what each change answers ----------
@@ -813,7 +951,7 @@ for (const [where, open] of Object.entries(KVELLS)) {
     });
 }
 
-test('a difference Kvell can\'t explain moves nothing and gives a support code, which is kept in the log', async () => {
+test('ACCESS-74 a difference Kvell can\'t explain moves nothing and gives a support code, which is kept in the log', async () => {
     const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
     const { mark } = await answered(k, HOW);
     k.door().moveOver = () => ({ ok: false, why: 'unexplained' }); // no center made here has one
@@ -932,7 +1070,7 @@ async function olderKvell() {
     return { folder, open: (k) => ({ call: calling(((place) => (name, params, person) => place.answer(name, params, person, ''))(new OlderPlace({ storage: k.store }, { ...k.env }, { clock: () => k.clock.now, wasm }))) }) };
 }
 
-test('an older version of Kvell put over a center moved over reads nothing, says so and writes nothing, and the newer one put back goes on', async () => {
+test('ACCESS-76 an older version of Kvell put over a center moved over reads nothing, says so and writes nothing, and the newer one put back goes on', async () => {
     const older = await olderKvell();
     try {
         const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
@@ -953,6 +1091,35 @@ test('an older version of Kvell put over a center moved over reads nothing, says
         k.restart();
         assert.equal((await load(k, 'dana', 'a')).location, 'a');
         assert.equal((await refusals(k, 'robin', 'a')).load, true);
+    } finally {
+        fs.rmSync(older.folder, { recursive: true, force: true });
+    }
+});
+
+test('DATA-74 once two teachers are one person, no older version reads what is kept or writes a word, and this one goes on', async () => {
+    const older = await olderKvell();
+    try {
+        const k = await onCloudflare(await centerOf(THREE), { old: THREE.old });
+        await moved(k, HOW);
+        k.restart();
+        const kept = (key) => k.store.db.prepare('SELECT value FROM kept WHERE key = ?').get(key)?.value;
+        assert.ok(JSON.parse(kept('state over')).access); // what a Kvell that knows access and not this reads
+        const door = k.door();
+        const by = await idOf('dana');
+        const [one, other] = ['a', 'b'].map((id) => door.records.teachers.find((t) => t.Center__c === id).Id);
+        assert.deepEqual(door.changePerson({ do: 'join', one, other, keep: one, jobs: [one, other], seen: door.now() }, { by }), { ok: true });
+        k.place.kept.write(door);
+        for (const name of ['state', 'state over']) assert.equal(kept(name), 'Moved over to People and access. This needs a newer Kvell.');
+        const before = everything(k.store);
+        const UNREAD = { refused: "Kvell couldn't read what it keeps. Please try again in a minute." };
+        assert.deepEqual(await older.open(k).call('dana', 'KvellController.loadCenter', { fromDate: '2027-03-01', toDate: '2027-03-12' }), UNREAD);
+        assert.equal(everything(k.store), before);
+        k.restart();
+        assert.equal((await load(k, 'dana', 'a')).location, 'a');
+        assert.deepEqual(k.door().jobsOf(one, { by }).jobs.map((j) => j.location), ['a', 'b']);
+        assert.equal((await rename(k, 'dana', 'a', 'Room renamed')).ok, true);
+        k.restart();
+        assert.equal(k.door().jobsOf(one, { by }).jobs.length, 2);
     } finally {
         fs.rmSync(older.folder, { recursive: true, force: true });
     }
@@ -981,7 +1148,7 @@ test('a center kept by an older version opens here as it was, stays not moved ov
 
 // ---------- made-up centers ----------
 
-test('random centers: after the move each person kept opens what today\'s rules, worked out the slow way, opened to them, and nobody else opens anything', async () => {
+test('ACCESS-75 random centers: after the move each person kept opens what today\'s rules, worked out the slow way, opened to them, and nobody else opens anything', async () => {
     const names = ['pat', 'dana', 'sam', 'kai', 'lee', 'riley', 'robin', 'erin'];
     let opened = 0;
     for (let seed = 1; seed <= 40; seed++) {

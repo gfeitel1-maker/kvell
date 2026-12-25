@@ -23,6 +23,10 @@ const HOUR = 3600000;
 /** Said in the place's log, holding nothing of the setting. */
 export const NOT_A_MOVE = 'Kvell: KVELL_MOVE must hold a day and one full email address, like "2027-03-02 pat@example.com". It holds something else, so no move is open.';
 export const NOT_YET = "Kvell: the day in KVELL_MOVE hasn't come yet, so no move is open.";
+export const TOO_LATE = "Kvell: the day in KVELL_MOVE is more than 14 days ago, so no move is open. Set it again with today's day.";
+export const SPENT = 'Kvell: KVELL_MOVE holds a day and an email that were used, ran out or were replaced before, so no move is open. Set it again with another day, today or up to 14 days ago.';
+export const NOT_THEIRS = "Kvell: a move is open, and someone opened Kvell with another email than the one in KVELL_MOVE, so they weren't shown it.";
+export const ALREADY_MOVED = 'Kvell: this center is moved over already, so KVELL_MOVE opens nothing. It can be deleted.';
 
 const WORDS = {
     unreadable: "That didn't go through. Please reload the page and try again.",
@@ -39,7 +43,7 @@ const KINDS: Partial<Record<keyof typeof WORDS, 'changed' | 'problem'>> = { show
 
 /** A change on the page as it came in: each field is checked where it is read. */
 type Asked = Partial<Record<'do' | 'answers' | 'draft' | 'email' | 'mark', unknown>>;
-/** `typedGone`: an erasure took out what was typed, and nothing has been answered since. */
+/** `typedGone`: an erasure took out what was typed, and no name or title has been typed since. */
 interface Draft { number: number; answers: unknown; came: string[]; thrownAway: boolean; typedGone?: boolean }
 /** The page, or its refusal. */
 type MovePage = Awaited<ReturnType<MoveCalls['page']>>;
@@ -101,6 +105,17 @@ export async function digestOf(text: string): Promise<string> {
     return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Writes in a log, the same words at most once a minute: whoever follows it later finds them at the next call. */
+export function sayingAgain(place: { log(words: string): void; clock(): number }): (words: string) => void {
+    const said = new Map<string, number>();
+    return (words) => {
+        const last = said.get(words);
+        if (last !== undefined && place.clock() - last < 60000) return;
+        said.set(words, place.clock());
+        place.log(words);
+    };
+}
+
 /** The day and the email a setting holds, or null when it is anything but those two. */
 export function moveSetting(setting: unknown): { day: string; email: string } | null {
     const [day, email, ...more] = String(setting ?? '').trim().split(/\s+/);
@@ -115,16 +130,12 @@ export function moveDesk(place: MovePlace): MoveDesk {
     let holders: Known[] = [];
     let isReady: Promise<void> | null = null;
     let held: KeptMove | null | undefined; // as it is kept; undefined until it is read
-    const said = new Set<string>();
+    const say = sayingAgain(place);
 
     const kept = (): KeptMove | null => (held === undefined ? (held = (place.recall() as KeptMove | null) ?? null) : held); // as `keep` kept it
     function keep(move: KeptMove): KeptMove {
         place.remember(move);
         return (held = move);
-    }
-    function logOnce(words: string): void {
-        if (!said.has(words)) place.log(words);
-        said.add(words);
     }
     const isMoved = (): boolean => place.door().state().access !== undefined;
     const latest = (): string => latestDay(place.clock());
@@ -133,18 +144,25 @@ export function moveDesk(place: MovePlace): MoveDesk {
     /** The move open now: a draft whose setting is there and still counts, or one made, until its last day. What ran out or was replaced is spent. */
     function current(): KeptMove | null {
         const was = kept();
-        if (was?.done) return was.until >= earliest() ? was : null;
-        if (setting && !opened) logOnce(NOT_A_MOVE);
-        if ((!was && !opened) || isMoved()) return null;
+        if (was?.done || isMoved()) {
+            const shown = was?.done && was.until >= earliest() ? was : null;
+            if (setting && shown?.setting !== digest) say(ALREADY_MOVED);
+            return shown;
+        }
+        if (setting && !opened) say(NOT_A_MOVE);
+        if (!was && !opened) return null;
         let now = was;
         if (now?.draft && now.until < earliest()) now = keep({ ...now, draft: null, spent: [...now.spent, now.setting] });
         if (!opened) return null;
         if (opened.day > latest()) {
-            logOnce(NOT_YET);
+            say(NOT_YET);
             return null;
         }
         const until = daysAfter(opened.day, DAYS_OPEN);
-        if (until < earliest() || now?.spent.includes(digest)) return null;
+        if (until < earliest() || now?.spent.includes(digest)) {
+            say(until < earliest() ? TOO_LATE : SPENT);
+            return null;
+        }
         if (now?.draft && now.setting === digest) return now;
         const replaced = now?.draft ?? null;
         // Whose it still is keeps the answers; that someone could sign in while the last one was open says nothing of now.
@@ -212,7 +230,9 @@ export function moveDesk(place: MovePlace): MoveDesk {
             if (refused) return refused;
             const draft = move.draft!; // there, as just asked
             if (does.draft !== draft.number) return no('shown');
-            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1, typedGone: false } });
+            const { Name, Titles } = does.answers as Record<string, unknown>; // a record, as just asked
+            const isTyped = Name !== undefined || Titles !== undefined;
+            keep({ ...move, draft: { ...draft, answers: does.answers, number: draft.number + 1, typedGone: draft.typedGone === true && !isTyped } });
             return { ok: true };
         }
         if (does.do === 'look') return notFor('draft') ?? { ok: true };
@@ -282,6 +302,7 @@ export function moveDesk(place: MovePlace): MoveDesk {
         arrive(person) {
             try {
                 const move = current();
+                if (move?.draft && move.by !== person.id) say(NOT_THEIRS);
                 if (move?.draft && !move.draft.came.includes(person.id)) keep({ ...move, draft: { ...move.draft, came: [...move.draft.came, person.id] } });
             } catch {
                 // Not kept: they are told of again at their next call.

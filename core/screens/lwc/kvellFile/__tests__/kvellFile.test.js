@@ -286,6 +286,16 @@ describe('FILE-4 reading a Kvell file', () => {
         }
     });
 
+    test('DATA-68 FILE-4 a teacher\'s first day is kept through a file and read back, and refused on or after the day they are inactive from', async () => {
+        const withDays = (firstDay, inactiveFrom) => (f) => Object.assign(f.records.teachers[0], { firstDay, inactiveFrom });
+        const file = copy((await saved()).file);
+        withDays('2027-01-04', '2027-06-01')(file);
+        expect(readFile(JSON.stringify(file)).records.teachers[0]).toMatchObject({ firstDay: '2027-01-04', inactiveFrom: '2027-06-01' });
+        expect(await broken(withDays('2027-01-04', '2027-01-04'))).toThrow(DAMAGED);
+        expect(await broken(withDays('2027-01-05', '2027-01-04'))).toThrow(DAMAGED);
+        expect(await broken(withDays('soon', null))).toThrow(DAMAGED);
+    });
+
     test('FILE-4 a name\'s length is counted as Salesforce counts it: 40 emoji fit, 41 don\'t (confirmed on the org)', async () => {
         const smile = String.fromCodePoint(0x1f600);
         expect(await broken((f) => (f.records.teachers[0].name = smile.repeat(41)))).toThrow(DAMAGED);

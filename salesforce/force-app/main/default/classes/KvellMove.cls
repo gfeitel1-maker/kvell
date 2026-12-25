@@ -2,7 +2,7 @@
  * Moving a center over to People and access, on Salesforce (docs/engineering/access-move.md, "The switch"): opened from the
  * Developer Console by whoever runs the Salesforce account, answered on a page only they see, and done by jobs after their one yes.
  * It alone reads and saves Kvell_Move__c, the one record that says how far the move is, but for the copy of the access records in it, which is KvellAccessStore's. It holds to this:
- * - nobody opens a move outside a test yet (`movesInTest`), so every call here refuses, and no load says anything of a move;
+ * - only whoever holds both Modify All Data and Manage Users opens a move, by running open() there themselves: no screen, call or connector reaches it;
  * - each call asks first whether whoever is signed in opened the move and still runs the account, looked up as it is asked;
  * - every change is made under this record's lock, which comes before the access lock and any other;
  * - the center is moved over by one save (switchOver), all of it or none. Everything before it changes nothing, and every step
@@ -32,8 +32,6 @@ public without sharing class KvellMove {
     private static final Integer LONGEST_CHANGE = 525000;
 
     @TestVisible
-    private static final String NOT_YET = 'A center can\'t be moved over yet. Nothing was changed.';
-    @TestVisible
     private static final String NOT_THE_RUNNER = 'Only someone who runs this Salesforce account can move the center: they need both Modify All Data and Manage Users. Nothing was changed.';
     @TestVisible
     private static final String NOT_BY_HAND = 'Only Kvell itself changes how far the move is. Nothing was saved.';
@@ -61,9 +59,6 @@ public without sharing class KvellMove {
     private static final Set<String> TYPED = new Set<String>{ 'Name', 'Titles' };
     private static final List<SObjectField> BODIES = new List<SObjectField>{ Kvell_Move__c.Body_1__c, Kvell_Move__c.Body_2__c, Kvell_Move__c.Body_3__c, Kvell_Move__c.Body_4__c };
 
-    /** Lets a test, and nothing else, open a move: it is private, so only test code can set it, and it counts only while a test runs. */
-    @TestVisible
-    private static Boolean movesInTest = false;
     /** Lets a test past the trigger, to make this record as it likes; it counts only while a test runs. */
     @TestVisible
     private static Boolean pastInTest = false;
@@ -108,7 +103,6 @@ public without sharing class KvellMove {
     }
 
     private static void openFor(Boolean takesOver) {
-        if (!mayMove()) throw new RefusedException(NOT_YET);
         String me = UserInfo.getUserId();
         if (!runsTheAccount(me)) throw new RefusedException(NOT_THE_RUNNER);
         Kvell_Move__c row;
@@ -148,11 +142,6 @@ public without sharing class KvellMove {
 
     // ---------- who may see it ----------
 
-    /** The one flag: KvellWayBack asks it too, so nothing of either can be used before the other. */
-    public static Boolean mayMove() {
-        return Test.isRunningTest() && movesInTest;
-    }
-
     /** For a load: whether it says there is a move for whoever is signed in. One small query where there is none, and no more for anyone else. */
     public static Boolean isShown() {
         lookups++;
@@ -162,31 +151,38 @@ public without sharing class KvellMove {
 
     /** Whether whoever is signed in opened it, not longer ago than it lasts, and still runs the account. */
     private static Boolean isTheirs(Kvell_Move__c row) {
-        return mayMove() && row != null && KvellAccessNow.moment() < row.Ends_At__c && UserInfo.getUserId().equals(row.Opened_By__c) && runsTheAccount(row.Opened_By__c);
+        return row != null && KvellAccessNow.moment() < row.Ends_At__c && UserInfo.getUserId().equals(row.Opened_By__c) && runsTheAccount(row.Opened_By__c);
     }
 
-    /** Whether this active person holds both Modify All Data and Manage Users, by a profile, a permission set or a group, less what a group mutes. */
+    /**
+     * Whether this person, whose account is active and not frozen (a session may outlast a freeze), holds both Modify All Data and Manage Users, by
+     * a profile, a permission set or a group, less what a group mutes. One query for most; two more at most for whoever does.
+     */
     public static Boolean runsTheAccount(String person) {
-        Boolean changesAll = false;
-        Boolean managesUsers = false;
+        List<PermissionSet> sets = new List<PermissionSet>();
         Set<Id> groups = new Set<Id>();
         for (PermissionSetAssignment a : [
             SELECT PermissionSetGroupId, PermissionSet.PermissionsModifyAllData, PermissionSet.PermissionsManageUsers FROM PermissionSetAssignment
             WHERE AssigneeId = :person AND Assignee.IsActive = true WITH SYSTEM_MODE
         ]) {
-            if (a.PermissionSetGroupId != null) {
-                groups.add(a.PermissionSetGroupId);
-                continue;
-            }
-            changesAll = changesAll || a.PermissionSet.PermissionsModifyAllData;
-            managesUsers = managesUsers || a.PermissionSet.PermissionsManageUsers;
+            if (a.PermissionSetGroupId != null) groups.add(a.PermissionSetGroupId);
+            else sets.add(a.PermissionSet);
         }
-        if ((!changesAll || !managesUsers) && !groups.isEmpty()) {
+        if (!giveBoth(sets) && !groups.isEmpty()) {
             // The set Salesforce keeps for each group: what it gives in all.
-            for (PermissionSet whole : [SELECT PermissionsModifyAllData, PermissionsManageUsers FROM PermissionSet WHERE PermissionSetGroupId IN :groups WITH SYSTEM_MODE]) {
-                changesAll = changesAll || whole.PermissionsModifyAllData;
-                managesUsers = managesUsers || whole.PermissionsManageUsers;
-            }
+            sets.addAll([SELECT PermissionsModifyAllData, PermissionsManageUsers FROM PermissionSet WHERE PermissionSetGroupId IN :groups WITH SYSTEM_MODE]);
+        }
+        return giveBoth(sets) && [SELECT Id FROM UserLogin WHERE UserId = :person AND IsFrozen = true WITH SYSTEM_MODE LIMIT 1].isEmpty();
+    }
+
+    /** Whether these permission sets together give both Modify All Data and Manage Users. */
+    @TestVisible
+    private static Boolean giveBoth(List<PermissionSet> sets) {
+        Boolean changesAll = false;
+        Boolean managesUsers = false;
+        for (PermissionSet one : sets) {
+            changesAll = changesAll || one.PermissionsModifyAllData;
+            managesUsers = managesUsers || one.PermissionsManageUsers;
         }
         return changesAll && managesUsers;
     }
@@ -722,9 +718,9 @@ public without sharing class KvellMove {
         }
     }
 
-    /** For KvellAccessStore.moveOver alone: whether it is the switch that asks, while a move can be opened at all. */
+    /** For KvellAccessStore.moveOver alone: whether it is the switch that asks. */
     public static Boolean isSwitching() {
-        return switching && mayMove();
+        return switching;
     }
 
     private static String stoppedBy(String reason, String message, Datetime at) {

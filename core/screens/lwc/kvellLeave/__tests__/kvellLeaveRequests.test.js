@@ -159,6 +159,16 @@ describe('LEAVE-10 an unmatched sender: the admin chooses who it is from', () =>
         expect(problems(el)).toEqual(['Choose the teacher it is from.', 'Enter the first day.']);
     });
 
+    test('DATA-68 LEAVE-10 with no day yet, someone who starts later is among the choices; once a day before it is entered, not', async () => {
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay: '2027-01-04' } : t));
+        const el = render(data);
+        await choose(el, 'rq-5');
+        expect(await offered(panel(el, 'request'))).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
+        await choose(el, 'rq-2');
+        expect(await offered(panel(el, 'request'))).toEqual(['Ana Example', 'Cara Float', 'Dov Test']);
+    });
+
     test('a request naming a teacher who is no longer active still shows them as chosen', async () => {
         const data = center();
         data.teachers = data.teachers.map((t) => (t.id === 't-ana' ? { ...t, active: false } : t));
