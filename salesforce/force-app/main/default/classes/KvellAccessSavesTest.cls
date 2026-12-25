@@ -745,7 +745,10 @@ private class KvellAccessSavesTest {
         );
     }
 
-    /** What the first link leaves: joined, with Ana's mornings at Maple and her afternoons at Birch kept. */
+    /**
+     * What the first link leaves: joined, with Ana's mornings at Maple and their afternoons at Birch kept. As after a real join, both cards
+     * have the ID number that stayed, Maple's, and each row keeps the number its job had.
+     */
     private static void joinedWithTimes(List<Kvell_Teacher__c> cards) {
         List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
         for (Integer i = 0; i < 2; i++) {
@@ -756,6 +759,8 @@ private class KvellAccessSavesTest {
             ));
         }
         KvellTestAccess.past('insert', rows);
+        cards[1].Employee_Number__c = cards[0].Employee_Number__c;
+        update cards[1];
     }
 
     private static Map<String, Object> onePerson(String first, Map<String, Object> change) {
@@ -780,8 +785,13 @@ private class KvellAccessSavesTest {
             worked(sent('Dana', new Map<String, Object>{ 'taken' => new List<Object>{ taken }, 'location' => cards[i].Center__c, 'seen' => KvellAccessNow.written(Datetime.now().addMinutes(1)) }));
         }
         Test.stopTest();
-        List<Kvell_Person_Job__c> rows = [SELECT Person__c, Taken__c, Redo__c FROM Kvell_Person_Job__c];
+        List<Kvell_Person_Job__c> rows = [SELECT Person__c, Job__c, Number__c, Taken__c, Redo__c FROM Kvell_Person_Job__c];
         Assert.areEqual(2, rows.size(), 'both jobs');
+        // What the later links start from (joinedWithTimes).
+        Map<String, String> had = new Map<String, String>();
+        for (Kvell_Person_Job__c row : rows) had.put(row.Job__c, row.Number__c);
+        Assert.areEqual(new Map<String, String>{ String.valueOf(cards[0].Id) => '1', String.valueOf(cards[1].Id) => '2' }, had, 'each row keeps the number its job had');
+        for (Kvell_Teacher__c t : [SELECT Employee_Number__c FROM Kvell_Teacher__c WHERE Id IN :cards]) Assert.areEqual('1', t.Employee_Number__c, 'both cards have the one that stayed');
         Assert.areEqual(rows[0].Person__c, rows[1].Person__c, 'of one person');
         for (Kvell_Person_Job__c row : rows) Assert.isTrue(row.Taken__c != null && row.Redo__c == null, 'kept, and nothing left to work out: ' + row);
     }
@@ -810,7 +820,8 @@ private class KvellAccessSavesTest {
         }
     }
 
-    // DATA-81 DATA-71 DATA-80: a change of details reaches both; taken apart, each keeps it, one has its own number back and no times are kept.
+    // DATA-81 DATA-71 DATA-80: a change of details reaches both; taken apart, each keeps it, one has its own number back, no times are kept
+    // and neither is told of the other.
     @IsTest
     static void theWalkDetailsReachBothAndTheyAreTakenApart() {
         moveOver();
@@ -826,6 +837,15 @@ private class KvellAccessSavesTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'nobody is joined, and the kept times are gone with the records');
         Kvell_Teacher__c birch = [SELECT Name, Mobile__c, Employee_Number__c FROM Kvell_Teacher__c WHERE Id = :cards[1].Id];
         Assert.areEqual('Zoe Quill 555-555-0143 2', birch.Name + ' ' + birch.Mobile__c + ' ' + birch.Employee_Number__c, 'the details stay, and the old number comes back');
+        Set<Id> open = new Set<Id>{ places.get('Maple'), places.get('Birch') };
+        System.runAs(people.get('Dana')) {
+            for (Kvell_Teacher__c t : cards) {
+                KvellElsewhere.forget();
+                Map<String, List<SObject>> none = new Map<String, List<SObject>>{ 'usualBlocks' => new List<Kvell_Usual_Block__c>(), 'meetings' => new List<Kvell_Meeting__c>() };
+                Map<String, Object> told = KvellElsewhere.toldIn(none, t.Center__c, Date.today(), Date.today().addDays(14), null, open);
+                Assert.areEqual(new Map<String, Object>(), told, 'a load adds nothing of the other');
+            }
+        }
     }
 
     // DATA-82 ACCESS-70: joined again, inactive at both, erased from one by a super admin who opens that one alone.
@@ -837,14 +857,31 @@ private class KvellAccessSavesTest {
         KvellTestAccess.keep(center);
         share('Maple', 'Casey');
         List<Kvell_Teacher__c> cards = anaAtBoth(false);
+        // An email and mobile on both cards, and in each history. That no name is left in all else an erasure looks through is
+        // KvellEraseElsewhereTest.threeJobsFitInOneErasure.
+        Map<String, Object> reached = new Map<String, Object>{ 'Email__c' => 'ana@example.invalid', 'Mobile__c' => '555-555-0142' };
+        List<Kvell_Change__c> lines = new List<Kvell_Change__c>();
+        for (Kvell_Teacher__c card : cards) {
+            card.Email__c = (String) reached.get('Email__c');
+            card.Mobile__c = (String) reached.get('Mobile__c');
+            lines.add(new Kvell_Change__c(
+                Center__c = card.Center__c, Label__c = 'Changed a teacher', Area__c = 'Teachers', Action__c = 'Changed',
+                Records__c = JSON.serialize(new List<Object>{ new Map<String, Object>{ 'o' => 'Kvell_Teacher__c', 'id' => card.Id, 'op' => 'update', 'name' => card.Name, 'before' => reached, 'after' => reached } })
+            ));
+        }
+        update cards;
+        insert lines;
         joinedWithTimes(cards);
         Test.startTest(); // erasing takes most of the queries one transaction may
         Map<String, Object> answer = sent('Casey', erasing(cards[0].Id, 'Maple'));
         Test.stopTest();
         worked(answer);
-        for (Kvell_Teacher__c t : [SELECT Name, Employee_Number__c, Erased__c FROM Kvell_Teacher__c WHERE Id IN :cards]) {
-            Assert.isTrue(t.Erased__c && t.Name == KvellErase.FORMER && t.Employee_Number__c == null, 'erased at both: ' + t);
+        for (Kvell_Teacher__c t : [SELECT Name, Email__c, Mobile__c, Employee_Number__c, Erased__c FROM Kvell_Teacher__c WHERE Id IN :cards]) {
+            Assert.isTrue(t.Erased__c && t.Name == KvellErase.FORMER && t.Email__c == null && t.Mobile__c == null && t.Employee_Number__c == null, 'erased at both: ' + t);
         }
+        List<Kvell_Change__c> after = [SELECT Records__c FROM Kvell_Change__c WHERE Id IN :lines];
+        Assert.areEqual(2, after.size(), 'each history keeps its line');
+        for (Kvell_Change__c line : after) Assert.isFalse(line.Records__c.contains('ana@example.invalid') || line.Records__c.contains('555-555-0142'), line.Records__c);
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and joined no more');
     }
 

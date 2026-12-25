@@ -731,7 +731,12 @@ describe('one person in two departments, from joining to erasing', () => {
             const steps = [{ op: 'delete', o: 'Kvell_Usual_Block__c', id: own.Id, name: 'x' }, { op: 'update', o: 'Kvell_Teacher__c', id, name: 'x', fields: { Active__c: false } }];
             expect(door.apply({ label: 'Made inactive', area: 'Teachers', action: 'Changed', seen: door.now(), location, steps }, HANA)).toMatchObject({ ok: true });
         }
+        // Every ID number either card has had is somewhere until then, and nowhere after.
+        const numbers = [...before.map((c) => c.Employee_Number__c), DETAILS.Employee_Number__c];
+        const anywhere = () => texts(clone([door.records, door.history, door.state()]));
+        for (const number of numbers) expect([number, anywhere().includes(number)]).toEqual([number, true]);
         expect(door.apply({ erase: 't1', name: DETAILS.Name, seen: door.now(), location: 'kids' }, { by: 'robin' })).toMatchObject({ ok: true });
+        for (const number of numbers) expect([number, anywhere().includes(number)]).toEqual([number, false]);
         for (const card of cards(door)) expect(card).toMatchObject({ Name: 'Former teacher', Erased__c: true, Email__c: null, Mobile__c: null, Employee_Number__c: null });
         expect(door.state().joined).toEqual([]);
         for (const location of Object.keys(PLACES)) expect(notHere(door, location)).toEqual([]);

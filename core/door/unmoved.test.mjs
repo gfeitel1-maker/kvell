@@ -54,6 +54,9 @@ test('ACCESS-73 DATA-40 HIST-25 a center not moved over reads, saves and shows w
             assert.deepEqual(is.kept.history, was.kept.history, `${which}: history`);
             assert.deepEqual(is.kept.state, was.kept.state, `${which}: state`);
             // And the walk did something: it saved, erased, and showed days with people in rooms.
+            const shown = was.steps.filter(([step]) => step.includes(': shown at '));
+            assert.ok(shown.length > 0, `${which}: nothing shown`);
+            for (const [step, days] of shown) assert.ok(days.some((d) => d.plan.rooms.some((r) => r.staffing.some((s) => s.have > 0))), `${which}: ${step}: nobody in any room`);
             assert.ok(was.kept.history.length >= 8, `${which}: ${was.kept.history.length} lines`);
             assert.ok(was.kept.records.teachers.some((t) => t.Erased__c), `${which}: nobody erased`);
         }
