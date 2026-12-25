@@ -1,0 +1,9 @@
+{
+    "toMove": [
+        "Child count must be a whole number from 0 to",
+        "Child count not set",
+        "Children",
+        "Enter children",
+        "Enter the child count (0 or more)."
+    ]
+}

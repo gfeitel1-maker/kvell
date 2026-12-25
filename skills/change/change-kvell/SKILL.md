@@ -72,6 +72,9 @@ How it fits together, in five lines:
   `planDay`, `coverFor`, `standInFor`, and small ones given one record), and take plain date and time
   helpers from `kvellDateTime`, which keeps its own; a test holds them to it.
 - A center's own words ("room", "cover") come from `kvellWords`, never typed into a screen.
+- What a kind of department calls things is on its sheet (`core/screens/lwc/kvellKinds`, `docs/protocol/kinds.md`), read
+  through `kvellWords`. A screen's texts that still write one ("teacher", "school year") are listed in
+  `scripts/fixedWords/<screen>.json`; change one to ask for the word and take it off the list, and delete the file with its last.
 
 Files that mention a `wiki` folder mean notes kept by Kvell's builders. They don't come with the code;
 skip that step.

@@ -1,0 +1,10 @@
+{
+    "toMove": [
+        "Hi {First name},\n\nThere's a change to who's in your room on {Day}.\n\n{Covers in their room}\n\nThank you,\n{Center}",
+        "Hi {First name},\n\nWho's in your room on {Day} is back to how it was. Nothing has changed after all.\n\nThank you,\n{Center}",
+        "Who's in your room on {Day}"
+    ],
+    "stays": {
+        "Covers in their room": "a fill-in field's name, stored inside centers' own wording"
+    }
+}
