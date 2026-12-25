@@ -62,13 +62,23 @@ in the repository must end in an error naming that folder, with nothing sent); i
    A change that adds a new object: see the last note below first.
    A full run takes about an hour and the org runs one at a time, so spend them like this:
    - **Apex that Salesforce has never compiled gets a short run first,** without waiting for the review or GitHub's
-     checks: the command above with `--test-level RunSpecifiedTests` and `--tests <class>` for each test class the change
-     touches, leaving out the `…DoorCasesTest` ones, which take most of a full run, unless the change is in them. Read its compile errors and failed tests; its complaints about coverage mean nothing, and it never counts for a merge.
+     checks: the command above with `--test-level RunSpecifiedTests` and `--tests <class>` for each test class that
+     calls the Apex you changed (always at least one: the CLI refuses the run without any), leaving out the `…DoorCasesTest` ones, which take most of a full run, unless the change is in them. Read its compile errors and failed tests; its complaints about coverage mean nothing, and it never counts for a merge.
      Apex can't be run on this Mac, and new Apex has failed its first run more often than not.
-   - **Pull requests cut from one another get one full run between them,** on the top one's latest commit, which holds the
-     others. Merge only the top one; the others go in with it (after a squash, close them, naming it). Each still needs its own review.
+   - **Pull requests cut from one another get one full run between them,** on the top one's latest commit. Before that run,
+     and again before the merge:
+     - for each lower one, `git merge-base --is-ancestor <its latest commit> <the top one's latest commit>` succeeds. If it doesn't,
+       merge the lower branch into the top one and start again: a fix pushed to a lower one is otherwise lost;
+     - each lower one has its own review, on its latest commit, with what it found settled;
+     - the top one's base is the branch all of it is meant for (`gh pr view <n> --json baseRefName`; usually `main`), not a lower
+       pull request's branch. If you change its base, push a commit after: GitHub doesn't run its checks again for a new base.
+
+     Then merge only the top one; the others go in with it (after a squash, close them, naming it).
+   - **A full run counts only for the exact commit it ran on.** If the commit to be merged isn't the one written with the
+     result, whatever changed since, it needs its run again. If all that came in is main, or another branch, and
+     `git diff --stat <the run's commit> <the new commit>` lists nothing Salesforce deploys, say so on the pull request instead.
    - **Get the next work going meanwhile,** on a branch of its own. The commit being tried stays still.
-3. **Deploy.** The same command without `--dry-run` (still `deploy-copy.mjs deploy`), read the same way, at most every 5 minutes. Then run the Apex tests on their own:
+3. **Deploy.** `node salesforce/skills/deploy-to-org/deploy-copy.mjs deploy --target-org kvell --test-level RunLocalTests --async`, always every test (never a short run's list), read the same way, at most every 5 minutes. Then run the Apex tests on their own:
    `sf apex run test --target-org kvell --test-level RunLocalTests --async`, which prints a test run id;
    read it with `sf apex get test --test-run-id <id> --target-org kvell` no more than once every 5
    minutes, as the deploy. A deploy once
