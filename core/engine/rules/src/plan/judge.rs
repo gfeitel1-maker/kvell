@@ -2,192 +2,22 @@
 
 use super::*;
 
-pub(crate) fn judge_room(ctx: &mut Ctx, i: usize, tally: Tally) -> Answer<JudgedPlace> {
-    let id = ctx.rooms[i].id.clone();
-    // R12: a list that isn't one is refused here, when the room is judged, and not before.
-    let age_group_ids = ctx.rooms[i].age_group_ids.clone()?;
-    let groups: Vec<Option<AgeGroup>> = age_group_ids
-        .iter()
-        .map(|g| ctx.age_groups.get(g).cloned())
-        .collect();
-    if groups
-        .iter()
-        .any(|g| g.as_ref().is_some_and(|g| g.truthy && !g.usable))
-    {
-        ctx.problem(vec![
-            ("rule", s("R12")),
-            ("kind", s("invalidRatio")),
-            ("roomId", id.clone()),
-        ]);
-    }
-    let missing_group = groups.iter().any(|g| g.as_ref().is_none_or(|g| !g.truthy));
-    if missing_group {
-        ctx.problem(vec![
-            ("rule", s("R12")),
-            ("kind", s("missingAgeGroup")),
-            ("roomId", id.clone()),
-        ]);
-    }
-    let (nap_start, nap_end) = (ctx.rooms[i].nap_start.clone(), ctx.rooms[i].nap_end.clone());
-    let nap_refused = check_time_pair(&nap_start, &nap_end);
-    // R11: a nap window that can't be used is ignored, and shown.
-    if (nap_start.given() || nap_end.given())
-        && let Some(refused) = nap_refused
-    {
-        ctx.problem(vec![
-            ("rule", s("R11")),
-            ("kind", s(refused)),
-            ("recordKind", s("room")),
-            ("recordId", id.clone()),
-        ]);
-    }
-    let nap = if nap_start.given() && nap_end.given() && nap_refused.is_none() {
-        Some((nap_start.get()?, nap_end.get()?))
-    } else {
-        None
-    };
-    let hours = ctx.hours_for(&id);
-    let children = if hours.closed {
-        Value::Number(0.0)
-    } else {
-        let limit = ctx.rooms[i].child_count;
-        if limit == Some(None) {
-            ctx.problem(vec![
-                ("rule", s("R12")),
-                ("kind", s("badCount")),
-                ("recordKind", s("room")),
-                ("roomId", id.clone()),
-            ]);
-        }
-        match limit {
-            None => Value::Number(0.0),
-            other => count_value(other),
-        }
-    };
-    let mut required = Vec::with_capacity(SLOTS);
-    let mut no_age_group = false;
-    for slot in 0..SLOTS {
-        let minute = slot as i32 * SLOT_MINUTES;
-        let is_open = !hours.closed && minute >= hours.open && minute < hours.close;
-        let rule = if is_open {
-            let napping = nap.is_some_and(|(a, b)| minute >= a && minute < b);
-            ratio_need(
-                groups.iter().flatten(),
-                children.as_number().unwrap_or(0.0),
-                napping,
-            )
-        } else {
-            Some(0.0)
-        };
-        if rule.is_none() {
-            no_age_group = true;
-        }
-        // A count that can't be judged leaves the need unknown ("?"), never "needs nobody".
-        required.push(if is_open && children.is_null() {
-            None
-        } else {
-            rule
-        });
-    }
-    // R6, R12: a room with no age group has no requirement; it shows "?" and is a problem.
-    if no_age_group {
-        ctx.problem(vec![
-            ("rule", s("R12")),
-            ("kind", s("noAgeGroup")),
-            ("roomId", id.clone()),
-        ]);
-    }
-    let need_unknown = if required.contains(&None) {
-        s(if children.is_null() {
-            "badCount"
-        } else if age_group_ids.is_empty() {
-            "noAgeGroup"
-        } else if missing_group {
-            "missingAgeGroup"
-        } else {
-            "invalidRatio"
-        })
-    } else {
-        Value::Null
+/// A room or running program for the day: what it needs (`need_of`), and who is there.
+pub(crate) fn judge_place(ctx: &mut Ctx, place: Place, tally: Tally) -> Answer<JudgedPlace> {
+    let need = need_of(ctx, place)?;
+    let (id, entry) = match place {
+        Place::Room(i) => (ctx.rooms[i].id.clone(), None),
+        Place::Program(e) => (ctx.running[e].id.clone(), Some(e)),
     };
     Ok(JudgedPlace {
         id,
-        entry: None,
-        children,
-        required,
+        entry,
+        children: need.children,
+        required: need.required,
         present: tally.present,
         leads: tally.leads,
-        need_unknown,
+        need_unknown: need.unknown,
     })
-}
-
-/// R28: what a special program needs while it runs.
-pub(crate) fn judge_program(ctx: &mut Ctx, e: usize, tally: Tally) -> JudgedPlace {
-    let entry = ctx.running[e].clone();
-    let p = entry.program.clone();
-    let staff = p.staff_needed;
-    let has_group = p.has_group();
-    let pid = p.id.clone();
-    let mut children = Value::Null;
-    let mut need: Option<f64> = None;
-    let mut need_unknown = Value::Null;
-    let mut unknown = |ctx: &mut Ctx, kind: &str, why: &str| {
-        ctx.problem(vec![
-            ("rule", s("R28")),
-            ("kind", s(kind)),
-            ("recordKind", s("program")),
-            ("recordId", pid.clone()),
-            ("programId", pid.clone()),
-        ]);
-        need_unknown = s(why);
-    };
-    if staff.is_some() == has_group {
-        unknown(ctx, "unclearNeed", "unclearNeed");
-    } else if let Some(staff) = staff {
-        match staff {
-            None => unknown(ctx, "badCount", "badStaffCount"),
-            Some(n) => need = Some(n),
-        }
-    } else {
-        let group = ctx.age_groups.get(&p.age_group_id).cloned();
-        let count = p.child_count;
-        children = match count {
-            Some(None) => Value::Null,
-            Some(Some(n)) => Value::Number(n),
-            None => Value::Number(0.0),
-        };
-        match group {
-            None => unknown(ctx, "missingAgeGroup", "missingAgeGroup"),
-            Some(g) if !g.usable => unknown(ctx, "invalidRatio", "invalidRatio"),
-            _ if count == Some(None) => unknown(ctx, "badCount", "badCount"),
-            _ => {
-                need = ratio_need(
-                    ctx.age_groups.get(&p.age_group_id),
-                    children.as_number().unwrap_or(0.0),
-                    false,
-                )
-            }
-        }
-    }
-    let required = (0..SLOTS)
-        .map(|slot| {
-            let minute = slot as i32 * SLOT_MINUTES;
-            if minute >= entry.open && minute < entry.close {
-                need
-            } else {
-                Some(0.0)
-            }
-        })
-        .collect();
-    JudgedPlace {
-        id: entry.id.clone(),
-        entry: Some(e),
-        children,
-        required,
-        present: tally.present,
-        leads: tally.leads,
-        need_unknown,
-    }
 }
 
 /// R13: the parts of a cover its room doesn't need; only during opening hours (D49).
