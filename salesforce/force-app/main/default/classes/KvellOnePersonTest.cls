@@ -314,7 +314,7 @@ private class KvellOnePersonTest {
         );
     }
 
-    // DATA-81: what changed while they were joined and is alike still is said, however far back in the history; what changed before is not.
+    // DATA-81: what is alike and not what it was when they were joined is said, wherever in the history; what changed before, or was put back since, is not.
     @IsTest
     static void whoeverTakesThemApartIsToldWhatStaysTheSame() {
         moveOver();
@@ -326,10 +326,12 @@ private class KvellOnePersonTest {
         };
         Kvell_Change__c before = changing('Maple Ana', 'Name', 'Annie Example', 'Ana Example');
         List<Kvell_Change__c> lines = new List<Kvell_Change__c>{ before, changing('Birch Ana', 'Email__c', null, 'ana@example.invalid'), changing('Birch Ana', 'Mobile__c', null, '555-0143') };
+        lines.add(changing('Birch Ana', 'Name', 'Ana Example', 'Zoe Quill'));
+        lines.add(changing('Birch Ana', 'Name', 'Zoe Quill', 'Ana Example'));
         for (Integer i = 0; i < 40; i++) lines.add(changing('Maple Bo', 'Email__c', null, 'bo' + i + '@example.invalid'));
         insert lines;
         Test.setCreatedDate(before.Id, Datetime.newInstanceGmt(2020, 1, 6, 12, 0, 0));
-        for (Integer i = 1; i < 3; i++) Test.setCreatedDate(lines[i].Id, Datetime.now().addMinutes(-10));
+        for (Integer i = 1; i < 5; i++) Test.setCreatedDate(lines[i].Id, Datetime.now().addMinutes(i - 10));
         Test.startTest(); // its own count of queries
         Map<String, Object> answer = changedBy('Hana', apart('Birch Ana', both, fresh()));
         Test.stopTest();

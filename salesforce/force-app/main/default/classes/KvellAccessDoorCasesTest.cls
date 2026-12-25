@@ -47,8 +47,7 @@ private class KvellAccessDoorCasesTest {
         'one job joined twice, which Salesforce refuses to save' => new List<Integer>{ 295, 296, 297 },
         'a day off with one of its two times alone, which Salesforce refuses to save' => new List<Integer>{ 351, 409, 410 },
         'a usual time moved to another teacher, which Salesforce doesn\'t allow' => new List<Integer>{ 407 },
-        'who changed another job and when, which Salesforce says by a first name and its own clock (KvellAccessSavesTest has it)' => new List<Integer>{ 423 },
-        'a number given up in the same save, which Salesforce doesn\'t do yet' => new List<Integer>{ 458, 459, 460 }
+        'who changed another job and when, which Salesforce says by a first name and its own clock (KvellAccessSavesTest has it)' => new List<Integer>{ 423 }
     };
     /** The cases whose earlier calls are refused, every one of them: what a refusal leaves is what they show. */
     private static final Set<Integer> REFUSED_BEFORE = new Set<Integer>{ 23, 24, 185, 186 };
@@ -58,10 +57,10 @@ private class KvellAccessDoorCasesTest {
     private static final Set<Integer> TOLD_SINCE = new Set<Integer>{ 388, 389, 391 };
     /** The cases where what an earlier call changed is what changed since the call's records were read. */
     private static final Set<Integer> READ_BETWEEN = new Set<Integer>{ 435, 436, 437, 455, 456, 457 };
-    /** The case that undoes not an earlier call's own entry but the line it left in another department. */
-    private static final Set<Integer> UNDOES_THE_OTHER = new Set<Integer>{ 448 };
-    /** The case of so many calls that its first two are made before the test's own count of queries starts. */
-    private static final Set<Integer> STARTS_LATER = new Set<Integer>{ 448 };
+    /** The cases that undo the newest line of the Undo's own department: the one an earlier call left there, whether or not it was made there. */
+    private static final Set<Integer> UNDOES_THE_OTHER = new Set<Integer>{ 448, 460 };
+    /** The cases of so many calls that their first two are made before the test's own count of queries starts. */
+    private static final Set<Integer> STARTS_LATER = new Set<Integer>{ 448, 460 };
 
     /** The table's lists, in the order their records can be made, and the object each holds. */
     private static final List<String> LISTS = new List<String>{ 'centers', 'rooms', 'teachers', 'usualBlocks', 'absences', 'covers', 'dayChanges', 'requests', 'calendarEvents' };
@@ -686,7 +685,7 @@ private class KvellAccessDoorCasesTest {
         Assert.areEqual(461, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(21, listed.size(), 'the 440 others have a method each');
+        Assert.areEqual(18, listed.size(), 'the 443 others have a method each');
     }
 
     @IsTest
@@ -2887,5 +2886,20 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case457() {
         play(457);
+    }
+
+    @IsTest
+    static void case458() {
+        play(458);
+    }
+
+    @IsTest
+    static void case459() {
+        play(459);
+    }
+
+    @IsTest
+    static void case460() {
+        play(460);
     }
 }

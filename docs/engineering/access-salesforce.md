@@ -301,7 +301,7 @@ For 60 departments under 8 divisions. Lengths were measured on made-up records o
 
 `KvellAccessDoorCasesTest` plays the 461 cases as `KvellDoorCasesTest` does: one method a case, the table's ids mapped to real ones, a real user made for each person, and `keepers.salesforce` where an answer rightly differs.
 
-**Played: 440**, every one that isn't listed below. None has run yet: their first run is the dry run.
+**Played: 443**, every one that isn't listed below. None has run yet: their first run is the dry run.
 
 A test clock gives the case's time. A case with an unreadable access writes that text into the fields. Bases are made without records Salesforce can't hold (a block of a teacher who isn't there), and with what it requires and the table leaves out (a location's hours and days, a room's number of children, where a request came from). Ids Kvell makes are compared by where they appear, not by their text, so 24 and 185 to 187 prove everything but which id is used up, and 23 all but that the clock stands still.
 
@@ -312,11 +312,11 @@ A test clock gives the case's time. A case with an unreadable access writes that
 - Who is joined is made as records past the trigger, and `keeps` is compared with the records: who is joined, the numbers and the last one made, and that each line of the history is there, whatever their order. An Undo after joining names the newest line there is.
 - When a job takes someone is kept as text, and compared as what it says (cases 346 on). The mark Salesforce's load gives with times to work out again is left out of the answer, and sent back as the newest with a case's own times. In 388, 389 and 391, refused because someone's times elsewhere changed since, what the earlier calls told is put two minutes from now, after the call's `seen`: Salesforce's own clock made the records, and a test can't set it.
 - In 435 to 437, refused because something changed since the call's records were read, the call read after the base was made and before the earlier call, a second apart: Salesforce keeps only the second of a save.
-- 448 makes its first two calls before the test's own count of queries starts, since all four don't surely fit in 100, and undoes the line an earlier call left in the other department.
+- 448 and 460 make their first two calls before the test's own count of queries starts, since all four don't surely fit in 100, and undo the newest line of the department the Undo is in, which in the other department is the one an earlier call left there.
 - 92 undoes a change to access: here it names that change's own entry.
 - 191 and 192 undo a change kept from before the move, which the test makes as whoever made it.
 
-**Not played: 21**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
+**Not played: 18**, listed by number and reason in the test. A Jest check holds that played and not played make up the whole table.
 
 | Cases | Why Apex can't |
 |---|---|
@@ -328,7 +328,6 @@ A test clock gives the case's time. A case with an unreadable access writes that
 | 351, 409, 410 | a day off with one of its two times alone, which Salesforce refuses to save |
 | 407 | a usual time moved to another teacher, which Salesforce doesn't allow |
 | 423 | who changed another job and when, which Salesforce says by a first name and its own clock (KvellAccessSavesTest has it) |
-| 458, 459, 460 | a number given up in the same save, which Salesforce doesn't do yet |
 
 **Answered otherwise: 7**, cases 5, 127, 128, 129, 130, 144 and 145, each with its answer and why in the table's `keepers.salesforce`. In 5 (not moved over, someone who opens nothing) Salesforce answers no records today, and keeps doing so. In 127 to 130 one of the users is no account, so Salesforce says she is turned off ("Ids, day and people"); the other doors, told only who was turned off, call her a user. 144 and 145 are refused as everywhere, in Salesforce's own words for `unknownPerson` ("Settled here", 1).
 

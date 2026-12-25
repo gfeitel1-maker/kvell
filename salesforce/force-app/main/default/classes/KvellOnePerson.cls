@@ -153,54 +153,77 @@ public with sharing class KvellOnePerson {
     }
 
     /**
-     * DATA-81: which of a name, email and mobile changed while this job was joined with the others and is the same at both sides now. Kvell
-     * can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them nothing new.
+     * DATA-81: which of a name, email and mobile are the same at both sides now, and at one of them not what they were when the two were
+     * joined. Kvell can't know whose it is, so it stays, and whoever takes them apart is told: they open every department, so it tells them
+     * nothing new.
      *
-     * The history since the join is read newest first, a batch at a time, each as large as the one before it says there is room for, until
-     * each one alike is known to have changed: nothing is read when none is alike. A line as old as the join, to the second, counts.
-     * More than a transaction can read (`mostLooked`) isn't looked through, and nothing is said of it.
+     * What each was then is what stood before the first change since, so the history since the join is read oldest first, a batch at a time,
+     * each as large as the one before it says there is room for, until that is known of each one alike: nothing is read when none is. A line as
+     * old as the join, to the second, counts. More than a transaction can read (`mostLooked`) isn't looked through, and nothing is said of it.
      */
     private static List<String> stillAlike(Kvell_Person_Job__c own, List<Kvell_Person_Job__c> others, Map<String, Kvell_Teacher__c> cards) {
-        Set<String> unknown = new Set<String>(); // alike, and not known to have changed
-        for (String field : KvellPersonJobs.DETAILS.keySet()) {
-            if ('Employee_Number__c'.equals(field)) continue; // it isn't left: each side has its own again
-            for (Kvell_Person_Job__c row : others) if (KvellPersonJobs.isAlike(cards.get(own.Job__c).get(field), cards.get(row.Job__c).get(field))) unknown.add(field);
-        }
-        Set<String> alike = unknown.clone();
+        Map<String, Set<String>> unknown = new Map<String, Set<String>>(); // another job -> what is alike at it and this one, and not known to have changed
+        Map<String, Datetime> joined = new Map<String, Datetime>(); // another job -> since when it and this one are joined
         Datetime since = joinedAt(own);
-        Map<String, Datetime> joined = new Map<String, Datetime>{ own.Job__c => since };
-        for (Kvell_Person_Job__c row : others) joined.put(row.Job__c, joinedAt(row) > since ? joinedAt(row) : since);
+        for (Kvell_Person_Job__c row : others) {
+            joined.put(row.Job__c, joinedAt(row) > since ? joinedAt(row) : since);
+            Set<String> alike = new Set<String>();
+            for (String field : KvellPersonJobs.DETAILS.keySet()) {
+                if ('Employee_Number__c'.equals(field)) continue; // it isn't left: each side has its own again
+                if (KvellPersonJobs.isAlike(cards.get(own.Job__c).get(field), cards.get(row.Job__c).get(field))) alike.add(field);
+            }
+            if (!alike.isEmpty()) unknown.put(row.Job__c, alike);
+        }
         Set<Id> places = new Set<Id>();
-        for (String job : joined.keySet()) places.add(cards.get(job).Center__c);
+        for (Kvell_Teacher__c card : cards.values()) places.add(card.Center__c);
 
-        Datetime until = Datetime.newInstanceGmt(4000, 1, 1);
-        Set<Id> read = new Set<Id>(); // those of the second `until` read already
+        Set<String> known = new Set<String>(); // another job, one of the two and a field, once what that held when they were joined is known
+        Set<String> changed = new Set<String>();
+        Datetime at = since;
+        Set<Id> read = new Set<Id>(); // those of the second `at` read already
         Integer size = FIRST_LINES;
         Integer left = mostLooked;
         while (!unknown.isEmpty() && left > 0 && Limits.getLimitQueries() - Limits.getQueries() > QUERIES_KEPT) {
             Integer most = Math.min(size, left);
             List<Kvell_Change__c> lines = [
                 SELECT Id, CreatedDate, Records__c FROM Kvell_Change__c
-                WHERE Center__c IN :places AND CreatedDate >= :since AND CreatedDate <= :until AND Id NOT IN :read
-                WITH USER_MODE ORDER BY CreatedDate DESC, Id LIMIT :most
+                WHERE Center__c IN :places AND CreatedDate >= :at AND Id NOT IN :read
+                WITH USER_MODE ORDER BY CreatedDate, Id LIMIT :most
             ];
             left -= lines.size();
             Integer length = 0;
             for (Kvell_Change__c line : lines) {
-                if (line.CreatedDate != until) {
-                    until = line.CreatedDate;
+                if (line.CreatedDate != at) {
+                    at = line.CreatedDate;
                     read = new Set<Id>();
                 }
                 read.add(line.Id);
                 if (line.Records__c == null) continue;
                 length += line.Records__c.length();
-                for (String job : joined.keySet()) if (line.CreatedDate >= joined.get(job) && line.Records__c.contains(job)) unknown.removeAll(changedIn(line.Records__c, job));
+                for (String job : cards.keySet()) {
+                    if (!line.Records__c.contains(job)) continue;
+                    for (Map<String, Object> touched : touchedIn(line.Records__c, job)) {
+                        List<String> fields = KvellPersonJobs.changedDetails(touched);
+                        for (String other : new List<String>(unknown.keySet())) {
+                            if ((!job.equals(other) && !job.equals(own.Job__c)) || line.CreatedDate < joined.get(other)) continue;
+                            Set<String> alike = unknown.get(other);
+                            for (String field : fields) {
+                                if (!alike.contains(field) || !known.add(other + ' ' + job + ' ' + field)) continue;
+                                Map<String, Object> before = touched.get('before') instanceof Map<String, Object> ? (Map<String, Object>) touched.get('before') : new Map<String, Object>();
+                                Boolean isAnother = !KvellPersonJobs.isAlike(before.get(field), cards.get(job).get(field));
+                                if (isAnother) changed.add(field);
+                                if (isAnother || (known.contains(other + ' ' + other + ' ' + field) && known.contains(other + ' ' + own.Job__c + ' ' + field))) alike.remove(field);
+                            }
+                            if (alike.isEmpty()) unknown.remove(other);
+                        }
+                    }
+                }
             }
             if (lines.size() < most) break;
             size = Math.max(1, Math.min(MOST_LINES, LINES_LENGTH / Math.max(LEAST_LENGTH, length / lines.size() * 2)));
         }
         List<String> said = new List<String>();
-        for (String field : KvellPersonJobs.DETAILS.keySet()) if (alike.contains(field) && !unknown.contains(field)) said.add(field);
+        for (String field : KvellPersonJobs.DETAILS.keySet()) if (changed.contains(field)) said.add(field);
         return said;
     }
 
@@ -214,14 +237,14 @@ public with sharing class KvellOnePerson {
     private static Integer mostLooked = 20000;
     private static final Integer QUERIES_KEPT = 30;
 
-    /** Which of a person's details a line of the history changed on this teacher. */
-    private static Set<String> changedIn(String records, String job) {
-        Set<String> changed = new Set<String>();
+    /** What a line of the history says of this teacher, in its order. */
+    private static List<Map<String, Object>> touchedIn(String records, String job) {
+        List<Map<String, Object>> found = new List<Map<String, Object>>();
         for (Object one : (List<Object>) JSON.deserializeUntyped(records)) {
             Map<String, Object> touched = (Map<String, Object>) one;
-            if (job.equals(touched.get('id'))) changed.addAll(KvellPersonJobs.changedDetails(touched));
+            if (job.equals(touched.get('id'))) found.add(touched);
         }
-        return changed;
+        return found;
     }
 
     /** When this job was joined, to the second, as Salesforce keeps when a line was made; long ago when its record doesn't say. */

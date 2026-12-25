@@ -1263,7 +1263,8 @@ public with sharing class KvellDoor {
 
     /**
      * DATA-65: the number a change sets on a teacher, trimmed: never empty (an Undo that would put an empty one back is refused too),
-     * and never one another teacher holds; the teacher's own, as it is now, is never refused.
+     * and never one another teacher holds; the teacher's own, as it is now, is never refused. What a joined person gives up is nobody's from
+     * here on, at their other jobs too, which get the new one at the change's end (DATA-81): a later step may give it to someone else.
      */
     private static Object renumbered(Id teacherId, SObject current, Object given, String name) {
         numbersLocked();
@@ -1275,6 +1276,7 @@ public with sharing class KvellDoor {
             KvellIdNumbers.Holder held = KvellIdNumbers.holder(teacherId, idNumber);
             if (held != null) throw new RefusalException(alreadyHas(held));
         }
+        if (now == null || !now.equals(idNumber)) for (Id job : KvellPersonJobs.sameAs(teacherId)) KvellIdNumbers.release(job);
         KvellIdNumbers.release(teacherId);
         KvellIdNumbers.hold(teacherId, name, idNumber);
         return idNumber;
