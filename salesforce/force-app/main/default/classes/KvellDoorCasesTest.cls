@@ -240,6 +240,8 @@ private class KvellDoorCasesTest {
 
     /** A change from the table, its ids made Salesforce's. */
     private static Object translate(Object value, String key, String o) {
+        // The center's own words are text: "location" names a word there, not a record.
+        if (key == 'words') return value;
         if (value instanceof Map<String, Object>) {
             Map<String, Object> m = (Map<String, Object>) value;
             String within = m.get('o') instanceof String ? (String) m.get('o') : o;
