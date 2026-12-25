@@ -54,6 +54,7 @@ Kvell never says that two teachers may be one person, whether their names or num
 
 - **Joining** gives every job the number of `keep`. A job that had another gets a line in its own department's history, "ID number changed", as an ordinary change of that teacher by whoever joined them. A department where nothing changed gets no line. Nothing else of any teacher changes.
 - **The same number** is then right on that person's jobs, and still refused on anyone else's (DATA-65). Of the jobs that hold it, the refusal names one that whoever asks can open, when there is one, so "Another teacher" never gives away a second job.
+  In a save that gives the person a new number, the old one is nobody's from that step on, at their other jobs too, so a later step may give it to someone else.
 - **While joined it is one number.** Someone who opens every department of theirs changes it at every job at once ("Their details", below). From anyone else a change of it is refused, "This ID number can't be changed here. Nothing was saved."
   Undo of a change of it is refused for everyone, the join's own too, "This ID number can't be changed here. Nothing was undone.", since it would leave two numbers. Another letter case is another number here; the same one typed again is saved.
 - **Taking apart:** when the job's number had been changed, it gets back the one it had. When it hadn't, the number is that job's own, so the others get the first of the ones they had. Either way, one that someone else has by now isn't used, and the next of the center's series is (DATA-64). Each change is a line, as above.
@@ -68,8 +69,8 @@ A name, email, mobile or ID number is the person's, so changed at one job it is 
 - **Each other department gets one line** of its own, by whoever made the change: "Email changed", "Name and mobile changed", "Name, email, mobile and ID number changed". It is an ordinary change of that teacher, in its own group, and holds only what was there before and after.
   The door makes those words. The label the screen sent, the file it came from and its group stay in the first department, since they may name what is there.
 - **Undo puts back one department's.** Each line is undone by itself, by whoever made it. While another job still has the change, the answer ends " Put back here only: their other jobs keep the change.", for someone who opens them all; the history's line doesn't say it.
-- **Taken apart, each job keeps what it was given,** and so does its history. Whoever takes them apart is told which of a name, email and mobile changed while they were joined and are the same at both sides now: "Their name and email were changed while they were joined, and are the same on their cards. Change them where they belong to the other person."
-  They open every department, so it tells them nothing they may not know. It isn't put back by itself, because Kvell can't know which of the two people a change was about: a wrong guess would send messages to the wrong address without a word. What each had before is in its department's history, to put back by hand.
+- **Taken apart, each job keeps what it was given,** and so does its history. Whoever takes them apart is told which of a name, email and mobile are the same at both sides now, and at one of the two not what they were when those two were joined: "Their name and email were changed while they were joined, and are the same on their cards. Change them where they belong to the other person."
+  They open every department, so it tells them nothing they may not know. It isn't put back by itself, because Kvell can't know which of the two people a change was about: a wrong guess would send messages to the wrong address without a word. What each had before is in its department's history, to put back by hand. That history is also what says what each was when joined (what stood before the first change since), so nothing more is kept for it, and a change put back at every job is not spoken of.
   **Accepted:** until someone does, one person's details stand on another's card. Their department's history keeps the line even after, and erasing the first person doesn't look there, as for anything typed on the wrong card.
 - **No times are marked to be worked out again** for it, as for an ID number alone ([when another job takes someone](access-taken.md)).
 
@@ -77,23 +78,34 @@ A name, email, mobile or ID number is the person's, so changed at one job it is 
 
 One erasure takes every job, whichever they are erased from (DATA-82).
 
+- **What a screen sends:** `jobs` beside the rest: the ids of every job it showed, the one erased and what `jobsOf` gave of it, in any order. Where `jobsOf` gave none, only the one erased, or nothing. A job taken apart since leaves no other sign, so without it a card would stay behind and nobody be told.
+
+| `jobs` names | Someone who opens every department of theirs | Anyone else |
+|---|---|---|
+| another job | refused as `changed` unless they are exactly the person's jobs now | always refused as `changed`, right or wrong, joined or not, so it can't be used to ask who is joined |
+| no other job, or isn't there | refused as `changed` when there are others: they weren't shown them. Asked last | erased as below |
+
+  The words are those of `changed` in the table below, and from elsewhere, whoever asks, its own. A screen of someone who doesn't open them all therefore sends, and is told, just what it would of someone with one job.
 - **What it asks:** everything an erasure asks of the job named, as of anyone, and in the same words. Then, last, of the others, in the order they were joined:
 
 | What is so of any other job | Someone who opens every department of theirs | Anyone else | From elsewhere, whoever asks |
 |---|---|---|---|
 | Who is joined can't be read | "This person's details can't be erased yet. Nothing was erased." | the same | ACCESS-70's one sentence |
-| A job changed, or joined, since `seen` | `changed`: "Something about this person changed since you opened it. Nothing was erased." | the same | `changed`: "Something about this person changed since you looked. Please find them again. Nothing was erased." |
+| A job changed, or joined, since `seen` | `changed`: "Something about this person changed since you opened it. Nothing was erased." | "This person's details can't be erased yet. Nothing was erased." | ACCESS-70's one sentence |
 | Still active, today there | "Ana Example is still active at Summer Camp. Make them inactive there first. Nothing was erased." | "This person's details can't be erased yet. Nothing was erased." | ACCESS-70's one sentence |
 | Something still planned from today on, there | "Ana Example still has a cover from today on at Summer Camp. Take those off first. Nothing was erased." | the same | the same |
 
+  To anyone who isn't told more, a job that changed and one that keeps them from being erased are one answer. Told apart, sending one `seen` after another would find when the other department changed, or when they were joined. So a screen reads again after any refusal, whatever its kind, before it sends another: the same `seen` would be refused for ever.
 - **What is looked for:** every name, address and mobile they have or had at any of the jobs, at each department. So one spelled another way in one of them is found in the others. Each department's own other teachers, rooms, programs and age groups protect their names there, and only there (HIST-30, HIST-32).
 - **What is written:** each job's record, what was theirs and the history there, with one line in each, "Erased a person's details". The rows of `joined` go, and the times kept with them. The answer's `entryId` is the line of the department erased from.
 - **Names in `access`** are the whole center's. A name goes from them only when it is looked for in every one of the departments: one that another person has, or a room, stays.
 - **What is said of what is left** (HIST-34): of the department erased from, as of anyone, but to someone who doesn't open them all only what that department's own record and history of the person find. A room there with the name they have at camp is left as any is, and falls under the one sentence below: to name it would tell the other name.
-  Of another, for someone who opens them all, the same words after its name: "Summer Camp: Their name is still in the room Ana Example Room. ...". For anyone else one sentence, however many: "Their name or some of their details may still be in text you can't open. Someone who opens it can look." From elsewhere, all of it is said as of one department.
+  Of another, for someone who opens them all, the same words after its name: "Summer Camp: Their name is still in the room Ana Example Room. ...". For anyone else one sentence, however many: "Their name or some of their details may still be in text you can't open. Someone who opens it can look." From elsewhere it is the same as from the card for someone who doesn't open them all, whoever asks: of the department erased from only what it held itself, in the words for a department that may not be open, and of all the rest the one sentence.
 - **Someone removed from Kvell with their name** (ACCESS-70) is looked for by the name at the job erased from, and by those of the others only for someone who opens them all. To anyone else nothing is said of another name's.
 
-**Accepted:** a super admin who opens one of the departments can learn from "can't be erased yet", or from that last sentence, that there is something of this person elsewhere, but not where or what. The sentence speaks of text they can't open even when it is in their own department, since to say so would be to say where. To say nothing would leave a name behind that nobody knows of. It goes past DATA-70 only here, and only to someone who may erase anyone.
+**Accepted:** a super admin who opens one of the departments can learn from "can't be erased yet", or from that last sentence, that there is something of this person elsewhere, but not where or what. The sentence speaks of text they can't open even when it is in their own department, since to say so would be to say where. To say nothing would leave a name behind that nobody knows of. It goes past DATA-70 only here and in the next, and only to someone who may erase anyone.
+
+**Accepted:** the name at another job is taken out wherever it stands in text a super admin can read: position titles and part names, which are the whole center's, and notes and history of the department erased from. So someone who opens one department and compares before and after can see which name went, and where: "Maria Jones, Cook" at Summer Camp is "Former teacher, Cook" after Ana Example is erased. That tells them the other name, and where it stood. An erasure must be whole: to leave the name, or say that it is left, would keep the name of someone who asked to be forgotten.
 
 ## What else is held meanwhile
 
@@ -129,9 +141,10 @@ The new shared cases are listed in `KvellAccessDoorCasesTest` as not played ([ac
 
 - After the change's own writes and its line, and in the same transaction: for each teacher updated, the fields of the four whose value really changed, then the rows of that person (`KvellPersonJobs`), then whether the question's `open` says yes to every one's department.
 - The other jobs' rows are locked with the first, before any is read to compare: all the teachers of one person, by id, in one query. The order of the locks stays: the access records, the teachers, the ID numbers' record.
+- The check of a number against everyone else's passes over a job whose person got another number at another job in this same save (`Trigger.oldMap`, or the rows as locked): it gets the new one at the end. The other jobs' rows must have the new number before the save that gives the old one away, or go in the same `update`, so that no rule of the records refuses it.
 - `KvellPersonJobs.isJoined`'s refusal of an ID number is asked only when the above says no. The number is still checked against everyone else's (DATA-65).
 - The writes and lines for the other departments are in system mode by one save for all of them, not one for each. A department's line says the maker, as every line does.
-- Taking apart (`KvellOnePerson`) answers `said`: the lines of the history since the join, of those teachers, at their own departments, say which of the three changed. One query, bounded by the date of the join.
+- Taking apart (`KvellOnePerson`) answers `said`: the lines of the history since the join, of those teachers, at their own departments, say what each of the three was when joined: `before` of the first line since that changed it. For each other job, a field is said when both cards have the same now and at least one of the two had something else when the later of the two was joined. One query, oldest first, bounded by the date of the join.
 
 **Erasing (DATA-82).**
 
@@ -141,8 +154,11 @@ The new shared cases are listed in `KvellAccessDoorCasesTest` as not played ([ac
 - **The first read of every department comes before the second of any,** since what was theirs at one is looked for at all.
 - **A test must count the queries** (`Limits.getQueries()`) for someone with three jobs in a center moved over, with something in every kind of record looked through, and hold the count well under 100. Nobody may be able to join anyone on a screen before it passes.
 - **The limits of HIST-31 are for all the jobs together:** 20,000 entries read, 2,000 rewritten, 2,000 of any other kind, and the rows, heap and time. Over any of them it refuses whole, "This person has too much history for Kvell to erase in one go. Nothing was erased." (from elsewhere, its own sentence), and never erases some of the jobs.
+- **`jobs` is read** in both `KvellErase` and `KvellEraseElsewhere`, as the table of what a screen sends says, in this order: everything asked of the job named; `jobs` naming another; the other jobs (rows that can't be read, then changed or joined since, then active or planned); last, someone who opens them all and named none.
+  It is asked of everyone, someone with one job too: that is what one taken apart since looks like. Whatever comes in `jobs` is compared as text and never used in a query, so an id that is wrong or no id at all is answered as any other. Anything but a list is as if it weren't there.
+- Changed or joined since `seen` is `changed` only to someone who opens them all, from the card. To anyone else, and from elsewhere, it is the same kind, words and status as still active, and nothing kept for support tells them which.
 - What another job needs is read in system mode, since whoever erases may not open it. Nothing read that way goes into an answer but as the table above says.
-- What is left at the department erased from is worked out a second time from that job's own names, addresses and mobiles, for a super admin who doesn't open them all: both answers come from what was read already, so it takes no query. The name of someone removed is compared as "Erasing them" says.
+- What is left at the department erased from is worked out a second time from that job's own names, addresses and mobiles, for a super admin who doesn't open them all, and from elsewhere for everyone: both answers come from what was read already, so it takes no query. The name of someone removed is compared as "Erasing them" says.
 - Each other job is judged by its own department's date: cases 444 to 446 have the two a day apart.
 - All the teachers are locked at once, by id, after the access records. The checks of the other jobs are asked again just before the first write, as the first job's are now.
 

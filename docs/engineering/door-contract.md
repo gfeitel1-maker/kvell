@@ -175,7 +175,7 @@ Each matches Salesforce now, with shared cases where the format can say it:
 
 ## Erasing a person's details (T24, D282, D291)
 
-One more change form, `{ erase: <teacher id>, name: <the name typed>, seen, location }`, every keeper answers alike
+One more change form, `{ erase: <teacher id>, name: <the name typed>, seen, location }` (and `jobs`, of someone with several: [access-one-person.md](access-one-person.md), "Erasing them"), every keeper answers alike
 (cases "HIST-25 ..." to "HIST-30 ..." and the two "DATA-67" number cases, which also use `absent`: text no record, history
 entry or support line holds after the case, ignoring letter case). The load answer carries `canErase` (an overseer).
 The refusal words (all ending "Nothing was erased."), what is taken out and where, and the "Former teacher" name are the
