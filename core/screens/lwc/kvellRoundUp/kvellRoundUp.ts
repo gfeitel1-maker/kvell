@@ -133,8 +133,9 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
     // `open` holds only with a plan; a coverDuringAbsence names its cover (docs/rules.md, "Problem kinds").
     const absentCovers = new Set(open ? (plan as Plan).problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => ((p as NamedProblem).coverId as Id)) : []);
     // R61 (SHOW-826): so does a cover while its teacher isn't available, said the same way and never why.
-    const awayCovers = new Set((open ? plannedAway(plan) : []).flatMap((p) => p.coverIds));
-    for (const coverId of [...absentCovers, ...awayCovers]) {
+    const awayCovers = new Set((open ? plannedAway(plan, data) : []).flatMap((p) => p.coverIds));
+    // Once each: one cover can fall partly in an absence and partly in such a time.
+    for (const coverId of new Set([...absentCovers, ...awayCovers])) {
         // The plan is of these records, so the cover it names is among them.
         const cover = coversById.get(coverId) as import('kvell/types').Cover;
         const placeId = coverPlaceId(cover); // a special program's cover names the program (R29)
@@ -453,7 +454,7 @@ export function weekPlace({ data, today, week, chosen: asked = null, now = null 
     };
     const chosen = asked && dates.includes(asked) && !closedOn(asked) ? asked : (dates.find((d) => !closedOn(d)) ?? null);
     const people: Map<Id, { teacherId: Id, name: string, days: { date: DateText, when: string, detail: string, allDay: boolean }[] }> = new Map();
-    const awayPeople: Map<Id, { teacherId: Id, id: string, name: string, days: { date: DateText, detail: string }[] }> = new Map();
+    const awayPeople: Map<Id, { teacherId: Id, id: string, name: string, weekOf: DateText, days: { date: DateText, detail: string }[] }> = new Map();
     /**
      * D237: each place short on any day of the week, once (D83), and whether it is a program
      */
@@ -474,7 +475,7 @@ export function weekPlace({ data, today, week, chosen: asked = null, now = null 
         }
         // SHOW-826: each day's times joined where they meet, so one afternoon in two rooms is one time.
         const times: Map<Id, Stretch[]> = new Map();
-        for (const p of view ? plannedAway(held.plan) : []) {
+        for (const p of view ? plannedAway(held.plan, data) : []) {
             const list = times.get(p.teacherId) ?? [];
             const last = list[list.length - 1];
             if (last && last.end === p.start) last.end = p.end;
@@ -483,7 +484,7 @@ export function weekPlace({ data, today, week, chosen: asked = null, now = null 
         }
         for (const [teacherId, list] of times) {
             const name = (data.teachers ?? []).find((t) => t.id === teacherId)?.name?.trim() || NO_NAME;
-            const person = awayPeople.get(teacherId) ?? { teacherId, id: `away-${teacherId}`, name, days: [] };
+            const person = awayPeople.get(teacherId) ?? { teacherId, id: `away-${teacherId}`, name, weekOf: date, days: [] };
             person.days.push({ date, detail: `${when}: ${list.map((t) => spoken(t.start, t.end)).join(' and ')}` });
             awayPeople.set(teacherId, person);
         }

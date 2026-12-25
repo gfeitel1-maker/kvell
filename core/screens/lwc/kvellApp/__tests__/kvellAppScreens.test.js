@@ -14,6 +14,7 @@ const VALUES = {
     roomId: 'r-tod',
     ageGroupId: 'tod',
     teacherId: 't-cara',
+    weekOf: MONDAY,
     requestId: 'req-1',
     recordAbsence: { date: MONDAY, reason: 'Sick', teacherId: 't-cara' },
     messageId: 'm-1',

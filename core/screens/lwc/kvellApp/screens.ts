@@ -65,7 +65,8 @@ export const SCREENS: Screen[] = [
         key: 'teacher',
         within: 'teachers',
         component: 'c-kvell-teacher-week',
-        takes: ['teacherId'],
+        // weekOf: a day of the week to open on (SHOW-826); else today's.
+        takes: ['teacherId', 'weekOf'],
         title: ({ data, target, words }) => data?.teachers?.find((t) => t.id === target.teacherId)?.name?.trim() || Word('teacher', words)
     }
 ];

@@ -262,7 +262,7 @@
                 <c-kvell-people lwc:if={isPeople} class="page" onbar={takeBar} people={people} onpeoplework={passPeopleWork}></c-kvell-people>
                 <c-kvell-move lwc:if={isMove} class="page" onbar={takeBar} move={move} onmovework={passMoveWork}></c-kvell-move>
                 <c-kvell-room-week lwc:if={isRoom} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
-                <c-kvell-teacher-week lwc:if={isTeacher} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
+                <c-kvell-teacher-week lwc:if={isTeacher} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} from={newYearFrom} saved={saved} teacher-id={target.teacherId} week-of={target.weekOf} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
             </div>
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->

@@ -1,5 +1,6 @@
 import { word, Word, aWord } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
+import { coverPlaceId } from 'c/coveragePlaces';
 import type { DayPlan, Frozen, Id, Records, TimeText } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 
@@ -235,11 +236,18 @@ export type PlannedAway = { teacherId: Id, start: TimeText, end: TimeText, roomI
 
 /**
  * SHOW-820: each time a day's plan has someone while they aren't available, as the rules found them
- * (R61's plannedNotHere), so no screen works it out itself; none where nobody has such a time.
+ * (R61's plannedNotHere), so no screen works it out itself; none where nobody has such a time. The rules
+ * name a special program only by its cover (their roomIds are rooms), so each cover's place is added.
  */
-export function plannedAway(plan: Frozen<DayPlan> | DayPlan | null | undefined): PlannedAway[] {
+export function plannedAway(plan: Frozen<DayPlan> | DayPlan | null | undefined, data: Records): PlannedAway[] {
     // The rules name the teacher, the times, the rooms and the covers of each (docs/rules.md, "Problem kinds").
-    return (plan?.problems ?? []).filter((p) => p.kind === 'plannedNotHere') as unknown as PlannedAway[];
+    const found = (plan?.problems ?? []).filter((p) => p.kind === 'plannedNotHere') as unknown as PlannedAway[];
+    if (!found.length) return found;
+    const covers = new Map((data.covers ?? []).map((c) => [c.id, c]));
+    return found.map((p) => {
+        const places = p.coverIds.map((id) => coverPlaceId(covers.get(id) ?? {})).filter(Boolean) as Id[];
+        return { ...p, roomIds: [...new Set([...p.roomIds, ...places])] };
+    });
 }
 
 /** SHOW-820: such a time in a sentence: "Not available 1:00 PM to 4:00 PM, so their time in Twos 1 then doesn't count." */

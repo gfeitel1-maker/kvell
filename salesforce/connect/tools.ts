@@ -182,7 +182,7 @@ async function readDay(session: KvellSession, args: Args): Promise<Result> {
     lines.push('', Word('absent', words));
     lines.push(...(away.length ? away.map((a) => `- ${nameOf(data.teachers, a.teacherId)}, ${timesText(a.start, a.end)}`) : ['- Nobody.']));
     // API-820 (R61): who is planned that day while they aren't available, only when someone is, and never why.
-    const planned = plannedAway(plan).map((p) => ({ who: nameOf(data.teachers, p.teacherId), text: plannedAwayText(p, (id) => placeName(data, id)) })).sort((a, b) => compareNames(a.who, b.who));
+    const planned = plannedAway(plan, data).map((p) => ({ who: nameOf(data.teachers, p.teacherId), text: plannedAwayText(p, (id) => placeName(data, id)) })).sort((a, b) => compareNames(a.who, b.who));
     if (planned.length) lines.push('', NOT_AVAILABLE, ...planned.map((p) => `- ${p.who}: ${p.text}`));
     // The setup needs, as Rooms, Teachers and the Calendar show them (D155: Today no longer lists them).
     if (view.setup.length) {
@@ -216,7 +216,7 @@ async function readTeacherWeek(session: KvellSession, args: Args): Promise<Resul
         // R30: a closed day still lists a special program the teacher covers that day.
         const status = dayStatus(plan);
         // API-820 (R61): on a closed day, a time they aren't available is said only when they are planned then.
-        const missing = plannedAway(plan).filter((p) => p.teacherId === teacher.id);
+        const missing = plannedAway(plan, data).filter((p) => p.teacherId === teacher.id);
         const segs = status === 'closed' ? [] : dayOf(data, teacher.id, day).filter((s) => status === 'open' || s.place !== 'notHere' || missing.length);
         away = away || segs.some((s) => s.place === 'notHere');
         let said;

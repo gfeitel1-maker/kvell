@@ -51,3 +51,36 @@ describe('TEACH-820 the times someone isn\'t available, on their week', () => {
         expect(await render('t-ben')).toBeNull();
     });
 });
+
+describe('SHOW-826 the week asked for', () => {
+    test('SHOW-826 opened from another week on This week, their week is that week', async () => {
+        const el = createElement('c-kvell-teacher-week', { is: KvellTeacherWeek });
+        Object.assign(el, { data: smallCenter({ notHere: [away('t-ana', '13:00', '16:00', '2026-12-14')] }), today: MONDAY, teacherId: 't-ana', weekOf: '2026-12-14' });
+        document.body.appendChild(el);
+        await flush();
+        expect(el.shadowRoot.textContent).toContain('Not available 1:00 PM to 4:00 PM');
+    });
+});
+
+describe('TEACH-820 inside the hours, and on a special program', () => {
+    const seen = (view, date) => shown(day(view, date)).filter((s) => /not available/i.test(s.said));
+
+    test('TEACH-820 a whole day, or one split round a planned time, never says or draws past the hours', () => {
+        const view = week(smallCenter({ notHere: [away('t-ana', '00:00', '24:00', TUESDAY)] }));
+        expect(seen(view, TUESDAY)[0].said).toContain('all day');
+        const split = smallCenter({ notHere: [away('t-ana')] });
+        const ana = split.usualBlocks.find((b) => b.teacherId === 't-ana' && b.kind === 'room');
+        split.usualBlocks = split.usualBlocks.filter((b) => b.teacherId !== 't-ana').concat({ ...ana, start: '13:00', end: '16:00' });
+        const parts = seen(week(split), MONDAY).map((s) => s.said);
+        expect(parts).toHaveLength(3);
+        expect(parts.join(' ')).not.toContain('12:00 AM');
+    });
+
+    test('TEACH-820 covering a special program then, the program is named', () => {
+        const data = programCenter();
+        const program = data.programs.find((p) => p.id === 'p-club');
+        data.covers = [...(data.covers ?? []), { id: 'c-away', teacherId: 't-ben', date: MONDAY, start: '15:30', end: '18:00', programId: program.id }];
+        data.notHere = [away('t-ben', '15:30', '18:00')];
+        expect(seen(week(data, 't-ben'), MONDAY).map((s) => s.said).join(' ')).toContain(program.name);
+    });
+});

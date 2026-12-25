@@ -167,7 +167,7 @@
                                 <ul class="out-list kv-plain-list" role="list" data-list="away" aria-labelledby="away-title">
                                     <template for:each={week.away} for:item="p">
                                         <li key={p.id} class="out-person">
-                                            <button class="kv-link kv-focus out-name" data-teacher-id={p.teacherId} onclick={openAwayWeek}>{p.name}</button>
+                                            <button class="kv-link kv-focus out-name" data-teacher-id={p.teacherId} data-week-of={p.weekOf} onclick={openAwayWeek}>{p.name}</button>
                                             <template for:each={p.days} for:item="d"><span key={d.date} class="kv-label out-day">{d.detail}</span></template>
                                         </li>
                                     </template>

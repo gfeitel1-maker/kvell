@@ -246,7 +246,9 @@ function dayColumn({ date, plan, unworkable = null, room, name, range, today, da
         return { ...base, needs: '', listLabel: `${said}, ${Word('closedDay', words)}`, special: label, segments, columnClass: 'column' };
     }
     const usual = usualRoomBlocks(data, date).filter((b) => b.roomId === room.id);
-    const segments = column.segments.map((s: Drawn & Stretch) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, usual, room.id, s, data))));
+    // Only a day with such a time is planned twice. It planned with those times, so it plans without them.
+    const asPlanned = plannedAway(plan, data).length ? (heldDay({ ...data, notHere: [] }, date).plan ?? plan) : plan;
+    const segments = column.segments.map((s: Drawn & Stretch) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, asPlanned, usual, room.id, s, data))));
     return { ...base, needs: '', listLabel: `${said}, ${column.needs}`, special: label, segments, columnClass: 'column' };
 }
 
@@ -257,10 +259,10 @@ const overlap: (a: Stretch, from: number, to: number) => number = (a, from, to) 
  * they miss given as times; and who usually in the room is absent then (never why, D25): a teacher
  * whose usual room block for this room overlaps both the stretch and their absence, so a teacher
  * split between rooms is missed where they'd have been, and nobody is missed after their usual
- * hours; and who is planned in the room then while they aren't available (ROOMS-820, R61), as the rules
- * found them. Only these three: Kvell never names anyone as a choice to cover (D23).
+ * hours; and who is planned in the room then while they aren't available (ROOMS-820, R61): `asPlanned` is the day
+ * planned by the rules without those times, which says where each of them would be. Only these three: Kvell never names anyone as a choice to cover (D23).
  */
-function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], roomId: Id, seg: Stretch, data: Records): Who {
+function whoIn(plan: Frozen<DayPlan>, asPlanned: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], roomId: Id, seg: Stretch, data: Records): Who {
     const words = data.words;
     const from = toMinutes(seg.start);
     const to = toMinutes(seg.end);
@@ -283,7 +285,12 @@ function whoIn(plan: Frozen<DayPlan>, usual: readonly Frozen<UsualRoomBlock>[], 
         if (missed) absent.push({ name, text: name });
     }
     // Once each, however many of their times it is.
-    const awayIds = new Set(plannedAway(plan).filter((p) => p.roomIds.includes(roomId) && overlap(p, from, to)).map((p) => p.teacherId));
+    // The rules give a stretch's rooms together, so the room at this time is read from the day as planned.
+    const inHere = (id: Id, start: number, end: number) => (asPlanned.teachers.find((t) => t.teacherId === id)?.segments ?? [])
+        .some((s) => (s.roomId === roomId || Boolean(s.roomIds?.includes(roomId))) && overlap(s, start, end) > 0);
+    const awayIds = new Set(plannedAway(plan, data)
+        .filter((p) => overlap(p, from, to) && inHere(p.teacherId, Math.max(from, toMinutes(p.start)), Math.min(to, toMinutes(p.end))))
+        .map((p) => p.teacherId));
     const away = [...awayIds].map((id) => ({ name: names.get(id) as string, text: names.get(id) as string }));
     const list = (items: { name: string, text: string }[]) => items.sort((a, b) => compareNames(a.name, b.name)).map((p) => p.text).join(', ');
     return {

@@ -309,7 +309,7 @@ export default class KvellCalendar extends LightningElement {
         const absent = named(absentOn(plan));
         const out = absent.length ? `Out: ${few(absent)}` : 'No one out';
         // SHOW-825: who is planned that day while they aren't available (R61), on a line of its own, only when someone is.
-        const notAvailable = named(new Set(plannedAway(plan).map((p) => p.teacherId)));
+        const notAvailable = named(new Set(plannedAway(plan, data as Records).map((p) => p.teacherId)));
         const away = notAvailable.length ? `${NOT_AVAILABLE}: ${few(notAvailable)}` : '';
         const extra = under.length - SHORT_SHOWN;
         const rooms = (extra > 0 ? under.slice(0, SHORT_SHOWN) : under).map((r) => ({ key: r.id, text: `${r.name} ${r.times.map((t) => clockSpan(t.start, t.end)).join(', ')}` }));

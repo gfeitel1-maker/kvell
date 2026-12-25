@@ -37,7 +37,7 @@ test('SHOW-826 a name there opens their week', async () => {
     el.addEventListener('navigate', go);
     el.shadowRoot.querySelector('[data-list="away"] button').click();
     await flush();
-    expect(go.mock.calls.map(([e]) => e.detail)).toEqual([{ screen: 'teacher', teacherId: 't-ana' }]);
+    expect(go.mock.calls.map(([e]) => e.detail)).toEqual([{ screen: 'teacher', teacherId: 't-ana', weekOf: MONDAY }]);
 });
 
 test('SHOW-826 with nobody planned then, there is no such part', async () => {

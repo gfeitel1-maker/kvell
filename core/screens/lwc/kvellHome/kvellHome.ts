@@ -383,11 +383,12 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * SHOW-826: their week, where the time is marked.
-     * @param event a name under Not available in Time off's pop-up (data-teacher-id)
+     * SHOW-826: their week, where the time is marked: the week This week shows, not always today's.
+     * @param event a name under Not available in Time off's pop-up (data-teacher-id, data-week-of)
      */
-    openAwayWeek(event: { currentTarget: { dataset: { teacherId: Id } } }) {
-        this.leaveFor(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId: event.currentTarget.dataset.teacherId } }));
+    openAwayWeek(event: { currentTarget: { dataset: { teacherId: Id, weekOf: DateText } } }) {
+        const { teacherId, weekOf } = event.currentTarget.dataset;
+        this.leaveFor(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId, weekOf } }));
     }
 
     /** A list's own link to another screen, or to a day: the pop-up closes and the frame goes there. */

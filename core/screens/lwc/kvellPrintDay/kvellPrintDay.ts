@@ -80,7 +80,7 @@ export function daySheet(data: Records, today: DateText, now: DateText | null = 
     const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(compareNames);
     const away = awayFrom(data, today, plan);
     // SETUP-820: who is planned that day while they aren't available (R61), and where they would be, never why.
-    const notHere = plannedAway(plan);
+    const notHere = plannedAway(plan, data);
     const named = (ids: Iterable<Id>) => [...ids].map(teacherName).sort(compareNames);
     const covers = plan.teachers
         // A cover's stretch is always in a place: the rules write its roomId with its coverId.
