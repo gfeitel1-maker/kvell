@@ -1448,6 +1448,32 @@ describe('Salesforce files', () => {
         }
     });
 
+    // Both compile or read as fine here and cost a whole run there: a null message fails an assertion that holds, and a query written
+    // inside a call fits a record and a list alike, so Salesforce can't tell which method is meant.
+    const nullMessages = (code) => [...code.matchAll(/for \(String (\w+) : new List<String>\{([^}]*)\}\)\s*(\{?)/g)].filter(([, , items]) => /(?:^|,)\s*null\s*(?:,|$)/.test(items)).flatMap((loop) => {
+        const from = loop.index + loop[0].length;
+        let to = from;
+        if (loop[3]) for (let depth = 1; depth > 0 && to < code.length; to++) depth += code[to] === '{' ? 1 : code[to] === '}' ? -1 : 0;
+        else to = code.indexOf(';', from) + 1;
+        return code.slice(from, to).match(new RegExp(`\\b(?:Assert|System)\\.\\w+\\([^;]*,\\s*${loop[1]}\\s*\\);`, 'g')) ?? [];
+    });
+    const eitherWay = (code, names) => code.match(new RegExp(`\\b(?:${names.join('|')})\\([^;]*?,\\s*(?:new List<SObject>\\(\\s*)?\\[\\s*SELECT\\b[^\\]]*\\]\\s*\\)`, 'g')) ?? [];
+
+    test('what Salesforce refuses in Apex tests: a message that can be null, and a query written inside a call that takes a record or a list', () => {
+        const classes = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls')).map((f) => [f, fs.readFileSync(path.join(root, 'classes', f), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''")]);
+        const takes = (type) => classes.flatMap(([, code]) => [...code.matchAll(new RegExp(`static \\w+ (\\w+)\\([^)]*\\b${type} \\w+\\)`, 'g'))].map((m) => m[1]));
+        const lists = takes('List<SObject>');
+        const both = [...new Set(takes('(?<!<)SObject').filter((name) => lists.includes(name)))].sort();
+        expect(both).toEqual(['past', 'plainly']);
+        for (const [file, code] of classes) expect([file, nullMessages(code), eitherWay(code, both)]).toEqual([file, [], []]);
+        // The two as they were first written, so a check that stopped looking would show.
+        expect(nullMessages("for (String name : new List<String>{ '', null }) Assert.areEqual('', find(name).get(''), name);")).toHaveLength(1);
+        expect(nullMessages("for (String name : new List<String>{ null, '' }) { if (a) { b(); } Assert.isTrue(ok(name), name); }")).toHaveLength(1);
+        expect(nullMessages("for (String name : new List<String>{ null, '' }) { Assert.isTrue(ok(name), '' + name); }")).toEqual([]);
+        expect(eitherWay("past('', [SELECT Id FROM Kvell_Access__c]);", both)).toHaveLength(1);
+        expect(eitherWay("past('', rows);", both)).toEqual([]);
+    });
+
     // Salesforce allows a test 100 queries, and KvellAccessStoreTest spends four on each center it saves and reads back.
     test('every center of the shared access tables is saved by one turn of KvellAccessStoreTest, 22 at most in each', () => {
         const calls = [...fs.readFileSync(path.join(root, 'classes/KvellAccessStoreTest.cls'), 'utf8').matchAll(/ playTurn\('(\w+)', '(\w+)', (\d+), (\d+)\)/g)];
