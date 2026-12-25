@@ -9,7 +9,7 @@ const { DEFAULT_WORDS, word, plural, wordsFor } = require('c/kvellWords');
 const { toCenterData } = require('c/kvellRecords');
 const { SAID_BEFORE, wordBefore, pluralBefore } = require('./lib/wordsBefore');
 const { STRANGE } = require('./lib/strangeSheet');
-const { sourcesUnder, readSource, walk } = require('./lib/sourceFiles');
+const { sourcesUnder, walk } = require('./lib/sourceFiles');
 const { fixedWords, scriptTexts, shownTexts, templateTexts, writesSheetWord } = require('./lib/shownText');
 
 const root = path.join(__dirname, '..');
@@ -82,9 +82,14 @@ describe('what a sheet holds', () => {
         expect(toCenterData({ teachers: Object.keys(stored).map((r) => ({ Id: r, Role__c: r })) }).teachers.map((t) => t.role)).toEqual(LAST_RESORT.roles.map((r) => r.value));
     });
 
-    test('KIND-2 the first sheet has the names a spreadsheet may use for a role that the import knows', () => {
-        const source = readSource(path.join(root, 'core/screens/lwc/kvellImport/importPlan.ts'));
-        for (const { value, names } of LAST_RESORT.roles) expect(source).toContain(`${value}: [w('${value}'), ${names.map((n) => `'${n}'`).join(', ')}]`);
+    test('KIND-2 the first sheet has every name a spreadsheet could use for a role before there were sheets', () => {
+        expect(Object.fromEntries(LAST_RESORT.roles.map((r) => [r.value, [...r.names]]))).toEqual({
+            lead: ['lead', 'lead teacher', 'head teacher', 'teacher'],
+            assistant: ['assistant', 'assistant teacher', 'aide'],
+            float: ['float', 'floater', 'floating'],
+            substitute: ['substitute', 'substitute teacher', 'sub', 'supply', 'supply teacher', 'on call'],
+            admin: ['admin', 'administrator', 'director', 'office']
+        });
     });
 });
 
@@ -196,7 +201,7 @@ const now = fixedWords();
  * goes down with it. Neither ever goes up, so a new text is asked for (kvellWords), not listed, and one to move isn't
  * excused as one that stays.
  */
-const MOST_LISTED = { toMove: 130, stays: 50 };
+const MOST_LISTED = { toMove: 71, stays: 50 };
 /** Every text a screen's list lets it write, each as often as it may: a text that stays is let once, or `times` where it says. */
 const allowed = ({ toMove = [], stays = {} } = {}) => [...toMove, ...Object.entries(stays).flatMap(([text, { times = 1 }]) => Array(times).fill(text))].sort();
 

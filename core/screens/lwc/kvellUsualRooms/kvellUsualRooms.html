@@ -18,7 +18,7 @@
                     </template>
                 </select>
             </div>
-            <c-kvell-date-field data-field="from" label="Starts on" hint="The old room keeps the days before it" value={ask.from} today={today} min={today}
+            <c-kvell-date-field data-field="from" label="Starts on" hint={oldRoomHint} value={ask.from} today={today} min={today}
                 onchange={chooseFrom}></c-kvell-date-field>
             <!-- ROOMS-704, ROOMS-717 (D215): the card's days, all filled to start; an unfilled day stays where it was. -->
             <div lwc:if={askManyDays} class="ask-days">

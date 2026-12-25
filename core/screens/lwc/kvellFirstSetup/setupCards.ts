@@ -1,5 +1,7 @@
 import type { Records, Center, Room, Teacher, AgeGroup, UsualBlock, DateText, Id } from 'kvell/types';
 import { Word, count, aWord } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
+import type { Sheet } from 'c/kvellKinds';
 import { hasLeft, planDay } from 'c/kvellRules';
 import { clock, weekdayOf, addDays } from 'c/kvellDateTime';
 
@@ -62,9 +64,9 @@ export function allMarked(data: Records | null | undefined): boolean {
     return setupDoneOf(data).length === SETUP_ITEMS.length;
 }
 
-/** A teacher who needs a usual week: anyone but a substitute or an admin, who are called in (TEACH-52, TEACH-61). */
-export function needsWeek(t: Teacher): boolean {
-    return !['substitute', 'admin'].includes(t.role as string);
+/** A teacher who needs a usual week: anyone but those in a role the sheet says is called in (TEACH-52, TEACH-61, KIND-10). */
+export function needsWeek(t: Teacher, sheet: Sheet = sheetOf()): boolean {
+    return !sheet.roles.some((role) => role.calledIn && role.value === t.role);
 }
 
 /** Each teacher's room blocks from today on that repeat every week. */
@@ -101,19 +103,20 @@ export function atCenterHours(d: Records, today: DateText | undefined): number {
     }).length;
 }
 
-/** The four cards (SETUP-172): each complete or how many things it misses, and one line in words. */
+/** The sheet's first steps as cards (SETUP-172, KIND-10): each complete or how many things it misses, and one line in words. */
 export function cardsOf(data: Records | null | undefined, today: DateText | undefined): Card[] {
     const d: Records = data ?? {};
+    const sheet = sheetOf(d.center);
     const words = d.words;
     const { rooms, teachers } = activeOf(d, today);
     const c = d.center;
     const centerDone = centerComplete(c);
     const noGroup = rooms.filter((r) => !groupOf(d, r));
-    const weekly = teachers.filter(needsWeek);
+    const weekly = teachers.filter((t) => needsWeek(t, sheet));
     const noWeek = weekly.filter((t) => !weekOf(d, t.id, today).length);
     const placed = weekly.length - noWeek.length;
     const hours = c?.openTime && c?.closeTime ? `${clock(c.openTime)} to ${clock(c.closeTime)}` : '';
-    return [
+    const cards: Card[] = [
         {
             key: 'center',
             label: Word('center', words),
@@ -148,6 +151,8 @@ export function cardsOf(data: Records | null | undefined, today: DateText | unde
             line: noWeek.length ? `${noWeek.length} without ${aWord('usualSchedule', words)}` : `${placed} placed`
         }
     ];
+    // Every step has a card above (the cast).
+    return sheet.steps.map((step) => cards.find((card) => card.key === step) as Card);
 }
 
 /** The first day from today the center is open (on its open days, not closed on the calendar), for the preview of who is where. */
