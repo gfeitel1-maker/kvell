@@ -133,7 +133,7 @@ private class KvellAccessStoreTest {
             dana = KvellTestAccess.person('Dana', new List<String>{ 'Kvell_Admin' }, null);
             mail = KvellTestAccess.person('Morgan', new List<String>{ 'Kvell_Admin' }, null);
         }
-        Kvell_Center__c maple = new Kvell_Center__c(Name = 'Maple Room', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday');
+        Kvell_Center__c maple = new Kvell_Center__c(Name = 'Maple Room', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday', Time_Zone__c = 'America/New_York');
         insert maple;
         Set<String> strangers = KvellAccessNow.known(); // the org's own admins, whom the move left out
         strangers.removeAll(new Set<String>{ (String) dana.Id, (String) mail.Id });
@@ -159,7 +159,7 @@ private class KvellAccessStoreTest {
             dana = KvellTestAccess.person('Dana', new List<String>{ 'Kvell_Admin' }, null);
             sam = KvellTestAccess.person('Sam', new List<String>{ 'Kvell_Admin' }, null);
         }
-        Kvell_Center__c maple = new Kvell_Center__c(Name = 'Maple Room', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday');
+        Kvell_Center__c maple = new Kvell_Center__c(Name = 'Maple Room', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday', Time_Zone__c = 'America/New_York');
         insert maple;
         Set<String> strangers = KvellAccessNow.known(); // the org's own admins, whom the move left out
         strangers.removeAll(new Set<String>{ (String) dana.Id, (String) sam.Id });

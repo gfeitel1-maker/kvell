@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>At__c</fullName>
+    <description>When that was said, as 2026-12-23T19:04:00.000Z: text, so it is kept to the thousandth of a second as the access records keep theirs.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>When it was said. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>At</label>
+    <length>24</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

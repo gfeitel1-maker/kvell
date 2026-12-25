@@ -125,6 +125,16 @@ describe('the access door\'s shared cases are each played in Apex, or listed wit
         expect(code).toMatch(/for \(UserLogin login : logins\) login\.IsFrozen = true;\s+update logins;/);
     });
 
+    test('the accounts made once are of bases the table has, and given no Kvell permission nor frozen there', () => {
+        const names = [...constant('MADE_ONCE').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+        expect(names.length).toBeGreaterThan(0);
+        expect(names.filter((name) => !access.bases[name])).toEqual([]);
+        const [, setup] = /@TestSetup\s+static void \w+\(\) \{([\s\S]*?)\n {4}\}/.exec(code);
+        expect(setup).toMatch(/accountsOf\(/);
+        expect(setup).not.toMatch(/PermissionSet|UserLogin|IsFrozen|makePeople|makeRecords|moveOver/);
+        expect(code.match(/@TestSetup/gi)).toHaveLength(1);
+    });
+
     test('an earlier call goes through, but in the cases listed, where every one is refused', () => {
         const refused = new Set(numbers(constant('REFUSED_BEFORE')));
         const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -134,7 +144,7 @@ describe('the access door\'s shared cases are each played in Apex, or listed wit
             const base = clone(access.bases[c.base]);
             const door = memoryDoor(base.records, { me: null, users: base.users, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
             for (const { by, do: what, with: given } of c.earlier) {
-                const done = what === 'accessPage' ? door.accessPage({ by }) : what === 'changeAccess' ? door.changeAccess(clone(given), { by }) : door.apply(clone(given), { by });
+                const done = what === 'accessPage' ? door.accessPage({ by }) : what === 'changeAccess' ? door.changeAccess(clone(given), { by }) : what === 'changePerson' ? door.changePerson(clone(given), { by }) : door.apply(clone(given), { by });
                 if (done.ok === refused.has(i)) wrong.push([i, what, done]);
             }
         });

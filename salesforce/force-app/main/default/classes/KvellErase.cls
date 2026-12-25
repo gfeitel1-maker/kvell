@@ -45,8 +45,8 @@
  *   anything is looked for in other text, message wording, notes, special days, meetings, daily counts, calendar
  *   events, the center and the support log as well (8): 31; plus the history's batches, P1 for the first read and P2
  *   for the second (each one batch for under 15 entries, so about 33 then, about 42 with the door's own, the two that
- *   ask whether the center is moved over among them). Moved over, six more: the access lock (2), the names taken out of
- *   access and of its copy (3) and those of people removed (1). The first
+ *   ask whether the center is moved over among them). Moved over, seven more: the access lock (2), whether they have several
+ *   jobs (1), the names taken out of access and of its copy (3) and those of people removed (1). The first
  *   read may spend half of what is left but QUERIES_KEPT = 27, the second what is left but QUERIES_AFTER = 3; over it
  *   the erasure is refused. At about 4 KB of heap an entry a batch holds about 375 entries and the first read about 24
  *   batches, so about 9,000 entries is what one erasure can read in practice, under the cap of MOST_ENTRIES = 20,000.
@@ -74,6 +74,9 @@ public with sharing class KvellErase {
     public static final String LABEL = 'Erased a person\'s details';
     public static final String GROUP_ID = 'erase';
     public static final String NOTHING = 'Nothing was erased.';
+    /** Of someone with several jobs, at a location whoever asks opens. */
+    @TestVisible
+    private static final String NOT_YET = 'This person\'s details can\'t be erased yet. ' + NOTHING;
     public static final String TOO_MUCH = 'This person has too much history for Kvell to erase in one go. ' + NOTHING;
     /** HIST-32: what an address or a mobile taken out of text is written as. */
     @TestVisible
@@ -276,6 +279,8 @@ public with sharing class KvellErase {
         if (!(change.get('name') instanceof String) || !sameName((String) change.get('name'), t.Name)) {
             throw new KvellDoor.RefusalException('The name typed doesn\'t match. ' + NOTHING);
         }
+        // DATA-73: not while they have several jobs, last of all and without saying why: another may be where this admin can't look.
+        if (KvellPersonJobs.isJoined(personId)) throw new KvellDoor.RefusalException(NOT_YET);
 
         return carryOut(location, t, today, false);
     }

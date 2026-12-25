@@ -39,7 +39,9 @@
  *
  * A version of Kvell that doesn't know People and access is never sent to an org whose center is moved over to it
  * (docs/engineering/access-move.md, "Going back to an older version of Kvell"): `olderFiles` and `isMovedOver` below. The org's own
- * test KvellStaysMovedTest refuses such a deploy too; this says why before anything is sent.
+ * test KvellStaysMovedTest refuses such a deploy too; this says why before anything is sent. The same of a version that doesn't know one
+ * person may have several jobs, and an org where someone has (docs/engineering/access-one-person.md): `filesNotKnowingJobs`, `isAnyoneJoined`
+ * and KvellStaysJoinedTest.
  */
 /* global process, console */
 import { spawn, spawnSync } from 'node:child_process';
@@ -253,19 +255,28 @@ function runSf(args, cwd) {
 /** What decides who opens a location: each asks KvellAccessStore whether the center is moved over, from the version that knows of it on. */
 const MUST_ASK = ['KvellCenter.trigger', 'KvellLocations.cls', 'KvellAccess.cls'];
 
-/** Those of MUST_ASK anywhere under `dir` that don't ask, a comment aside: an older version of Kvell. None when `dir` isn't a folder. */
-export function olderFiles(dir) {
+/** What changes or erases a teacher: each asks KvellPersonJobs whether the teacher is one of several jobs of one person, from the version that knows of it on. */
+const MUST_KNOW_JOBS = ['KvellDoor.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls'];
+
+/** Those of these files anywhere under `dir` that don't say this, a comment aside. None when `dir` isn't a folder. */
+function filesWithout(dir, files, said) {
     if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
     return filesUnder(dir).filter((f) => {
-        if (!MUST_ASK.includes(path.basename(f))) return false;
+        if (!files.includes(path.basename(f))) return false;
         const code = readFileSync(path.join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
-        return !/\bKvellAccessStore\s*\.\s*movedOver\s*\(/i.test(code);
+        return !said.test(code);
     }).map((f) => path.basename(f));
 }
 
-/** Whether the org's center is moved over to People and access: it has the access record or any entry. Stops, in words, when the org can't be asked; one that has no such object has none. */
-export function isMovedOver(org, cwd) {
-    return ['Kvell_Access__c', 'Kvell_Access_Entry__c'].some((object) => {
+/** Those of MUST_ASK under `dir` that don't ask: a version of Kvell older than People and access. */
+export const olderFiles = (dir) => filesWithout(dir, MUST_ASK, /\bKvellAccessStore\s*\.\s*movedOver\s*\(/i);
+
+/** Those of MUST_KNOW_JOBS under `dir` that don't ask: a version of Kvell older than one person with several jobs. */
+export const filesNotKnowingJobs = (dir) => filesWithout(dir, MUST_KNOW_JOBS, /\bKvellPersonJobs\s*\.\s*isJoined\s*\(/i);
+
+/** Whether the org has any record of one of these objects. Stops, in words, when it can't be asked `whether` it has; one that has no such object has none. */
+function hasAny(org, cwd, objects, whether) {
+    return objects.some((object) => {
         const asked = spawnSync('sf', ['data', 'query', '--target-org', org, '--query', `SELECT COUNT() FROM ${object}`, '--json'], { cwd, encoding: 'utf8' });
         let answer = null;
         try {
@@ -275,9 +286,15 @@ export function isMovedOver(org, cwd) {
         }
         if (asked.status === 0 && Number.isInteger(answer?.result?.totalSize)) return answer.result.totalSize > 0;
         if (answer?.name === 'INVALID_TYPE' || new RegExp(`sObject type '${object}' is not supported`).test(answer?.message ?? '')) return false;
-        throw new Error(`This is an older version of Kvell, and ${org} couldn't be asked whether its center is moved over to People and access. Nothing was sent.`);
+        throw new Error(`This is an older version of Kvell, and ${org} couldn't be asked whether ${whether}. Nothing was sent.`);
     });
 }
+
+/** Whether the org's center is moved over to People and access: it has the access record or any entry. */
+export const isMovedOver = (org, cwd) => hasAny(org, cwd, ['Kvell_Access__c', 'Kvell_Access_Entry__c'], 'its center is moved over to People and access');
+
+/** Whether anyone in the org is said to have several jobs. */
+export const isAnyoneJoined = (org, cwd) => hasAny(org, cwd, ['Kvell_Person_Job__c'], 'anyone there has several jobs');
 
 function fail(words) {
     console.error(words);
@@ -351,10 +368,15 @@ async function main(args) {
             }
             if (command === 'deploy') {
                 // What is sent: the copy, or the folder named instead of it.
-                const older = olderFiles(copies ? out : options[options.indexOf('--metadata-dir') + 1]);
+                const sent = copies ? out : options[options.indexOf('--metadata-dir') + 1];
+                const older = olderFiles(sent);
                 const { org } = readOptions(given);
                 if (older.length && isMovedOver(org, out)) {
                     throw new Error(`The center in ${org} is moved over to People and access, and this version of Kvell doesn't know that (${older.join(', ')}). First and last days would stop, and nobody could change who opens a location. Send a newer Kvell instead. Nothing was sent.`);
+                }
+                const unknowing = filesNotKnowingJobs(sent);
+                if (unknowing.length && isAnyoneJoined(org, out)) {
+                    throw new Error(`Someone in ${org} has several jobs, and this version of Kvell doesn't know that one person may (${unknowing.join(', ')}). One job's ID number could change alone, and someone who still has another job could be erased. Send a newer Kvell instead. Nothing was sent.`);
                 }
             }
             // Told to stop while the copy was being made (a signal is only seen between steps): nothing is sent.

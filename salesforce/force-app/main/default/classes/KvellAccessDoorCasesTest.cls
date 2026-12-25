@@ -13,7 +13,8 @@
  *   same everywhere the table says it again, and a history entry's (`e1`) is only looked for;
  * - someone the table has as `left` has no Kvell Admin. Two keep it and are frozen: the one who makes the call, since without it
  *   Salesforce would refuse them before Kvell is asked, and one the access records don't list, since without it nothing would say
- *   they were ever Kvell's. `overseers` hold today's all-locations permission too;
+ *   they were ever Kvell's. In CLEARED_AWAY's base the one removed has none either,
+ *   as a removal that finished leaves it: the case is that nothing waits. `overseers` hold today's all-locations permission too;
  * - a record of a teacher who isn't there is not made, nor looked for in a load, as Salesforce can't hold one; one that names no
  *   location is made at the only one; and what Salesforce requires and the table leaves out (NEEDED) is filled in;
  * - before the move, Salesforce shares as the table's old settings say. In a center moved over everyone the question opens a
@@ -25,19 +26,27 @@
  *   compared as an answer, and that field on its own. Of `people`, an org's own admins are left out;
  * - an Undo names the entry of the base's own history it says (`history`, made after the move so its maker's save is allowed); else the
  *   last history entry an earlier call made; when none did, the access record's own last entry;
+ * - joining and taking apart are KvellOnePerson's, which says no history entry: an Undo after one names the newest line there is. `keeps`
+ *   is compared with the records; of each history, that a line is there, whatever their order;
  * - `keepers.salesforce`, when a case gives it, replaces what this keeper must answer.
  */
 @IsTest
 private class KvellAccessDoorCasesTest {
+    /** By base, whoever was removed and holds nothing of Kvell's any more. Elsewhere someone removed still does, so they are known by name. */
+    private static final Map<String, String> CLEARED_AWAY = new Map<String, String>{ 'Ivy, one admin with two sign-ins, and someone removed' => 'gus' };
     /** The cases Salesforce can't play, by why. */
     private static final Map<String, List<Integer>> NOT_PLAYED = new Map<String, List<Integer>>{
         'a record that belongs to no location, which Salesforce doesn\'t allow' => new List<Integer>{ 73, 74, 77 },
         'a new id already in use, but Salesforce or chance picks them' => new List<Integer>{ 110, 111, 188 },
         'a `record` that isn\'t a list; here it is records' => new List<Integer>{ 120 },
-        'two teachers joined as one person, which Salesforce doesn\'t do yet' => new List<Integer>{ 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410 }
+        'who is joined kept as text; here it is records' => new List<Integer>{ 292, 293, 294 },
+        'one job joined twice, which Salesforce refuses to save' => new List<Integer>{ 295, 296, 297 },
+        'what one job tells another\'s department, which Salesforce doesn\'t do yet' => new List<Integer>{ 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410 }
     };
     /** The cases whose earlier calls are refused, every one of them: what a refusal leaves is what they show. */
     private static final Set<Integer> REFUSED_BEFORE = new Set<Integer>{ 23, 24, 185, 186 };
+    /** The cases about something changed since it was read: the call says it read when the table says, before anything here was saved, and not just now. */
+    private static final Set<Integer> READ_BEFORE = new Set<Integer>{ 284, 328, 336 };
 
     /** The table's lists, in the order their records can be made, and the object each holds. */
     private static final List<String> LISTS = new List<String>{ 'centers', 'rooms', 'teachers', 'usualBlocks' };
@@ -52,14 +61,22 @@ private class KvellAccessDoorCasesTest {
     /** What the table's records say that a load doesn't read here: `limited` says the second, and nobody is told the others. */
     private static final Set<String> NOT_LOADED = new Set<String>{ 'Center__c', 'Only_People_Chosen__c', 'OwnerId' };
     /** The calls that only read, so the clock stays where it is. */
-    private static final Set<String> READS = new Set<String>{ 'load', 'whoCanOpen', 'accessPage', 'findToErase' };
+    private static final Set<String> READS = new Set<String>{ 'load', 'whoCanOpen', 'accessPage', 'findToErase', 'jobsOf' };
 
     /** The `seen` of a screen that read before anything here was saved. */
     private static final String LONG_AGO = '2000-01-01T00:00:00.000Z';
 
+    /**
+     * The bases whose people's accounts are made once, for every case; a base whose people are all among one of these takes them, and
+     * any other makes its own. None is given a permission set there, and none is frozen: a case does both itself, for its own
+     * people alone, so whoever holds Kvell Admin here is of that case.
+     */
+    private static final List<String> MADE_ONCE = new List<String>{ 'Oak', 'Ash', 'Rowan, names to erase', 'Yew, people removed', 'Holly' };
+
     private static Map<String, String> ids = new Map<String, String>(); // a table id -> the Salesforce Id, or the id Kvell made, it stands for
     private static Map<String, User> people = new Map<String, User>(); // by table id
     private static String lastEntry; // the history entry the last earlier change made
+    private static Boolean readBefore = false; // whether the call under way is one of READ_BEFORE
 
     // ---------- the base ----------
 
@@ -71,32 +88,86 @@ private class KvellAccessDoorCasesTest {
         return value == null ? new List<Object>() : (List<Object>) value;
     }
 
-    /** An account for each of the base's users, `asker` the one who makes the call, made before any Kvell record (MIXED_DML). */
-    private static void makePeople(Map<String, Object> base, String asker) {
+    @TestSetup
+    static void accountsMadeOnce() {
+        Map<String, Object> bases = mapOf(table().get('bases'));
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            List<User> all = new List<User>();
+            for (Integer i = 0; i < MADE_ONCE.size(); i++) {
+                Assert.isTrue(bases.containsKey(MADE_ONCE[i]), 'the table has no base ' + MADE_ONCE[i]);
+                all.addAll(accountsOf(mapOf(bases.get(MADE_ONCE[i])), 'base' + i).values());
+            }
+            insert all;
+        }
+    }
+
+    /** An account for each of the base's users, by table id and in the base's order, not saved yet; `tag` tells one base's from another's. */
+    private static Map<String, User> accountsOf(Map<String, Object> base, String tag) {
         Map<String, Object> names = mapOf(base.get('users'));
-        Map<String, Object> emails = mapOf(base.get('emails')); // only where the table says them
+        Id standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1].Id;
+        Map<String, User> accounts = new Map<String, User>();
+        for (String who : names.keySet()) {
+            String name = (String) names.get(who);
+            accounts.put(who, new User(
+                Alias = who.left(8), Email = emailOf(base, who), EmailEncodingKey = 'UTF-8', FirstName = name.substringBefore(' '),
+                LastName = name.substringAfter(' '), LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US', ProfileId = standard,
+                TimeZoneSidKey = 'America/New_York', Username = 'kvell.access.cases.' + tag + '.' + who + '.' + Crypto.getRandomInteger() + '@example.invalid'
+            ));
+        }
+        return accounts;
+    }
+
+    /** The email the table says, where it says one. */
+    private static String emailOf(Map<String, Object> base, String who) {
+        Map<String, Object> emails = mapOf(base.get('emails'));
+        return emails.containsKey(who) ? (String) emails.get(who) : 'kvell.' + who + '@example.invalid';
+    }
+
+    /** Accounts made once for all of the base's users, each of the same name and email, their ids in the base's order; null when no base in MADE_ONCE has them all. */
+    private static Map<String, User> foundFor(Map<String, Object> base) {
+        Map<String, Object> names = mapOf(base.get('users'));
+        List<String> wanted = new List<String>(names.keySet());
+        List<User> all = [SELECT Id, FirstName, LastName, Email, Username FROM User WHERE Username LIKE 'kvell.access.cases.base%' ORDER BY Id];
+        for (Integer i = 0; i < MADE_ONCE.size(); i++) {
+            Map<String, User> found = new Map<String, User>();
+            for (User u : all) {
+                if (found.size() == wanted.size()) break;
+                String who = wanted[found.size()];
+                if (u.Username.startsWith('kvell.access.cases.base' + i + '.' + who + '.') && (u.FirstName + ' ' + u.LastName).equals((String) names.get(who))
+                    && emailOf(base, who).equals(u.Email)) found.put(who, u);
+            }
+            if (found.size() == wanted.size()) return found;
+        }
+        return null;
+    }
+
+    /** An account for each of the base's users, `asker` the one who makes the call and `clearedAway` given nothing (null for nobody), made before any Kvell record (MIXED_DML). */
+    private static void makePeople(Map<String, Object> base, String asker, String clearedAway) {
+        if (!mapOf(base.get('users')).containsKey(asker)) { // no user of the table's has an account all the same
+            Map<String, Object> names = mapOf(base.get('users')).clone();
+            names.put(asker, asker.capitalize() + ' Example');
+            base = base.clone();
+            base.put('users', names);
+        }
         List<Object> left = listOf(base.get('left'));
         List<Object> overseers = listOf(base.get('overseers'));
         Set<String> frozen = new Set<String>(); // by table id
         for (Object one : left) if ((String) one == asker || isUnlisted(base, (String) one)) frozen.add((String) one);
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            Id standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1].Id;
             Map<String, Id> sets = new Map<String, Id>();
             for (PermissionSet s : [SELECT Id, Name FROM PermissionSet WHERE Name IN ('Kvell_Admin', 'Kvell_Overseer')]) sets.put(s.Name, s.Id);
             Assert.areEqual(2, sets.size(), 'missing permission set');
-            for (String who : names.keySet()) {
-                String name = (String) names.get(who);
-                people.put(who, new User(
-                    Alias = who.left(8), Email = emails.containsKey(who) ? (String) emails.get(who) : 'kvell.' + who + '@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = name.substringBefore(' '),
-                    LastName = name.substringAfter(' '), LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US', ProfileId = standard,
-                    TimeZoneSidKey = 'America/New_York', Username = 'kvell.access.cases.' + who + '.' + Crypto.getRandomInteger() + '@example.invalid'
-                ));
+            Map<String, User> madeOnce = foundFor(base);
+            if (madeOnce != null) {
+                people = madeOnce;
+            } else {
+                people = accountsOf(base, 'own');
+                insert people.values();
             }
-            insert people.values();
             List<PermissionSetAssignment> given = new List<PermissionSetAssignment>();
             for (String who : people.keySet()) {
                 ids.put(who, String.valueOf(people.get(who).Id));
-                if (left.contains(who) && !frozen.contains(who)) continue;
+                if ((left.contains(who) && !frozen.contains(who)) || who == clearedAway) continue;
                 given.add(new PermissionSetAssignment(AssigneeId = people.get(who).Id, PermissionSetId = sets.get('Kvell_Admin')));
                 if (overseers.contains(who)) given.add(new PermissionSetAssignment(AssigneeId = people.get(who).Id, PermissionSetId = sets.get('Kvell_Overseer')));
             }
@@ -206,6 +277,20 @@ private class KvellAccessDoorCasesTest {
         insert coming;
     }
 
+    /** Who is joined, a record for each job, past the trigger. A person's key in the table stays as it is. */
+    private static void makeJoined(Map<String, Object> state) {
+        List<SObject> rows = new List<SObject>();
+        for (Object raw : listOf(state.get('joined'))) {
+            Map<String, Object> held = (Map<String, Object>) translated(raw);
+            String person = (String) held.get('Person');
+            ids.put(person, person);
+            rows.add(new Kvell_Person_Job__c(
+                Person__c = person, Job__c = (String) held.get('Job'), By__c = (String) held.get('By'), At__c = (String) held.get('At'), Number__c = (String) held.get('Number')
+            ));
+        }
+        if (!rows.isEmpty()) KvellTestAccess.past('insert', rows);
+    }
+
     /** The changes the base's history holds, each by the person it names; an Undo names one by its table id. */
     private static void makeHistory(Map<String, Object> state) {
         for (Object raw : listOf(state.get('history'))) {
@@ -251,7 +336,8 @@ private class KvellAccessDoorCasesTest {
         Object sent = translated(call.get('with'));
         Map<String, Object> given = sent instanceof Map<String, Object> ? (Map<String, Object>) sent : new Map<String, Object>(); // a change to access may be sent as anything
         if (!READS.contains(what)) KvellAccessNow.atInTest = KvellAccessNow.atInTest.addSeconds(1);
-        if (given.containsKey('seen') && given.get('seen') != LONG_AGO) given.put('seen', JSON.serialize(Datetime.now().addMinutes(1)).replace('"', ''));
+        Boolean isAsGiven = readBefore || (what == 'changePerson' && given.get('seen') == null);
+        if (given.containsKey('seen') && given.get('seen') != LONG_AGO && !isAsGiven) given.put('seen', JSON.serialize(Datetime.now().addMinutes(1)).replace('"', ''));
         if (what == 'undo' && !ids.values().contains((String) given.get('undo'))) given.put('undo', lastEntry != null ? lastEntry : String.valueOf([SELECT Id FROM Kvell_Access_Entry__c ORDER BY Seq__c DESC LIMIT 1].Id));
         Object answer;
         System.runAs(people.get((String) call.get('by'))) {
@@ -276,6 +362,10 @@ private class KvellAccessDoorCasesTest {
                 } catch (AuraHandledException e) {
                     answer = KvellAnswers.refused(e.getMessage());
                 }
+            } else if (what == 'jobsOf') {
+                answer = KvellOnePerson.jobsOf((String) given.get('job'));
+            } else if (what == 'changePerson') {
+                answer = KvellOnePerson.change(given);
             } else if (what == 'changeAccess') {
                 answer = KvellPeople.change(JSON.serialize(sent));
             } else {
@@ -369,7 +459,7 @@ private class KvellAccessDoorCasesTest {
             wanted.remove('now');
             sameRecords((Map<String, Object>) wanted.remove('records'), (Map<String, Object>) found.remove('records'), name + ': the records');
         }
-        if (what == 'findToErase' && wanted.containsKey('now')) {
+        if ((what == 'findToErase' || what == 'jobsOf') && wanted.containsKey('now')) {
             Assert.isNotNull(found.remove('now'), at + ' says no time');
             wanted.remove('now');
         }
@@ -422,8 +512,33 @@ private class KvellAccessDoorCasesTest {
             [SELECT Body_1__c, Body_2__c FROM Kvell_Access__c], [SELECT Id, Body__c FROM Kvell_Access_Entry__c ORDER BY Id],
             [SELECT Id, Name, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c ORDER BY Id], [SELECT Id, UserOrGroupId FROM Kvell_Center__Share ORDER BY Id],
             [SELECT Id, Name FROM Kvell_Room__c ORDER BY Id], [SELECT Id, Name, Role__c, Employee_Number__c, Erased__c FROM Kvell_Teacher__c ORDER BY Id],
-            [SELECT Id FROM Kvell_Change__c ORDER BY Id], [SELECT Last__c FROM Kvell_Id_Series__c]
+            [SELECT Id FROM Kvell_Change__c ORDER BY Id], [SELECT Last__c FROM Kvell_Id_Series__c],
+            [SELECT Id, Person__c, Job__c, By__c, At__c, Number__c FROM Kvell_Person_Job__c ORDER BY Id]
         });
+    }
+
+    /** What is kept of teachers and who is joined, as the table writes it: every job joined, every ID number, a line for each department's history, and the last number made. */
+    private static void sameKept(Map<String, Object> want, String at) {
+        List<Object> joined = new List<Object>();
+        for (Kvell_Person_Job__c one : [SELECT Person__c, Job__c, By__c, At__c, Number__c FROM Kvell_Person_Job__c ORDER BY At__c, Id]) {
+            joined.add(new Map<String, Object>{ 'Person' => one.Person__c, 'Job' => one.Job__c, 'By' => one.By__c, 'At' => one.At__c, 'Number' => one.Number__c });
+        }
+        same(want.get('joined'), joined, at + ': who is joined');
+        Map<String, Object> numbers = mapOf(want.get('numbers'));
+        Map<Id, Kvell_Teacher__c> teachers = new Map<Id, Kvell_Teacher__c>([SELECT Id, Employee_Number__c FROM Kvell_Teacher__c]);
+        Assert.areEqual(numbers.size(), teachers.size(), at + ': how many teachers');
+        for (String one : numbers.keySet()) Assert.areEqual((String) numbers.get(one), teachers.get((Id) ids.get(one)).Employee_Number__c, at + ': the ID number of ' + one);
+        List<String> wanted = new List<String>();
+        for (Object raw : listOf(want.get('history'))) {
+            Map<String, Object> line = (Map<String, Object>) translated(raw);
+            wanted.add(line.get('location') + ' ' + line.get('byId') + ' ' + line.get('label'));
+        }
+        List<String> found = new List<String>();
+        for (Kvell_Change__c line : [SELECT Center__c, CreatedById, Label__c FROM Kvell_Change__c]) found.add(line.Center__c + ' ' + line.CreatedById + ' ' + line.Label__c);
+        wanted.sort();
+        found.sort();
+        Assert.areEqual(wanted, found, at + ': each history');
+        Assert.areEqual(Integer.valueOf(want.get('idLast')), [SELECT Last__c FROM Kvell_Id_Series__c].Last__c.intValue(), at + ': the last ID number made');
     }
 
     // ---------- a case ----------
@@ -441,9 +556,10 @@ private class KvellAccessDoorCasesTest {
         c.putAll(mapOf(mapOf(c.get('keepers')).get('salesforce')));
         Map<String, Object> state = (Map<String, Object>) base.get('state');
         KvellAccessNow.atInTest = Datetime.newInstance(Long.valueOf(String.valueOf(state.get('time'))));
-        makePeople(base, (String) mapOf(c.get('call')).get('by'));
+        makePeople(base, (String) mapOf(c.get('call')).get('by'), CLEARED_AWAY.get((String) c.get('base')));
         makeRecords(base);
         moveOver(state);
+        makeJoined(state);
         makeHistory(state);
 
         Test.startTest(); // the calls' own count of queries
@@ -451,6 +567,7 @@ private class KvellAccessDoorCasesTest {
             Map<String, Object> done = earlierAnswerTo((Map<String, Object>) raw);
             Assert.areEqual(!REFUSED_BEFORE.contains(index), done.get('ok'), name + ': an earlier call: ' + done);
             if (done.containsKey('entryId')) lastEntry = (String) done.get('entryId');
+            else if (((Map<String, Object>) raw).get('do') == 'changePerson' && lastEntry == null) lastEntry = String.valueOf([SELECT Id FROM Kvell_Change__c ORDER BY CreatedDate DESC, Id DESC LIMIT 1].Id);
             for (Object made : mapOf(done.get('ids')).values()) {
                 Assert.isFalse(ids.containsKey('new-1'), name + ': the earlier calls make more than one record: say here which is which');
                 ids.put('new-1', (String) made);
@@ -458,11 +575,13 @@ private class KvellAccessDoorCasesTest {
         }
         String before = c.get('unchanged') == true ? everything() : null;
         Map<String, Object> call = (Map<String, Object>) c.get('call');
+        readBefore = READ_BEFORE.contains(index);
         Map<String, Object> answer = answerTo(call);
         Test.stopTest();
 
         sameAnswer((Map<String, Object>) c.get('answer'), answer, (String) call.get('do'), name);
         if (c.get('access') != null) same(c.get('access'), accessKept(), name + ': access');
+        if (c.get('keeps') != null) sameKept((Map<String, Object>) c.get('keeps'), name);
         if (before != null) Assert.areEqual(before, everything(), name + ': something was changed');
         // Whatever was saved, the copy is saved too: the same records, at the newest entry.
         if (state.get('access') instanceof Map<String, Object>) {
@@ -475,7 +594,7 @@ private class KvellAccessDoorCasesTest {
         Assert.areEqual(411, ((List<Object>) table().get('cases')).size(), 'KvellAccessDoorCases has a case that is neither played nor listed here: add its method, or list it with why');
         Set<Integer> listed = new Set<Integer>();
         for (List<Integer> some : NOT_PLAYED.values()) listed.addAll(some);
-        Assert.areEqual(153, listed.size(), 'the 258 others have a method each');
+        Assert.areEqual(78, listed.size(), 'the 333 others have a method each');
     }
 
     @IsTest
@@ -1766,5 +1885,380 @@ private class KvellAccessDoorCasesTest {
     @IsTest
     static void case264() {
         play(264);
+    }
+
+    @IsTest
+    static void case265() {
+        play(265);
+    }
+
+    @IsTest
+    static void case266() {
+        play(266);
+    }
+
+    @IsTest
+    static void case267() {
+        play(267);
+    }
+
+    @IsTest
+    static void case268() {
+        play(268);
+    }
+
+    @IsTest
+    static void case269() {
+        play(269);
+    }
+
+    @IsTest
+    static void case270() {
+        play(270);
+    }
+
+    @IsTest
+    static void case271() {
+        play(271);
+    }
+
+    @IsTest
+    static void case272() {
+        play(272);
+    }
+
+    @IsTest
+    static void case273() {
+        play(273);
+    }
+
+    @IsTest
+    static void case274() {
+        play(274);
+    }
+
+    @IsTest
+    static void case275() {
+        play(275);
+    }
+
+    @IsTest
+    static void case276() {
+        play(276);
+    }
+
+    @IsTest
+    static void case277() {
+        play(277);
+    }
+
+    @IsTest
+    static void case278() {
+        play(278);
+    }
+
+    @IsTest
+    static void case279() {
+        play(279);
+    }
+
+    @IsTest
+    static void case280() {
+        play(280);
+    }
+
+    @IsTest
+    static void case281() {
+        play(281);
+    }
+
+    @IsTest
+    static void case282() {
+        play(282);
+    }
+
+    @IsTest
+    static void case283() {
+        play(283);
+    }
+
+    @IsTest
+    static void case284() {
+        play(284);
+    }
+
+    @IsTest
+    static void case285() {
+        play(285);
+    }
+
+    @IsTest
+    static void case286() {
+        play(286);
+    }
+
+    @IsTest
+    static void case287() {
+        play(287);
+    }
+
+    @IsTest
+    static void case288() {
+        play(288);
+    }
+
+    @IsTest
+    static void case289() {
+        play(289);
+    }
+
+    @IsTest
+    static void case290() {
+        play(290);
+    }
+
+    @IsTest
+    static void case291() {
+        play(291);
+    }
+
+    @IsTest
+    static void case298() {
+        play(298);
+    }
+
+    @IsTest
+    static void case299() {
+        play(299);
+    }
+
+    @IsTest
+    static void case300() {
+        play(300);
+    }
+
+    @IsTest
+    static void case301() {
+        play(301);
+    }
+
+    @IsTest
+    static void case302() {
+        play(302);
+    }
+
+    @IsTest
+    static void case303() {
+        play(303);
+    }
+
+    @IsTest
+    static void case304() {
+        play(304);
+    }
+
+    @IsTest
+    static void case305() {
+        play(305);
+    }
+
+    @IsTest
+    static void case306() {
+        play(306);
+    }
+
+    @IsTest
+    static void case307() {
+        play(307);
+    }
+
+    @IsTest
+    static void case308() {
+        play(308);
+    }
+
+    @IsTest
+    static void case309() {
+        play(309);
+    }
+
+    @IsTest
+    static void case310() {
+        play(310);
+    }
+
+    @IsTest
+    static void case311() {
+        play(311);
+    }
+
+    @IsTest
+    static void case312() {
+        play(312);
+    }
+
+    @IsTest
+    static void case313() {
+        play(313);
+    }
+
+    @IsTest
+    static void case314() {
+        play(314);
+    }
+
+    @IsTest
+    static void case315() {
+        play(315);
+    }
+
+    @IsTest
+    static void case316() {
+        play(316);
+    }
+
+    @IsTest
+    static void case317() {
+        play(317);
+    }
+
+    @IsTest
+    static void case318() {
+        play(318);
+    }
+
+    @IsTest
+    static void case319() {
+        play(319);
+    }
+
+    @IsTest
+    static void case320() {
+        play(320);
+    }
+
+    @IsTest
+    static void case321() {
+        play(321);
+    }
+
+    @IsTest
+    static void case322() {
+        play(322);
+    }
+
+    @IsTest
+    static void case323() {
+        play(323);
+    }
+
+    @IsTest
+    static void case324() {
+        play(324);
+    }
+
+    @IsTest
+    static void case325() {
+        play(325);
+    }
+
+    @IsTest
+    static void case326() {
+        play(326);
+    }
+
+    @IsTest
+    static void case327() {
+        play(327);
+    }
+
+    @IsTest
+    static void case328() {
+        play(328);
+    }
+
+    @IsTest
+    static void case329() {
+        play(329);
+    }
+
+    @IsTest
+    static void case330() {
+        play(330);
+    }
+
+    @IsTest
+    static void case331() {
+        play(331);
+    }
+
+    @IsTest
+    static void case332() {
+        play(332);
+    }
+
+    @IsTest
+    static void case333() {
+        play(333);
+    }
+
+    @IsTest
+    static void case334() {
+        play(334);
+    }
+
+    @IsTest
+    static void case335() {
+        play(335);
+    }
+
+    @IsTest
+    static void case336() {
+        play(336);
+    }
+
+    @IsTest
+    static void case337() {
+        play(337);
+    }
+
+    @IsTest
+    static void case338() {
+        play(338);
+    }
+
+    @IsTest
+    static void case339() {
+        play(339);
+    }
+
+    @IsTest
+    static void case340() {
+        play(340);
+    }
+
+    @IsTest
+    static void case341() {
+        play(341);
+    }
+
+    @IsTest
+    static void case342() {
+        play(342);
+    }
+
+    @IsTest
+    static void case343() {
+        play(343);
+    }
+
+    @IsTest
+    static void case344() {
+        play(344);
+    }
+
+    @IsTest
+    static void case345() {
+        play(345);
     }
 }

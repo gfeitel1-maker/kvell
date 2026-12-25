@@ -374,6 +374,61 @@ private class KvellAccessSavesTest {
         Assert.areEqual(before, everything(), 'nothing is removed');
     }
 
+    /** Maple as a Kvell file opened by Dana left it: one line in its history, later than anything saved there. Ana has a card there and in Birch. */
+    private static List<Kvell_Teacher__c> mapleFromAFile() {
+        List<Kvell_Teacher__c> cards = new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Center__c = places.get('Maple'), Name = 'Ana Example', Role__c = 'Lead', Active__c = false, Employee_Number__c = '1'),
+            new Kvell_Teacher__c(Center__c = places.get('Birch'), Name = 'Ana Example', Role__c = 'Lead', Active__c = false, Employee_Number__c = '2')
+        };
+        insert cards;
+        Id line;
+        System.runAs(people.get('Dana')) {
+            line = KvellDoor.log(places.get('Maple'), '1 record from a Kvell file', 'Teachers', 'Added', FILE, new List<Map<String, Object>>(), null);
+        }
+        Test.setCreatedDate(line, Datetime.now().addMinutes(5));
+        return cards;
+    }
+
+    /** These cards said to be one person's. */
+    private static void join(List<Kvell_Teacher__c> cards) {
+        List<Kvell_Person_Job__c> rows = new List<Kvell_Person_Job__c>();
+        for (Kvell_Teacher__c card : cards) {
+            rows.add(new Kvell_Person_Job__c(Person__c = 'p1', Job__c = String.valueOf(card.Id), By__c = String.valueOf(people.get('Dana').Id), At__c = '2026-12-01T15:00:00.000Z', Number__c = card.Employee_Number__c));
+        }
+        KvellTestAccess.past('insert', rows);
+    }
+
+    // DATA-73 FILE-10: someone joined there counts as a change, and nothing else here does.
+    @IsTest
+    static void someoneJoinedInALocationOpenedFromAFileCountsAsAChange() {
+        moveOver();
+        List<Kvell_Teacher__c> cards = mapleFromAFile();
+        Test.startTest(); // its own count of queries: each look for a change since asks for every kind of record
+        System.runAs(people.get('Dana')) {
+            Assert.isTrue(KvellDoor.untouchedFromFile(places.get('Maple')), 'as the file left it');
+        }
+        join(cards);
+        System.runAs(people.get('Dana')) {
+            Assert.isFalse(KvellDoor.untouchedFromFile(places.get('Maple')), 'someone there is joined');
+        }
+        Test.stopTest();
+    }
+
+    // DATA-73 FILE-10: so the location stays, in the words for any that has teachers.
+    @IsTest
+    static void aLocationOpenedFromAFileWithSomeoneJoinedInItStays() {
+        moveOver();
+        join(mapleFromAFile());
+        Test.startTest(); // its own count of queries
+        Map<String, Object> answer = sent('Dana', new Map<String, Object>{
+            'label' => 'Removed a location', 'area' => 'Setup', 'action' => 'Removed', 'location' => places.get('Maple'), 'steps' => new List<Object>{ removing('Maple') },
+            'seen' => KvellAccessNow.written(Datetime.now().addMinutes(10))
+        });
+        Test.stopTest();
+        refused(KvellLocations.IN_USE, answer, 'it stays');
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Person_Job__c], 'and so does who is joined');
+    }
+
     // ---------- who opens a location ----------
 
     // It is no longer changed on a location, by any way in, whoever asks.
