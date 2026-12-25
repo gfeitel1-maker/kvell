@@ -138,6 +138,44 @@ describe('SHOW-854 the open card after a save, whose records come while it still
         expect($(el, '[data-field="active"]').checked).toBe(false);
     });
 
+    test('SHOW-854 a card closed while its save waited leaves nothing for the next: a day saved there stays, though its records weren\'t read again', async () => {
+        const { el, save } = await render(center(SEVERAL));
+        await write(el, 'lastDay', '2027-06-18');
+        const { token } = changes(save).at(-1);
+        el.data = center(SEVERAL, { inactiveFrom: '2027-06-19' });
+        el.open('t-ben');
+        await flush();
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        await write(el, 'lastDay', '2027-05-01');
+        el.saved = { token: changes(save).at(-1).token, ok: true, error: null };
+        await flush();
+        expect($(el, '[data-field="lastDay"]').value).toBe('2027-05-01');
+    });
+
+    test('SHOW-854 nor does a teacher added', async () => {
+        const { el, save } = await render(center(SEVERAL));
+        el.add();
+        await flush();
+        const name = $(el, '[data-field="name"]');
+        name.value = 'Ada Example';
+        name.dispatchEvent(new CustomEvent('input'));
+        $(el, '[data-action="create"]').click();
+        await flush();
+        const added = changes(save).at(-1);
+        expect(added.record).toMatchObject({ name: 'Ada Example' });
+        const data = center(SEVERAL);
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-ada', name: 'Ada Example', role: 'lead', active: true }] };
+        el.saved = { token: added.token, ok: true, error: null, id: 't-ada' };
+        await flush();
+        await write(el, 'lastDay', '2027-05-01');
+        const day = changes(save).at(-1);
+        expect(day.record).toMatchObject({ id: 't-ada', inactiveFrom: '2027-05-02' });
+        el.saved = { token: day.token, ok: true, error: null };
+        await flush();
+        expect($(el, '[data-field="lastDay"]').value).toBe('2027-05-01');
+    });
+
     test('SHOW-854 what was typed while it waited stays', async () => {
         const { el, save } = await render(center(SEVERAL));
         await write(el, 'lastDay', '2027-06-18');
