@@ -45,6 +45,7 @@
             "Pay_Period__c": {"type": "choice", "values": ["Weekly", "Every two weeks", "Twice a month", "Monthly"]},
             "Pay_Period_From__c": {"type": "date"},
             "Setup_Done__c": {"type": "text", "length": 255},
+            "Sheet__c": {"type": "text", "length": 40},
             "Teachers_Email__c": {"type": "yesNo"},
             "Form_Off__c": {"type": "yesNo"},
             "Tell_Room__c": {"type": "yesNo"},
@@ -174,6 +175,7 @@
             "Display_Order__c": {"type": "number", "digits": 4, "decimals": 0},
             "Nap_End__c": {"type": "time"},
             "Nap_Start__c": {"type": "time"},
+            "Needs__c": {"type": "text", "length": 32768},
             "Open_Time__c": {"type": "time"}
         },
         "Kvell_Special_Day_Room__c": {

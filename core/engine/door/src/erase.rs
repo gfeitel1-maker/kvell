@@ -11,7 +11,7 @@ use std::cell::Cell;
 use kvell_access::letters::{decimal_digit, fold, letter_or_number};
 use kvell_access::names::{Words, at, back, name_words, spans, whole_name_at, wordy};
 use kvell_rules::Value;
-use kvell_rules::json::stringify;
+use kvell_rules::json::{parse, stringify};
 use kvell_rules::value::{Object, is_space, list, number, record, text, trim};
 
 use crate::cascade::{repeats_on, runs_on};
@@ -73,7 +73,7 @@ const NAMED_IN: [(&str, &[&str]); 13] = [
     ("Kvell_Override__c", &["Note__c"]),
     ("Kvell_Program__c", &["Name", "Place__c"]),
     ("Kvell_Special_Day__c", &["Name", "From_Calendar__c"]),
-    ("Kvell_Room__c", &["Name"]),
+    ("Kvell_Room__c", &["Name", NEEDS]),
     ("Kvell_Age_Group__c", &["Name"]),
     ("Kvell_Meeting__c", &["Label__c"]),
     ("Kvell_Absence__c", &["Reason__c"]),
@@ -631,6 +631,43 @@ fn sent_by_them(teacher: &Value, from: &Value, addresses: &[String]) -> bool {
     addresses.iter().any(|a| a.to_lowercase() == sender)
 }
 
+/// DATA-83: a room's need lines, held as one JSON text.
+const NEEDS: &str = "Needs__c";
+
+/// HIST-30, DATA-83: a room's need lines as stored with each line's name as `put` makes it; the same text
+/// when none changes. Text that isn't a list of lines is gone through whole (memoryDoor's `inLines`).
+fn in_lines(stored: &Value, put: &dyn Fn(&Value) -> Value) -> Value {
+    let Some(parsed) = stored.as_str().and_then(|s| parse(s).ok()) else {
+        return put(stored);
+    };
+    let Some(lines) = parsed.as_array() else {
+        return put(stored);
+    };
+    if !lines.iter().all(|line| line.as_object().is_some()) {
+        return put(stored);
+    }
+    let mut changed = false;
+    let next: Vec<Value> = lines
+        .iter()
+        .map(|line| match line.get("name") {
+            name @ Value::String(_) => {
+                let taken = put(&name);
+                if taken.same(&name) {
+                    line.clone()
+                } else {
+                    changed = true;
+                    line.with("name", taken)
+                }
+            }
+            _ => line.clone(),
+        })
+        .collect();
+    match stringify(&list(next)) {
+        Some(written) if changed => text(&written),
+        _ => stored.clone(),
+    }
+}
+
 /// `values` (a record's, or an entry's before or after) with `fields` it holds set to what `put` makes of
 /// them; `None` when none changes (memoryDoor's `rewrite`).
 fn rewrite(values: &Value, fields: &[&str], put: &dyn Fn(&Value) -> Value) -> Option<Value> {
@@ -638,7 +675,11 @@ fn rewrite(values: &Value, fields: &[&str], put: &dyn Fn(&Value) -> Value) -> Op
     let mut next: Option<Object> = None;
     for f in fields {
         let Some(was) = o.get(f) else { continue };
-        let v = put(was);
+        let v = if *f == NEEDS {
+            in_lines(was, put)
+        } else {
+            put(was)
+        };
         if !v.same(was) {
             next.get_or_insert_with(|| o.clone()).set(f, v);
         }

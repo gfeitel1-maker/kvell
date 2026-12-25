@@ -258,6 +258,9 @@ export const SALESFORCE_REFUSES = {
     Kvell_Teacher__c: [{ rule: 'First_Day_Before_Inactive', later: ['First_Day__c', 'Inactive_From__c'], message: 'The first day must be before the day they are inactive from.' }],
     Kvell_Usual_Block__c: [{ rule: 'End_After_Start', after: SE, message: END_AFTER_START }, { rule: 'On_Five_Minutes', five: SE, message: FIVE }]
 };
+/** KIND-9: the department sheets Kvell ships beside early childhood's, which is kept as blank: none yet. The Rust keeper and KvellSheets hold the same. */
+export const SHEETS = new Set();
+const UNKNOWN_SHEET = "Kvell doesn't know that department sheet. Nothing was saved.";
 /** A number Salesforce would hold: a JSON number, or text of one (a blank, a yes or no, or other text is none). */
 const numberIn = (v) => (typeof v === 'number' ? v : typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : null);
 /** DATA-62: the words of the first rule of Salesforce's that `r`, a record of `o` as it would be saved, breaks; else null. */
@@ -311,7 +314,7 @@ const NAMED_IN = {
     Kvell_Override__c: ['Note__c'],
     Kvell_Program__c: ['Name', 'Place__c'],
     Kvell_Special_Day__c: ['Name', 'From_Calendar__c'],
-    Kvell_Room__c: ['Name'],
+    Kvell_Room__c: ['Name', 'Needs__c'],
     Kvell_Age_Group__c: ['Name'],
     Kvell_Meeting__c: ['Label__c'],
     Kvell_Absence__c: ['Reason__c'],
@@ -559,13 +562,35 @@ function lastHeld(o, recordId, entries, addresses) {
     }
     return found ? { teacher, theirs: o === 'Kvell_Request__c' && sentByThem({ Teacher__c: teacher, From__c: from }, addresses) } : undefined;
 }
+/**
+ * HIST-30, DATA-83: a room's need lines as stored (`Needs__c`, JSON text) with each line's name as `put` makes it; the same
+ * text when none changes. Text that isn't a list of lines is gone through whole.
+ */
+function inLines(text, put) {
+    let lines;
+    try {
+        lines = JSON.parse(text);
+    } catch {
+        return put(text);
+    }
+    if (!Array.isArray(lines) || !lines.every(isRecord)) return put(text);
+    let changed = false;
+    const next = lines.map((line) => {
+        if (typeof line.name !== 'string') return line;
+        const name = put(line.name);
+        if (name === line.name) return line;
+        changed = true;
+        return { ...line, name };
+    });
+    return changed ? JSON.stringify(next) : text;
+}
 /** `values` (a record's, or an entry's before or after) with `fields` it holds set to what `put` makes of them; the same object when none changes. */
 function rewrite(values, fields, put) {
     if (!values || typeof values !== 'object') return values;
     let next = values;
     for (const f of fields) {
         if (!(f in values)) continue;
-        const v = put(values[f]);
+        const v = f === 'Needs__c' ? inLines(values[f], put) : put(values[f]);
         if (v !== values[f]) next = { ...next, [f]: v };
     }
     return next;
@@ -1296,10 +1321,26 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         if (breaks) throw refused(breaks);
     }
 
+    /**
+     * KIND-8, KIND-9: a location's department sheet, as it would be saved over `before` (null when it is being added):
+     * never changed once it has rooms or teachers, and only one Kvell knows.
+     */
+    function meetsSheet(o, before, after) {
+        if (o !== 'Kvell_Center__c') return;
+        const name = (r) => String(r?.Sheet__c ?? '').trim();
+        if (name(before) === name(after)) return;
+        const theirs = (list) => records[list].some((r) => records.centers.length < 2 || locationOf(list, r) === before.Id);
+        if (before && (theirs('rooms') || theirs('teachers'))) {
+            throw refused(`This ${word('location', 'location')} has ${word('rooms', 'rooms')} or ${word('teachers', 'teachers')}, so its department sheet can't be changed. Nothing was saved.`);
+        }
+        if (name(after) && !SHEETS.has(name(after))) throw refused(UNKNOWN_SHEET);
+    }
+
     /** A new record: its Id is always the door's own, never one in `fields` (as Salesforce gives it). */
     function insert(o, fields) {
         notAtRemoved(fields);
         meetsSalesforce(o, fields);
+        meetsSheet(o, null, fields);
         const r = { ...fields, Id: `new-${++n}` };
         if (CREATED.includes(o)) Object.assign(r, { CreatedDate: now(), CreatedById: actor, CreatedBy: { FirstName: users[actor] ?? null, Name: users[actor] ?? null } });
         listOf(o).push(r);
@@ -1319,6 +1360,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const list = listOf(o);
         const at = list.findIndex((r) => r.Id === id);
         meetsSalesforce(o, { ...list[at], ...fields });
+        meetsSheet(o, list[at], { ...list[at], ...fields });
         list[at] = { ...list[at], ...fields };
         stamp(list[at]);
         return list[at];

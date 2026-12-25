@@ -348,6 +348,7 @@ impl<H: Host> Door<H> {
     pub(crate) fn insert(&mut self, o: &str, list: &str, fields: &Object) -> Step<Value> {
         self.not_at_removed(fields)?;
         meets_salesforce(o, fields)?;
+        self.meets_sheet(o, None, &obj(fields.clone()))?;
         let mut r = fields.clone();
         self.n += 1.0;
         let id = text(&format!("new-{}", number(self.n).to_text()));
@@ -381,6 +382,35 @@ impl<H: Host> Door<H> {
             .retain(|x| !x.get("Id").same(id));
     }
 
+    /// KIND-8, KIND-9: a location's department sheet, as it would be saved over `before` (none when it
+    /// is being added).
+    fn meets_sheet(&self, o: &str, before: Option<&Value>, after: &Value) -> Step<()> {
+        if o != "Kvell_Center__c" {
+            return Ok(());
+        }
+        let has_records = before.is_some_and(|before| {
+            let id = before.get("Id");
+            let only = self.centers().len() < 2;
+            ["rooms", "teachers"].iter().any(|list| {
+                self.kept
+                    .records
+                    .get(list)
+                    .iter()
+                    .any(|r| only || self.location_of(list, r).same(&id))
+            })
+        });
+        match crate::sheet::refuses(&crate::sheet::SHEETS, before, after, has_records) {
+            None => Ok(()),
+            Some(crate::sheet::Refused::Unknown) => refused(crate::sheet::UNKNOWN),
+            Some(crate::sheet::Refused::Kept) => refused(format!(
+                "This {} has {} or {}, so its department sheet can't be changed. {NOTHING}",
+                self.word("location", "location"),
+                self.word("rooms", "rooms"),
+                self.word("teachers", "teachers")
+            )),
+        }
+    }
+
     pub(crate) fn write(&mut self, list: &str, id: &Value, fields: &Object) -> Step<()> {
         self.not_at_removed(fields)?;
         let object = crate::kept::LISTS
@@ -394,7 +424,18 @@ impl<H: Host> Door<H> {
                 o.set(k, v.clone());
             }
             meets_salesforce(object, &o)?;
-            *r = obj(o);
+            let after = obj(o);
+            let before = r.clone();
+            self.meets_sheet(object, Some(&before), &after)?;
+            if let Some(r) = self
+                .kept
+                .records
+                .get_mut(list)
+                .iter_mut()
+                .find(|r| r.get("Id").same(id))
+            {
+                *r = after;
+            }
         }
         self.stamp(id.clone());
         Ok(())
