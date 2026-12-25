@@ -59,9 +59,29 @@ impl<H: Host> Door<H> {
             .iter()
             .find(|t| {
                 let held = number_text(&t.get(NUMBER));
-                !t.get("Id").same(except) && !held.is_empty() && same(&held, wanted)
+                !t.get("Id").same(except)
+                    && !held.is_empty()
+                    && same(&held, wanted)
+                    && !self.gives_up_number(t)
             })
             .cloned()
+    }
+
+    /// DATA-81: whether another job of this person got a new number in the change under way, which this one
+    /// gets at its end: the old one is nobody's.
+    fn gives_up_number(&self, t: &Value) -> bool {
+        let Some((records, _)) = &self.was else {
+            return false;
+        };
+        let held = number_text(&t.get(NUMBER));
+        self.jobs_with(&t.get("Id")).iter().any(|r| {
+            let job = r.get("Job");
+            let mut before = records.get("teachers").iter();
+            let had = before.find(|x| x.get("Id").same(&job)).cloned();
+            let has = self.find("teachers", &job).unwrap_or_default();
+            let has = number_text(&has.get(NUMBER));
+            has != held && has != number_text(&had.unwrap_or_default().get(NUMBER))
+        })
     }
 
     /// DATA-64: the next plain whole number after the last made, skipping any a teacher holds (and any in

@@ -296,17 +296,6 @@ const KEPT: [&str; 5] = [
 ];
 
 impl Kept {
-    /// What either leaves.
-    fn or(self, other: Kept) -> Kept {
-        Kept {
-            earlier_name: self.earlier_name || other.earlier_name,
-            earlier_place: self.earlier_place || other.earlier_place,
-            shared: self.shared || other.shared,
-            unknown_sender: self.unknown_sender || other.unknown_sender,
-            other_form: self.other_form || other.other_form,
-        }
-    }
-
     /// Each of what is knowingly left, in KEPT's order.
     fn each(&self) -> [bool; 5] {
         [
@@ -1183,13 +1172,33 @@ impl<H: Host> Door<H> {
         // DATA-82: every job of theirs, this one first; what only another would say comes last of all.
         let theirs = self.jobs_with(&id);
         let ids: Vec<Value> = theirs.iter().map(|r| r.get("Job")).collect();
-        let is_told = !elsewhere && self.opens_all(&ids);
+        let is_open = self.opens_all(&ids);
+        let is_told = !elsewhere && is_open;
+        let since = if elsewhere {
+            CHANGED_ELSEWHERE
+        } else {
+            CHANGED_SINCE
+        };
+        // The jobs they saw: one taken apart since leaves no other sign. Someone who doesn't open them all is
+        // refused whatever they name.
+        let saw = change.get("jobs");
+        let saw = saw.as_array().unwrap_or_default();
+        let saw_others = saw.iter().any(|job| !job.same(&id));
+        let is_theirs = |job: &Value| saw.iter().any(|s| s.same(job));
+        let is_all = saw.len() == ids.len() && ids.iter().all(is_theirs);
+        if saw_others && !(is_open && is_all) {
+            return changed(since);
+        }
         let here = self.here.clone();
         let mut jobs = vec![t];
         if !theirs.is_empty() {
             let others = self.others_to_erase(&id, &theirs, elsewhere, is_told, seen);
             self.here = here.clone();
             jobs.extend(others?);
+            // They open them all, and weren't shown them.
+            if is_open && !saw_others {
+                return changed(since);
+            }
         }
 
         // What they have or had at any of them is looked for at each, so all of it is read before anything is written.
@@ -1216,7 +1225,7 @@ impl<H: Host> Door<H> {
             histories.push((self.here.clone(), entries));
         }
         // What one department held of them is all that is said of it to someone who doesn't open the others.
-        let mut own = own.filter(|_| !elsewhere && !is_told);
+        let mut own = own.filter(|_| !ids.is_empty() && !is_told);
         if !ids.is_empty() {
             self.forget_jobs(&id);
         }
@@ -1276,7 +1285,8 @@ impl<H: Host> Door<H> {
     }
 
     /// DATA-82: the person's other jobs, when each may be erased with this one. What keeps one from it is told
-    /// only to someone who opens every department of theirs (`is_told`): to anyone else it is one sentence.
+    /// only to someone who opens every department of theirs (`is_told`): to anyone else it is one sentence,
+    /// for one that changed since `seen` too.
     fn others_to_erase(
         &mut self,
         id: &Value,
@@ -1298,11 +1308,12 @@ impl<H: Host> Door<H> {
                     .is_some_and(|at| at > read.as_str())
         };
         if theirs.iter().any(is_newer) {
-            return changed(if elsewhere {
-                CHANGED_ELSEWHERE
+            // Said otherwise, trying one `seen` after another would find when.
+            return if is_told {
+                changed(CHANGED_SINCE)
             } else {
-                CHANGED_SINCE
-            });
+                refused(not_yet)
+            };
         }
         let others = theirs.iter().filter(|r| !r.get_ref("Job").same(id));
         let others: Vec<Value> = others.map(teacher).collect();
@@ -1355,7 +1366,7 @@ impl<H: Host> Door<H> {
 
     /// What is said of what was left (HIST-34): at the department erased from as of anyone; at another of
     /// theirs (DATA-82) by its name to someone who opens them all, else that something may be, as of what
-    /// only another job told of the first. From `elsewhere`, all of it as of one department.
+    /// only another job told of the first. From `elsewhere`, of the first in the words for one that may not be open.
     fn said_of(
         &self,
         places: &[(Value, Vec<HereEntry>)],
@@ -1366,36 +1377,20 @@ impl<H: Host> Door<H> {
         let word = |k: &str, f: &str| self.word(k, f);
         let of = |l: &Left| left_said(l.left, &l.still_in, &l.kept, &word, elsewhere);
         let mut said = Vec::new();
-        if elsewhere {
-            // The same two sentences whatever they say of, so each once.
-            let all = Left {
-                left: lefts
-                    .iter()
-                    .map(|l| l.left)
-                    .find(|l| !l.is_empty())
-                    .unwrap_or(""),
-                still_in: lefts.iter().flat_map(|l| l.still_in.clone()).collect(),
-                kept: lefts.iter().fold(Kept::default(), |all, l| all.or(l.kept)),
-                names: vec![],
-                is_more: false,
-            };
-            said.push(of(&all));
-        } else {
-            let mut is_more = false;
-            for (i, l) in lefts.iter().enumerate() {
-                let left = of(l);
-                is_more |= l.is_more;
-                if i == 0 {
-                    said.push(left);
-                } else if is_told && !left.is_empty() {
-                    said.push(format!("{}: {left}", self.name_of("centers", &places[i].0)));
-                } else {
-                    is_more |= !left.is_empty();
-                }
+        let mut is_more = false;
+        for (i, l) in lefts.iter().enumerate() {
+            let left = of(l);
+            is_more |= l.is_more;
+            if i == 0 {
+                said.push(left);
+            } else if is_told && !left.is_empty() {
+                said.push(format!("{}: {left}", self.name_of("centers", &places[i].0)));
+            } else {
+                is_more |= !left.is_empty();
             }
-            if is_more {
-                said.push(LEFT_ELSEWHERE.to_string());
-            }
+        }
+        if is_more {
+            said.push(LEFT_ELSEWHERE.to_string());
         }
         said.retain(|s| !s.is_empty());
         said
