@@ -2,7 +2,7 @@
 
 How Kvell's doors keep that two or more teachers, each in a department of their own, are one person (DATA-69 to DATA-74), and change or erase that person's details at every job (DATA-81, DATA-82). All three doors join and take apart: the Rust one, `memoryDoor.js` and Salesforce's ("On Salesforce", below).
 **Salesforce's door doesn't give details to every job, nor erase them, yet:** "What Apex must do", below.
-No screen offers it yet, `core/door/host.ts` answers no call for it and no Apex a screen can call does, so nobody can reach it: not a screen, not the connector.
+The teacher's card offers it (SHOW-850 to SHOW-854), through `core/door/host.ts` in the other parts ("On the card", below). The AI connector has no way to it.
 
 A teacher (`Kvell_Teacher__c`) stays what they were: one department's record of someone, with its own name, contact, role and usual week. Here each is called a job. Only someone with two jobs or more has anything new.
 
@@ -102,12 +102,19 @@ One erasure takes every job, whichever they are erased from (DATA-82).
   To say the number is wrong would be untrue, and would tell the same to anyone who knows it is right.
 - **Removing a location opened from a Kvell file with everything in it** (FILE-10), while anyone there is joined. It is refused as one with teachers in it, and `load` says it isn't `removable`.
 
+## On the card
+
+- `c/kvellPersonDesk` makes the calls for every part, as `c/kvellPeopleDesk` does for People and access: `KvellOnePerson.jobsOf`, `KvellOnePerson.save`, and the ordinary `KvellController.loadCenter` of the other department, over one day, for its cards. So the search shows only what this person could read by opening that department.
+- What is sent as `seen` is the oldest moment anything on the page was read: the records, the jobs or the other department's cards. `jobs` is every job either card was said to have.
+- The frame gives the card `departments` with the records, those the load says this person opens, only when it also gives `peopleAndAccess` and there is more than one (SHOW-850).
+- Only the Teachers screen passes a card what it needs for the section. A card opened from a room or a week has First day and Last day, and not the section.
+
 ## On Salesforce
 
 | Here | There |
 |---|---|
 | `joined` | `Kvell_Person_Job__c`: a record for each row, with the same five as text, and `Taken__c`, `Redo__c`, `Told__c`, `Marks__c` and `Length__c` ([when another job takes someone](access-taken.md), "On Salesforce"). A center where nobody is joined has none |
-| `changePerson`, `jobsOf` | `KvellOnePerson.change`, `KvellOnePerson.jobsOf` |
+| `changePerson`, `jobsOf` | `KvellOnePerson.change` (a screen sends it as JSON, to `KvellOnePerson.save`), `KvellOnePerson.jobsOf` |
 | what reads and keeps `joined` | `KvellPersonJobs`, alone |
 
 - **Nobody can look it up.** The object is private, in no permission set, with no tab, report, search, history or feed, so a Kvell user's own query, list or report finds nothing.
