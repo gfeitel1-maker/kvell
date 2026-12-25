@@ -449,7 +449,7 @@ function roomDraftsFor({ before, after, change, today }: { before: Records, afte
 
 /** An edited room message whose room is back to how it was: what Kvell would now say (MSG-501, as MSG-6). */
 function roomBackText({ data, teacher, date }: About): string {
-    return fill(`Hi {First name},\n\nWho's in your ${word('room', data.words)} on {${FIELDS.day}} is back to how it was. Nothing has changed after all.${SIGNED}`, standardValues(data, teacher, date));
+    return fill(`Hi {First name},\n\nWho's in your ${roomIn(data.words)} on {${FIELDS.day}} is back to how it was. Nothing has changed after all.${SIGNED}`, standardValues(data, teacher, date));
 }
 
 /**
@@ -657,6 +657,9 @@ export const KIND_FIELDS = Object.freeze({
 /** How Kvell's messages are signed: the center's name. */
 const SIGNED = `\n\nThank you,\n{${FIELDS.center}}`;
 
+/** MSG-502: the center's word for a room inside Kvell's wording, where { and } mean a fill-in field, so without them. */
+const roomIn: (words: CenterWords) => string = (words) => word('room', words).replace(/[{}]/g, '').trim() || word('room');
+
 /**
  * Kvell's own wording for each kind (MSG-8), in the center's words: what a draft starts from until the
  * center changes it, and after "Use Kvell's wording". A fill-in field's name never changes.
@@ -677,8 +680,8 @@ export const kvellWording = (words?: CenterWords) => Object.freeze({
     }),
     // D198, MSG-501: who is coming into their room, never why (D25).
     room: Object.freeze({
-        subject: `Who's in your ${word('room', words)} on {${FIELDS.day}}`,
-        body: `Hi {First name},\n\nThere's a change to who's in your ${word('room', words)} on {${FIELDS.day}}.\n\n{${FIELDS.company}}${SIGNED}`
+        subject: `Who's in your ${roomIn(words)} on {${FIELDS.day}}`,
+        body: `Hi {First name},\n\nThere's a change to who's in your ${roomIn(words)} on {${FIELDS.day}}.\n\n{${FIELDS.company}}${SIGNED}`
     }),
     // MSG-66 (D199): told when the center turns on "Telling the teacher".
     approved: Object.freeze({

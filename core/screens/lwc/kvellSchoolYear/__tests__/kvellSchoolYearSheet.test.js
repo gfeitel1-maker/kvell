@@ -9,7 +9,7 @@ import KvellEarlyBreaks from 'c/kvellEarlyBreaks';
 import KvellMessageWording from 'c/kvellMessageWording';
 import { sheetOf, yearFirstMonth, LAST_RESORT } from 'c/kvellKinds';
 import { wordsFor } from 'c/kvellWords';
-import { KVELL_WORDING, kvellWording, wordingFor, composeRoom } from 'c/kvellMessages';
+import { KVELL_WORDING, kvellWording, wordingFor, composeRoom, checkWording } from 'c/kvellMessages';
 import { programProblems } from 'c/kvellCalendarRules';
 import { describeChange, recordName } from 'c/kvellChangeWords';
 import { importPlan, eventKey } from 'c/kvellCalendarPlan';
@@ -214,6 +214,17 @@ describe('KIND-6 a center\'s own words', () => {
     });
 });
 
+describe('MSG-502 a center\'s word with { or } in it', () => {
+    test('MSG-502 MSG-501 goes into Kvell\'s room wording without them, so it saves and nothing is filled into it', () => {
+        for (const room of ['room {A}', 'room {Day}']) {
+            const wording = kvellWording({ room }).room;
+            expect(checkWording(wording, { kind: 'room' })).toEqual({});
+            expect(composeRoom({ data: { ...center(), words: { room } }, teacher: { name: 'Ana Example' }, date: MONDAY }, [], []).subject).toBe(`Who's in your ${room.replace(/[{}]/g, '')} on Mon, Dec 7`);
+        }
+        expect(kvellWording({ room: '{}' }).room.subject).toBe("Who's in your room on {Day}");
+    });
+});
+
 describe('KIND-10 a sheet with no school year', () => {
     const strange = () => bare(wordsFor({}, STRANGE));
     beforeEach(() => sheetOf.mockReturnValue(STRANGE));
@@ -246,6 +257,20 @@ describe('KIND-10 a sheet with no school year', () => {
         expect(drawn(el).querySelector('.review-title').textContent).toBe('From dates.csv: 1 event in this year');
         expect([...drawn(el).querySelectorAll('.review-notes li')].map((li) => li.textContent)).toEqual(['1 event in another year.']);
         expect(drawn(el).querySelector('tbody .when').textContent).toBe('Mon, Dec 21');
+    });
+
+    test('KIND-10 an end with no year written, in a month before its start, is in the next year; a September year reads as it did', () => {
+        const span = (start, end, firstMonth, yearStart = 2026) => {
+            const [e] = readRows([['Start', 'End', 'Name'], [start, end, 'Break']], { yearStart, firstMonth }).events;
+            return [e.start, e.end];
+        };
+        expect(span('Dec 21', 'Jan 1', 1)).toEqual(['2026-12-21', '2027-01-01']);
+        expect(span('12/21', '1/1', 1)).toEqual(['2026-12-21', '2027-01-01']);
+        expect(span('Dec 21', 'Jan 1', 9)).toEqual(['2026-12-21', '2027-01-01']);
+        // A year written, or an earlier day of the same month, is taken as a slip: one day, as before.
+        expect(span('Dec 21', 'Jan 1 2026', 1)).toEqual(['2026-12-21', '2026-12-21']);
+        expect(span('Dec 21', 'Dec 1', 1)).toEqual(['2026-12-21', '2026-12-21']);
+        expect(span('Aug 28', 'Sep 2', 9)).toEqual(['2027-08-28', '2027-08-28']);
     });
 
     test('KIND-6 the sheet\'s words for a program\'s form, a day with no name and Kvell\'s room message', async () => {
