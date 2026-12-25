@@ -1448,6 +1448,24 @@ describe('Salesforce files', () => {
         }
     });
 
+    test('every location, person, age group, absence and cover Apex makes in one go names each field Salesforce requires', () => {
+        for (const api of ['Kvell_Center__c', 'Kvell_Teacher__c', 'Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c']) {
+            const required = objects.find((o) => o.api === api).fields.filter((f) => (text(f.doc, 'required') === 'true' && !text(f.doc, 'defaultValue')) || text(f.doc, 'type') === 'MasterDetail').map((f) => text(f.doc, 'fullName'));
+            let made = 0;
+            for (const file of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) {
+                const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
+                for (const start of code.matchAll(new RegExp(`new ${api}\\((?!\\s*(?:\\)|Id\\s*=))`, 'g'))) {
+                    let to = start.index + start[0].length;
+                    for (let depth = 1; depth > 0; to++) depth += code[to] === '(' ? 1 : code[to] === ')' ? -1 : 0;
+                    const values = code.slice(start.index, to);
+                    expect([file, values, required.filter((name) => !new RegExp(`\\b${name}\\s*=`).test(values))]).toEqual([file, values, []]);
+                    made++;
+                }
+            }
+            expect([api, made > 0]).toEqual([api, true]);
+        }
+    });
+
     // Salesforce allows a test 100 queries, and KvellAccessStoreTest spends four on each center it saves and reads back.
     test('every center of the shared access tables is saved by one turn of KvellAccessStoreTest, 22 at most in each', () => {
         const calls = [...fs.readFileSync(path.join(root, 'classes/KvellAccessStoreTest.cls'), 'utf8').matchAll(/ playTurn\('(\w+)', '(\w+)', (\d+), (\d+)\)/g)];
