@@ -125,6 +125,16 @@ describe('the access door\'s shared cases are each played in Apex, or listed wit
         expect(code).toMatch(/for \(UserLogin login : logins\) login\.IsFrozen = true;\s+update logins;/);
     });
 
+    test('the accounts made once are of bases the table has, and given no Kvell permission nor frozen there', () => {
+        const names = [...constant('MADE_ONCE').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+        expect(names.length).toBeGreaterThan(0);
+        expect(names.filter((name) => !access.bases[name])).toEqual([]);
+        const [, setup] = /@TestSetup\s+static void \w+\(\) \{([\s\S]*?)\n {4}\}/.exec(code);
+        expect(setup).toMatch(/accountsOf\(/);
+        expect(setup).not.toMatch(/PermissionSet|UserLogin|IsFrozen|makePeople|makeRecords|moveOver/);
+        expect(code.match(/@TestSetup/gi)).toHaveLength(1);
+    });
+
     test('an earlier call goes through, but in the cases listed, where every one is refused', () => {
         const refused = new Set(numbers(constant('REFUSED_BEFORE')));
         const clone = (x) => JSON.parse(JSON.stringify(x));
