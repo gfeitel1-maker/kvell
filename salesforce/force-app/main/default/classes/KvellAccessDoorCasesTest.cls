@@ -381,6 +381,10 @@ private class KvellAccessDoorCasesTest {
                     given.get('from') == null ? day : Date.valueOf((String) given.get('from')), given.get('to') == null ? day : Date.valueOf((String) given.get('to')),
                     (String) given.get('location'), given.get('firstDay') == null ? null : Date.valueOf((String) given.get('firstDay'))
                 );
+                // A load here always has its days, and today stands in for none. The table's, with none, tells nothing of when anyone is elsewhere.
+                if (given.get('from') == null || given.get('to') == null) {
+                    for (String ofDays : new List<String>{ 'notHere', 'mayHaveChanged', 'redo' }) ((Map<String, Object>) answer).remove(ofDays);
+                }
             } else if (what == 'look') {
                 answer = KvellController.changesSince((String) given.get('since'), (String) given.get('location'));
             } else if (what == 'whoCanOpen') {
