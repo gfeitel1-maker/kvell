@@ -81,6 +81,9 @@ describe('TEACH-820 inside the hours, and on a special program', () => {
         const program = data.programs.find((p) => p.id === 'p-club');
         data.covers = [...(data.covers ?? []), { id: 'c-away', teacherId: 't-ben', date: MONDAY, start: '15:30', end: '18:00', programId: program.id }];
         data.notHere = [away('t-ben', '15:30', '18:00')];
-        expect(seen(week(data, 't-ben'), MONDAY).map((s) => s.said).join(' ')).toContain(program.name);
+        const view = week(data, 't-ben');
+        expect(seen(view, MONDAY).map((s) => s.said).join(' ')).toContain(program.name);
+        // And in the note under the open day, as under a closed one.
+        expect(day(view, MONDAY).problems.map((p) => p.text ?? p).filter((t) => /^Not available/.test(t))).toEqual([`Not available 3:30 PM to 6:00 PM, so their time in ${program.name} then doesn't count.`]);
     });
 });

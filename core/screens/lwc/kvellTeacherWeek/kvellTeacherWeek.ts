@@ -1217,7 +1217,7 @@ function problemText(p: (Problem | Frozen<Problem>) & ProblemNames, data: Record
     // R5 (DATA-68): only a cover is said; their usual schedule waits for their first day.
     if (p.kind === 'notStarted') return `They haven't started by then, so their ${word('cover', words)} doesn't count.`;
     // R61 (TEACH-820): planned while they aren't available, so they count nowhere then; never why.
-    if (p.kind === 'plannedNotHere') return plannedAwayText(p as Problem as unknown as PlannedAway, (id) => nameOf(roomsById.get(id)));
+    if (p.kind === 'plannedNotHere') return plannedAwayText(plannedAway({ problems: [p] } as DayPlan, data)[0], (id) => nameOf(roomsById.get(id)));
     // SHOW-130: a cover naming a special program on a day it doesn't run, or naming a room too, staffs nothing.
     if (p.kind === 'programNotRunning' || p.kind === 'twoPlaces') {
         const cover = (data.covers ?? []).find((c) => c.id === (p.coverId ?? p.recordId));
