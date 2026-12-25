@@ -2580,7 +2580,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 // DATA-43 (D153): covers in range, and with a new school year's first day the month from it too, as KvellController reads them.
                 const inMonth = (d) => Boolean(firstDay) && d >= firstDay && d <= plusDays(firstDay, FIRST_DAY_COVERS);
                 if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => (r.Date__c >= from && r.Date__c <= to) || (key === 'covers' && inMonth(r.Date__c)));
-                return { now: at, me: by, location: mine, locations, canErase: movedOver ? asked(by, { do: 'erase' }) === 'yes' : overseers.includes(by), noneToOpen: shutOut(), records: out, ...(movedOver ? { peopleAndAccess: peopleAndAccess(by) } : {}), ...severalJobsAt(mine, from, to, firstDay) };
+                return { now: at, me: by, location: mine, locations, canErase: movedOver ? asked(by, { do: 'erase' }) === 'yes' : overseers.includes(by), noneToOpen: shutOut(), records: out, ...(movedOver ? { peopleAndAccess: peopleAndAccess(by), ...(locations.length === 1 && records.centers.length > 1 ? { severalDepartments: true } : {}) } : {}), ...severalJobsAt(mine, from, to, firstDay) };
             });
         },
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
