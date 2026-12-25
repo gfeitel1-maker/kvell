@@ -228,7 +228,7 @@ export function localToday(): DateText {
  *   December "Jun 11" is next June and "Nov 30" last week; "today" and "tomorrow" are read too.
  * - `yearStart` (a school calendar's file, SETUP-45): the school year starting that September,
  *   September to December that year and January to August the next. `firstMonth` (1 to 12) is the month
- *   that year begins: 1 where there is no school year, so every date is in `yearStart` (KIND-10).
+ *   that year begins: 1 where there is no school year, so every date is in `yearStart` (KIND-11).
  * With neither, a date without a year isn't read. `textAfter` (a school calendar's cell, SETUP-45): words
  * after the date are left aside and a range is read as its first day, so "9/7/2026 (Labor Day)",
  * "Sep 7, 2026 - Labor Day", "December 21-January 1" and "Nov 26-27" are read; a typed date has no

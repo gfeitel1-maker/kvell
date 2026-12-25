@@ -233,7 +233,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         return sheetOf(this.data?.center);
     }
 
-    /** "school year", or "year" where there is none (KIND-10). */
+    /** "school year", or "year" where there is none (KIND-11). */
     get yearSaid() {
         return yearWord(this.sheet, this.data?.words);
     }

@@ -137,7 +137,7 @@ export function wordsFor(ownWords: CenterWords, sheet: Sheet): Record<string, un
 }
 
 /**
- * What the Calendar's year is called (KIND-10): the center's word for a school year where the sheet has
+ * What the Calendar's year is called (KIND-11): the center's word for a school year where the sheet has
  * one, else "year". `many`: in the plural.
  */
 export function yearWord(sheet: Sheet, centerWords?: CenterWords, many: boolean = false): string {

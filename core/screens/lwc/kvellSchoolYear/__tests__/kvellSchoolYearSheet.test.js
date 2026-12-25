@@ -225,11 +225,11 @@ describe('MSG-502 a center\'s word with { or } in it', () => {
     });
 });
 
-describe('KIND-10 a sheet with no school year', () => {
+describe('KIND-11 a sheet with no school year', () => {
     const strange = () => bare(wordsFor({}, STRANGE));
     beforeEach(() => sheetOf.mockReturnValue(STRANGE));
 
-    test('KIND-10 the Calendar runs January to December, moves a year at a time and calls it a year, with nothing of early childhood', async () => {
+    test('KIND-11 the Calendar runs January to December, moves a year at a time and calls it a year, with nothing of early childhood', async () => {
         expect([yearFirstMonth(STRANGE), yearFirstMonth(LAST_RESORT)]).toEqual([1, 9]);
         const el = calendar(strange());
         await flushTask();
@@ -248,7 +248,7 @@ describe('KIND-10 a sheet with no school year', () => {
         expect(el.barSaid.dates).toEqual({ label: '2026', previous: 'Previous year', next: 'Next year', group: 'Choose a year', today: 'Back to this year', away: false });
     });
 
-    test('KIND-10 a file is read for that year, a date with no year falling in it, and what is outside it is in another year', async () => {
+    test('KIND-11 a file is read for that year, a date with no year falling in it, and what is outside it is in another year', async () => {
         expect([readDate('Jun 11', { yearStart: 2026, firstMonth: 1 }), readDate('Jun 11', { yearStart: 2026 }), readDate('Oct 11', { yearStart: 2026, firstMonth: 1 })]).toEqual(['2026-06-11', '2027-06-11', '2026-10-11']);
         expect(readRows([['Date', 'Name'], ['Jun 11', 'Break']], { yearStart: 2026, firstMonth: 1 }).events[0].start).toBe('2026-06-11');
         const el = calendar(strange());
@@ -259,7 +259,7 @@ describe('KIND-10 a sheet with no school year', () => {
         expect(drawn(el).querySelector('tbody .when').textContent).toBe('Mon, Dec 21');
     });
 
-    test('KIND-10 an end with no year written, in a month before its start, is in the next year; a September year reads as it did', () => {
+    test('KIND-11 an end with no year written, in a month before its start, is in the next year; a September year reads as it did', () => {
         const span = (start, end, firstMonth, yearStart = 2026) => {
             const [e] = readRows([['Start', 'End', 'Name'], [start, end, 'Break']], { yearStart, firstMonth }).events;
             return [e.start, e.end];

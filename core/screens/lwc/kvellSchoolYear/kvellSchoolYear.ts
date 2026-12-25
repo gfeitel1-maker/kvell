@@ -95,7 +95,7 @@ function markOf(days: SpecialDay[]) {
 
 /**
  * Calendar: where the school year is set up (D91). The year (September to August, or January to
- * December on a sheet with no school year, KIND-10; with a year switch) as twelve compact months; each day the center opens is a button marked when a special day
+ * December on a sheet with no school year, KIND-11; with a year switch) as twelve compact months; each day the center opens is a button marked when a special day
  * closes it (for the whole center or chosen rooms), opens it late or ends it early, and each month
  * says its special days in words under it, so no legend is needed (D55). Choosing a day opens its
  * details in the right-hand panel (the side-panel rule), where its special days are added, changed
@@ -471,7 +471,7 @@ export default class KvellSchoolYear extends LightningElement {
         return sheetOf(this.source?.center);
     }
 
-    /** KIND-10: September for a school year, else January. */
+    /** KIND-11: September for a school year, else January. */
     get firstMonth() {
         return yearFirstMonth(this.sheet);
     }

@@ -373,7 +373,7 @@ export function readRows(rows: unknown[][], { yearStart, firstMonth, date1904 = 
         const startTime = cols.startTime !== undefined ? readTime(row[cols.startTime], date1904) : null;
         const endTime = cols.endTime !== undefined ? readTime(row[cols.endTime], date1904) : null;
         const allDay = cols.allDay !== undefined && /^(true|yes|y|1|x)$/i.test(cellText(row[cols.allDay]));
-        // KIND-10: where the year starts in January, an end with no year written, in a month before the start's,
+        // KIND-11: where the year starts in January, an end with no year written, in a month before the start's,
         // is in the next year ("Dec 21" to "Jan 1"). Read again from the start's month; a written year stays.
         if (end < start && firstMonth === 1) end = readDate(row[cols.end as number], Number(start.slice(0, 4)), date1904, Number(start.slice(5, 7))) ?? start;
         // An all-day event exported by Outlook or Google ends at midnight the next day.
