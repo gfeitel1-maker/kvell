@@ -234,7 +234,8 @@ never in any part's build.
 2. It prints each text still holding an early childhood word, with the component and where it was opened, and
    how many screens, pop-ups and printed pages it opened (also in `.screen-check/strange/report.txt`).
 3. For each: ask the sheet for the word (`kvellWords`). Only where that word must stay, add it to
-   `words-left.json` with why and, in `in`, the components that show it. A listed text ends where its words
+   `words-left.json` with why and, in `in`, the components that show it (and, in `openings`, the only openings it
+   may stand in, where the same component says it rightly elsewhere). A listed text ends where its words
    end. An entry no longer found in one of its components fails, so the list only gets shorter.
 4. A new screen in `screens.mjs` needs a line in `SHOWS` (`words-screens.mjs`): what the opening itself
    brings (`component >> selector`), never the screen that holds it; the check fails if it was showing

@@ -54,7 +54,7 @@ function saidOn(node, out = []) {
  * Early childhood's words among some texts: none, on a screen that asks the strange sheet for every one. A hyphen
  * ends a word ("room-by-room"), and a plural counts. Not "admin", which is also whoever uses Kvell (KIND-6).
  */
-const EARLY = /(?<![A-Za-z0-9_])(teachers?|(class)?rooms?|class(es)?|age groups?|child(ren)?|kids?|schools?( years?)?|naps?|leads?|assistants?|floats?|substitutes?|ratios?|toddlers?|infants?|preschools?|pre-k|special programs?|programs?|centers?|usual schedules?|planning|qualified)(?![A-Za-z0-9_])/i;
+const EARLY = /(?<![A-Za-z0-9_])(teachers?|(class)?rooms?|class(es)?|age[ -]groups?|child(ren)?|kids?|schools?( years?)?|nap(time)?s?|leads?|assistants?|floats?|substitutes?|ratios?|toddlers?|infants?|preschool(er)?s?|childcare|daycares?|nurser(y|ies)|kindergart(e)?n(er)?s?|teaching|pre-k|special programs?|programs?|centers?|usual schedules?|planning|qualified)(?![A-Za-z0-9_])/i;
 const leftOn = (texts) => texts.filter((t) => EARLY.test(t));
 
 module.exports = { STRANGE, saidOn, leftOn, EARLY };

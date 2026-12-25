@@ -91,14 +91,15 @@ const SHOWING = `window.__drawn = (e) => e.getClientRects().length > 0 || [...(e
         || [e, ...deep(e.shadowRoot ?? e, '*')].some((x) => (x.shadowRoot ?? x).textContent.trim() || x.getAttribute('aria-label')))); };`;
 
 /** Each early childhood word in a text, those words-left.json lets stand there taken out first. */
-function leftIn(where, text) {
+function leftIn(opening, where, text) {
     let rest = text;
-    for (const [i, { says, in: places }] of LEFT.entries()) {
-        if (!places.includes(where)) continue;
+    for (const [i, { says, in: places, openings }] of LEFT.entries()) {
+        if (!places.includes(where) || (openings && !openings.includes(opening))) continue;
         // A listed word ends where it ends: "Former teacher" lets no "Former teachers" stand.
         const at = new RegExp(`(?<![A-Za-z])(?:${says})(?![A-Za-z])`, 'g');
         if (at.test(rest)) {
             used.add(`${i} ${where}`);
+            used.add(`${i} @${opening}`);
             rest = rest.replace(at, ' ');
         }
     }
@@ -108,7 +109,7 @@ function leftIn(where, text) {
 function keep(name, read) {
     for (const c of read.components) components.add(c);
     for (const [where, text] of read.texts) {
-        const words = leftIn(where, text);
+        const words = leftIn(name.slice(name.indexOf(' ') + 1), where, text);
         if (!words) continue;
         const key = `${where}\u0000${text}`;
         if (!found.has(key)) found.set(key, { where, text, words, openings: new Set() });
@@ -199,6 +200,7 @@ if (!only) {
     for (const tag of templates.filter((t) => !components.has(t) && !NOT_OPENED[t])) problems.push(`${tag} was never opened: open it in words-screens.mjs, or list it in NOT_OPENED with why`);
     for (const tag of Object.keys(NOT_OPENED).filter((t) => components.has(t))) problems.push(`${tag} is opened now: take it off NOT_OPENED`);
     for (const [i, { says, in: places }] of LEFT.entries()) for (const where of places) if (!used.has(`${i} ${where}`)) problems.push(`words-left.json: "${says}" is found no more in ${where}: take that off`);
+    for (const [i, { says, openings = [] }] of LEFT.entries()) for (const o of openings) if (!used.has(`${i} @${o}`)) problems.push(`words-left.json: "${says}" is found no more in the opening ${o}: take that off`);
     for (const [kind, n] of Object.entries(OPENED)) if (counts[kind] !== n) problems.push(`${counts[kind]} ${kind} were opened, not the ${n} of words-screens.mjs, OPENED`);
 }
 

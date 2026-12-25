@@ -11,7 +11,8 @@ import { rustDoor } from '../core/door/rustDoor.ts';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 import accessTable from '../core/door/cases/staticresources/KvellAccessDoorCases.json';
 import { wordsFor } from 'c/kvellWords';
-import { kvellWording, WORDING_KINDS, fieldLabel, FIELDS } from 'c/kvellMessages';
+import { kvellWording, WORDING_KINDS, fieldLabel, FIELDS, draftsFor } from 'c/kvellMessages';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { KvellSession } from '../salesforce/connect/session.ts';
 import { TOOLS, callTool } from '../salesforce/connect/tools.ts';
 import { fakeOrg, centerRecords, CODE, NOW } from '../salesforce/connect/__tests__/fakeOrg';
@@ -198,6 +199,40 @@ test('KIND-14 KIND-15 on the strange sheet, every message Kvell words and the na
     expect(left([...texts, ...labels])).toEqual([]);
     // On early childhood with nothing renamed each button reads as the field it puts in.
     expect(Object.values(FIELDS).map((field) => fieldLabel(field, {}))).toEqual(Object.values(FIELDS));
+});
+
+// The drafted texts that are not a whole wording: the message about who is in a room, what it says once the room is
+// back to how it was, and the lines for a closed day and for standing in.
+test('KIND-15 on the strange sheet, the messages Kvell drafts about a room, a closed day and standing in are in its words', () => {
+    const SUNDAY = '2026-12-06';
+    const base = retell(smallCenter());
+    // One with no name, so what Kvell calls them instead is said too.
+    const data = {
+        ...base, words: WORDS, messages: [],
+        center: { ...base.center, channels: ['email', 'copy'], defaultChannel: 'email', tellRoom: true },
+        teachers: base.teachers.map((t) => ({ ...t, email: `${t.id}@example.invalid`, name: ['t-cara', 't-ana'].includes(t.id) ? '' : t.name }))
+    };
+    const draft = (before, after, change) => draftsFor({ before, after, change, today: SUNDAY }).map((d) => d.record);
+    const cover = { id: 'v1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '11:00' };
+    const covered = { ...data, covers: [...data.covers, cover] };
+    const room = draft(data, covered, { type: 'addCover', cover }).find((m) => m.kind === 'room');
+    expect(room.body).toMatch(/ will be in .+ from 9:00 to 11:00 AM\./);
+
+    const edited = { ...covered, messages: [{ ...room, id: 'n1', edited: true }] };
+    const back = draft(edited, { ...edited, covers: data.covers }, { type: 'removeRecord', kind: 'cover', id: 'v1' }).find((m) => m.id === 'n1');
+    expect(back.kvellText).toContain('is back to how it was.');
+
+    const shut = { ...data, center: { ...data.center, specialDays: [{ id: 's1', date: MONDAY, closed: true }] } };
+    const closed = draft(data, shut, { type: 'saveRecord', kind: 'specialDay', record: { date: MONDAY, closed: true } });
+    expect(closed[0].body).toContain('is closed that day.');
+
+    const standIn = { ...cover, roomId: 'r-tod', start: '07:00', end: '18:00', standsInFor: 't-ana' };
+    const away = { ...data, absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: null, end: null }] };
+    const standing = draft(away, { ...away, covers: [...away.covers, standIn] }, { type: 'addCover', cover: standIn }).find((m) => m.teacherId === 't-cara');
+    expect(standing.body).toContain("You're in for ");
+
+    const texts = [room, closed[0], standing].flatMap((m) => [m.subject, m.body]).concat(back.kvellText);
+    expect(lines(texts)).toEqual([]);
 });
 
 afterAll(() => expect([...met].sort()).toEqual(LEFT.map((x, i) => i)));
