@@ -419,6 +419,15 @@ async function verifyTools(chrome, waitFor) {
     await click('[data-screen="tosend"]');
     await click('[data-bar="write"]');
     await waitFor('c-kvell-write-message');
+    await click('[data-screen="calendar"]');
+    await click('c-kvell-month-days');
+    await click('button[data-value][aria-pressed="true"]');
+    await waitFor('c-kvell-usual-rooms');
+    await click('[data-bar="shared-staffing"]');
+    await waitFor('#staffing[open]');
+    await click('#room-close');
+    await click('[data-tool="history"]');
+    await waitFor('c-kvell-history');
     await click('[data-screen="setup"]');
     await click('[data-action="go:History"]');
     await waitFor('c-kvell-history');

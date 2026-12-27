@@ -1,5 +1,6 @@
 // Only the preview host creates custom elements. Both departments mount the same screens.
 import { createElement } from 'lwc';
+import MonthDays from 'c/kvellMonthDays';
 import History from 'c/kvellHistory';
 import Leave from 'c/kvellLeave';
 import ToSend from 'c/kvellToSend';
@@ -36,6 +37,8 @@ startWorkspace(
             });
         };
         navigate = (key, id) => {
+            if (key === 'history') return onNavigate('History');
+            if (key === 'shared-staffing') return openRoom();
             if (toolbar && frame.department.bar?.actions?.some(action => action.key === key)) {
                 toolbar.barAction(key);
                 return;
@@ -54,6 +57,9 @@ startWorkspace(
             title: screen,
             key,
             records: data,
+            bar: screen === 'Coverage' && target && canCompare()
+                ? { actions: [{ key: 'shared-staffing', label: 'Shared staffing' }] }
+                : null,
             badges: {
                 day: days.find(d => d.chosen).missing.length,
                 leave: data.requests?.filter(r => r.status === 'new').length,
@@ -86,6 +92,14 @@ startWorkspace(
                 else if (pages[detail.screen]) onNavigate(pages[detail.screen]);
             });
         };
+        if (screen === 'Calendar') {
+            const month = createElement('c-kvell-month-days', { is: MonthDays });
+            month.value = today;
+            month.today = TODAY;
+            month.addEventListener('pick', e => onNavigate('Coverage', e.detail.value));
+            target.append(month);
+            return;
+        }
         if (screen === 'History') {
             const view = createElement('c-kvell-history', { is: History });
             view.today = TODAY;
@@ -134,9 +148,6 @@ startWorkspace(
             const view = createElement('c-kvell-rooms', { is: Rooms });
             rooms = view;
             view.assignmentEditor = true;
-            view.addEventListener('bar', event => {
-                if (view.isConnected) frame.department = { ...frame.department, bar: event.detail };
-            });
             view.today = today;
             view.data = data;
             for (const [pick, value] of filters) view.barPick(pick, value);

@@ -434,10 +434,10 @@ function owner() {
 }
 function view() {
     if (page === 'History')
-        return '<div id="shared"></div>';
+        return '<div class="kv-actions">'+btn('Back to Setup','go:Setup')+'</div><div id="shared"></div>';
     if (page === 'Owner review' || get(1) || get(2)) return owner();
     if (page === 'Calendar')
-        return matrix() + card(
+        return card('Open a day in Coverage','<div id="shared"></div>') + matrix() + card(
             'Staff by day',
             staff
                 .map((p, i) =>
@@ -699,8 +699,14 @@ function present(target: HTMLElement | null) {
                 return;
             }
             if (key === 'Coverage' && id) {
-                const selectedDay = summaries.findIndex(d => d.date === id);
-                if (selectedDay >= 0) day = selectedDay;
+                const selectedDay = datesOfSeason.findIndex(d => d.toISOString().slice(0,10) === id);
+                if (selectedDay < 0) {
+                    el('notice').textContent='Choose a weekday from '+labelDay(0)+' to '+labelDay(39)+'.';
+                    return;
+                }
+                week=Math.floor(selectedDay/5);
+                days=weekDays(week);
+                day=selectedDay%5;
             }
             if (key === 'Groups' && id) return run('editgroup:' + (Number(id) - 1));
             if (key === 'add-room') return run('editgroup:' + groups.length + ':' + (id || '1'));
