@@ -156,9 +156,17 @@ function matrix() {
     );
 }
 let wholeWeek = false;
+function missingGroups(d: number) {
+    return groups.flatMap((_, k) => staff.some((_, i) => job(i, d) === k + 1) ? [] : [String(k + 1)]);
+}
 function board() {
+    const gaps = days.flatMap((label, d) => {
+        const missing = missingGroups(d);
+        return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
+    });
     return (
         dates() +
+        (gaps.length ? card('Uncovered this week', gaps.join('')) : '') +
         '<div class="kv-actions">' +
         tab('This day', 'scope:0', !wholeWeek) +
         tab('Whole week', 'scope:1', wholeWeek) +
@@ -514,7 +522,7 @@ function present(target: HTMLElement | null) {
         programs: [],
     };
     const summaries = days.map((_, d) => {
-        const missing = groups.flatMap((_, k) => staff.some((_, i) => job(i, d) === k + 1) ? [] : [String(k + 1)]);
+        const missing = missingGroups(d);
         const absent = staff.flatMap((_, i) => job(i, d) === off ? [String(i + 1)] : []);
         const away = staff.filter((_, i) => job(i, d) === off).length;
         return {
@@ -559,6 +567,10 @@ function present(target: HTMLElement | null) {
                 }
                 run('week:' + n);
                 return;
+            }
+            if (key === 'Coverage' && id) {
+                const selectedDay = summaries.findIndex(d => d.date === id);
+                if (selectedDay >= 0) day = selectedDay;
             }
             if (key === 'Staff' && id) run('editstaff:' + (Number(id) - 1));
             else run('go:' + key);

@@ -57,7 +57,10 @@ startWorkspace(
         if (!target) return;
         const connect = view => {
             view.addEventListener('save', e => onQueue(e.detail.change));
-            view.addEventListener('openday', () => onNavigate('Coverage'));
+            view.addEventListener('openday', ({ detail }) => {
+                const gap = detail.view === 'week' && days.find(d => d.missing.length);
+                onNavigate('Coverage', gap ? gap.date : detail.date);
+            });
             view.addEventListener('navigate', ({ detail }) => {
                 if (detail.screen === 'teacher') onNavigate('Staff', detail.teacherId);
                 else if (pages[detail.screen]) onNavigate(pages[detail.screen]);

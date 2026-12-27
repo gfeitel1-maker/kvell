@@ -219,4 +219,10 @@ async function verifyQueues(chrome, waitFor) {
     assert.deepEqual(await badges(),['','']);
     await click('[data-count="coverage"]');
     await waitFor('c-kvell-usual-rooms');
+    await waitFor('[data-column="3"]');
+    assert(await chrome.js(`
+        const oaks = deep(document,'[data-column="3"]')[0];
+        return document.querySelector('[data-action="day:2"][aria-current="true"]')?.textContent==='Wed 8'
+            && oaks.querySelector('.room-name').textContent==='Oaks' && !oaks.querySelector('.card-name');
+    `), 'Weekly Coverage must land on Wednesday with Oaks unassigned');
 }
