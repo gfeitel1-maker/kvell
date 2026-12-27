@@ -13,7 +13,7 @@ import { rulesReady } from 'c/kvellRules';
 import { TODAY, canCompare, schoolWeek } from './app';
 import { sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { startWorkspace, campSummary, campWords } from '../../cloudflare/combined/camp.ts';
+import { startWorkspace, campSummary, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -234,7 +234,7 @@ for (const root of [school, summer]) {
     link.after(both);
 }
 document.getElementById('close').onclick = () => overview.close();
-const openRoom = sharedStaffing(() => campSummary()[0].date, () => summer.isConnected ? 0 : 1);
+const openRoom = sharedStaffing(() => seasonStart, () => summer.isConnected ? 0 : 1);
 document.getElementById('open-room').onclick = () => {
     overview.close();
     openRoom();

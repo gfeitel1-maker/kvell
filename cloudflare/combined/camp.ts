@@ -1027,6 +1027,7 @@ export function startWorkspace(render: typeof mount) {
     show();
 }
 
+export const seasonStart=datesOfSeason[0].toISOString().slice(0,10);
 export function campSummary() {
     return days.map((label,k)=>{
         const d=week*5+k;

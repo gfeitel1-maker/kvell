@@ -343,6 +343,29 @@ async function verifySeason(chrome, waitFor) {
         }
     }
     assert.equal(counselors.size,42);
+    // Capture the creation payload while the director is looking at week eight.
+    const requested = await chrome.js(`
+        const original = window.fetch;
+        try {
+            let monday;
+            window.fetch = async (_, options) => {
+                monday = JSON.parse(options.body).create;
+                return Response.json({monday,codes:['owner','camp','school'],department:-1,
+                    expires:Date.now()+60000,rows:[],revision:0},{status:201});
+            };
+            document.querySelector('#summer [data-overview]').click();
+            document.getElementById('open-room').click();
+            document.getElementById('room-create').click();
+            for(let i=0;i<50 && document.getElementById('refresh-room').disabled;i++)
+                await new Promise(resolve=>setTimeout(resolve,20));
+            const length = document.querySelector('#booking [name=day]').options.length;
+            document.getElementById('room-leave').click();
+            document.getElementById('room-close').click();
+            return {monday,length};
+        } finally { window.fetch=original; }
+    `);
+    assert.equal(requested.monday, new Date(Date.UTC(first.getFullYear(),first.getMonth(),first.getDate())).toISOString().slice(0,10));
+    assert.equal(requested.length,40);
     await click('[data-nav="today"]');
     await click('[data-screen="home"]');
     await waitFor('[data-count="requests"]');

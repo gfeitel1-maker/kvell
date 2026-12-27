@@ -63,17 +63,22 @@
         </dialog>
         <dialog id="staffing" class="kv-card" aria-label="Shared staffing">
             <h2 class="kv-title">Shared staffing</h2>
-            <p class="kv-small-muted">Fictional float staff only · 30 minutes · Anyone with the code can edit.</p>
+            <p class="kv-small-muted">Fictional float staff only · 30 minutes · Give each director only their department code.</p>
             <p class="kv-small-muted">This shared schedule is separate from the practice rosters. Times use the same center clock.</p>
             <button class="kv-button kv-button_secondary" id="room-close">Close</button>
             <p id="room-status" role="status"></p>
             <div id="room-access">
                 <button class="kv-button" id="room-create">Create room</button>
-                <label class="kv-field">Room code<input class="kv-input" id="join-code" maxlength="36" autocomplete="off"></label>
+                <label class="kv-field">Room code<input class="kv-input" id="join-code" maxlength="73" autocomplete="off"></label>
                 <button class="kv-button kv-button_secondary" id="room-join">Join room</button>
             </div>
             <div id="room-active" hidden>
-                <label class="kv-field">Share this code<input class="kv-input" id="room-code" readonly></label>
+                <label class="kv-field">Your rejoin code (private)<input class="kv-input" id="room-code" readonly></label>
+                <details id="invites" class="kv-fold">
+                    <summary class="kv-fold-head">Invite directors</summary>
+                    <label class="kv-field">Camp code<input id="invite-0" readonly class="kv-input"></label>
+                    <label class="kv-field">ECLC code<input id="invite-1" readonly class="kv-input"></label>
+                </details>
                 <p id="room-expiry"></p>
                 <div class="kv-actions">
                     <button id="refresh-room" class="kv-button kv-button_secondary">Refresh</button>

@@ -1,37 +1,59 @@
 import { reserve } from './room.ts';
 import type { Command, Schedule } from './room.ts';
 
+type Stored=Schedule & {keys:string[]};
 type Store = {
     get<T>(key:string):Promise<T|undefined>;
-    put(key:string,value:Schedule):Promise<void>;
+    put(key:string,value:Stored):Promise<void>;
     setAlarm(time:number):Promise<void>;
     deleteAll():Promise<void>;
 };
 type Context = { storage:Store; blockConcurrencyWhile<T>(run:()=>Promise<T>):Promise<T> };
 type Env = { ROOMS:{idFromName(key:string):unknown;get(id:unknown):{fetch(r:Request):Promise<Response>}} };
 const reply=(status:number,data:unknown=null)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+function present(state:Stored,role:number,room:string,status=200){
+    const {keys,rows,...base}=state;
+    const visible=rows.map(row=>{
+        if(!role||row.department===role-1)return row;
+        const {person,day,start,end}=row;
+        return {person,day,start,end};
+    });
+    return reply(status,{...base,rows:visible,department:role-1,
+        ...(role===0?{codes:keys.map(key=>room+'.'+key)}:{})});
+}
 export class StaffingRoom {
     context:Context;
     constructor(context:Context){ this.context=context; }
     async alarm(){ await this.context.storage.deleteAll(); }
     async fetch(req:Request) {
-        const input=await req.json() as {create?:string;command?:Command};
+        const input=await req.json() as {create?:string;command?:Command;access?:string;room:string};
         return this.context.blockConcurrencyWhile(async()=>{
             const db=this.context.storage;
-            const current=await db.get<Schedule>('schedule');
+            const current=await db.get<Stored>('schedule');
             const now=Date.now();
             if(input.create && !current){
-                const state={expires:now+30*60000,revision:0,rows:[],monday:input.create};
+                const state={keys:[crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()],expires:now+30*60000,revision:0,rows:[],monday:input.create};
                 await db.setAlarm(state.expires);
                 await db.put('schedule',state);
-                return reply(201,state);
+                return present(state,0,input.room,201);
             }
             if(!current||current.expires<=now)return reply(410);
-            if(!input.command)return reply(200,current);
+            const role=current.keys.indexOf(input.access??'');
+            if(role<0)return reply(403);
+            if(!input.command)return present(current,role,input.room);
+            const command=input.command;
+            const fields=Object.keys(command).sort().join();
+            if(fields!=='book,revision' && fields!=='release,revision')return reply(400);
+            if(role>0){
+                const destination='book' in command ? command.book?.department :
+                    current.rows.find(row=>row.id===command.release)?.department;
+                if(destination!==role-1)return reply(403);
+            }
             const next=reserve(current,input.command,now);
             if(typeof next==='number')return reply(next);
-            await db.put('schedule',next);
-            return reply(200,next);
+            const saved={...next,keys:current.keys};
+            await db.put('schedule',saved);
+            return present(saved,role,input.room);
         });
     }
 }
@@ -49,10 +71,12 @@ export default {
             const monday=new Date(create);
             if(monday.getUTCDay()!==1||Math.abs(+monday-Date.now())>8*86400000)return reply(400);
         }
-        const key=create?crypto.randomUUID():input.room;
+        if(input.command && typeof input.command!=='object')return reply(400);
+        const [key,access]=create?[crypto.randomUUID()]:typeof input.room==='string'?input.room.split('.'):[];
+        if(!create && (!access||access.length!==36||input.room!==key+'.'+access))return reply(400);
         if(typeof key!=='string'||!/^([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.test(key))return reply(400);
         const stub=env.ROOMS.get(env.ROOMS.idFromName(key));
-        const result=await stub.fetch(new Request(req.url,{method:'POST',body:JSON.stringify(create?{create}:{command:input.command})}));
-        return create && result.ok ? reply(201,{room:key,state:await result.json()}):result;
+        return stub.fetch(new Request(req.url,{method:'POST',body:JSON.stringify({room:key,access,create,command:input.command})}));
+
     }
 };

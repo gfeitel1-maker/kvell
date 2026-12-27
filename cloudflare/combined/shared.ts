@@ -1,5 +1,5 @@
 import { departments, locations, people, times } from './room.ts';
-import type { Command, Schedule } from './room.ts';
+import type { Command, VisibleSchedule } from './room.ts';
 
 export function sharedStaffing(monday:()=>string, department:()=>number) {
     const dialog=document.querySelector<HTMLDialogElement>('#staffing')!;
@@ -10,12 +10,13 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
     const access=document.getElementById('room-access')!;
     const code=document.querySelector<HTMLInputElement>('#room-code')!;
     const refresh=document.querySelector<HTMLButtonElement>('#refresh-room')!;
-    let room='',state:Schedule|undefined,pending=false;
+    let room='',state:VisibleSchedule|undefined,pending=false;
     let timer:number|undefined;
     function clearRoom(){
         window.clearTimeout(timer);
         state=undefined;
         code.value=key.value=room='';
+        for(const field of document.querySelectorAll<HTMLInputElement>('#invites input'))field.value='';
         list.replaceChildren();
         access.hidden=false;
         document.getElementById('room-active')!.hidden=true;
@@ -32,7 +33,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
     end.value='8';
     const place=()=>picker('place',locations[+team.value]);
     team.onchange=place;
-    function draw(current:Schedule) {
+    function draw(current:VisibleSchedule) {
         const dates=Array.from({length:40},(_,i)=>{
             const date=new Date(current.monday);
             date.setUTCDate(date.getUTCDate()+7*Math.floor(i/5)+i%5);
@@ -40,11 +41,27 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
         });
         const chosen=(form.elements.namedItem('day') as HTMLSelectElement).value;
         picker('day',dates).value=chosen||'0';
+        team.disabled=current.department>=0;
+        if(team.disabled && +team.value!==current.department){
+            team.value=String(current.department);
+            place();
+        }
+        const invites=document.getElementById('invites')!;
+        invites.hidden=!current.codes;
+        for(const i of [0,1]){
+            const field=document.querySelector<HTMLInputElement>('#invite-'+i)!;
+            field.value=current.codes?.[i+1]??'';
+        }
         list.replaceChildren();
         list.textContent=current.rows.length?'':'No shared assignments.';
         for(const row of current.rows){
             const line=document.createElement('div');
             line.className='kv-row row';
+            if(!('department' in row)){
+                line.textContent=[people[row.person],dates[row.day],'Not available '+times[row.start]+'–'+times[row.end]].join(' · ');
+                list.append(line);
+                continue;
+            }
             line.textContent=[people[row.person],dates[row.day],times[row.start]+'–'+times[row.end],
                 departments[row.department],locations[row.department][row.place]].join(' · ');
             const release=document.createElement('button');
@@ -74,6 +91,11 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
         try {
             const response=await fetch('/api/staffing',{method:'POST',headers:{'Content-Type':'application/json'},
                 body:JSON.stringify({...input,room}),signal:AbortSignal.timeout(10000)});
+            if(response.status===403 && !input.command){
+                clearRoom();
+                status.textContent='Check the invitation code.';
+                return;
+            }
             if(response.status===410){
                 clearRoom();
                 status.textContent='Room expired or unavailable. Create a room or check the code.';
@@ -86,8 +108,8 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
                 return;
             }
             const result=await response.json();
-            if(input.create)room=result.room;
-            const current:Schedule=input.create?result.state:result;
+            if(input.create)room=result.codes[0];
+            const current:VisibleSchedule=result;
             draw(current);
             state=current;
             status.textContent=input.command?('book' in input.command?'Assignment saved.':'Assignment released.'):'Shared schedule refreshed.';
@@ -123,6 +145,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
         status.textContent='Left this room.';
     };
     return ()=>{
+        team.disabled=false;
         team.value=String(department());
         place();
         dialog.showModal();

@@ -32,3 +32,6 @@ export function reserve(state:Schedule, command:Command, now:number): Schedule |
     if(state.rows.length>=80)return 422;
     return {...state,revision,rows:[...state.rows,{...s,id:revision}]};
 }
+
+export type VisibleSchedule=Omit<Schedule,'rows'> & {department:number;codes?:string[];
+    rows:(Reservation|Pick<Shift,'day'|'person'|'start'|'end'>)[]};
