@@ -1,3 +1,4 @@
+import type { Records } from 'kvell/types';
 // Synthetic in-tab example. Never persist staff or contact a scheduling service.
 type Engine = {
     change(op: number, id: number, v: number, d: number): number;
@@ -36,13 +37,6 @@ const weekDays = (w: number) =>
         .slice(w * 5, w * 5 + 5)
         .map((d) => d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + ' ' + d.getUTCDate());
 let days = weekDays(0);
-function weeks() {
-    return (
-        '<div class="tabs">' +
-        Array.from({ length: 8 }, (_, i) => tab('Week ' + (i + 1), 'week:' + i, week === i)).join('') +
-        '</div>'
-    );
-}
 const roles = ['Counselor', 'Unit head', 'Director', 'Specialist', 'Counselor in training'];
 let camp = 'Willow Day Camp',
     start = '08:30',
@@ -91,23 +85,23 @@ const person = (i: number) => esc(staff[i].name);
 const group = (g: number) => (g === off ? 'Time off' : g ? esc(groups[g - 1].name) : 'Unassigned');
 const job = (i: number, d = day) => get(9, i, week * 5 + d);
 const card = (title: string, body: string) =>
-    `<article class="kv-card"><h2 class="kv-title">${title}</h2>${body}</article>`;
-const row = (a: string, b = '') => `<div class="row"><strong>${a}</strong>${b}</div>`;
+    `<article class="kv-card kv-panel-card"><h2 class="kv-title">${title}</h2>${body}</article>`;
+const row = (a: string, b = '') => `<div class="kv-row row kv-small-muted"><strong>${a}</strong>${b}</div>`;
 const btn = (label: string, action: string, cls = 'kv-button kv-button_secondary') =>
     `<button class="${cls}" data-action="${action}">${label}</button>`;
 const tab = (s: string, a: string, current: boolean) =>
-    `<button class="plain" aria-current="${current}" data-action="${a}">${s}</button>`;
+    `<button class="kv-button kv-button_text kv-focus ${current ? 'kv-selected' : ''}" aria-current="${current}" data-action="${a}">${s}</button>`;
 const nav = (list: string[]) => list.map((s) => tab(s, 'go:' + s, page === s)).join('');
 const select = (label: string, key: string, opts: string[], value: number) =>
-    `<label>${label}<select class="kv-select" name="${key}">${opts.map((s, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
+    `<label class="kv-field">${label}<select class="kv-select" name="${key}">${opts.map((s, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
 const field = (label: string, key: string, value = '', type = 'text') =>
-    `<label>${label}<input class="kv-input" required maxlength="75" type="${type}" name="${key}" value="${esc(value)}"></label>`;
+    `<label class="kv-field">${label}<input class="kv-input" required maxlength="75" type="${type}" name="${key}" value="${esc(value)}"></label>`;
 const form = (a: string, body: string, label = 'Save') =>
-    `<form data-action="${a}">${body}<button class="kv-button">${label}</button></form>`;
+    `<form class="kv-actions" data-action="${a}">${body}<button class="kv-button">${label}</button></form>`;
 const expand = (title: string, detail: string, body: string) =>
-    `<details><summary><b>${title}</b><span>${detail}</span></summary>${body}</details>`;
+    `<details class="kv-fold"><summary class="kv-fold-head"><b>${title}</b><span>${detail}</span></summary>${body}</details>`;
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
-const dates = () => '<div class="tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
+const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
 function roster(d: number) {
     const away = staff.map((_, i) => (job(i, d) === off ? person(i) : '')).filter(Boolean);
     return (
@@ -158,27 +152,18 @@ function matrix() {
             .join(''),
     );
 }
+let wholeWeek = false;
 function board() {
     return (
         dates() +
-        card('Group coverage · ' + days[day], roster(day)) +
+        '<div class="kv-actions">' +
+        tab('This day', 'scope:0', !wholeWeek) +
+        tab('Whole week', 'scope:1', wholeWeek) +
+        '</div><div id="shared"></div>' +
         card(
-            'Assignments',
-            staff
-                .map((p, i) =>
-                    job(i) === off
-                        ? row(person(i), 'Time off ' + btn('Cancel time off', 'clear:' + i))
-                        : form(
-                              'assign:' + i,
-                              select(p.name, 'group', picks(), job(i)) +
-                                  select('Apply to', 'span', ['This day', 'Whole week'], 0) +
-                                  '<small>' +
-                                  esc(p.role) +
-                                  '</small>',
-                              'Apply',
-                          ),
-                )
-                .join(''),
+            'Time off',
+            staff.map((_, i) => (job(i) === off ? row(person(i), btn('Cancel time off', 'clear:' + i)) : '')).join('') ||
+                '<p>No one is off.</p>',
         )
     );
 }
@@ -192,14 +177,20 @@ function edit(i: number) {
         p ? 'Save' : 'Add staff',
     );
 }
+let selected = -1;
 function people() {
+    const editing = selected >= 0 && selected < staff.length;
     return (
+        '<div class="kv-actions">' +
+        btn('Add staff', 'editstaff:' + staff.length) +
+        btn('Import staff', 'go:Import') +
+        '</div>' +
+        '<div id="shared">' +
         card(
-            'Staff · ' + staff.length,
-            '<p>Home groups are optional. Set daily staffing in Coverage.</p>' +
-                staff.map((p, i) => expand(person(i), esc(p.role) + ' · ' + group(get(8, i)), edit(i))).join('') +
-                expand('Add staff', '', edit(staff.length)),
-        ) + card('Intake', btn('Import staff', 'go:Import'))
+            editing ? person(selected) : selected === staff.length ? 'Add staff' : 'Staff details',
+            selected < 0 ? '<p>Select a person to edit their job or home group.</p>' : edit(selected),
+        ) +
+        '</div>'
     );
 }
 function structure() {
@@ -237,12 +228,12 @@ function intake() {
     return card(
         'Import staff',
         '<p>Paste fictional rows from Excel. Use Name, Job / role and optional Group, separated by tabs. Each row creates a separate job. Link people separately in Owner review.</p>' +
-            '<div class="tabs">' +
+            '<div class="kv-actions tabs">' +
             btn('Use example', 'example') +
             '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09Group%0A">Download template</a></div>' +
             form(
                 'paste',
-                '<label>Staff rows<textarea class="kv-textarea" name="rows" required maxlength="24000">' +
+                '<label class="kv-field">Staff rows<textarea class="kv-textarea" name="rows" required maxlength="24000">' +
                     esc(pasted) +
                     '</textarea></label>',
                 'Check rows',
@@ -357,7 +348,10 @@ function view() {
                             ),
                     ),
             ) +
-            card('Set up your team', '<div class="tabs">' + nav(['Groups', 'Staff', 'Import', 'Owner review']) + '</div>')
+            card(
+                'Set up your team',
+                '<div class="kv-actions tabs">' + nav(['Groups', 'Staff', 'Import', 'Owner review']) + '</div>',
+            )
         );
     if (page === 'Time off')
         return (
@@ -404,9 +398,11 @@ function view() {
             )
         );
     return (
-        '<div class="grid">' +
-        days.map((d, i) => card(labelDay(week * 5 + i), roster(i) + btn('Edit coverage', 'edit:' + i))).join('') +
-        '</div>' +
+        '<div id="shared"></div>' +
+        card(
+            labelDay(week * 5 + day),
+            roster(day) + '<div class="kv-actions">' + btn('Edit coverage', 'edit:' + day) + '</div>',
+        ) +
         matrix() +
         card(
             'Without a home group',
@@ -415,38 +411,128 @@ function view() {
         )
     );
 }
+type SharedScreen = {
+    target: HTMLElement | null;
+    week: string;
+    weekIndex: number;
+    name: string;
+    onNavigate(key: string, id?: string): void;
+    screen: string;
+    data: Records;
+    today: string;
+    days: { date: string; name: string; line: string; chosen: boolean }[];
+    onDay(date: string): void;
+    onSelect(id: string): void;
+    onGroups(): void;
+    onMove(id: string, room: string | null): void;
+};
+let mount: (screen: SharedScreen) => void;
+function present(target: HTMLElement | null) {
+    const date = (i: number) => datesOfSeason[week * 5 + i].toISOString().slice(0, 10);
+    const today = date(day);
+    const words = {
+        teacher: 'staff member',
+        teachers: 'staff',
+        room: 'group',
+        rooms: 'groups',
+        ageGroup: 'unit',
+        ageGroups: 'units',
+    };
+    const teachers = staff.flatMap((p, i) =>
+        page === 'Coverage' && job(i) === off
+            ? []
+            : [{ id: String(i + 1), name: p.name, role: p.role, active: true }],
+    );
+    const data: Records = {
+        words,
+        center: { openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
+        teachers,
+        ageGroups: units.map((name, i) => ({ id: String(i + 1), name })),
+        rooms: groups.map((g, i) => ({
+            id: String(i + 1),
+            ageGroupIds: [String(g.unit + 1)],
+            name: g.name,
+            displayOrder: i,
+            active: true,
+        })),
+        usualBlocks: teachers.map((t) => {
+            const i = Number(t.id) - 1,
+                group = page === 'Staff' ? get(8, i) : job(i);
+            return {
+                id: 'shift-' + t.id,
+                teacherId: t.id,
+                weekday: day + 1,
+                start,
+                end,
+                roomId: group ? String(group) : null,
+                kind: group ? 'room' : 'onShift',
+            };
+        }),
+        absences: [],
+        covers: [],
+        dayChanges: [],
+        meetings: [],
+        programs: [],
+    };
+    const summaries = days.map((_, d) => {
+        const assigned = staff.filter((_, i) => job(i, d) > 0 && job(i, d) !== off).length;
+        const away = staff.filter((_, i) => job(i, d) === off).length;
+        return {
+            date: date(d),
+            name: labelDay(week * 5 + d),
+            line: assigned + ' assigned · ' + away + ' off',
+            chosen: d === day,
+        };
+    });
+    const closed = Boolean(get(1) || get(2));
+    mount({
+        target,
+        screen: page,
+        data: closed ? { words, teachers: [], rooms: [] } : data,
+        today,
+        days: summaries,
+        name: camp,
+        week: labelDay(week * 5) + ' – ' + labelDay(week * 5 + 4),
+        weekIndex: week,
+        onNavigate(key, id) {
+            if (key === 'previous' || key === 'next' || key === 'today') {
+                const n = key === 'today' ? 0 : week + (key === 'next' ? 1 : -1);
+                if (n < 0 || n > 7) {
+                    el('notice').textContent = 'Outside the season.';
+                    return;
+                }
+                run('week:' + n);
+                return;
+            }
+            if (key === 'Staff' && id) run('editstaff:' + (Number(id) - 1));
+            else run('go:' + key);
+        },
+        onDay(value) {
+            const d = summaries.findIndex((x) => x.date === value);
+            if (d >= 0) {
+                run('day:' + d);
+            }
+        },
+        onSelect(id) {
+            run('editstaff:' + (Number(id) - 1));
+        },
+        onGroups() {
+            run('go:Groups');
+        },
+        onMove(id, room) {
+            const form = new FormData();
+            form.set('group', room ?? '0');
+            form.set('span', wholeWeek ? '1' : '0');
+            run('assign:' + (Number(id) - 1), form);
+        },
+    });
+}
 function show() {
     remember();
-    el('side').innerHTML =
-        '<h2 class="kv-title">Daily work · Camp</h2><nav>' +
-        nav(['This week', 'Coverage', 'Calendar', 'Time off', 'To send']) +
-        '</nav><h2 class="kv-title">Demo center</h2><nav><a href="/">Early childhood</a>' +
-        '<strong><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20 14 3M21 20 10 3M2 20h20M9 20l3-6 3 6"/></svg> Camp</strong><div class="branch">' +
-        nav(['Groups', 'Staff', 'Setup', 'Import']) +
-        '</div>' +
-        nav(['History', 'Owner review']) +
-        '</nav>';
-    el('title').innerHTML =
-        '<div class="spread"><h1>' +
-        esc(page) +
-        '</h1><small>' +
-        esc(camp) +
-        ' · ' +
-        labelDay(week * 5) +
-        ' – ' +
-        labelDay(week * 5 + 4) +
-        ' · ' +
-        start +
-        '–' +
-        end +
-        ' · ' +
-        (breaks ? breaks * 15 + ' min breaks' : 'No breaks') +
-        '</small></div>';
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
     el('notice').textContent = message;
-    el('content').innerHTML =
-        (!get(1) && !get(2) && ['This week', 'Calendar', 'Coverage', 'Time off', 'To send'].includes(page) ? weeks() : '') +
-        view();
+    el('content').innerHTML = view();
+    present(document.getElementById('shared'));
 }
 let batch: { name: string; role: string; group: number }[] = [];
 function checkRows() {
@@ -489,6 +575,8 @@ function action(a: string, f = new FormData()) {
     message = '';
     switch (op) {
         case 'go':
+            selected = -1;
+            wholeWeek = false;
             page = x === 'Camp' ? 'This week' : x;
             pending = -1;
             draft = '';
@@ -499,7 +587,11 @@ function action(a: string, f = new FormData()) {
             days = weekDays(i);
             day = 0;
             break;
+        case 'scope':
+            wholeWeek = i === 1;
+            break;
         case 'editstaff':
+            selected = i;
             page = 'Staff';
             break;
         case 'day':
@@ -650,14 +742,7 @@ function action(a: string, f = new FormData()) {
                     return;
             }
     }
-    el('side').classList.remove('open');
-    el('menu').setAttribute('aria-expanded', 'false');
     show();
-    if (op === 'editstaff') {
-        const panel = el('content').querySelectorAll('details')[i];
-        panel.open = true;
-        panel.scrollIntoView({ block: 'center' });
-    }
     if (message || op === 'go' || op === 'edit') window.scrollTo(0, 0);
 }
 function run(a: string, f?: FormData) {
@@ -671,11 +756,11 @@ function run(a: string, f?: FormData) {
 document.addEventListener('submit', (e) => {
     e.preventDefault();
     const target = e.target as HTMLFormElement;
-    run(target.dataset.action!, new FormData(target));
+    run(target.dataset['action']!, new FormData(target));
 });
 document.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
-    if (target) run(target.dataset.action!);
+    if (target) run(target.dataset['action']!);
 });
 document.addEventListener('input', (e) => {
     if ((e.target as HTMLElement).matches('textarea')) {
@@ -685,6 +770,7 @@ document.addEventListener('input', (e) => {
     }
 });
 el('access').onclick = () => run('access');
-el('menu').onclick = () => el('menu').setAttribute('aria-expanded', String(el('side').classList.toggle('open')));
-show();
-export {};
+export function startWorkspace(render: typeof mount) {
+    mount = render;
+    show();
+}

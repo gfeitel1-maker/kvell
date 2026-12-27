@@ -1,0 +1,127 @@
+// Compare the two actual routes in one throwaway Chromium session.
+// No component names, font values or measurements are read from the candidate's source.
+import { createServer } from 'node:http';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { startChrome, sleep } from '../../skills/tools/browser.mjs';
+
+export async function verify(out) {
+    const files = new Set(readdirSync(out));
+    for (const bundle of ['app.js', 'camp.js']) {
+        assert.doesNotMatch(
+            readFileSync(join(out, bundle), 'utf8'),
+            /\b(localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|WebSocket)\b/,
+            'The combined examples must stay in memory',
+        );
+    }
+    const mime = {
+        html: 'text/html',
+        css: 'text/css',
+        js: 'text/javascript',
+        wasm: 'application/wasm',
+        svg: 'image/svg+xml',
+        ico: 'image/x-icon',
+    };
+    const csp = readFileSync(join(out, '_headers'), 'utf8').match(/Content-Security-Policy: (.*)/)[1];
+    const server = createServer((request, response) => {
+        const name = request.url.split('?')[0].slice(1) || 'index.html';
+        if (request.method !== 'GET' || !files.has(name) || name === '_headers') {
+            response.writeHead(404).end();
+            return;
+        }
+        response.writeHead(200, { 'Content-Type': mime[name.split('.').at(-1)], 'Content-Security-Policy': csp });
+        response.end(readFileSync(join(out, name)));
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    let chrome;
+    try {
+        const url = 'http://127.0.0.1:' + server.address().port + '/';
+        chrome = await startChrome({
+            port: 0,
+            width: 1280,
+            height: 900,
+            profile: mkdtempSync(join(tmpdir(), 'kvell-compare-')),
+            args: ['--disable-background-networking'],
+        });
+        const waitFor = async (selector) => {
+            for (let i = 0; i < 100; i++) {
+                if (await chrome.js('return deep(document,' + JSON.stringify(selector) + ').length>0;')) return;
+                await sleep(75);
+            }
+            assert.fail('Missing shared control ' + selector);
+        };
+        for (const width of [1280, 768, 375]) {
+            await chrome.send('Emulation.setDeviceMetricsOverride', {
+                width,
+                height: 900,
+                deviceScaleFactor: 1,
+                mobile: false,
+            });
+            let reference;
+            for (const route of ['index.html', 'camp.html']) {
+                await chrome.send('Page.navigate', { url: url + route });
+                for (let i = 0; i < 80; i++) {
+                    if (
+                        await chrome.js(
+                            'return location.pathname=== ' +
+                                JSON.stringify('/' + route) +
+                                ' && document.readyState==="complete"',
+                        )
+                    )
+                        break;
+                    await sleep(80);
+                }
+                assert.equal(await chrome.js('return location.pathname'), '/' + route);
+                await waitFor('c-kvell-home');
+                await waitFor('.day-slot button');
+                const metrics = await chrome.js(`
+                    await document.fonts.ready;
+                    const first=(sel)=>deep(document,sel)[0];
+                    const frame=first('c-kvell-app');
+                    if(!frame||!first('c-kvell-nav'))throw Error('Shared frame required');
+                    const heading=innerWidth>900?first('c-kvell-heading').shadowRoot.querySelector('h1'):frame.shadowRoot.querySelector('.toolbar h1');
+                    const home=first('c-kvell-home');
+                    const tiles=[...home.shadowRoot.querySelectorAll('.day-slot .day')];
+                    const week=home.shadowRoot.querySelector('.week');
+                    const box=(el)=>{const style=getComputedStyle(el);return ['fontFamily','fontSize','fontWeight','lineHeight','padding','borderRadius','color','backgroundColor'].map(k=>style[k]);};
+                    const rect=week.getBoundingClientRect();
+                    return {look:[box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
+                        edges:[Math.round(rect.left),Math.round(innerWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
+                        overflow:document.documentElement.scrollWidth>innerWidth};
+                `);
+                assert.equal(metrics.overflow, false, route + ' at ' + width);
+                if (!reference) {
+                    reference = metrics;
+                    continue;
+                }
+                assert.deepEqual(metrics.look, reference.look, 'Shared heading, rail and week token drift at ' + width);
+                assert.deepEqual(metrics.edges, reference.edges, 'Shared page gutters at ' + width);
+                assert.equal(metrics.sizes.length, 5);
+                const compact = await chrome.js(`
+                    const button=document.querySelector('button[data-action^="edit:"]');
+                    return button && button.offsetWidth < button.closest('article').clientWidth*0.8;
+                `);
+                assert.equal(compact, true, 'Coverage action stretched across its panel at ' + width);
+                for (const i of [0, 1]) {
+                    const sizes = metrics.sizes.map((d) => d[i]);
+                    assert(Math.max(...sizes) - Math.min(...sizes) <= 1, 'Unequal day boxes at ' + width);
+                }
+                for (const [key, host] of [
+                    ['teachers', 'c-kvell-teachers'],
+                    ['day', 'c-kvell-usual-rooms'],
+                ]) {
+                    await chrome.js('deep(document,\'[data-screen="' + key + '"]\')[0].click();');
+                    await waitFor(host);
+                }
+                console.log('Shared screens and equal day boxes passed at ' + width);
+            }
+        }
+    } finally {
+        if (chrome) await chrome.close();
+        server.close();
+    }
+}

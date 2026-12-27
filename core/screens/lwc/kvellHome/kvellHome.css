@@ -39,6 +39,7 @@
  */
 .days {
     display: grid;
+    grid-auto-rows: 1fr;
     grid-template-columns: repeat(auto-fit, minmax(calc(6 * var(--kv-space-3)), 1fr));
     gap: var(--kv-space-2);
 }

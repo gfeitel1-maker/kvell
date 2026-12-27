@@ -30,7 +30,8 @@
 
         <!-- D218: the side panel: the screen's own tool while a new year is prepared, then the summary or the one
              chosen; Add teacher is in the frame's top bar. -->
-        <div class="kv-side">
+        <div lwc:if={assignmentEditor} class="kv-side"><slot></slot></div>
+        <div lwc:else class="kv-side">
             <!-- TEACH-58 (D153): while a new school year is prepared, the screen says so, and how to go back to today. -->
             <div lwc:if={view.newYear} class="kv-card kv-surface kv-side-actions" data-panel="new-year">
                 <p class="new-year" role="note" data-new-year>{view.newYear}</p>

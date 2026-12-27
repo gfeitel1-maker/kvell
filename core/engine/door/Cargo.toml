@@ -10,3 +10,8 @@ publish.workspace = true
 [dependencies]
 kvell-access = { path = "../access" }
 kvell-rules = { path = "../rules" }
+
+# Exercise the in-memory assignment commands with the workspace test suite.
+[[example]]
+name = "camp"
+test = true

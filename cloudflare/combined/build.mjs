@@ -2,6 +2,8 @@
 import { execFileSync as run } from 'node:child_process';
 import { readFileSync as read, writeFileSync as write, mkdirSync, copyFileSync, appendFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { verify } from './verify.mjs';
+import { screens } from '../../core/build/screens.mjs';
 import { rollup } from 'rollup';
 import { combinedPreview } from '../trial/rollup.config.mjs';
 const out = resolve(process.argv[2]);
@@ -31,25 +33,23 @@ appendFileSync(
 const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
 write(
     file('camp.html'),
-    read('cloudflare/combined/camp.html', 'utf8').replace('/* shared */', () => shared),
+    read('cloudflare/combined/camp.html', 'utf8').replace(
+        '/* shared */',
+        () => read(file('kvell-page.css'), 'utf8') + shared,
+    ),
 );
-run(
-    process.execPath,
-    [
-        'node_modules/typescript/bin/tsc',
-        '--ignoreConfig',
-        '--skipLibCheck',
-        '--strict',
-        '--module',
-        'esnext',
-        '--target',
-        'es2022',
-        '--outDir',
-        out,
-        'cloudflare/combined/camp.ts',
-    ],
-    { stdio: 'inherit' },
-);
+// The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
+run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
+const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
+    part: 'core/preview/part.js',
+    first: [input.plugins[0]],
+});
+const workspace = await rollup(options);
+try {
+    await workspace.write(target);
+} finally {
+    await workspace.close();
+}
 run(
     'rustc',
     [
@@ -69,3 +69,5 @@ run(
     ],
     { cwd: 'core/engine', stdio: 'inherit' },
 );
+
+await verify(out);

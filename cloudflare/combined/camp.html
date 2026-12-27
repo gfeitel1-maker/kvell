@@ -2,315 +2,49 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Camp · Kvell</title>
         <link rel="icon" href="/favicon.ico" />
         <style>
             /* shared */
-            * {
-                box-sizing: border-box;
-            }
-            body {
-                background: var(--kv-grey);
-                margin: 0;
-                color: var(--kv-ink);
-                font: var(--kv-text-md)/var(--kv-leading) var(--kv-font);
-            }
-            body,
-            button,
-            input,
-            select,
-            textarea {
-                font-family: var(--kv-font);
-            }
-            header,
-            aside,
-            article {
-                background: var(--kv-white);
-            }
-            header {
-                border-bottom: 1px solid var(--kv-line);
-                padding: var(--kv-space-3) var(--kv-space-4);
-            }
-            header,
-            form,
-            .row,
-            .tabs,
-            .spread {
-                display: flex;
-                align-items: center;
-                gap: var(--kv-space-2);
-                flex-wrap: wrap;
-            }
-            .spread {
-                justify-content: space-between;
-            }
-            header img {
-                width: 6rem;
-            }
-            header small {
-                flex: 1;
-            }
-            #layout {
+            #content,
+            #shared {
                 display: grid;
-                grid-template-columns: 13rem minmax(0, 1fr);
-                min-height: 90vh;
-            }
-            aside {
-                border-right: 1px solid var(--kv-line);
-                padding: var(--kv-space-4);
-            }
-            nav {
-                display: grid;
-                gap: var(--kv-space-1);
-            }
-            main {
-                padding: var(--kv-space-5);
-                width: min(100%, 68rem);
-                margin-inline: auto;
                 min-width: 0;
+                grid-template-columns: minmax(0, 1fr);
             }
-            article {
-                margin-top: var(--kv-space-3);
-                padding: var(--kv-space-4);
-                overflow-wrap: anywhere;
-            }
-            h1,
-            h2,
-            h3,
-            p {
-                margin: 0;
-            }
-            h1 {
-                font-size: var(--kv-text-lg);
-            }
-            h2 + p,
-            p + form,
-            details form,
-            h2 + .row,
-            form + .row,
-            .tabs {
-                margin-top: var(--kv-space-3);
-            }
-            aside h2 {
-                margin: var(--kv-space-4) 0 var(--kv-space-2);
-            }
-            small,
-            p,
-            label,
-            summary,
-            .row,
-            form {
-                font-size: var(--kv-text-sm);
-            }
-            small,
-            p {
-                color: var(--kv-muted);
-            }
-            label {
-                flex: 1 1 8rem;
-                min-width: 0;
-            }
-            form {
-                align-items: flex-end;
-            }
-            a,
-            summary {
-                color: var(--kv-blue-deep);
-            }
-            button,
-            summary {
-                cursor: pointer;
-            }
-            button.plain,
-            nav a {
-                font: inherit;
-                text-align: left;
-                padding: var(--kv-space-2) var(--kv-space-3);
-                border: 0;
-                border-radius: var(--kv-radius-small);
-                background: transparent;
-                color: var(--kv-ink);
-                text-decoration: none;
-            }
-            button.plain:hover,
-            nav a:hover,
-            button[aria-current='true'].plain {
-                background: var(--kv-blue-50);
-                color: var(--kv-blue-deep);
-                box-shadow: var(--kv-ring-chosen);
-            }
-            :focus-visible {
-                outline: 2px solid var(--kv-blue);
-                outline-offset: 2px;
-            }
-            .row,
-            details {
-                border-top: 1px solid var(--kv-line);
-                padding-block: var(--kv-space-2);
-            }
-            .row:first-of-type {
-                border-top: 0;
-            }
-            .row > strong,
-            summary strong {
-                flex: 1;
-                min-width: 8rem;
-            }
-            summary {
-                padding-block: var(--kv-space-2);
-            }
-            summary span {
-                margin-left: var(--kv-space-3);
-                color: var(--kv-muted);
-            }
-            #notice:not(:empty) {
-                margin-top: var(--kv-space-3);
-                padding: var(--kv-space-3);
-                background: var(--kv-blue-50);
-                border-left: 3px solid var(--kv-blue);
-                font-size: var(--kv-text-sm);
-            }
-            .grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-                gap: var(--kv-space-3);
-            }
-            .grid article {
-                margin: 0;
-            }
-            .grid {
-                margin-top: var(--kv-space-3);
-            }
-            .tabs {
-                gap: var(--kv-space-1);
-                font-size: var(--kv-text-sm);
-            }
-            textarea {
-                min-height: 7rem;
-            }
-            #menu {
+            #notice:empty {
                 display: none;
             }
-            input,
-            select {
+            .row {
+                flex-wrap: wrap;
+            }
+            form label {
+                flex: 1 1 9rem;
                 min-width: 0;
-            }
-            nav > strong {
-                padding: var(--kv-space-2) var(--kv-space-3);
-                color: var(--kv-blue-deep);
-            }
-            .branch {
-                display: grid;
-                margin-left: var(--kv-space-3);
-                border-left: 1px solid var(--kv-line);
-                padding-left: var(--kv-space-2);
-            }
-            .intake {
-                width: 100%;
-            }
-            .grid article {
-                display: flex;
-                flex-direction: column;
-                gap: var(--kv-space-1);
-            }
-            .grid article button {
-                margin-top: auto;
-                align-self: flex-start;
-            }
-            .grid .row {
-                display: grid;
-                gap: var(--kv-space-1);
-                font-size: var(--kv-text-sm);
-            }
-            .grid .row strong {
-                min-width: 0;
-            }
-            form + form {
-                margin-top: var(--kv-space-2);
-            }
-            h3.kv-title {
-                margin-top: var(--kv-space-4);
-                color: var(--kv-blue-deep);
-            }
-            @media (min-width: 1160px) {
-                .grid {
-                    grid-template-columns: repeat(5, minmax(0, 1fr));
-                }
-            }
-            @media (max-width: 740px) {
-                #layout {
-                    display: block;
-                }
-                aside {
-                    display: none;
-                }
-                aside.open {
-                    display: block;
-                }
-                #menu {
-                    display: inline-block;
-                }
-                header img {
-                    width: 4.5rem;
-                }
-                header small {
-                    flex-basis: 100%;
-                    order: 3;
-                }
-                main {
-                    padding: var(--kv-space-3);
-                }
-                article {
-                    padding: var(--kv-space-3);
-                }
-                button,
-                .kv-button,
-                .kv-input,
-                .kv-select,
-                summary,
-                nav a {
-                    min-height: 44px;
-                }
-                .tabs button.plain {
-                    padding-inline: var(--kv-space-2);
-                }
-                form label {
-                    flex-basis: 42%;
-                }
             }
             @media print {
-                header,
-                aside,
                 button,
                 .tabs,
                 form,
                 #notice {
-                    display: none !important;
-                }
-                #layout {
-                    display: block;
-                }
-                article {
-                    break-inside: avoid;
+                    display: none;
                 }
             }
         </style>
     </head>
     <body>
-        <header>
-            <button id="menu" class="kv-button kv-button_secondary" aria-controls="side" aria-expanded="false">Menu</button
-            ><img alt="Kvell" src="/kvell-logo.svg" /><small
-                >Synthetic preview · Use fictional data only. Reload to reset.</small
-            ><button class="plain" id="access"></button><a href="/">ECLC</a>
-        </header>
-        <div id="layout">
-            <aside id="side"></aside>
-            <main>
-                <div id="title"></div>
-                <div id="notice" role="status"></div>
-                <div id="content">Opening Camp…</div>
-            </main>
+        <div class="bar">
+            <header>
+                <h1>Kvell (preview)</h1>
+                <a class="camp-link" href="/">ECLC</a> <button id="access" class="kv-button kv-button_text"></button>
+            </header>
+            <p id="status" role="status">Fictional data only · Reload to reset</p>
+        </div>
+        <div id="app"></div>
+        <div id="workspace">
+            <div id="notice" class="kv-status" role="status"></div>
+            <div id="content" class="kv-form">Opening Camp…</div>
         </div>
         <script type="module" src="/camp.js"></script>
     </body>
