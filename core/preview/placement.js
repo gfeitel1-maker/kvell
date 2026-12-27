@@ -1,5 +1,7 @@
 // Only the preview host creates custom elements. Both departments mount the same screens.
 import { createElement } from 'lwc';
+import Leave from 'c/kvellLeave';
+import ToSend from 'c/kvellToSend';
 import App from 'c/kvellApp';
 import Home from 'c/kvellHome';
 import Teachers from 'c/kvellTeachers';
@@ -24,7 +26,7 @@ const pages = {
 let navigate;
 frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(pages[key] ?? key, id));
 startWorkspace(
-    ({ target, screen, data, today, days, onSelect, onMove, onDay, onGroups, week, weekIndex, name, onNavigate }) => {
+    ({ target, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onGroups, onQueue, week, weekIndex, name, onNavigate }) => {
         navigate = onNavigate;
         const key = Object.keys(pages).find((k) => pages[k] === screen) ?? 'setup';
         frame.department = {
@@ -32,6 +34,11 @@ startWorkspace(
             title: screen,
             key,
             records: data,
+            badges: {
+                day: days.find(d => d.chosen).missing.length,
+                leave: data.requests?.filter(r => r.status === 'new').length,
+                tosend: data.messages?.filter(m => m.status === 'draft').length,
+            },
             dates: ['home', 'day', 'calendar', 'leave', 'tosend'].includes(key)
                 ? {
                       label: week,
@@ -48,9 +55,41 @@ startWorkspace(
             document.getElementById('app').append(frame);
         }
         if (!target) return;
+        const connect = view => {
+            view.addEventListener('save', e => onQueue(e.detail.change));
+            view.addEventListener('openday', ({ detail }) => {
+                const gap = detail.view === 'week' && days.find(d => d.missing.length);
+                onNavigate('Coverage', gap ? gap.date : detail.date);
+            });
+            view.addEventListener('navigate', ({ detail }) => {
+                if (detail.screen === 'teacher') onNavigate('Staff', detail.teacherId);
+                else if (pages[detail.screen]) onNavigate(pages[detail.screen]);
+            });
+        };
+        if (screen === 'Time off' || screen === 'To send') {
+            const queue = screen === 'Time off' ? createElement('c-kvell-leave', { is: Leave })
+                : createElement('c-kvell-to-send', { is: ToSend });
+            connect(queue);
+            queue.inPopup = true;
+            queue.today = today;
+            queue.data = data;
+            target.append(queue);
+            return;
+        }
         if (screen === 'This week') {
             const home = createElement('c-kvell-home', { is: Home });
-            home.assignmentDays = days;
+            home.assignmentWeek = { data, today, days, blocked, plan };
+            connect(home);
+            home.addEventListener('printassignment', ({ detail }) => {
+                const print = document.createElement('iframe');
+                print.title = 'Daily plan';
+                document.body.append(print);
+                const doc = print.contentDocument;
+                const lines = doc.createElement('pre');
+                lines.textContent = detail.text;
+                doc.body.append(lines);
+                try { print.contentWindow.print(); } finally { print.remove(); }
+            });
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
             return;

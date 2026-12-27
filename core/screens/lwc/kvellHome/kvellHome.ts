@@ -33,6 +33,12 @@ export type Start = ReturnType<typeof startPlace>;
 
 export type Week = ReturnType<typeof weekPlace>;
 
+export type AssignmentWeek = {
+    data: Records, today: DateText, blocked: boolean,
+    days: { date: DateText, name: string, line: string, chosen: boolean, missing: string[], absent: string[] }[],
+    plan: { all: string, summary: string }
+};
+
 export type Counts = ReturnType<typeof weekCounts>;
 
 /** one of the lists' pop-ups (D237, D256: 'out', who is out this week) */
@@ -82,10 +88,45 @@ export default class KvellHome extends LightningElement {
     asked = ''; // the week whose records were last asked for (needdata), once each
     input: Input = { data: undefined, today: undefined, now: null };
     // A director-led roster supplies its day summaries without running classroom counts.
-    @api assignmentDays: { date: DateText, name: string, line: string, chosen: boolean }[] | undefined;
-    get showCoverageCounts() {
-        return !this.assignmentDays;
+    roster?: AssignmentWeek;
+    @api
+    get assignmentWeek() { return this.roster; }
+    set assignmentWeek(value: AssignmentWeek | undefined) {
+        this.roster = value;
+        if (!value) return;
+        const { data, days, today } = value;
+        const selected = days.find(d => d.chosen);
+        if (!selected) return;
+        this.input = { data, today, now: null };
+        this.shown = selected.date;
+        const out = (data.teachers ?? []).flatMap(t => {
+            const dates = days.filter(d => d.absent.includes(t.id)).map(d => ({
+                date: d.date, when: d.name, detail: 'All day', allDay: true
+            }));
+            return dates.length ? [{ id: 'out-' + t.id, teacherId: t.id, name: t.name ?? '', initials: '', label: t.name ?? '', days: dates }] : [];
+        });
+        this.week = { ...emptyWeek(), out, hasOut: !!out.length, from: days[0].date,
+            to: days[days.length - 1].date, chosen: selected.date, roomsShort: new Set(days.flatMap(d => d.missing)).size };
+        const short = (data.rooms ?? []).filter(r => selected.missing.includes(r.id)).map(r => ({
+            id: r.id, name: r.name ?? '', className: 'room kv-card kv-focus', label: r.name + ', short on coverage',
+            start: data.center?.openTime ?? '', end: data.center?.closeTime ?? ''
+        }));
+        this.start = { ...emptyStart(), open: true, short, title: Word('rooms', data.words) + ' short on ' + selected.name,
+            calm: 'Every ' + word('room', data.words) + ' has someone assigned.' };
+        const drafts = (data.messages ?? []).filter(m => m.status === 'draft').length;
+        const requestsWaiting = (data.requests ?? []).filter(r => r.status === 'new').length;
+        this.counts = weekCounts({ data, week: this.week, view: { drafts, requestsWaiting, failed: 0 } });
     }
+    get planOptions() {
+        const value = this.roster;
+        if (!value) return this.view.plan;
+        const data = value.data;
+        return { defaultChoice: 'all', disabled: value.blocked, choices: [
+            { label: 'All ' + word('rooms', data.words), value: 'all', note: 'Assignments by ' + word('room', data.words) + '.' },
+            { label: 'Daily summary', value: 'summary', note: 'The day on one page.' }
+        ] };
+    }
+    get assignmentDays() { return this.roster?.days; }
     get plannedDays() {
         if (!this.assignmentDays) return this.week.days;
         return this.assignmentDays.map(({ date, name, line, chosen }) => ({
@@ -151,6 +192,7 @@ export default class KvellHome extends LightningElement {
     }
 
     change(changes: Partial<Input>) {
+        if (this.roster) return;
         this.input = { ...this.input, ...changes };
         const { data, today, now } = this.input;
         if (!data || !today) {
@@ -183,6 +225,7 @@ export default class KvellHome extends LightningElement {
      * showing Mon, Dec 21"), or that the week moved to is closed throughout; '' otherwise.
      */
     get weekNote() {
+        if (this.roster) return this.roster.blocked ? 'Check availability before sharing.' : '';
         const { data, today } = this.input;
         if (!data || !today) return '';
         if (!this.shown) return `Not open ${this.week.label}.`;
@@ -448,6 +491,7 @@ export default class KvellHome extends LightningElement {
      * a week closed throughout has none ("Plan for the week", beside "No plan this week.").
      */
     get planName() {
+        if (this.roster) return 'Plan for ' + this.assignmentDays?.find(d => d.chosen)?.name;
         const { today } = this.input;
         if (!this.shown) return 'Plan for the week';
         return this.shown === today ? "Today's plan" : `Plan for ${shortDate(this.shown, today)}`;
@@ -591,14 +635,14 @@ export default class KvellHome extends LightningElement {
 
     /** Today's plan (SETUP-94): its two choices, the one chosen checked, and the hint saying what it holds. */
     get plan() {
-        const p = this.view.plan;
+        const p = this.planOptions;
         const choices = p.choices.map((c) => ({ ...c, checked: c.value === this.chosenPlan }));
         return { ...p, choices, note: choices.find((c) => c.checked)?.note ?? '' };
     }
 
     /** Which plan: the choice made, while it is still offered, else All rooms. */
     get chosenPlan(): string {
-        const p = this.view.plan;
+        const p = this.planOptions;
         // A choice offered is one of the plan's values, never null (the cast).
         return p.choices.some((c) => c.value === this.planChoice) ? (this.planChoice as string) : p.defaultChoice;
     }
@@ -617,6 +661,7 @@ export default class KvellHome extends LightningElement {
         const { data } = this.input;
         const day = this.shown ?? undefined;
         const which = this.chosenPlan;
+        if (this.roster) return { subject: this.planName, text: which === 'summary' ? this.roster.plan.summary : this.roster.plan.all };
         const kept = this.planKept.last;
         if (kept && kept.data === data && kept.today === day && kept.which === which) return kept.words;
         const words = planText(data, day, which, this.input.today);
@@ -633,7 +678,7 @@ export default class KvellHome extends LightningElement {
      * Text are unusable buttons, as Print is.
      */
     get share() {
-        const words = this.view.plan.disabled ? null : this.planWords;
+        const words = this.planOptions.disabled ? null : this.planWords;
         if (!words) return { on: false, email: null, text: null, emailLong: false, textLong: false };
         const email = mailtoLink(words.subject, words.text);
         const text = smsLink(words.text);
@@ -718,6 +763,10 @@ export default class KvellHome extends LightningElement {
      * taken down after printing.
      */
     printPlan() {
+        if (this.roster) {
+            if (!this.roster.blocked) this.dispatchEvent(new CustomEvent('printassignment', { detail: { text: this.planWords?.text } }));
+            return;
+        }
         this.planStatus = '';
         this.fallback = '';
         // Already drawn (a browser that never said printing ended): print it again straight away.
