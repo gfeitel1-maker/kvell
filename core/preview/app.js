@@ -62,7 +62,7 @@ const key = centerKey(new URLSearchParams(window.location.search).get('center'))
 // D255: today is the computer's own date, as a center's Kvell takes its own. Outside the trial, ?today=2026-12-07 fixes
 // it instead, so the tests and the screen check see the same day on every run. The example centers' made-up records are
 // placed from the day shown: today, or on a closed day the next open one, where the frame goes ("Not open today").
-const TODAY = COMBINED ? '2026-07-06' : todayAsked() ?? localToday();
+const TODAY = todayAsked() ?? localToday();
 const SHOWN = shownDay(TODAY);
 showPicker(key);
 const started = performance.now();
@@ -389,6 +389,8 @@ function earlierToday(center) {
 
 /** ?today=YYYY-MM-DD, a real date, outside the trial (D255); else null. */
 function todayAsked() {
+    // Only the combined example requests the first Monday of its synthetic season.
+    if (COMBINED) return '2026-07-06';
     const asked = TRIAL ? null : new URLSearchParams(window.location.search).get('today');
     if (!asked || !/^\d{4}-\d{2}-\d{2}$/.test(asked)) return null;
     const date = new Date(`${asked}T00:00:00Z`);
