@@ -134,6 +134,7 @@ export async function verify(out) {
                     const sizes = metrics.sizes.map((d) => d[i]);
                     assert(Math.max(...sizes) - Math.min(...sizes) <= 1, 'Unequal day boxes at ' + width);
                 }
+                if (width === 1280) await verifySeason(chrome, waitFor);
                 await verifyQueues(chrome, waitFor);
                 for (const [key, host] of [
                     ['teachers', 'c-kvell-teachers'],
@@ -218,14 +219,14 @@ async function verifyQueues(chrome, waitFor) {
         const nav=deep(document,'c-kvell-nav')[0].shadowRoot;
         return ['leave','tosend'].map(key=>nav.querySelector('[data-screen="'+key+'"] .badge')?.textContent||'');
     `);
-    assert.deepEqual(await counts(),['1','1','1','1']);
+    assert.deepEqual(await counts(),['0','1','1','1']);
     assert.deepEqual(await badges(),['1','1']);
     await click('[data-count="requests"]');
     await click('c-kvell-leave');
     await click('.kv-row');
     await click('[data-action="accept"]:enabled');
     await waitFor('[data-count="timeOff"]');
-    assert.deepEqual(await counts(),['2','2','1','0']);
+    assert.deepEqual(await counts(),['1','2','1','0']);
     await click('[data-count="timeOff"]');
     await waitFor('.out-name');
     assert(await chrome.js("return deep(document,'.out-name').some(el=>el.textContent==='Kai Bell')"));
@@ -234,16 +235,16 @@ async function verifyQueues(chrome, waitFor) {
     await click('[data-key="send-all"]:enabled');
     await click('[data-action="send-all-yes"]');
     await waitFor('[data-count="coverage"]');
-    assert.deepEqual(await counts(),['2','2','0','0']);
+    assert.deepEqual(await counts(),['1','2','0','0']);
     assert.deepEqual(await badges(),['','']);
     await click('[data-count="coverage"]');
     await waitFor('c-kvell-usual-rooms');
-    await waitFor('[data-column="3"]');
+    await waitFor('[data-column="2"]');
     assert(await chrome.js(`
-        const oaks = deep(document,'[data-column="3"]')[0];
-        return document.querySelector('[data-action="day:2"][aria-current="true"]')?.textContent==='Wed 8'
-            && oaks.querySelector('.room-name').textContent==='Oaks' && !oaks.querySelector('.card-name');
-    `), 'Weekly Coverage must land on Wednesday with Oaks unassigned');
+        const maples = deep(document,'[data-column="2"]')[0];
+        return document.querySelector('[data-action="day:3"][aria-current="true"]')?.textContent==='Thu 9'
+            && maples.querySelector('.room-name').textContent==='Maples' && maples.querySelectorAll('.card-name').length===1;
+    `), 'Weekly Coverage must land on Thursday with Maples below two');
 }
 
 async function verifyGroups(chrome, waitFor) {
@@ -257,24 +258,72 @@ async function verifyGroups(chrome, waitFor) {
         pick.dispatchEvent(new Event('change'));
     `);
     await click('[data-bar="add-room"]');
-    await waitFor('form[data-action="group:3"]');
+    await waitFor('form[data-action="group:14"]');
     assert.equal(await chrome.js("return document.querySelector('select[name=unit]').value"), '1');
     const save = name => chrome.js(`
-        const form=document.querySelector('form[data-action="group:3"]');
+        const form=document.querySelector('form[data-action="group:14"]');
         form.querySelector('input').value=${JSON.stringify(name)};
         form.requestSubmit();
     `);
     await save('Oaks');
     assert(await chrome.js("return document.querySelector('#notice').textContent.includes('unique')"));
     await save('Birch');
-    await click('[data-column="4"] .column-head');
-    await waitFor('form[data-action="group:3"]');
+    await click('[data-column="15"] .column-head');
+    await waitFor('form[data-action="group:14"]');
     assert.equal(await chrome.js("return document.querySelector('input[name=name]').value"), 'Birch');
     await save('Birches');
-    await waitFor('[data-column="4"]');
+    await waitFor('[data-column="15"]');
     assert(await chrome.js(`
-        const group=deep(document,'[data-column="4"]')[0];
+        const group=deep(document,'[data-column="15"]')[0];
         return group.querySelector('.room-name').textContent==='Birches' &&
             !deep(document,'[data-column="1"]').length;
     `), 'Edited group should remain under the selected unit');
+}
+
+// Check every rendered group-day, independently of the assignment engine's counters.
+async function verifySeason(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await click('[data-screen="day"]');
+    const counselors = new Set();
+    let prior;
+    for (let week = 0; week < 8; week++) {
+        if (week) await click('[data-nav="next"]');
+        for (let day = 0; day < 5; day++) {
+            await click('[data-action="day:' + day + '"]');
+            await waitFor('[data-column="14"]');
+            const roster = await chrome.js(`
+                const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+                const columns=[...root.querySelectorAll('[data-column]:not([data-column=""])')];
+                return {
+                    groups:columns.map(el=>[...el.querySelectorAll('.card-name')].map(c=>c.textContent)),
+                    duties:[...root.querySelectorAll('[data-column=""] .card-line')].map(c=>c.textContent),
+                    date:document.querySelector('[data-action^="day:"][aria-current="true"]').textContent
+                };
+            `);
+            assert.equal(roster.date, ['Mon','Tue','Wed','Thu','Fri'][day]+' '+new Date(Date.UTC(2026,6,6+7*week+day)).getUTCDate());
+            assert.equal(roster.groups.length,14);
+            assert(roster.groups.every(g=>g.length===2 || g.length===3));
+            assert.equal(roster.groups.filter(g=>g.length===3).length, week===0 && day===1 ? 6 : 7);
+            const names = roster.groups.flat();
+            assert.equal(new Set(names).size, names.length);
+            names.forEach(n=>counselors.add(n));
+            if (!day) {
+                const lineup=names.sort().join('|');
+                assert.notEqual(lineup,prior);
+                prior=lineup;
+            }
+            for (const [role,expected] of [['Specialist',14],['Unit head',5]]) {
+                const roles=roster.duties.filter(d=>d.startsWith(role+' · '));
+                assert.equal(roles.length,expected);
+                assert.equal(new Set(roles).size,expected);
+            }
+        }
+    }
+    assert.equal(counselors.size,42);
+    await click('[data-nav="today"]');
+    await click('[data-screen="home"]');
+    await waitFor('[data-count="requests"]');
 }
