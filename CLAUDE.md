@@ -1,5 +1,7 @@
 # Kvell: teacher coverage
 
+**Maintaining a delivered installation?** Start with [the owner guide](OWNER.md). The builder procedures below apply only to the original development project. For an independent copy follow the owner guide and local safeguards. If ownership is unclear, stay read-only.
+
 The project's rules and its code rules, in one file. `~/Dev/ECC Teacher App/CLAUDE.md` imports
 this file and the vault's `project-boundaries.md` (ownership and what stays apart, kept out of this
 public repository), so every session in the project loads both. Change this file by pull request like

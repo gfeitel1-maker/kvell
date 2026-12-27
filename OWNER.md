@@ -1,0 +1,75 @@
+# Your copy of Kvell
+
+Give this page to the person or AI helping you. Start with **Set up**, **Maintain** or **Recover**.
+After handover your organization runs, secures and changes this copy. It can diverge.
+No update service, builder account, private wiki or particular AI is required.
+
+## Before you start
+
+Confirm who authorized the task, the intended installation and whether you may make changes.
+If the copy or account is uncertain, inspect only. Never assume an empty screen means a new installation.
+Follow the [shared safety rules](skills/README.md). The owner signs in. Keep secrets, staff records and
+backups out of source control, prompts and tests. Use invented data in an isolated workspace.
+
+Verify the package checksum against the receipt from the person who delivered it before running its code.
+Use the Node version in .nvmrc and run `node scripts/check-owner.mjs` from the source folder.
+This reads local files only. It checks guide links, selected build inputs and both WASM binaries.
+A pass cannot prove source integrity, a working deployment, authorized access or recoverability.
+
+Keep this short record privately. Fill it in at handover and after each change.
+
+| Record | Owner fills in |
+| --- | --- |
+| Responsibility | Administrator, recovery contact and acceptance date |
+| Installation | Host, nonsecret target identifier, enabled features, roles and known limits |
+| Source | Baseline revision and checksum, current build, private history and OUR-CHANGES.md location |
+| Recovery | Backup location for each location, access recovery procedure and last rehearsal |
+| Evidence | Checks passed, gaps, reviewer, release approval and last known good version |
+
+## Set up
+
+Choose a supported combination from the [menu](MENU.md). Use only the instructions for your host.
+Keep the shared source tree intact even when only one platform is deployed.
+
+- [Cloudflare](cloudflare/skills/put-kvell-on-cloudflare/SKILL.md) — confirm the owner's account, access policy and storage. [Rehearse locally](cloudflare/skills/run-kvell-cloud-here/SKILL.md) first.
+- [One computer](windows/skills/build-windows-program/SKILL.md) — confirm who controls the machine and the data file.
+- [Salesforce](salesforce/skills/deploy-to-org/SKILL.md) — confirm the recipient's explicit org alias and required validation. Only this route needs a Salesforce login.
+
+Keep optional forms, outbound messages and integrations off until approved. Stop before costs,
+public exposure or production writes without the owner's explicit decision. Confirm admin recovery,
+then try a morning on a test copy. Record an absence, assign cover, reload, check the saved assignment
+and undo it. Test denied access to another location where supported. Rehearse recovery below.
+Before accepting, verify the owner can repeat these steps without builder access. Confirm the live
+destination and sign-in separately. Record gaps and remove temporary access with approval.
+
+## Maintain
+
+Start with [change a center's copy](skills/change/change-kvell/SKILL.md) and the [behavior contract](docs/protocol/README.md).
+Check settings before editing. Protect local work and compare the running version with the record.
+If they differ, reconcile first. Keep a private baseline and test each change on a separate copy.
+
+For a clean build use Git for local history, Node and npm, and Rust via rustup with the pinned
+toolchain in core/engine. In a disposable copy run `npm ci` at the root and in cloudflare.
+From the root run `npm run lint`, `npm run types`, `npm test` and `npm run build:all`.
+In core/engine run `cargo test --workspace --locked`. Verify rebuilt WASM against the intended
+source and run the relevant host, data migration and [screen checks](skills/test/screen-check/SKILL.md).
+These steps may need public dependencies. Supply any required earlier revision from the owner's
+verified archive. Report missing prerequisites as blocked. Never fetch from an assumed upstream.
+
+The original project's private handoff, publishing workflow, GitHub status and internal tooling
+apply to its builders. Use your own private change log, one writer per copy and an independent
+reviewer. Do not enable inherited workflows or deployment destinations without reviewing them.
+
+Keep the [security rules](docs/SECURITY.md), permissions, history and conflict checks across every entry point.
+Write the expected behavior and failing test first. Verify the fix, recovery and unchanged workflows.
+Have a separate reviewer check that exact revision. Record it in OUR-CHANGES.md. Get explicit approval
+before releasing to the named target. Recheck access and persistence there. The owner schedules security,
+dependency, access and restore reviews. Import external changes only when requested.
+
+## Recover
+
+Follow [backup and move](skills/move/move-kvell/SKILL.md). Keep source, settings, access configuration
+and data separately. One location export cannot recover every location or its sign-in settings.
+Stop writes, preserve the current state and restore into a separate target. Compare counts, assignments
+and supported history. Recheck access and denial. Reconcile newer changes before an approved switch.
+Only roll back code when the previous build understands the current records. Never overwrite the only copy.
