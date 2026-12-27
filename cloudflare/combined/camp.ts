@@ -48,6 +48,14 @@ let camp = 'Willow Day Camp',
     start = '08:30',
     end = '16:30',
     breaks = 0;
+export const campWords = {
+        teacher: 'staff member',
+        teachers: 'staff',
+        room: 'group',
+        rooms: 'groups',
+        ageGroup: 'unit',
+        ageGroups: 'units',
+    };
 const units = ['Sprouts', 'Trailblazers', 'Explorers', 'Pathfinders', 'Voyagers'];
 const groups = [
     ['Acorns', 'Maples', 'Willows'],
@@ -58,15 +66,21 @@ const groups = [
 ].flatMap((names, unit) => names.map(name => ({ name, unit })));
 type Staff = { name: string; role: string; activity?: string; rotation?: number; headOf?: number };
 const staff: Staff[] = [];
-const log: string[] = [];
+type Entry={id:string;area:string;label:string;at:number;by:string};
+const log:Entry[]=[];
+function record(area:string,label:string){
+    log.unshift({id:'event-'+log.length,area,label,at:Date.now(),by:get(3)?'Owner':'Director'});
+}
+const absenceDetails=new Map<string,{reason?:string;requestId?:string}>();
 const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: datesOfSeason[3].toISOString().slice(0,10), endDate: datesOfSeason[3].toISOString().slice(0,10), status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
 const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: 'Camp check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
-const timeline: string[] = [];
+let recorded=0;
 function remember() {
-    while (timeline.length < get(10)) {
-        const i = timeline.length;
-        timeline.push(row(labelDay(get(11, i, 1)) + ' · ' + person(get(11, i)), group(get(11, i, 2))));
+    while (recorded < get(10)) {
+        const i=recorded++;
+        const dest=get(11,i,2);
+        record(dest===off?'Absences':'Schedules',labelDay(get(11,i,1))+' · '+staff[get(11,i)].name+' · '+(dest===off?'Time off':groups[dest-1]?.name??'Unassigned'));
     }
 }
 let day = firstDay,
@@ -121,6 +135,7 @@ const activities = ['Archery', 'Arts and crafts', 'Swimming', 'Music', 'Drama', 
 ['Ari Lane', 'Bea May', 'Reese Chen', 'Ana Brooks', 'Sid Rivers']
     .forEach((name, headOf) => seasonal({ name, role: 'Unit head', headOf }));
 act(3, 1, off, 1);
+recorded=get(10); // Seed absence, not a director action.
 act(13, 0, 1);
 const sharedHead = staff.findIndex(p => p.headOf === 0);
 act(4, sharedHead, 1);
@@ -309,7 +324,7 @@ function people() {
     const editing = selected >= 0 && selected < staff.length;
     return (
         '<div class="kv-actions">' +
-        btn('Add staff', 'editstaff:' + staff.length) +
+
         btn('Import staff', 'go:Import') +
         '</div>' +
         '<div id="shared">' +
@@ -419,7 +434,7 @@ function owner() {
 }
 function view() {
     if (page === 'History')
-        return card('Activity', log.map((s) => row(esc(s))).join('') + [...timeline].reverse().join(''));
+        return '<div id="shared"></div>';
     if (page === 'Owner review' || get(1) || get(2)) return owner();
     if (page === 'Calendar')
         return matrix() + card(
@@ -460,7 +475,7 @@ function view() {
             ) +
             card(
                 'Set up your team',
-                '<div class="kv-actions tabs">' + nav(['Groups', 'Staff', 'Import', 'Owner review']) + '</div>',
+                '<div class="kv-actions tabs">' + nav(['Groups', 'Staff', 'Import', 'History', 'Owner review']) + '</div>',
             )
         );
     if (page === 'Time off')
@@ -513,13 +528,22 @@ function view() {
 type Edit =
     | { type: 'saveRecord'; kind: 'request'; record: LeaveRequest }
     | { type: 'saveRecord'; kind: 'message'; record: Message }
-    | { type: 'saveRecord'; kind: 'absence'; record: { teacherId: string; date: string; requestId: string; start?: string; end?: string } };
-type QueueAction = Edit | { type: 'saveRecords'; changes: Edit[] } | { type: 'sendMessages'; ids: string[] };
+    | { type: 'saveRecord'; kind: 'absence'; record: { teacherId: string; date: string; id?:string; reason?:string; requestId?: string; start?: string; end?: string } };
+type QueueAction = {type:'removeRecord'; kind:'absence'; id:string} | Edit | { type: 'saveRecords'; changes: Edit[] } | { type: 'sendMessages'; ids: string[] };
 
 // No transport. Validate a whole request before changing any assignment.
 function queueAction(change: QueueAction) {
     const invalid = () => { throw new Error('Check this action. Camp supports full days in the current season.'); };
     if (get(1) || get(2)) return invalid();
+    if(change.type==='removeRecord'){
+        const match=/^absence-(\d+)-(\d+)$/.exec(change.id);
+        if(!match)return invalid();
+        const i=Number(match[1]), d=Number(match[2]);
+        if(get(9,i,d)!==off)return invalid();
+        act(busy(i,d)?16:18,i,0,d);
+        absenceDetails.delete(i+'-'+d);
+        return 'Time off canceled.';
+    }
     if (change.type === 'sendMessages') {
         const drafts = change.ids.map(id => messages.find(m => m.id === id && m.status === 'draft'));
         if (!drafts.length || drafts.some(m => !m)) return invalid();
@@ -533,17 +557,25 @@ function queueAction(change: QueueAction) {
             const a = edit.record;
             const d = datesOfSeason.findIndex(date => date.toISOString().slice(0,10) === a.date);
             const i = Number(a.teacherId) - 1;
-            if (!staff[i] || d < 0 || !get(12, i, d) || a.start || a.end || !edits.some(e => e.kind === 'request' &&
+            if (!staff[i] || d < 0 || !get(12, i, d) || a.start || a.end || a.requestId && !edits.some(e => e.kind === 'request' &&
                 e.record.id === a.requestId && e.record.status === 'accepted' && e.record.teacherId === a.teacherId)) return invalid();
+            if(a.id){
+                if(a.id!=='absence-'+i+'-'+d || get(9,i,d)!==off)return invalid();
+                return ()=>absenceDetails.set(i+'-'+d,{reason:a.reason,requestId:a.requestId});
+            }
             if(get(9,i,d)===off)return invalid();
-            return () => { act(3,i,off,d); week=Math.floor(d/5); days=weekDays(week); day=d%5; };
+            return () => { act(3,i,off,d); absenceDetails.set(i+'-'+d,{reason:a.reason,requestId:a.requestId}); week=Math.floor(d/5); days=weekDays(week); day=d%5; };
         }
         if (edit.kind === 'request') {
-            const old = requests.find(r => r.id === edit.record.id && r.status === 'new');
+            if(!edit.record.id && edit.record.status==='new' && edit.record.text?.trim())
+                return ()=>requests.push({...edit.record,id:'request'+(requests.length+1)});
+            const old = requests.find(r => r.id === edit.record.id && ['new','aside','setAside'].includes(r.status??''));
             if (!old || (edit.record.status === 'accepted' && !edits.some(e => e.kind === 'absence' && e.record.requestId === old.id))) return invalid();
             return () => Object.assign(old, edit.record);
         }
         if (edit.kind === 'message') {
+            if(!edit.record.id && edit.record.body?.trim() && staff[Number(edit.record.teacherId)-1])
+                return ()=>messages.push({...edit.record,id:'written-'+crypto.randomUUID(),status:'draft'});
             const old = messages.find(m => m.id === edit.record.id && m.status === 'draft');
             if (!old) return invalid();
             return () => Object.assign(old, edit.record);
@@ -551,11 +583,13 @@ function queueAction(change: QueueAction) {
         return invalid();
     });
     apply.forEach(save => save());
-    return 'Saved in the preview.';
+    return edits.some(e=>e.kind==='message')?'Message saved in the preview.':
+        edits.some(e=>e.kind==='absence')?'Full-day time off saved.':'Request saved.';
 }
 
 type SharedScreen = {
     target: HTMLElement | null;
+    history: Entry[];
     week: string;
     weekIndex: number;
     name: string;
@@ -575,14 +609,7 @@ let mount: (screen: SharedScreen) => void;
 function present(target: HTMLElement | null) {
     const date = (i: number) => datesOfSeason[week * 5 + i].toISOString().slice(0, 10);
     const today = date(day);
-    const words = {
-        teacher: 'staff member',
-        teachers: 'staff',
-        room: 'group',
-        rooms: 'groups',
-        ageGroup: 'unit',
-        ageGroups: 'units',
-    };
+    const words = campWords;
     const teachers = staff.flatMap((p, i) =>
         page === 'Coverage' && (!working(i) || job(i) === off)
             ? []
@@ -614,7 +641,9 @@ function present(target: HTMLElement | null) {
                 kind: group ? 'room' : 'onShift',
             }));
         }),
-        absences: [],
+        absences:staff.flatMap((_,i)=>datesOfSeason.flatMap((dt,d)=>get(9,i,d)===off?[{
+            id:'absence-'+i+'-'+d,teacherId:String(i+1),date:dt.toISOString().slice(0,10),...absenceDetails.get(i+'-'+d)
+        }]:[])),
         covers: [],
         dayChanges: [],
         meetings: [],
@@ -634,7 +663,7 @@ function present(target: HTMLElement | null) {
     });
     const closed = Boolean(get(1) || get(2));
     mount({
-        target,
+        target, history:log,
         screen: page,
         data: closed ? { words, teachers: [], rooms: [] } : data,
         today,
@@ -652,13 +681,14 @@ function present(target: HTMLElement | null) {
         onQueue(change) {
             try {
                 message = queueAction(change);
-                log.unshift(message);
+                record(change.type==='sendMessages'||(change.type==='saveRecords'?change.changes[0]:change).kind==='message'?'Messages':'Requests',message);
             } catch (error) {
                 message = error instanceof Error ? error.message : 'Check this action.';
             }
             show();
         },
         onNavigate(key, id) {
+            if (key === 'add' && page==='Staff') return run('editstaff:'+staff.length);
             if (key === 'previous' || key === 'next' || key === 'today') {
                 const n = key === 'today' ? 0 : week + (key === 'next' ? 1 : -1);
                 if (n < 0 || n > 7) {
@@ -839,11 +869,11 @@ function action(a: string, f = new FormData()) {
             break;
         case 'disable':
             act(11);
-            log.unshift('Camp disabled after review');
+            record('Setup','Camp disabled after review');
             break;
         case 'enable':
             act(12);
-            log.unshift('Camp enabled');
+            record('Setup','Camp enabled');
             break;
         default:
             if (get(1) || get(2)) throw new Error(err[2]);
@@ -885,6 +915,7 @@ function action(a: string, f = new FormData()) {
                     break;
                 case 'clear':
                     act(busy(i,week*5+day) ? 16 : 18, i, 0, week * 5 + day);
+                    absenceDetails.delete(i+'-'+(week*5+day));
                     message = 'Time off canceled. '+assignment(i)+'.';
                     break;
                 case 'setup':
@@ -952,6 +983,8 @@ function action(a: string, f = new FormData()) {
                     return;
             }
     }
+    if(message && ['staff','home','group','unit','setup','commit'].includes(op))
+        record(op==='setup'?'Setup':['group','unit'].includes(op)?'Rooms':'Teachers',message+(name?' · '+name:''));
     show();
     if (message || op === 'go' || op === 'edit') window.scrollTo(0, 0);
 }
@@ -978,7 +1011,7 @@ el('workspace').addEventListener('input', (e) => {
         const term=e.target.value.toLowerCase();
         el('content').querySelectorAll<HTMLElement>('[data-away],[data-action^="away:"],[data-action^="clear:"]').forEach(button=>{
             const line=button.closest<HTMLElement>('.row')!;
-            line.style.display=line.textContent?.toLowerCase().includes(term)?'':'none';
+            line.hidden=!line.textContent?.toLowerCase().includes(term);
         });
     }
     if (e.target instanceof HTMLTextAreaElement && e.target.name === 'rows') {

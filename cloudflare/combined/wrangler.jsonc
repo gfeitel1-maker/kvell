@@ -1,0 +1,10 @@
+{
+    "name":"kvell-combined",
+    "main":"worker.ts",
+    "compatibility_date":"2026-12-01",
+    "workers_dev":true,
+    "preview_urls":false,
+    "assets":{"directory":"./public","run_worker_first":["/api/*"]},
+    "durable_objects":{"bindings":[{"name":"ROOMS","class_name":"StaffingRoom"}]},
+    "migrations":[{"tag":"staffing-v1","new_sqlite_classes":["StaffingRoom"]}]
+}

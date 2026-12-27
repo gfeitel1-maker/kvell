@@ -1,0 +1,27 @@
+// Check the source used by the combined host, including dynamically generated controls.
+import { readFileSync, readdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const read = path => readFileSync(path, 'utf8');
+const root = 'cloudflare/combined/';
+function controls(source) {
+    assert.doesNotMatch(source, /\bstyle\s*=|\.style\s*(?:\.|\[)|\.cssText\s*=/i, 'Use shared classes');
+    for (const [,tag,attrs] of source.matchAll(/<(button|input|select|textarea|h[23])\b([^>]*)>/gi)) {
+        const token = tag.startsWith('h') ? 'title' : tag;
+        const cls = attrs.match(/\bclass="([^"]+)"/)?.[1];
+        assert(cls?.split(/\s+/).includes('kv-'+token) || (tag==='button' && cls==='${cls}' && source.includes("cls = 'kv-button kv-button_secondary'")),
+            'Missing shared '+token+' class in '+attrs);
+    }
+    for (const [,css] of source.matchAll(/<style>([\s\S]*?)<\/style>/gi))
+        assert.doesNotMatch(css, /#[\da-f]{3,8}\b|\d+(?:px|rem|em)\b|(?:rgb|hsl)a?\(|font-family\s*:\s*(?!var)/i);
+}
+const host=read('core/preview/placement.js');
+controls(host);
+for(const file of readdirSync(root).filter(f=>/\.(?:html|ts)$/.test(f)))controls(read(root+file));
+const registry=read('core/screens/lwc/kvellApp/screens.ts');
+const routes=Array.from(registry.matchAll(/\{ key: '([a-z]+)', label:[^\n]*?group: [12]/g),m=>m[1]);
+assert(routes.length>=8);
+assert(host.includes('SCREENS.filter(route => route.group)') && host.includes('labelOf(route, campWords)'),
+    'Build navigation from the shared screen registry');
+assert.doesNotMatch(host,/const pages = \{|\?\? 'setup'/,'No duplicate department menu or silent fallback');
+for(const sample of ['<button>Save</button>', '<input class="custom">','<h2>Heading</h2>',
+    '<style>.box{padding:13px}</style>', 'button.style.width="100%"'])assert.throws(()=>controls(sample));

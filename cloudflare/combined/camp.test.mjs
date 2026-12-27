@@ -195,3 +195,56 @@ test('stale or conflicting staff do not inflate counts or silently return from l
     assert.equal(change(16,0,0,2),0);
     assert.equal(read(9,0,2),0);
 });
+
+import { reserve } from './room.ts';
+import worker, { StaffingRoom } from './worker.ts';
+
+const state={expires:90000,revision:0,monday:'2026-12-28',rows:[]};
+const shift={day:0,person:0,start:0,end:4,department:0,place:1};
+const book=(s,patch={})=>reserve(s,{book:{...shift,...patch},revision:s.revision},123);
+test('shared staffing checks both departments, boundaries and retries',()=>{
+    const initial=book(state);
+    for (const department of [0,1]) {
+        for (const [start,end] of [[0,1],[0,4],[1,3],[3,6],[0,9]])
+            assert.equal(book(initial,{start,end,department}),409);
+        for (const change of [{start:4,end:5},{person:2},{day:39}])
+            assert.equal(book(initial,{...change,department}).rows.length,2);
+    }
+    assert.equal(reserve(initial,{book:shift,revision:0},123),409);
+    assert.equal(reserve(initial,{release:1,revision:0},123),409);
+    assert.equal(reserve(initial,{release:1,revision:1},90000),410);
+    const free=reserve(initial,{release:1,revision:1},124);
+    assert.equal(free.rows.length,0);
+    assert.equal(book(free,{department:1}).rows.length,1);
+    assert.equal(initial.rows.length,1);
+});
+test('only bounded synthetic shifts enter storage',()=>{
+    for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:5,department:1},
+        {day:40},{person:0.1},{person:'0'},{person:3},{note:'extra'}])assert.equal(book(state,patch),400);
+});
+test('two requests see one serialized schedule, a fresh instance reads it, alarm removes it',async()=>{
+    let stored,tail=Promise.resolve();
+    const context={blockConcurrencyWhile:run=>tail=tail.then(run),storage:{
+        get:async()=>structuredClone(stored),put:async(_,s)=>{stored=structuredClone(s);},
+        deleteAll:async()=>{stored=undefined;},setAlarm:async()=>{}
+    }};
+    let room=new StaffingRoom(context);
+    const env={ROOMS:{idFromName:key=>key,get:()=>room}};
+    const origin='https://example.invalid';
+    const call=(data,source=origin)=>{
+        const body=JSON.stringify(data);
+        return worker.fetch(new Request(origin+'/api/staffing',{method:'POST',body,
+            headers:{'Content-Length':String(body.length),'Content-Type':'application/json',Origin:source}}),env);
+    };
+    const monday=new Date();
+    monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+    const create={create:monday.toISOString().slice(0,10)};
+    assert.equal((await call(create,'https://outside.invalid')).status,403);
+    const access={room:(await (await call(create)).json()).room};
+    const outcomes=await Promise.all([0,1].map(department=>call({...access,command:{revision:0,book:{...shift,department}}})));
+    assert.deepEqual(outcomes.map(r=>r.status).sort(),[200,409]);
+    room=new StaffingRoom(context);
+    assert.equal((await (await call(access)).json()).rows.length,1);
+    await room.alarm();
+    assert.equal((await call(access)).status,410);
+});

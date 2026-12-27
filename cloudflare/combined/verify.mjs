@@ -162,6 +162,7 @@ export async function verify(out) {
                 assert.deepEqual(await compareRooms(), rooms, 'Groups must match Rooms at ' + width);
                 await verifyGroups(chrome, waitFor);
                 await verifyIntake(chrome, waitFor, width);
+                await verifyTools(chrome, waitFor);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
@@ -379,4 +380,24 @@ async function verifyMorning(chrome, waitFor) {
     await click('[data-action="clear:3"]');
     await waitFor('[data-column="2"]');
     assert.deepEqual(await team(2),['Kai Bell','Mika Green','Zoe Cole']);
+}
+
+async function verifyTools(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await click('[data-screen="teachers"]');
+    await click('[data-bar="add"]');
+    await waitFor('form[data-action^="staff:"]');
+    await click('[data-screen="leave"]');
+    await waitFor('[data-bar="record"]');
+    await waitFor('[data-bar="add"]');
+    await click('[data-screen="tosend"]');
+    await click('[data-bar="write"]');
+    await waitFor('c-kvell-write-message');
+    await click('[data-screen="setup"]');
+    await click('[data-action="go:History"]');
+    await waitFor('c-kvell-history');
+    assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Mika Green')"));
 }

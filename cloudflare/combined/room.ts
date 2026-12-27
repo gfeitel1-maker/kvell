@@ -1,0 +1,34 @@
+// Only IDs from this closed synthetic fixture can enter the shared service.
+export const departments = ['Camp', 'ECLC'] as const;
+export const locations = [
+    ['Acorns','Maples','Willows','Oaks','Cedars','Pines','Otters','Herons','Foxes','Hawks','Falcons','Eagles','Orion','Polaris'],
+    ['Ones 2','Twos 1','Threes 1']
+];
+export const people = ['Alex River','Cam Harper','Jess Lake'];
+export const times = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'];
+export type Shift = { person:number; day:number; start:number; end:number; department:number; place:number };
+export type Reservation = Shift & { id:number };
+export type Schedule = { expires:number; monday:string; revision:number; rows:Reservation[] };
+export type Command = { revision:number } & ({ book:Shift } | { release:number });
+const index = (n:number,limit:number)=>Number.isInteger(n)&&n>=0&&n<limit;
+export function valid(s:Shift) {
+    return s && Object.keys(s).sort().join() === 'day,department,end,person,place,start' &&
+        index(s.department,departments.length)&&index(s.place,locations[s.department].length)&&
+        index(s.person,people.length)&&index(s.day,40)&&index(s.start,times.length)&&
+        index(s.end,times.length)&&s.start<s.end;
+}
+// Compare and commit inside the room's storage transaction. A stale retry never mutates.
+export function reserve(state:Schedule, command:Command, now:number): Schedule | number {
+    if(now>=state.expires)return 410;
+    if(command.revision!==state.revision)return 409;
+    const revision=state.revision+1;
+    if('release' in command){
+        const rows=state.rows.filter(row=>row.id!==command.release);
+        return rows.length===state.rows.length?400:{...state,revision,rows};
+    }
+    const s=command.book;
+    if(!valid(s))return 400;
+    if(state.rows.some(r=>r.person===s.person&&r.day===s.day&&s.start<r.end&&r.start<s.end))return 409;
+    if(state.rows.length>=80)return 422;
+    return {...state,revision,rows:[...state.rows,{...s,id:revision}]};
+}
