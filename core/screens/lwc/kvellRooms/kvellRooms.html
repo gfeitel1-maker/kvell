@@ -2,7 +2,7 @@
     <div class="rooms kv-split kv-enter" lwc:if={hasData}>
         <div class="lists kv-main">
             <!-- D210, ROOMS-700: the usual-rooms board first; a room's heading opens its details here, and the lists stay below it. Its Day and Age group are in the top bar (D260). -->
-            <c-kvell-usual-rooms data={data} today={today} saved={saved} query={query} day={shownDay} age-group={shownAgeGroup} onsave={passBoardSave} onopenroom={openBoardRoom}
+            <c-kvell-usual-rooms assignment-only={assignmentEditor} home-groups={assignmentEditor} onplacement={passPlacement} data={data} today={today} saved={saved} query={query} day={shownDay} age-group={shownAgeGroup} onsave={passBoardSave} onopenroom={openBoardRoom}
                 onopenteacher={openTeacher} onneeddata={passBoardEvent}></c-kvell-usual-rooms>
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <!-- ROOMS-740 (D219): the list folds behind its heading, a section title whose arrow points right folded and down open (kv-fold-head, D224), its count kept in view; an empty list's heading can't fold and has no arrow. -->
@@ -58,6 +58,7 @@
 
         <!-- D218: the side panel: what needs the admin here while nothing is chosen, or the one chosen; Add room and Add age group are in the top bar. -->
         <div class="kv-side">
+            <template lwc:if={assignmentEditor}><slot></slot></template>
             <!-- SHOW-150 (D155): with nothing chosen, what is fixed here, only when there is any: the rooms and age groups whose setup keeps their staffing from being worked out. -->
             <section lwc:if={summaryShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="summary" aria-labelledby="rooms-summary-title">
                 <div class="kv-list-head"><h2 id="rooms-summary-title" class="kv-title">Setup needs <span class="kv-title-count">· {summary.count}</span></h2></div>

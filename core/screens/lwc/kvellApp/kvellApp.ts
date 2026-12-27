@@ -117,7 +117,7 @@ export default class KvellApp extends LightningElement {
     /** A host supplies the department's data and content. The frame still owns navigation,
      * the heading, responsive menu, search, dates and the space around every screen. */
     @api department?: {
-        title: string, name: string, key: string, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
+        title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
         dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
     };
 
@@ -373,6 +373,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get shownBar() {
+        if (this.department) return this.department.bar ?? null;
         return this.screenBar?.screen === this.screen ? this.screenBar : null;
     }
 
@@ -434,6 +435,7 @@ export default class KvellApp extends LightningElement {
 
     /** A choice in one of the screen's pick lists (D260): passed to the screen shown (its `barPick`). */
     barPick(event: { currentTarget: HTMLSelectElement & { dataset: { pick: string } } }) {
+        if (this.department) return this.departmentAction(event.currentTarget.dataset.pick, event.currentTarget.value);
         const tag = screenOf(this.screen)?.component;
         // The template is this component's shadow root; the screen shown is drawn (the casts).
         const screen = (tag ? (this.template as ShadowRoot).querySelector(tag) : null) as (Element & { barPick?: (key: string, value: string) => void }) | null;

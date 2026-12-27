@@ -104,6 +104,14 @@ export type SavedRoom = Answered & { kind: Kind, again?: boolean };
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellRooms extends LightningElement {
+    // The host owns a director-led group's details and home placements.
+    @api assignmentEditor = false;
+    openAssignment(kind: Kind, id: Id) {
+        this.dispatchEvent(new CustomEvent('editassignment', { detail: { kind, id } }));
+    }
+    passPlacement(event: CustomEvent) {
+        this.dispatchEvent(new CustomEvent('placement', { detail: event.detail }));
+    }
     @api today: DateText | undefined;
     /** TEACH-58, TEACH-662: a new school year's first day while one is prepared, for the teacher's card (D225). */
     @api from: DateText | '' = '';
@@ -521,7 +529,9 @@ export default class KvellRooms extends LightningElement {
                 // Its age groups head its group (U12), so the row says the child count and the nap, no
                 // ratio: the ratio is on the age group's own row (ROOMS-1); its own hours only when it has them (ROOMS-41).
                 group: groupNames(room, groups, w),
-                facts: [childText(room.childCount, w), this.hasNap ? napShort(room, w) : '', this.ownHoursText(room)].filter(Boolean).join(' · '),
+                facts: this.assignmentEditor
+                    ? String(new Set((this.data?.usualBlocks ?? []).filter(b => b.roomId === room.id).map(b => b.teacherId)).size) + ' staff'
+                    : [childText(room.childCount, w), this.hasNap ? napShort(room, w) : '', this.ownHoursText(room)].filter(Boolean).join(' · '),
                 inactive: room.active === false,
                 notSaved: this.keptHere.has(keyOf({ kind: 'room', id: room.id }))
             };
@@ -583,7 +593,7 @@ export default class KvellRooms extends LightningElement {
                 name: nameOf(group),
                 className: rowClass(chosen),
                 pressed: String(chosen),
-                facts: `${ratioOf(group.childrenPerTeacher)}${this.hasNap ? `, ${word('nap', w)} ${napRatio}` : ''} · used by ${count(using, 'room', w)}`,
+                facts: this.assignmentEditor ? count(using, 'room', w) : `${ratioOf(group.childrenPerTeacher)}${this.hasNap ? `, ${word('nap', w)} ${napRatio}` : ''} · used by ${count(using, 'room', w)}`,
                 notSaved: this.keptHere.has(keyOf({ kind: 'ageGroup', id: group.id }))
             };
         });
@@ -757,6 +767,7 @@ export default class KvellRooms extends LightningElement {
      * teacher's card opens in the panel.
      */
     openTeacher(event: CustomEvent<{ teacherId: Id }>) {
+        if (this.assignmentEditor) return this.dispatchEvent(new CustomEvent('openteacher', { detail: event.detail }));
         const kept = this.putAway();
         // A save still waiting is handed to the screen, which says its answer once it comes, as Close does.
         this.session = closeEditor(this.session);
@@ -811,7 +822,7 @@ export default class KvellRooms extends LightningElement {
 
     /** SHOW-150 (D155): what is fixed here, with nothing chosen, only when there is any. */
     get summaryShown() {
-        return !this.hasEditor && !this.cardTold.open && this.summary.count > 0;
+        return !this.assignmentEditor && !this.hasEditor && !this.cardTold.open && this.summary.count > 0;
     }
 
     get summary() {
@@ -1001,6 +1012,7 @@ export default class KvellRooms extends LightningElement {
      * @param event a room's row, or a setup-needs link (data-id)
      */
     chooseRoom(event: { currentTarget: { dataset: { id: Id } } }) {
+        if (this.assignmentEditor) return this.openAssignment('room', event.currentTarget.dataset.id);
         // A row is drawn only for a room in the records, and a setup-needs link's id comes from a room in
         // the records too (kvellRoundUp) (the cast).
         const room = this.findRoom(event.currentTarget.dataset.id) as Room;
@@ -1009,6 +1021,7 @@ export default class KvellRooms extends LightningElement {
 
     /** ROOMS-712 (D210): a room's heading on the usual-rooms board opens its details, as its row does. */
     openBoardRoom(event: CustomEvent<{ roomId: Id }>) {
+        if (this.assignmentEditor) return this.openAssignment('room', event.detail.roomId);
         const room = this.findRoom(event.detail.roomId);
         // Closing it puts focus back on that heading (boardRoom), never on the board as a whole.
         if (room) this.open({ kind: 'room', id: room.id }, roomDraft(room), `${BOARD_ROOM}${room.id}`);
@@ -1036,6 +1049,7 @@ export default class KvellRooms extends LightningElement {
      * @param event an age group's row, or a setup-needs link (data-id)
      */
     chooseAgeGroup(event: { currentTarget: { dataset: { id: Id } } }) {
+        if (this.assignmentEditor) return this.openAssignment('ageGroup', event.currentTarget.dataset.id);
         // A row is drawn only for an age group in the records, and a setup-needs link's id comes from an
         // age group in the records too (kvellRoundUp) (the cast).
         const group = this.findAgeGroup(event.currentTarget.dataset.id) as AgeGroup;
