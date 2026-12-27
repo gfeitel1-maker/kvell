@@ -1,5 +1,7 @@
 # Kvell's skills
 
+**Maintaining a delivered installation?** Start with [the owner guide](../OWNER.md).
+
 Everything an AI tool needs to run, change, move, deliver or look after Kvell, sorted by job. Plain
 Markdown and scripts, so any tool can follow it. **Start here:** find the job, read that section's README
 (its rules), then follow the skill. These skills hold for every version of Kvell; what one version needs

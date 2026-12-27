@@ -1,5 +1,7 @@
 # Kvell engineering requirements
 
+**Maintaining a delivered installation?** Start with [the owner guide](OWNER.md). The builder procedures below apply only to the original development project. For an independent copy follow the owner guide and local safeguards. If ownership is unclear, stay read-only.
+
 Both editors use this file. Read CLAUDE.md for the product rules, tests and platform procedures. Keep private records outside public Git. Read the authorized private project handoff before writing. If instructions, writer ownership or required checks are unavailable, stay read-only.
 
 1. Apply project-learning (Brainmaxxing). Read the current index, decisions, glossary and related tests. Reconcile the actual checkout with paused work and maintain confirmed project lessons privately.

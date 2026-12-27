@@ -42,6 +42,11 @@ last step of [change-kvell](../change-kvell/SKILL.md) section 4, before the pull
      MENU.md section 2 as "Not built yet". A gap is written down, never left silent.
 3. **Build every part:** `npm run build:all` (the preview, the Windows program's page and server,
    Cloudflare's page). It must finish with no error.
+**Independent installations:** use the checks in [Maintain](../../../OWNER.md#maintain) and
+each affected host's local procedures. Record the exact revision, evidence and missing checks.
+Never use the builders' accounts or publish to their repository. The remaining steps describe the
+original development project only.
+
 4. **Run every check:** push the branch and open its pull request; GitHub runs the checks that decide a
    merge (D168, `.github/workflows/ci.yml`) on every commit. Every job must pass on the latest commit:
    - "Lint, tests and build": `npm run lint`, the type check (`npm run -s types`: the screens' types,
