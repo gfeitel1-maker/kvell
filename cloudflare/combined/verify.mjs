@@ -344,6 +344,14 @@ async function verifyMorning(chrome, waitFor) {
     await click('#close');
     await click('#summer .camp-link');
     await waitFor('#school');
+    await waitFor('.day-fact');
+    const facts = await chrome.js(`return deep(document,'.day-fact').map(line=>[...line.children].map(f=>f.textContent).join(' · '))`);
+    assert.equal(facts.length,5);
+    await click('#school [data-overview]');
+    await waitFor('dialog[open]');
+    const summary = await chrome.js("return [...document.querySelectorAll('#summary .kv-row')].slice(5).map(row=>row.textContent.split(' · ').slice(1).join(' · '))");
+    assert.deepEqual(summary,facts,'Director must see the same actionable gaps as ECLC');
+    await click('#close');
     await click('#school .camp-link');
     await click('[data-screen="day"]');
     await waitFor('[data-column="2"]');

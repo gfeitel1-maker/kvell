@@ -8,7 +8,7 @@ import Rooms from 'c/kvellRooms';
 import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
 import { rulesReady } from 'c/kvellRules';
-import { schoolSummary } from './app';
+import { canCompare, schoolWeek } from './app';
 import { startWorkspace, campSummary } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
@@ -168,17 +168,19 @@ function visit(url) {
 }
 function openSummary() {
     summary.replaceChildren();
+    const days = campSummary();
+    const schoolDays = schoolWeek(days[0].date);
     for (const [name,url] of [['Camp','/camp' + location.search],['ECLC',schoolUrl]]) {
         const open = document.createElement('button');
         open.className = 'kv-button kv-button_secondary';
         open.textContent = 'Open ' + name;
         open.onclick = () => visit(url);
         summary.append(open);
-        for (const {label,date,text} of campSummary()) {
+        for (const {label,date,text} of days) {
             const line = document.createElement('div');
             line.className = 'kv-row kv-small-muted';
-            const counts = schoolSummary(date);
-            line.textContent = label + ' · ' + (name === 'Camp' ? text : counts?.slice(0, 2).join(' · ') ?? 'Unavailable');
+            const schoolDay = schoolDays.find(d => d.date === date);
+            line.textContent = label + ' · ' + (name === 'Camp' ? text : schoolDay?.line ?? 'Unavailable');
             summary.append(line);
         }
     }
@@ -193,7 +195,7 @@ for (const root of [school, summer]) {
         e.preventDefault();
         visit(link.href);
     };
-    if (!schoolSummary('2026-07-06')) continue;
+    if (!canCompare()) continue;
     const both = document.createElement('button');
     both.className = 'kv-button kv-button_text';
     both.textContent = 'Both departments';

@@ -43,7 +43,8 @@ import { moveDesk } from 'c/kvellMoveDesk';
 import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
-import { atAGlance } from 'c/kvellRoundUp';
+import { clockIn } from 'c/kvellGrid';
+import { atAGlance, weekPlace } from 'c/kvellRoundUp';
 import { rulesReady } from 'c/kvellRules';
 import { TRIAL, COMBINED } from './trial';
 import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
@@ -401,10 +402,12 @@ function localToday() {
 }
 
 // Combined preview only. Expose counts, never another department's records.
-export function schoolSummary(today) {
-    if (accessAs || joinedAs || several || center.peopleAlone()) return null;
-    const records = center.data();
-    const range = records.range;
-    if (range && (today < range.from || today > range.to)) return ['Open ECLC to load this date'];
-    return atAGlance({ data: records, today }).map(item => item.text);
+export function canCompare() {
+    return !accessAs && !joinedAs && !several && !center.peopleAlone();
+}
+export function schoolWeek(week) {
+    if (!canCompare()) return [];
+    const data = center.data();
+    const now = clockIn(data.center?.timeZone, Date.now());
+    return weekPlace({ data, today: TODAY, week, now }).days;
 }
