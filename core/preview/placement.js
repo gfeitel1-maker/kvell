@@ -209,5 +209,6 @@ for (const root of [school, summer]) {
     link.after(both);
 }
 document.getElementById('close').onclick = () => overview.close();
+document.getElementById('loading').remove();
 window.addEventListener('popstate', switchView);
 switchView();

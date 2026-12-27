@@ -26,12 +26,16 @@ export async function verify(out) {
         ico: 'image/x-icon',
     };
     const csp = readFileSync(join(out, '_headers'), 'utf8').match(/Content-Security-Policy: (.*)/)[1];
-    const server = createServer((request, response) => {
+    // Hold one department's engine while the other is ready. Neither menu is safe yet.
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    const server = createServer(async (request, response) => {
         const name = request.url.split('?')[0].slice(1) || 'index.html';
         if (request.method !== 'GET' || !files.has(name) || name === '_headers') {
             response.writeHead(404).end();
             return;
         }
+        if (name === 'camp.wasm') await pending;
         response.writeHead(200, { 'Content-Type': mime[name.split('.').at(-1)], 'Content-Security-Policy': csp });
         response.end(readFileSync(join(out, name)));
     });
@@ -54,6 +58,15 @@ export async function verify(out) {
             }
             assert.fail('Missing shared control ' + selector);
         };
+        await chrome.send('Page.navigate', { url: url + 'camp.html' });
+        try {
+            await waitFor('#school c-kvell-app');
+            assert(await chrome.js(`return ['school','summer'].every(id => !document.getElementById(id).getClientRects().length)`),
+                'A department became interactive before the combined workspace was ready');
+        } finally {
+            release();
+        }
+        await waitFor('#summer:not([hidden]) [data-overview]');
         for (const width of [1280, 768, 375]) {
             await chrome.send('Emulation.setDeviceMetricsOverride', {
                 width,
@@ -76,6 +89,7 @@ export async function verify(out) {
                     await sleep(80);
                 }
                 assert.equal(await chrome.js('return location.pathname'), '/' + route);
+                await waitFor(route === 'camp.html' ? '#summer:not([hidden]) [data-overview]' : '#school:not([hidden]) [data-overview]');
                 await waitFor('c-kvell-home');
                 await waitFor('.day-slot button');
                 const metrics = await chrome.js(`
