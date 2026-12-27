@@ -6,6 +6,7 @@ const DAYS: usize = 8 * 5;
 const OFF: u32 = u32::MAX;
 #[derive(Default, Clone)]
 struct Job {
+    weeks: u8,
     group: u32,
     week: Vec<u32>,
     linked: bool,
@@ -34,8 +35,14 @@ enum Error {
     Review,
     Absent,
     Confirm,
+    OutsideWeek,
 }
 type Result = std::result::Result<(), Error>;
+impl Job {
+    fn available(&self, day: usize) -> bool {
+        day < DAYS && self.weeks & (1 << (day / 5)) != 0
+    }
+}
 impl Camp {
     fn open(&self) -> Result {
         if self.disabled || self.recovering {
@@ -56,6 +63,9 @@ impl Camp {
         let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
         if day >= DAYS || (group != OFF && group > self.groups) {
             return Err(Error::Invalid);
+        }
+        if !job.available(day) {
+            return Err(Error::OutsideWeek);
         }
         if group != 0 && group != OFF {
             if job.stale {
@@ -89,10 +99,30 @@ impl Camp {
                 }
                 self.reviewed = false;
                 self.jobs.push(Job {
+                    weeks: u8::MAX,
                     week: vec![0; DAYS],
                     group: value,
                     ..Job::default()
                 });
+            }
+            // Initialize a new synthetic job from its home group and eight-week availability.
+            // Initial placements are starting data, not edits in the director's activity log.
+            17 => {
+                self.open()?;
+                let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
+                if job.linked
+                    || job.week.iter().any(|&g| g != 0)
+                    || self.history.iter().any(|h| h.0 == id)
+                {
+                    return Err(Error::Invalid);
+                }
+                job.weeks = u8::try_from(value).map_err(|_| Error::Invalid)?;
+                for d in 0..DAYS {
+                    if job.available(d) {
+                        job.week[d] = job.group;
+                    }
+                }
+                self.reviewed = false;
             }
             3 => {
                 if value == 0 && self.jobs.get(id).and_then(|j| j.week.get(day)) == Some(&OFF) {
@@ -103,6 +133,9 @@ impl Camp {
             // Cancelling approved time off is always a separate single-day command.
             16 => {
                 self.open()?;
+                if self.jobs.get(id).is_some_and(|j| !j.available(day)) {
+                    return Err(Error::OutsideWeek);
+                }
                 if self.jobs.get(id).and_then(|j| j.week.get(day)) != Some(&OFF) {
                     return Err(Error::Invalid);
                 }
@@ -234,6 +267,19 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
             8 => j.map_or(0, |j| j.group),
             9 => j.and_then(|j| j.week.get(day)).copied().unwrap_or_default(),
             10 => c.history.len() as u32,
+            12 => j.is_some_and(|job| job.available(day)) as u32,
+            13..=15 if day < DAYS && id > 0 && id <= c.groups as usize => {
+                let assigned = c
+                    .jobs
+                    .iter()
+                    .filter(|job| job.week[day] == id as u32)
+                    .count() as u32;
+                match key {
+                    13 => assigned,
+                    14 => (assigned < 2) as u32,
+                    _ => (assigned >= 3) as u32,
+                }
+            }
             11 => c.history.get(id).map_or(0, |&(job, d, g)| match day {
                 0 => job as u32,
                 1 => d as u32,

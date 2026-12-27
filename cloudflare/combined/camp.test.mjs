@@ -132,3 +132,33 @@ test('clearing a day or a week never cancels time off implicitly', () => {
     assert.equal(read(9, 0, 1), 0);
     assert.notEqual(change(16, 0, 0, 1), 0);
 });
+test('season availability blocks day and week moves, even after clearing time off', () => {
+    const {change, read} = camp();
+    assert.equal(change(17, 0, 129), 0);
+    assert.equal(read(12,0,0), 1);
+    assert.equal(read(12,0,5), 0);
+    assert.equal(change(3,0,1,5), 9);
+    assert.equal(change(15,0,1,5), 9);
+    assert.equal(change(3,0,4294967295,5), 9);
+    assert.equal(change(16,0,0,5), 9);
+    assert.equal(read(9,0,5), 0);
+    assert.equal(change(15,0,1,35), 0);
+    assert.equal(read(9,0,39), 1);
+    assert.notEqual(change(17,0,1), 0);
+    assert.notEqual(change(17,0,256), 0);
+});
+test('coverage counts only people assigned on that day, with two as baseline and three preferred', () => {
+    const {change, read} = camp();
+    for(let i=0;i<3;i++) {
+        assert.equal(read(13,1,0),i);
+        assert.equal(read(14,1,0), i<2 ? 1 : 0);
+        assert.equal(change(2,0,1),0);
+        assert.equal(change(3,i,1,0),0);
+    }
+    assert.equal(read(13,1,0),3);
+    assert.equal(read(15,1,0),1);
+    assert.equal(change(3,0,4294967295,0),0);
+    assert.equal(read(15,1,0),0);
+    assert.equal(read(14,1,0),0);
+    assert.equal(read(13,1,1),0);
+});

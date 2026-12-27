@@ -19,6 +19,7 @@ const err = [
     'Complete the review first.',
     'Cancel time off before assigning this person.',
     'Confirm this link first.',
+    'Not working this week.',
 ];
 function act(op: number, i = 0, v = 0, d = 0) {
     const code = engine.change(op, i, v, d);
@@ -42,15 +43,18 @@ let camp = 'Willow Day Camp',
     start = '08:30',
     end = '16:30',
     breaks = 0;
-const units = ['Sprouts', 'Trailblazers'];
+const units = ['Sprouts', 'Trailblazers', 'Explorers', 'Pathfinders', 'Voyagers'];
 const groups = [
-    { name: 'Acorns', unit: 0 },
-    { name: 'Maples', unit: 0 },
-    { name: 'Oaks', unit: 1 },
-];
-const staff: { name: string; role: string }[] = [];
+    ['Acorns', 'Maples', 'Willows'],
+    ['Oaks', 'Cedars', 'Pines'],
+    ['Otters', 'Herons', 'Foxes'],
+    ['Hawks', 'Falcons', 'Eagles'],
+    ['Orion', 'Polaris'],
+].flatMap((names, unit) => names.map(name => ({ name, unit })));
+type Staff = { name: string; role: string; activity?: string; headOf?: number };
+const staff: Staff[] = [];
 const log: string[] = [];
-const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '3', startDate: '2026-07-09', endDate: '2026-07-09', status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
+const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: '2026-07-09', endDate: '2026-07-09', status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
 const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: 'Camp check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 const timeline: string[] = [];
@@ -71,22 +75,62 @@ function add(name: string, role: string, g: number) {
     staff.push({ name, role });
 }
 groups.forEach(() => act(1));
-add('Robin West', 'Unit head', 1);
-add('Drew Fox', 'Counselor', 1);
-add('Kai Bell', 'Counselor', 2);
-add('Ari Lane', 'Unit head', 3);
-add('Jo Park', 'Specialist', 0);
-for (let d = 0; d < 5; d++)
-    for (let i = 0; i < 4; i++) act(3, i, i === 1 && d === 1 ? off : i === 3 && d === 2 ? 0 : get(8, i), d);
+// Each group has a consistent lead and two rotating counselors. Complementary
+// weeks overlap for a third person in half the groups. Week one starts July 6.
+const teams = [
+    ['Robin West', 'Drew Fox', 'Mika Green'],
+    ['Kai Bell', 'Zoe Cole', 'Leo Price'],
+    ['Ivy Hart', 'Jules Park', 'Devin King'],
+    ['Nia Hall', 'Theo Lake', 'Mira Young'],
+    ['Avery Moss', 'Eli Lowe', 'Tess Gray'],
+    ['Noah Hill', 'Remy Shaw', 'Lila Dean'],
+    ['Eden Stone', 'Mae Cruz', 'Jesse Roy'],
+    ['Bo Lane', 'June Lin', 'Luca Day'],
+    ['Isa Wood', 'Sam Park', 'Alex Moon'],
+    ['Maya Wells', 'Ezra Fox', 'Kit Boyd'],
+    ['Rory Finch', 'Ella Rice', 'Owen Ray'],
+    ['Toby Hunt', 'Nora Page', 'Quinn Hart'],
+    ['Evan Reed', 'Jade Grant', 'Rosa Dale'],
+    ['Ben Ross', 'Skye Diaz', 'Nico Kim'],
+];
+function seasonal(person: Staff, home = 0, weeks = 255) {
+    const index = staff.length;
+    act(2, 0, home);
+    staff.push(person);
+    act(17, index, weeks);
+}
+// A repeating four-week cycle. Each rotating counselor works six of eight weeks.
+function rotation(skip: number) {
+    return 255 ^ (1 << skip) ^ (1 << (skip + 4));
+}
+teams.forEach(([lead, second, third], k) => {
+    seasonal({ name: lead, role: 'Counselor' }, k + 1);
+    seasonal({ name: second, role: 'Counselor' }, k + 1, rotation(3 - (k % 4)));
+    seasonal({ name: third, role: 'Counselor' }, k + 1, rotation(3 - ((k + 2) % 4)));
+});
+const activities = ['Archery', 'Arts and crafts', 'Swimming', 'Music', 'Drama', 'Dance', 'Nature',
+    'Soccer', 'Basketball', 'Pottery', 'Photography', 'Cooking', 'Woodworking', 'Outdoor skills'];
+['Jo Park', 'Pia Knox', 'Max Bloom', 'Sage Tan', 'Lee Stone', 'Iris West', 'Cam Ellis',
+    'Eden Frost', 'Ty Hill', 'Jin Moon', 'Tara Dean', 'Finn Noble', 'Omar Reed', 'Liv Moss']
+    .forEach((name, i) => seasonal({ name, role: 'Specialist', activity: activities[i] }));
+['Ari Lane', 'Bea May', 'Reese Chen', 'Ana Brooks', 'Sid Rivers']
+    .forEach((name, headOf) => seasonal({ name, role: 'Unit head', headOf }));
+act(3, 1, off, 1);
 act(13, 0, 1);
-act(4, 3, 1);
-act(6, 3);
+const sharedHead = staff.findIndex(p => p.headOf === 0);
+act(4, sharedHead, 1);
+act(6, sharedHead);
 act(13);
 const esc = (v: string) =>
     v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const person = (i: number) => esc(staff[i].name);
 const group = (g: number) => (g === off ? 'Time off' : g ? esc(groups[g - 1].name) : 'Unassigned');
 const job = (i: number, d = day) => get(9, i, week * 5 + d);
+const working = (i: number, d = day) => Boolean(get(12, i, week * 5 + d));
+const duty = (p: Staff) => p.activity ?? (p.headOf === undefined ? '' : units[p.headOf]);
+const roleName = (p: Staff) => [p.role, duty(p)].filter(Boolean).join(' · ');
+const assignment = (i: number, d = day) => !working(i,d) ? 'Not working this week' :
+    job(i,d) === off ? 'Time off' : groups[job(i,d)-1]?.name ?? (duty(staff[i]) || 'Unassigned');
 const card = (title: string, body: string) =>
     `<article class="kv-card kv-panel-card"><h2 class="kv-title">${title}</h2>${body}</article>`;
 const row = (a: string, b = '') => `<div class="kv-row row kv-small-muted"><strong>${a}</strong>${b}</div>`;
@@ -105,6 +149,9 @@ const expand = (title: string, detail: string, body: string) =>
     `<details class="kv-fold"><summary class="kv-fold-head"><b>${title}</b><span>${detail}</span></summary>${body}</details>`;
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
 const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
+function onDuty(d: number) {
+    return staff.filter((p, i) => working(i, d) && !job(i, d) && duty(p));
+}
 function roster(d: number) {
     const away = staff.map((_, i) => (job(i, d) === off ? person(i) : '')).filter(Boolean);
     return (
@@ -118,7 +165,8 @@ function roster(d: number) {
                         .join(', ') || '<small>No assignment</small>',
                 ),
             )
-            .join('') + (away.length ? row('Time off', away.join(', ')) : '')
+            .join('') + onDuty(d).map(p => row(esc(duty(p)), esc(p.name))).join('') +
+            (away.length ? row('Time off', away.join(', ')) : '')
     );
 }
 function matrix() {
@@ -157,7 +205,10 @@ function matrix() {
 }
 let wholeWeek = false;
 function missingGroups(d: number) {
-    return groups.flatMap((_, k) => staff.some((_, i) => job(i, d) === k + 1) ? [] : [String(k + 1)]);
+    return groups.flatMap((_, k) => get(14, k + 1, week * 5 + d) ? [String(k + 1)] : []);
+}
+function atGoal(d: number) {
+    return groups.filter((_, k) => get(15, k + 1, week * 5 + d)).length;
 }
 function board() {
     const gaps = days.flatMap((label, d) => {
@@ -166,7 +217,8 @@ function board() {
     });
     return (
         dates() +
-        (gaps.length ? card('Uncovered this week', gaps.join('')) : '') +
+        '<p class="kv-label">2 per group · 3 preferred · ' + atGoal(day) + ' of ' + groups.length + ' at goal</p>' +
+        (gaps.length ? card('Below two this week', gaps.join('')) : '') +
         '<div class="kv-actions">' +
         tab('This day', 'scope:0', !wholeWeek) +
         tab('Whole week', 'scope:1', wholeWeek) +
@@ -182,7 +234,9 @@ function edit(i: number) {
     const p = staff[i];
     return form(
         'staff:' + i,
-        field('Name', 'name', p?.name) +
+        (p ? '<p class="kv-label">' + esc(roleName(p)) + ' · Weeks ' +
+            Array.from({length: 8}, (_, w) => get(12,i,w*5) ? w+1 : null).filter(Boolean).join(', ') + '</p>' : '') +
+            field('Name', 'name', p?.name) +
             select('Job / role', 'role', roles, p ? roles.indexOf(p.role) : 0) +
             select('Home group', 'group', picks(), p ? get(8, i) : 0),
         p ? 'Save' : 'Add staff',
@@ -312,15 +366,15 @@ function view() {
                 .map((p, i) =>
                     expand(
                         person(i),
-                        esc(p.role),
-                        days.map((d, k) => row(d, group(job(i, k)) + btn('Edit', 'edit:' + k))).join(''),
+                        esc(roleName(p)),
+                        days.map((d, k) => row(d, esc(assignment(i, k)) + btn('Edit', 'edit:' + k))).join(''),
                     ),
                 )
                 .join(''),
         );
     if (page === 'Coverage') return board();
     if (page === 'Staff') return people() + card('Without a home group',
-        staff.map((_, i) => !get(8,i) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '').join('') ||
+        staff.map((p, i) => !get(8,i) && !duty(p) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '').join('') ||
             '<p>All staff have home groups.</p>');
     if (page === 'Groups') return structure();
     if (page === 'Import') return intake();
@@ -356,7 +410,7 @@ function view() {
                     .map((_, i) =>
                         row(
                             person(i),
-                            job(i) === off ? btn('Cancel time off', 'clear:' + i) : btn('Mark off', 'away:' + i),
+                            !working(i) ? 'Not working this week' : job(i) === off ? btn('Cancel time off', 'clear:' + i) : btn('Mark off', 'away:' + i),
                         ),
                     )
                     .join(''),
@@ -415,7 +469,7 @@ function queueAction(change: QueueAction) {
             const a = edit.record;
             const d = datesOfSeason.findIndex(date => date.toISOString().slice(0,10) === a.date);
             const i = Number(a.teacherId) - 1;
-            if (!staff[i] || d < 0 || a.start || a.end || !edits.some(e => e.kind === 'request' &&
+            if (!staff[i] || d < 0 || !get(12, i, d) || a.start || a.end || !edits.some(e => e.kind === 'request' &&
                 e.record.id === a.requestId && e.record.status === 'accepted' && e.record.teacherId === a.teacherId)) return invalid();
             return () => act(3, i, off, d);
         }
@@ -465,9 +519,9 @@ function present(target: HTMLElement | null) {
         ageGroups: 'units',
     };
     const teachers = staff.flatMap((p, i) =>
-        page === 'Coverage' && job(i) === off
+        page === 'Coverage' && (!working(i) || job(i) === off)
             ? []
-            : [{ id: String(i + 1), name: p.name, role: p.role, active: true, email: 'staff' + i + '@example.invalid' }],
+            : [{ id: String(i + 1), name: p.name, role: roleName(p), active: true, email: 'staff' + i + '@example.invalid' }],
     );
     const data: Records = {
         words,
@@ -509,7 +563,7 @@ function present(target: HTMLElement | null) {
             date: date(d),
             name: labelDay(week * 5 + d),
             missing, absent,
-            line: (missing.length ? missing.length + ' uncovered' : 'Fully staffed') + ' · ' + away + ' absent',
+            line: (missing.length ? missing.length + ' below 2' : '2+ per group') + ' · ' + away + ' absent',
             chosen: d === day,
         };
     });
@@ -523,11 +577,12 @@ function present(target: HTMLElement | null) {
         blocked: staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))),
         plan: {
             all: [camp, labelDay(week * 5 + day), ...groups.map((g,k) =>
-                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).join(', ') || 'No assignment'))].join('\n'),
-            summary: [camp, labelDay(week * 5 + day), ...staff.map((p,i)=>p.name + ' · ' + (job(i)===off ? 'Time off' : groups[job(i)-1]?.name ?? 'Unassigned'))].join('\n'),
+                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).join(', ') || 'No assignment')), ...onDuty(day).map(p => duty(p) + ': ' + p.name)].join('\n'),
+            summary: [camp, labelDay(week * 5 + day), ...staff.flatMap((p,i)=>working(i) ? [p.name + ' · ' + assignment(i)] : [])].join('\n'),
         },
         name: camp,
-        week: labelDay(week * 5) + ' – ' + labelDay(week * 5 + 4),
+        week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
+            { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '–' + datesOfSeason[week * 5 + 4].getUTCDate(),
         weekIndex: week,
         onQueue(change) {
             try {
@@ -670,7 +725,7 @@ function action(a: string, f = new FormData()) {
         case 'copy':
             navigator.clipboard
                 .writeText(
-                    [camp, labelDay(week * 5 + day), ...staff.map((p, n) => p.name + ' · ' + group(job(n)))].join('\n'),
+                    [camp, labelDay(week * 5 + day), ...staff.flatMap((p, n) => working(n) ? [p.name + ' · ' + assignment(n)] : [])].join('\n'),
                 )
                 .then(() => {
                     el('notice').textContent = 'Summary copied.';
@@ -758,7 +813,7 @@ function action(a: string, f = new FormData()) {
                     if (i === staff.length) add(name, role, g);
                     else {
                         act(14, i, g);
-                        staff[i] = { name, role };
+                        staff[i] = staff[i].role === role ? { ...staff[i], name } : { name, role };
                     }
                     message = 'Staff saved.';
                     break;
