@@ -538,8 +538,9 @@ let batch: { name: string; role: string; group: number }[] = [];
 function checkRows() {
     draft = '';
     batch = [];
+    // Tabs are columns. Trimming the entire paste can turn a job into a name.
     const rows = pasted
-        .trim()
+        .replace(/^[\r\n]+|[\r\n]+$/g, '')
         .split(/\r?\n/)
         .map((s) => s.split('\t').map((v) => v.trim()));
     if (rows[0][0].toLowerCase() === 'name' && /role|job/i.test(rows[0][1])) rows.shift();
@@ -719,7 +720,7 @@ function action(a: string, f = new FormData()) {
                     checkRows();
                     break;
                 case 'paste':
-                    pasted = val('rows');
+                    pasted = String(f.get('rows') ?? '');
                     checkRows();
                     break;
                 case 'commit': {
@@ -763,7 +764,8 @@ document.addEventListener('click', (e) => {
     if (target) run(target.dataset['action']!);
 });
 document.addEventListener('input', (e) => {
-    if ((e.target as HTMLElement).matches('textarea')) {
+    if (e.target instanceof HTMLTextAreaElement && e.target.name === 'rows') {
+        pasted = e.target.value;
         draft = '';
         batch = [];
         document.querySelector('form[data-action="commit"]')?.remove();

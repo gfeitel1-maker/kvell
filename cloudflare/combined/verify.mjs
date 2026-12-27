@@ -117,6 +117,7 @@ export async function verify(out) {
                     await chrome.js('deep(document,\'[data-screen="' + key + '"]\')[0].click();');
                     await waitFor(host);
                 }
+                await verifyIntake(chrome, waitFor, width);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
@@ -124,4 +125,54 @@ export async function verify(out) {
         if (chrome) await chrome.close();
         server.close();
     }
+}
+
+// Test the rendered workflow, including rejection, correction and the resulting roster.
+async function verifyIntake(chrome, waitFor, width) {
+    const staff = async () => {
+        await chrome.js(`deep(document,'[data-screen="teachers"]')[0].click()`);
+        await waitFor('button[data-action="go:Import"]');
+    };
+    const open = async () => {
+        await staff();
+        await chrome.js(`document.querySelector('[data-action="go:Import"]').click()`);
+        await waitFor('textarea[name="rows"]');
+    };
+    const fill = (text) => chrome.js(`
+        const input=document.querySelector('textarea[name="rows"]');
+        input.value=${JSON.stringify(text)};
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+    `);
+    const submit = () => chrome.js(`document.querySelector('form[data-action="paste"] button').click()`);
+    await open();
+    await fill('\tCounselor\tAcorns');
+    await submit();
+    assert(await chrome.js(`return !document.querySelector('.intake') && document.querySelector('#notice').textContent.includes('row 1')`), 'Missing name shifted columns');
+    await fill('Pat Test\tCounselor');
+    await submit();
+    await waitFor('.intake');
+    const corrected = 'Casey Test\tUnit head\tAcornz\nRobin Example\tCounselor';
+    await fill(corrected);
+    assert(await chrome.js(`return !document.querySelector('form[data-action="commit"]')`), 'Stale rows can be committed');
+    await open();
+    assert.equal(await chrome.js(`return document.querySelector('textarea[name="rows"]').value`), corrected);
+    await submit();
+    const commit = () => chrome.js(`document.querySelector('form[data-action="commit"] button').click()`);
+    await commit();
+    assert(await chrome.js(`return document.querySelector('#notice').textContent.includes('Nothing added')`));
+    await chrome.js(`
+        const groups=document.querySelector('select[name="group0"]');
+        groups.value=Array.from(groups.options).find(o=>o.textContent==='Acorns').value;
+        groups.dispatchEvent(new Event('change',{bubbles:true}));
+    `);
+    await commit();
+    await waitFor('c-kvell-teachers');
+    await waitFor('.teacher b');
+    const names = await chrome.js(`return deep(document,'.teacher b').map(el=>el.textContent)`);
+    for (const name of ['Casey Test', 'Robin Example']) assert.equal(names.filter(n=>n===name).length,1);
+    assert(!names.includes('Pat Test'));
+    assert(await chrome.js(`
+        const el=document.querySelector('#status');
+        return el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
+    `), 'Clipped preview notice at ' + width);
 }
