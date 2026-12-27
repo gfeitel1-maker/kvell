@@ -114,6 +114,18 @@ function onThePage(): boolean {
 const SETUP_WIDTH_SETTLE = 150;
 
 export default class KvellApp extends LightningElement {
+    /** A host supplies the department's data and content. The frame still owns navigation,
+     * the heading, responsive menu, search, dates and the space around every screen. */
+    @api department?: {
+        title: string, name: string, key: string, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
+        dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
+    };
+
+    departmentAction(key: string, id?: string) {
+        this.menuOpen = false;
+        this.dispatchEvent(new CustomEvent('departmentaction', { detail: { key, id } }));
+    }
+
     // target: the navigation fields the screen shown takes (screens.ts), e.g. { roomId, ageGroupId } on Rooms.
     state: State = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
     plan: ReturnType<typeof heldDay>['plan'] | undefined;
@@ -380,6 +392,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get barDates() {
+        if (this.department) return this.department.dates ?? null;
         return this.shownBar?.dates ?? null;
     }
 
@@ -489,6 +502,7 @@ export default class KvellApp extends LightningElement {
 
     /** Passes a press in the bar to the screen shown (its `barAction`): an action's key, or previous, next and today. */
     askScreen(key: string) {
+        if (this.department) return this.departmentAction(key);
         const tag = screenOf(this.screen)?.component;
         // The template is this component's shadow root; the screen shown is drawn (the casts).
         const screen = (tag ? (this.template as ShadowRoot).querySelector(tag) : null) as (Element & { barAction?: (key: string) => void }) | null;
@@ -771,6 +785,7 @@ export default class KvellApp extends LightningElement {
 
     /** On Today the search offers each teacher found, first, to record their absence (SHOW-90). */
     get absenceOffer() {
+        if (this.department) return '';
         return this.isHome ? `Record ${word('absence', this.words)}` : '';
     }
 
@@ -781,6 +796,7 @@ export default class KvellApp extends LightningElement {
      */
     openFound(event: CustomEvent<{ kind: 'room' | 'teacher', id: Id, action?: string }>) {
         const { kind, id, action } = event.detail;
+        if (this.department) return this.departmentAction(kind === 'teacher' ? 'teachers' : 'rooms', id);
         this.menuOpen = false;
         if (action === 'absence') {
             // SHOW-92: Time off's Record absence, dated today (or the next open day), the center's own "Sick" reason handed on (never shown on Today, D25).
@@ -1059,10 +1075,12 @@ export default class KvellApp extends LightningElement {
     }
 
     get words() {
+        if (this.department) return this.department.records.words;
         return this.state.data?.words;
     }
 
     get rooms() {
+        if (this.department) return this.department.records.rooms ?? [];
         return this.state.data?.rooms ?? [];
     }
 
@@ -1175,6 +1193,7 @@ export default class KvellApp extends LightningElement {
 
     /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
     get teachers() {
+        if (this.department) return this.department.records.teachers ?? [];
         // teachersAsOf takes records or none, but the checker picks one of its overloads only for either, not both;
         // with records there is today, which comes with them, and with none today isn't read (the casts).
         return teachersAsOf(this.state.data as Records, this.state.today as DateText)?.teachers ?? [];
@@ -1390,6 +1409,7 @@ export default class KvellApp extends LightningElement {
      * @param event a tool at the foot of the list
      */
     useTool(event: CustomEvent<{ key: string }>) {
+        if (this.department) return this.departmentAction(event.detail.key);
         if (event.detail.key === 'print') {
             this.printDay();
             return;
@@ -1401,6 +1421,16 @@ export default class KvellApp extends LightningElement {
     }
 
     get navItems() {
+        if (this.department) {
+            const { key, name } = this.department;
+            const items = SCREENS.filter(s => s.group && s.key !== PEOPLE).map(s => ({
+                key: s.key, label: labelOf(s, this.words), current: key === s.key, separator: false
+            }));
+            const at = items.findIndex(i => i.key === 'rooms');
+            items.splice(at, 0, { key: 'department', label: name, separator: true, current: false });
+            items.push({ key: PEOPLE, label: 'Owner review', current: key === PEOPLE, separator: false });
+            return items;
+        }
         const words = this.words;
         // With records and today the round-up is the full one, never the empty view (the cast).
         const counts: Partial<Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>> = this.state.data && this.state.today ? (roundUp({ data: this.state.data, today: this.state.today }) as Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>) : {};
@@ -1439,6 +1469,7 @@ export default class KvellApp extends LightningElement {
 
     /** The screen's title. */
     get title(): string {
+        if (this.department) return this.department.title;
         // The screen shown is always one of SCREENS (show returns on any other). The label is used only for a screen
         // with no title of its own, and those all have one (a room's or a teacher's week has a title instead) (the casts).
         const screen = screenOf(this.screen) as import('./screens').Screen;
@@ -1659,6 +1690,7 @@ export default class KvellApp extends LightningElement {
      * import still saving says so and stays; that screen chosen again goes there (SHOW-35).
      */
     chooseScreen(event: CustomEvent<{ screen: string }>) {
+        if (this.department) return this.departmentAction(event.detail.screen);
         const { screen } = event.detail;
         this.menuOpen = false;
         // Past the check, screenOf finds it; the nav sends only grouped screens, which all have a label (the casts).
@@ -1835,6 +1867,7 @@ export default class KvellApp extends LightningElement {
      * to do with whether a department is set up, so it shows all the same; any other screen asked for brings this back.
      */
     get settingUp() {
+        if (this.department) return false;
         if (this.setupAside || this.leaving || this.isPeople || this.isMove) return false;
         return setupUnfinished(this.state.data) || (this.wasSettingUp && !allMarked(this.state.data));
     }

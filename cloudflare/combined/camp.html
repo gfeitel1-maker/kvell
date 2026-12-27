@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Camp · Kvell</title>
+        <link rel="icon" href="/favicon.ico" />
+        <style>
+            /* shared */
+            #content,
+            #shared {
+                display: grid;
+                min-width: 0;
+                grid-template-columns: minmax(0, 1fr);
+            }
+            #notice:empty {
+                display: none;
+            }
+            .row {
+                flex-wrap: wrap;
+            }
+            form label {
+                flex: 1 1 9rem;
+                min-width: 0;
+            }
+            @media print {
+                button,
+                .tabs,
+                form,
+                #notice {
+                    display: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="bar">
+            <header>
+                <h1>Kvell (preview)</h1>
+                <a class="camp-link" href="/">ECLC</a> <button id="access" class="kv-button kv-button_text"></button>
+            </header>
+            <p id="status" role="status">Fictional data only · Reload to reset</p>
+        </div>
+        <div id="app"></div>
+        <div id="workspace">
+            <div id="notice" class="kv-status" role="status"></div>
+            <div id="content" class="kv-form">Opening Camp…</div>
+        </div>
+        <script type="module" src="/camp.js"></script>
+    </body>
+</html>

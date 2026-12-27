@@ -27,7 +27,7 @@ import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { atAGlance } from 'c/kvellRoundUp';
 import { fileWork } from 'c/kvellFile';
 import { peopleDesk } from 'c/kvellPeopleDesk';
-import { personDesk, departmentsOf, sendTaken, NOBODY_YET } from 'c/kvellPersonDesk';
+import { personDesk, departmentsOf, refreshDepartments, sendTaken, NOBODY_YET } from 'c/kvellPersonDesk';
 import type { Redo } from 'c/kvellPersonDesk';
 import { moveDesk } from 'c/kvellMoveDesk';
 import { word, aWord } from 'c/kvellWords';
@@ -1104,16 +1104,11 @@ export default class KvellSalesforceApp extends LightningElement {
      */
     async workOut(locations: Id[], here: Here): Promise<boolean> {
         const isLeft = here !== this.here || this.leaving;
-        let isAnySent = false;
-        for (const id of [...(isLeft && here.id ? [here.id] : []), ...locations.filter((l) => l !== here.id)]) {
-            try {
-                const { data, redo, now } = await within(READ_ONE_WITHIN, this.readOne(id, () => {}));
-                if (redo && await sendTaken(data, redo, now, (change) => this.door(change, { ...here, id }))) isAnySent = true;
-            } catch {
-                // Still marked: whoever opens that department next works them out.
-            }
-        }
-        return isAnySent;
+        const affected = [...(isLeft && here.id ? [here.id] : []), ...locations.filter((l) => l !== here.id)];
+        return refreshDepartments(affected, async (id) => {
+            const { data, redo, now } = await within(READ_ONE_WITHIN, this.readOne(id, () => {}));
+            return redo ? sendTaken(data, redo, now, (change) => this.door(change, { ...here, id })) : false;
+        });
     }
 
     /** Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14). */

@@ -64,6 +64,8 @@ export default class KvellUsualRooms extends LightningElement {
         this.rebuild();
     }
 
+    // One selected date, no ratio projections. The owner of the day commits the move.
+    @api assignmentOnly = false;
     @api query = '';
     _data: Records | undefined;
     board: Board | null = null;
@@ -208,6 +210,7 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get counts(): Map<Id, Count> {
+        if (this.assignmentOnly) return new Map();
         if (!this._data || !this.today) return new Map();
         const day = this.shownDay;
         if (day === null) return weekCounts(this._data, this.today, weekDays(this._data.center));
@@ -229,6 +232,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     /** ROOMS-703: both rooms' counts if the card moving were let go where it is. */
     get preview() {
+        if (this.assignmentOnly) return null;
         const m = this.moving;
         const card = m && this.board?.cards.get(m.key);
         if (!m || !card || !this._data || !this.today) return null;
@@ -447,6 +451,10 @@ export default class KvellUsualRooms extends LightningElement {
         return (this._data?.rooms ?? []).find((r) => r.id === id)?.name?.trim() || `(no name)`;
     }
 
+    get asksForStart() {
+        return !this.assignmentOnly;
+    }
+
     get askKeyboard() {
         return Boolean(this.ask?.keyboard);
     }
@@ -547,6 +555,7 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get waitingForDay() {
+        if (this.assignmentOnly) return false;
         const first = this.askFirstDay;
         return Boolean(first && !holdsDay(this._data, first));
     }
@@ -557,6 +566,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     /** ROOMS-706: how many hand changes on Coverage the move keeps, said once a day is picked. */
     get askKept() {
+        if (this.assignmentOnly) return '';
         const card = this.askCard;
         const from = this.ask?.from;
         if (!card || !from || !/^\d{4}-\d{2}-\d{2}$/.test(from) || this.waitingForDay) return '';
@@ -584,8 +594,8 @@ export default class KvellUsualRooms extends LightningElement {
      */
     startAsk(key: string, to: Id | null | undefined) {
         // D215: every day of the card filled to start, so dropping it plainly means every day.
-        this.ask = { key, to, from: '', days: [...(this.board?.cards.get(key)?.weekdays ?? [])], keyboard: to === undefined, error: '' };
-        this.focusNext = to === undefined ? 'select[data-field="to"]' : 'c-kvell-date-field[data-field="from"]';
+        this.ask = { key, to, from: this.assignmentOnly ? this.today ?? '' : '', days: [...(this.board?.cards.get(key)?.weekdays ?? [])], keyboard: to === undefined, error: '' };
+        this.focusNext = to === undefined ? 'select[data-field="to"]' : this.assignmentOnly ? '[data-action="confirm-move"]' : 'c-kvell-date-field[data-field="from"]';
     }
 
     moveTo(event: Event & { currentTarget: HTMLElement }) {
@@ -617,6 +627,10 @@ export default class KvellUsualRooms extends LightningElement {
         const card = this.askCard;
         if (!a || !card || !this._data || !this.today || a.to === undefined) return;
         const days = card.weekdays.length ? this.askDays : weekDays(this._data.center);
+        if (this.assignmentOnly) {
+            this.dispatchEvent(new CustomEvent('placement', { detail: { teacherId: card.teacherId, roomId: a.to, date: this.today } }));
+            return;
+        }
         const plan = planPlacing(this._data, this.today, { card, to: a.to, from: a.from, weekdays: days });
         if (!plan.ok) {
             this.ask = { ...a, error: plan.why };

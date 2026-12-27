@@ -1,0 +1,73 @@
+// Run from the repository root with an empty output path. The trial stays separate.
+import { execFileSync as run } from 'node:child_process';
+import { readFileSync as read, writeFileSync as write, mkdirSync, copyFileSync, appendFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { verify } from './verify.mjs';
+import { screens } from '../../core/build/screens.mjs';
+import { rollup } from 'rollup';
+import { combinedPreview } from '../trial/rollup.config.mjs';
+const out = resolve(process.argv[2]);
+mkdirSync(out);
+const file = (name) => join(out, name);
+const { output, ...input } = combinedPreview();
+const bundle = await rollup(input);
+try {
+    await bundle.write({ ...output, file: file('app.js') });
+} finally {
+    await bundle.close();
+}
+for (const [name, source] of Object.entries({
+    'index.html': 'cloudflare/trial/index.html',
+    'kvell-mark.svg': 'core/brand/kvell-mark.svg',
+    'kvell-logo.svg': 'core/brand/kvell-logo.svg',
+    'favicon.ico': 'core/brand/kvell.ico',
+    _headers: 'cloudflare/trial/_headers',
+}))
+    copyFileSync(source, file(name));
+appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
+run(process.execPath, ['core/build/page.mjs', '--css', file('kvell-page.css')]);
+appendFileSync(
+    file('kvell-page.css'),
+    '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar header{flex-wrap:wrap}.picker select{max-width:35vw}}',
+);
+const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
+write(
+    file('camp.html'),
+    read('cloudflare/combined/camp.html', 'utf8').replace(
+        '/* shared */',
+        () => read(file('kvell-page.css'), 'utf8') + shared,
+    ),
+);
+// The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
+run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
+const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
+    part: 'core/preview/part.js',
+    first: [input.plugins[0]],
+});
+const workspace = await rollup(options);
+try {
+    await workspace.write(target);
+} finally {
+    await workspace.close();
+}
+run(
+    'rustc',
+    [
+        '--edition',
+        '2024',
+        '--crate-type',
+        'cdylib',
+        '--target',
+        'wasm32-unknown-unknown',
+        '-C',
+        'opt-level=s',
+        '-C',
+        'strip=symbols',
+        'door/examples/camp.rs',
+        '-o',
+        file('camp.wasm'),
+    ],
+    { cwd: 'core/engine', stdio: 'inherit' },
+);
+
+await verify(out);

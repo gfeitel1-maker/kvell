@@ -63,6 +63,20 @@ export function departmentsOf(answer: { location?: Id | null, locations?: readon
     return { ...(answer.severalDepartments || all.length > 1 ? { severalDepartments: true as const } : {}), ...(all.length < 2 ? {} : { departments: { here: answer.location, all: all.map(({ id, name }) => ({ id, name })) } }) };
 }
 
+/** Process each affected department once. Its keeper retains any unfinished
+ * work for the next authorized read. Never retry an uncertain write here. */
+export async function refreshDepartments(ids: readonly Id[], refresh: (id: Id) => Promise<boolean>): Promise<boolean> {
+    let sent = false;
+    for (const id of new Set(ids)) {
+        try {
+            if (await refresh(id)) sent = true;
+        } catch {
+            // The other jobs must still be checked if this department cannot be read.
+        }
+    }
+    return sent;
+}
+
 /**
  * DATA-76: when each person marked in a load is taken, worked out from its records and sent to that department's door, which
  * keeps it for their other jobs. Never said: what isn't kept stays marked, for the next to open that department. The door

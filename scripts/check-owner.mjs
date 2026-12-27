@@ -27,10 +27,20 @@ function read(name) {
 const version = read('.nvmrc')?.toString().trim();
 if (version && version !== process.versions.node) problem('.nvmrc', 'use Node ' + version);
 const guide = read('OWNER.md')?.toString() ?? '';
-const links = new Set([...guide.matchAll(/\]\(([^)#]+)\)/g)].map((match) => match[1]));
+// OWNER.md uses local inline links. A fragment must never hide a missing file.
+const links = new Set();
+for (const match of guide.matchAll(/\]\(([^)]*)\)/g)) {
+    const [name] = match[1].split('#');
+    if (!name && match[1].startsWith('#')) continue;
+    if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(name) || name.split('/').some((part) => part === '..' || part === '.')) {
+        problem('OWNER.md', 'expected a relative path inside the delivery');
+    } else {
+        links.add(name);
+    }
+}
 for (const route of ['cloudflare/skills/put-kvell-on-cloudflare/SKILL.md',
     'windows/skills/build-windows-program/SKILL.md', 'salesforce/skills/deploy-to-org/SKILL.md',
-    'skills/change/change-kvell/SKILL.md', 'skills/move/move-kvell/SKILL.md']) {
+    'docs/engineering/department-template.md', 'skills/change/change-kvell/SKILL.md', 'skills/move/move-kvell/SKILL.md']) {
     if (!links.has(route)) problem('OWNER.md', 'missing route to ' + route);
 }
 for (const name of [...links, 'LICENSE.md', 'package.json', 'package-lock.json',

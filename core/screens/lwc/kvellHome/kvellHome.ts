@@ -81,6 +81,19 @@ export default class KvellHome extends LightningElement {
     shown: DateText | null = null; // the chosen day as worked out: the day the rooms short, the counts and the plan are for
     asked = ''; // the week whose records were last asked for (needdata), once each
     input: Input = { data: undefined, today: undefined, now: null };
+    // A director-led roster supplies its day summaries without running classroom counts.
+    @api assignmentDays: { date: DateText, name: string, line: string, chosen: boolean }[] | undefined;
+    get showCoverageCounts() {
+        return !this.assignmentDays;
+    }
+    get plannedDays() {
+        if (!this.assignmentDays) return this.week.days;
+        return this.assignmentDays.map(({ date, name, line, chosen }) => ({
+            date, name, line, closed: false, current: String(chosen), label: `${name}, ${line}`,
+            className: `day kv-target kv-focus${chosen ? ' kv-selected' : ''}`, nameClass: 'day-name',
+            facts: [{ key: 'staff', text: line, className: '' }]
+        }));
+    }
     @api phone = false;
     /**
      * passed on to the stand-in, which reads it
@@ -185,7 +198,7 @@ export default class KvellHome extends LightningElement {
 
     /** SHOW-641: the week's name for a screen reader, its dates. */
     get weekName() {
-        return `Week of ${this.week.label}`;
+        return `Week of ${this.assignmentDays?.[0]?.name ?? this.week.label}`;
     }
 
     /**
@@ -221,9 +234,10 @@ export default class KvellHome extends LightningElement {
      * day, else the first that can be chosen. A closed day is no button, so it is never the Tab stop.
      */
     get days() {
-        const open = this.week.days.filter((d) => !d.closed).map((d) => d.date);
-        const stop = open.includes(this.focusDate as DateText) ? this.focusDate : open.includes(this.week.chosen as DateText) ? this.week.chosen : open[0];
-        return this.week.days.map((d) => ({ ...d, tabIndex: d.date === stop ? '0' : '-1' }));
+        const open = this.plannedDays.filter((d) => !d.closed).map((d) => d.date);
+        const chosen = this.assignmentDays?.find((d) => d.chosen)?.date ?? this.week.chosen;
+        const stop = open.includes(this.focusDate as DateText) ? this.focusDate : open.includes(chosen as DateText) ? chosen : open[0];
+        return this.plannedDays.map((d) => ({ ...d, tabIndex: d.date === stop ? '0' : '-1' }));
     }
 
     /**
@@ -232,7 +246,7 @@ export default class KvellHome extends LightningElement {
      * @param event a key on a day (data-date)
      */
     moveDay(event: KeyboardEvent & { target: { dataset?: { date?: DateText } } }) {
-        const open = this.week.days.filter((d) => !d.closed).map((d) => d.date);
+        const open = this.plannedDays.filter((d) => !d.closed).map((d) => d.date);
         const at = open.indexOf(event.target.dataset?.date as DateText);
         if (at < 0) return;
         const moves: Record<string, number> = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: open.length - 1 };
@@ -262,6 +276,10 @@ export default class KvellHome extends LightningElement {
      * @param event a day (data-date)
      */
     chooseDay(event: { currentTarget: { dataset: { date: DateText } } }) {
+        if (this.assignmentDays) {
+            this.dispatchEvent(new CustomEvent('daychange', { detail: { date: event.currentTarget.dataset.date } }));
+            return;
+        }
         this.picked = event.currentTarget.dataset.date;
         this.focusDate = this.picked;
         this.weekFrom = null;
@@ -436,7 +454,7 @@ export default class KvellHome extends LightningElement {
     }
 
     get hasData() {
-        return Boolean(this.input.data && this.input.today);
+        return Boolean(this.assignmentDays || (this.input.data && this.input.today));
     }
 
     get homeClass() {

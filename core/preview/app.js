@@ -45,12 +45,14 @@ import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
 import { atAGlance } from 'c/kvellRoundUp';
 import { rulesReady } from 'c/kvellRules';
-import { TRIAL } from './trial';
+import { TRIAL, COMBINED } from './trial';
 import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
-const accessAs = TRIAL ? null : accessPerson(new URLSearchParams(window.location.search).get('center'));
+// Only the two reviewed synthetic identities can be selected in a combined public build.
+const example = new URLSearchParams(window.location.search).get('center');
+const accessAs = !TRIAL || (COMBINED && example === 'access') ? accessPerson(example) : null;
 const moving = TRIAL ? null : moveKey(new URLSearchParams(window.location.search).get('center'));
-const joinedAs = TRIAL ? null : joinedPerson(new URLSearchParams(window.location.search).get('center'));
+const joinedAs = !TRIAL || (COMBINED && example === 'joined-both') ? joinedPerson(example) : null;
 const ME = accessAs ?? joinedAs ?? (moving ? 'dana' : 'preview-you');
 const JORDAN = 'preview-jordan';
 const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
@@ -79,7 +81,7 @@ try {
 }
 // The moment its access records are placed from: now, or the middle of the day asked for.
 const NOW = TODAY === localToday() ? Date.now() : Date.parse(`${TODAY}T17:00:00Z`);
-const kept = !TRIAL && accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && joinedAs ? joinedCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
+const kept = accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : joinedAs ? joinedCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
 const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
 const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
@@ -331,6 +333,10 @@ function showPicker(chosen) {
     if (!TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms') select.append(new Option('30-room test fixture', 'thirty-rooms', false, true));
     if (!TRIAL && accessAs) select.append(new Option('People and access', 'access', false, true));
     if (!TRIAL && joinedAs) select.append(new Option('One person, two departments', 'joined', false, true));
+    if (COMBINED) {
+        select.append(new Option('People and access', 'access', false, Boolean(accessAs)));
+        select.append(new Option('Shared staff', 'joined-both', false, Boolean(joinedAs)));
+    }
     if (!TRIAL && moving) select.append(new Option('The move to People and access', moving, false, true));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);
@@ -339,6 +345,13 @@ function showPicker(chosen) {
     });
     label.append(select);
     header.append(label);
+    if (COMBINED) {
+        const link = document.createElement('a');
+        link.className = 'camp-link';
+        link.href = '/camp';
+        link.textContent = 'Camp staff';
+        header.append(link);
+    }
 }
 
 // Preview only: ?other=1 plays a second admin, Jordan, adding two covers a few seconds after the

@@ -63,6 +63,8 @@ export default class KvellTeachers extends LightningElement {
     wantedId: Id | null = null; // a teacher asked for by `teacherId` before the card is drawn, handed to it once it is
     _saved: unknown;
     /** SHOW-851: what is held of the open teacher's other jobs; null where nobody asks (the frame gives it). */
+    // Keep one list, selection control and side panel. A host can supply its own job editor.
+    @api assignmentEditor = false;
     @api person: Person | null | undefined = null;
     asksToCompare: Id | '' = ''; // whose card "See both cards" asked for here, and not cancelled since
     isThere = false;
@@ -202,6 +204,10 @@ export default class KvellTeachers extends LightningElement {
      * @param event a teacher's row, or a name in the summary (data-id)
      */
     choose(event: { currentTarget: { dataset: { id: Id } } }) {
+        if (this.assignmentEditor) {
+            this.dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: event.currentTarget.dataset.id } }));
+            return;
+        }
         this.card?.open(event.currentTarget.dataset.id);
     }
 

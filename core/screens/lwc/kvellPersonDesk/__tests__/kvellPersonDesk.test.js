@@ -1,4 +1,4 @@
-import { personDesk, departmentsOf } from 'c/kvellPersonDesk';
+import { refreshDepartments, personDesk, departmentsOf } from 'c/kvellPersonDesk';
 
 const WORDS = { of: (e) => e.message, isUnknown: (e) => e.lost === true, unknown: 'That may not have saved.' };
 const EARLY = '2026-12-07T13:00:00.000Z';
@@ -160,4 +160,17 @@ describe('SHOW-851 to SHOW-853 one person in several departments: the calls, mad
         await d.work({ do: 'compare', job: 'e1', other: 'c9' });
         expect(d.last()).toMatchObject({ comparing: null, error: "Kvell couldn't read that. Please choose it again." });
     });
+});
+
+test('A failed department never blocks the next refresh or repeats an uncertain save', async () => {
+    const visited = [];
+    const refresh = async (id) => {
+        visited.push(id);
+        if (id === 'first') throw new Error('Unavailable');
+        return id === 'second';
+    };
+    expect(await refreshDepartments(['first', 'second', 'first', 'third'], refresh)).toBe(true);
+    expect(visited).toEqual(['first', 'second', 'third']);
+    expect(await refreshDepartments(['first'], refresh)).toBe(false);
+    expect(await refreshDepartments(['first'], async () => true)).toBe(true);
 });

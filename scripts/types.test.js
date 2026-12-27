@@ -313,6 +313,9 @@ const STAYS_JAVASCRIPT = {
     // The in-memory door is replaced by the keeper in Rust, so it is not moved (docs/engineering/tickets.md, T27).
     'core/door/memoryDoor.js': 'to be replaced by the keeper in Rust',
     // Not production code: the tests, the build's own configuration, and the tools that compare doors.
+    'cloudflare/combined/verify.mjs': 'a rendered comparison tool',
+    'cloudflare/combined/build.mjs': 'a build configuration',
+    'cloudflare/combined/camp.test.mjs': 'a test',
     'cloudflare/cloud.test.mjs': 'a test',
     'cloudflare/move.test.mjs': 'a test',
     'cloudflare/wayBack.test.mjs': 'a test',

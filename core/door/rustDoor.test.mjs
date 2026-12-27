@@ -828,3 +828,28 @@ test('a center moved over goes by the real clock in every call, and its access g
         for (const d of [rust, js]) assert.equal(d.changeAccess({ do: 'addPosition', part: 'c1', ...odd }, { by: 'u1' }).why, 'unreadable');
     }
 });
+
+for (const create of [memoryDoor, rustDoor]) {
+    test(create.name + ' blocks after rereading a pending refresh without writing a cover', async () => {
+        const b = JSON.parse(fs.readFileSync(here('./cases/staticresources/KvellAccessDoorCases.json'), 'utf8')).bases['Holly, Ana at both'];
+        const other = b.state.joined.find((job) => job.Job === 't2');
+        const save = async (blocked) => {
+            const door = create(clone(b.records), { wasm, me: null, users: b.users, overseers: b.overseers, saved: clone(b.state) });
+            const date = '2026-12-29';
+            const as = { by: 'lee' };
+            const read = door.load(date, date, 'kids', null, as);
+            const before = JSON.stringify([door.records, door.history]);
+            const result = await door.apply({ label: 'Cover', area: 'Coverage', action: 'Changed', seen: read.now, location: 'kids',
+                steps: [{ op: 'cover', ref: 'c', teacherId: 't1', roomId: 'r1', date, start: '09:00', end: '10:00' }] }, as);
+            assert.equal(result.ok, !blocked, JSON.stringify(result));
+            if (blocked) {
+                assert.doesNotMatch(JSON.stringify(result), /summer|camp|t2/i);
+                assert.equal(JSON.stringify([door.records, door.history]), before);
+            }
+        };
+        other.Redo = '2026-12-28';
+        await save(true);
+        delete other.Redo;
+        await save(false);
+    });
+}

@@ -39,6 +39,7 @@
  */
 .days {
     display: grid;
+    grid-auto-rows: 1fr;
     grid-template-columns: repeat(auto-fit, minmax(calc(6 * var(--kv-space-3)), 1fr));
     gap: var(--kv-space-2);
 }
@@ -211,6 +212,7 @@
  * their words centred as a button's are, at any height (a phone's taller targets too).
  */
 .plan-buttons a {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;

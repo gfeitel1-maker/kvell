@@ -10,7 +10,7 @@
  * it: a made-up Cloudflare setting ({ setting, old }), answered as Cloudflare answers it, or { calls }, played (centers/move.js).
  */
 import { toCenterData } from 'c/kvellRecords';
-import { departmentsOf, sendTaken } from 'c/kvellPersonDesk';
+import { departmentsOf, refreshDepartments, sendTaken } from 'c/kvellPersonDesk';
 import { saveSequence } from 'c/kvellSave';
 import { memoryDoor } from '../door/memoryDoor';
 import { moveDesk } from '../door/moveDesk.ts';
@@ -121,14 +121,10 @@ export function previewCenter(start, { me, users = {}, overseers, today, at = Da
             read();
             await redoTaken();
         },
-        workOut: async (locations) => {
-            let isAnySent = false;
-            for (const location of locations) {
-                const answer = load(location);
-                if (answer.redo && await sendTaken(toCenterData(answer.records), answer.redo, answer.now, async (change) => door.apply({ ...change, location }))) isAnySent = true;
-            }
-            return isAnySent;
-        }
+        workOut: (locations) => refreshDepartments(locations, async (location) => {
+            const answer = load(location);
+            return answer.redo ? sendTaken(toCenterData(answer.records), answer.redo, answer.now, async (change) => door.apply({ ...change, location })) : false;
+        })
     };
 
     /** The page of the center's move, refused by throwing as People and access's is, and a change on it. */
