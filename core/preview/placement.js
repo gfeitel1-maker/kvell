@@ -1,5 +1,7 @@
 // Only the preview host creates custom elements. Both departments mount the same screens.
 import { createElement } from 'lwc';
+import MonthDays from 'c/kvellMonthDays';
+import History from 'c/kvellHistory';
 import Leave from 'c/kvellLeave';
 import ToSend from 'c/kvellToSend';
 import App from 'c/kvellApp';
@@ -10,30 +12,37 @@ import Placements from 'c/kvellUsualRooms';
 import { shortDate } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
 import { TODAY, canCompare, schoolWeek } from './app';
-import { startWorkspace, campSummary } from '../../cloudflare/combined/camp.ts';
+import { sharedStaffing } from '../../cloudflare/combined/shared.ts';
+import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
+import { startWorkspace, campSummary, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
-const pages = {
-    home: 'This week',
-    day: 'Coverage',
-    calendar: 'Calendar',
-    leave: 'Time off',
-    tosend: 'To send',
-    rooms: 'Groups',
-    teachers: 'Staff',
-    setup: 'Setup',
-    people: 'Owner review',
-    history: 'History',
-};
+// Labels and route order belong to the same registry that drives the application rail.
+const pages = Object.fromEntries(SCREENS.filter(route => route.group).map(route => [
+    route.key, route.key === PEOPLE ? 'Owner review' : labelOf(route, campWords)
+]));
 let navigate;
 let rooms;
 const filters = new Map();
 frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(id !== undefined && key === 'day' ? key : pages[key] ?? key, id));
 startWorkspace(
-    ({ target, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
+    ({ target, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
         if (screen !== 'Groups' || !target) filters.clear();
+        let toolbar;
+        const bind = view => {
+            toolbar = view;
+            view.addEventListener('bar', event => {
+                if (view.isConnected) frame.department = { ...frame.department, bar: event.detail };
+            });
+        };
         navigate = (key, id) => {
+            if (key === 'history') return onNavigate('History');
+            if (key === 'shared-staffing') return openRoom();
+            if (toolbar && frame.department.bar?.actions?.some(action => action.key === key)) {
+                toolbar.barAction(key);
+                return;
+            }
             if (rooms && (key === 'day' || key === 'ageGroup')) {
                 rooms.barPick(key, id);
                 filters.set(key, id);
@@ -41,12 +50,16 @@ startWorkspace(
             else onNavigate(key, id);
         };
         rooms = null;
-        const key = Object.keys(pages).find((k) => pages[k] === screen) ?? 'setup';
+        const key = ['History', 'Import'].includes(screen) ? 'setup' : Object.keys(pages).find(k => pages[k] === screen);
+        if (!key) throw new Error('Unknown department screen');
         frame.department = {
             name,
             title: screen,
             key,
             records: data,
+            bar: screen === 'Coverage' && target && canCompare()
+                ? { actions: [{ key: 'shared-staffing', label: 'Shared staffing' }] }
+                : null,
             badges: {
                 day: days.find(d => d.chosen).missing.length,
                 leave: data.requests?.filter(r => r.status === 'new').length,
@@ -79,11 +92,29 @@ startWorkspace(
                 else if (pages[detail.screen]) onNavigate(pages[detail.screen]);
             });
         };
+        if (screen === 'Calendar') {
+            const month = createElement('c-kvell-month-days', { is: MonthDays });
+            month.value = today;
+            month.today = TODAY;
+            month.addEventListener('pick', e => onNavigate('Coverage', e.detail.value));
+            target.append(month);
+            return;
+        }
+        if (screen === 'History') {
+            const view = createElement('c-kvell-history', { is: History });
+            view.today = TODAY;
+            view.data = data;
+            view.addEventListener('needhistory', ({ detail: { day, area } }) => {
+                view.history = { day, area, entries: day === TODAY ? entries.filter(e => !area || e.area === area) : [] };
+            });
+            target.append(view);
+            return;
+        }
         if (screen === 'Time off' || screen === 'To send') {
             const queue = screen === 'Time off' ? createElement('c-kvell-leave', { is: Leave })
                 : createElement('c-kvell-to-send', { is: ToSend });
             connect(queue);
-            queue.inPopup = true;
+            bind(queue);
             queue.today = today;
             queue.data = data;
             target.append(queue);
@@ -132,12 +163,16 @@ startWorkspace(
             if (input) input.focus();
             return;
         }
+        if (screen !== 'Staff' && screen !== 'Coverage') throw new Error('Missing department view');
         const list = screen === 'Staff';
         const view = list
             ? createElement('c-kvell-teachers', { is: Teachers })
             : createElement('c-kvell-usual-rooms', { is: Placements });
         if (list) {
             view.assignmentEditor = true;
+            view.addEventListener('bar', event => {
+                if (view.isConnected) frame.department = { ...frame.department, bar: event.detail };
+            });
             view.append(...target.childNodes);
         } else {
             view.assignmentOnly = true;
@@ -148,6 +183,7 @@ startWorkspace(
         view.data = data;
         view.addEventListener('openteacher', (e) => onSelect(e.detail.teacherId));
         target.append(view);
+        if (list) target.querySelector('input[name="name"]')?.focus();
     },
 );
 
@@ -209,6 +245,11 @@ for (const root of [school, summer]) {
     link.after(both);
 }
 document.getElementById('close').onclick = () => overview.close();
+const openRoom = sharedStaffing(() => seasonStart, () => summer.isConnected ? 0 : 1);
+document.getElementById('open-room').onclick = () => {
+    overview.close();
+    openRoom();
+};
 document.getElementById('loading').remove();
 window.addEventListener('popstate', switchView);
 switchView();

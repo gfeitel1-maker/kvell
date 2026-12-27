@@ -162,6 +162,7 @@ export async function verify(out) {
                 assert.deepEqual(await compareRooms(), rooms, 'Groups must match Rooms at ' + width);
                 await verifyGroups(chrome, waitFor);
                 await verifyIntake(chrome, waitFor, width);
+                await verifyTools(chrome, waitFor);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
@@ -342,6 +343,29 @@ async function verifySeason(chrome, waitFor) {
         }
     }
     assert.equal(counselors.size,42);
+    // Capture the creation payload while the director is looking at week eight.
+    const requested = await chrome.js(`
+        const original = window.fetch;
+        try {
+            let monday;
+            window.fetch = async (_, options) => {
+                monday = JSON.parse(options.body).create;
+                return Response.json({monday,codes:['owner','camp','school'],department:-1,
+                    expires:Date.now()+60000,rows:[],revision:0},{status:201});
+            };
+            document.querySelector('#summer [data-overview]').click();
+            document.getElementById('open-room').click();
+            document.getElementById('room-create').click();
+            for(let i=0;i<50 && document.getElementById('refresh-room').disabled;i++)
+                await new Promise(resolve=>setTimeout(resolve,20));
+            const length = document.querySelector('#booking [name=day]').options.length;
+            document.getElementById('room-leave').click();
+            document.getElementById('room-close').click();
+            return {monday,length};
+        } finally { window.fetch=original; }
+    `);
+    assert.equal(requested.monday, new Date(Date.UTC(first.getFullYear(),first.getMonth(),first.getDate())).toISOString().slice(0,10));
+    assert.equal(requested.length,40);
     await click('[data-nav="today"]');
     await click('[data-screen="home"]');
     await waitFor('[data-count="requests"]');
@@ -379,4 +403,33 @@ async function verifyMorning(chrome, waitFor) {
     await click('[data-action="clear:3"]');
     await waitFor('[data-column="2"]');
     assert.deepEqual(await team(2),['Kai Bell','Mika Green','Zoe Cole']);
+}
+
+async function verifyTools(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await click('[data-screen="teachers"]');
+    await click('[data-bar="add"]');
+    await waitFor('form[data-action^="staff:"]');
+    await click('[data-screen="leave"]');
+    await waitFor('[data-bar="record"]');
+    await waitFor('[data-bar="add"]');
+    await click('[data-screen="tosend"]');
+    await click('[data-bar="write"]');
+    await waitFor('c-kvell-write-message');
+    await click('[data-screen="calendar"]');
+    await click('c-kvell-month-days');
+    await click('button[data-value][aria-pressed="true"]');
+    await waitFor('c-kvell-usual-rooms');
+    await click('[data-bar="shared-staffing"]');
+    await waitFor('#staffing[open]');
+    await click('#room-close');
+    await click('[data-tool="history"]');
+    await waitFor('c-kvell-history');
+    await click('[data-screen="setup"]');
+    await click('[data-action="go:History"]');
+    await waitFor('c-kvell-history');
+    assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Mika Green')"));
 }

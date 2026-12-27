@@ -16,11 +16,12 @@
             #notice:empty {
                 display: none;
             }
+            [hidden] { display: none !important; }
             .row {
                 flex-wrap: wrap;
             }
             form label {
-                flex: 1 1 9rem;
+                flex: 1 1 auto;
                 min-width: 0;
             }
             @media print {
@@ -54,11 +55,49 @@
         </div>
         </section>
         <dialog id="overview" class="kv-card" aria-label="Both departments">
-            <h2>This week · Both departments</h2>
+            <h2 class="kv-title">This week · Both departments</h2>
             <p class="kv-small-muted">Synthetic director view · This tab only · Reload resets both departments</p>
+            <button class="kv-button" id="open-room">Shared staffing</button>
             <div class="kv-form" id="summary"></div>
             <button class="kv-button kv-button_secondary" id="close">Close</button>
         </dialog>
-        <script type="module" src="/camp.js"></script>
+        <dialog id="staffing" class="kv-card" aria-label="Shared staffing">
+            <h2 class="kv-title">Shared staffing</h2>
+            <p class="kv-small-muted">Fictional float staff only · 30 minutes · Give each director only their department code.</p>
+            <p class="kv-small-muted">This shared schedule is separate from the practice rosters. Times use the same center clock.</p>
+            <button class="kv-button kv-button_secondary" id="room-close">Close</button>
+            <p id="room-status" role="status"></p>
+            <div id="room-access">
+                <button class="kv-button" id="room-create">Create room</button>
+                <label class="kv-field">Room code<input class="kv-input" id="join-code" maxlength="73" autocomplete="off"></label>
+                <button class="kv-button kv-button_secondary" id="room-join">Join room</button>
+            </div>
+            <div id="room-active" hidden>
+                <label class="kv-field">Your rejoin code (private)<input class="kv-input" id="room-code" readonly></label>
+                <details id="invites" class="kv-fold">
+                    <summary class="kv-fold-head">Invite directors</summary>
+                    <label class="kv-field">Camp code<input id="invite-0" readonly class="kv-input"></label>
+                    <label class="kv-field">ECLC code<input id="invite-1" readonly class="kv-input"></label>
+                </details>
+                <p id="room-expiry"></p>
+                <div class="kv-actions">
+                    <button id="refresh-room" class="kv-button kv-button_secondary">Refresh</button>
+                    <button id="room-leave" class="kv-button kv-button_text">Leave room</button>
+                </div>
+                <div id="reservations"></div>
+                <form id="booking" hidden>
+                    <div class="kv-actions">
+                        <label class="kv-field">Department<select class="kv-select" name="department"></select></label>
+                        <label class="kv-field">Group or room<select class="kv-select" name="place"></select></label>
+                        <label class="kv-field">Staff<select class="kv-select" name="person"></select></label>
+                        <label class="kv-field">Date<select class="kv-select" name="day"></select></label>
+                        <label class="kv-field">Starts<select class="kv-select" name="start"></select></label>
+                        <label class="kv-field">Ends<select class="kv-select" name="end"></select></label>
+                    </div>
+                    <button class="kv-button">Assign staff</button>
+                </form>
+            </div>
+        </dialog>
+        <script type="module"  src="/camp.js"></script>
     </body>
 </html>
