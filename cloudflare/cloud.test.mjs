@@ -1159,8 +1159,10 @@ test("CLOUD-583 HIST-27 HIST-31 an erasure is kept, and nothing the place keeps 
     await go(`Made ${NAME} inactive`, 'Teachers', [{ op: 'update', o: 'Kvell_Teacher__c', id: ellis.Id, name: NAME, fields: { Active__c: false } }], 'Changed');
     assert.ok(holds().length > 0, 'what is kept holds them before the erasure, so the search below means something');
     const before = k.place().door.history.length;
+    assert.equal(k.place().kept.recall('staffReceipts').length, 1);
     const erased = await k.call(DANA, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location, seen: await seen(k, DANA) } });
     assert.equal(erased.body.value.ok, true, JSON.stringify(erased.body));
+    assert.deepEqual(k.place().kept.recall('staffReceipts'), []);
     assert.deepEqual(holds(), []);
     assert.equal(k.place().door.history.length, before + 1);
     // Kept: another place opened from the same storage has the person erased, and the entries as they were rewritten.
@@ -1187,4 +1189,127 @@ test('CLOUD-583 CLOUD-2 an erasure that could not be kept is said so, and nothin
     store.failing(false);
     assert.equal(k.place().door.records.teachers[0].Name, 'Ellis Gorsemoor');
     assert.equal(JSON.stringify(store.db.prepare('SELECT data FROM changes').all().map((r) => ({ ...r }))).includes('Erased a person'), false);
+});
+
+// Use a new Place and a normal read so an in-memory result cannot stand in for a commit.
+async function reopen(k) {
+    k.restart();
+    const read = await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null });
+    return read.body.value.records.teachers;
+}
+
+async function saveStaff(k, as, data) {
+    return (await k.call(as, 'KvellController.applyChange', data)).body.value;
+}
+
+test('CLOUD-1 an expired sign-in cannot save, and renewal allows one save', async () => {
+    forgetKeys();
+    const k = kvell({ env: { KVELL_OVERSEERS: BOTH, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD } });
+    await addCenter(k, DANA);
+    const body = JSON.stringify(change2(await seen(k, DANA)));
+    const now = Date.UTC(2026, 11, 11, 15);
+    const submit = async (exp) => k.request('/apex/KvellController.applyChange', {
+        method: 'POST',
+        body,
+        headers: {
+            'X-Kvell': '1',
+            Origin: 'https://kvell.example.workers.dev',
+            'Cf-Access-Jwt-Assertion': await note({ iss: TEAM, aud: [AUD], email: DANA, exp })
+        },
+        signIn: (request, env) => whoIs(request, env, { fetch: certs, now })
+    });
+    try {
+        assert.equal((await submit(now / 1000 - 60)).status, 403);
+        assert.equal((await reopen(k)).length, 0);
+        assert.equal((await (await submit(now / 1000 + 600)).json()).value.ok, true);
+        assert.equal((await reopen(k)).length, 1);
+        assert.equal((await submit(now / 1000 - 60)).status, 403);
+        assert.equal((await reopen(k)).length, 1);
+    } finally {
+        forgetKeys();
+    }
+});
+
+test('CLOUD-3 two edits of one record have one winner, and a fresh read allows the other edit', async () => {
+    for (let i = 0; i < 12; i++) {
+        const k = kvell();
+        await addCenter(k, DANA);
+        await addTeacher(k, DANA, 'Initial Example');
+        const id = (await reopen(k))[0].Id;
+        const version = await seen(k, DANA);
+        const rename = (as, Name, stamp) => saveStaff(k, as, {
+            change: { label: 'Renamed', area: 'Teachers', action: 'Changed', seen: stamp,
+                steps: [{ op: 'update', o: 'Kvell_Teacher__c', id, fields: { Name } }] }
+        });
+        const names = ['First Example', 'Second Example'];
+        const users = i % 2 ? [DANA, SAM] : [SAM, DANA];
+        const answers = await Promise.all(users.map((as, j) => rename(as, names[j], version)));
+        assert.equal(answers.filter((a) => a.ok).length, 1);
+        const loser = answers.findIndex((a) => !a.ok);
+        assert.equal(answers[loser].kind, 'changed');
+        assert.deepEqual((await reopen(k)).map((t) => t.Name), [names[1 - loser]]);
+        assert.equal((await rename(users[loser], names[loser], await seen(k, users[loser]))).ok, true);
+        assert.deepEqual((await reopen(k)).map((t) => t.Name), [names[loser]]);
+    }
+});
+
+test('CLOUD-2 an interrupted staff batch rolls back at each write and retries cleanly', async () => {
+    for (let failAt = 1; failAt <= 100; failAt++) {
+        const k = kvell();
+        await addCenter(k, DANA);
+        await addTeacher(k, DANA, 'Existing Example');
+        const stamp = await seen(k, DANA);
+        const batch = change(stamp, 'Added list', 'Teachers', ['A Example', 'B Example'].map((Name) => ({
+            op: 'create', o: 'Kvell_Teacher__c', fields: { Name, Role__c: 'Lead' }
+        })));
+        const sql = k.store.sql;
+        const exec = sql.exec;
+        let writes = 0;
+        sql.exec = (q, ...args) => {
+            if (/^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(q) && ++writes === failAt) throw new Error('synthetic interruption');
+            return exec(q, ...args);
+        };
+        const result = await saveStaff(k, DANA, batch);
+        sql.exec = exec;
+        if (writes < failAt) {
+            assert.ok(writes > 0);
+            assert.equal(result.ok, true);
+            return;
+        }
+        assert.equal(result.ok, false);
+        assert.deepEqual((await reopen(k)).map((t) => t.Name), ['Existing Example']);
+        assert.equal((await saveStaff(k, DANA, batch)).ok, true);
+        assert.deepEqual((await reopen(k)).map((t) => t.Name).sort(), ['A Example', 'B Example', 'Existing Example']);
+    }
+    assert.fail('No uninterrupted control run');
+});
+
+test('CLOUD-2 lost staff save reply, restart and replay leave one person', async () => {
+    const k = kvell();
+    await addCenter(k, DANA);
+    const data = change2(await seen(k, DANA));
+    await saveStaff(k, DANA, data);
+    assert.equal((await reopen(k)).length, 1);
+    assert.equal((await saveStaff(k, DANA, data)).kind, 'changed');
+    assert.equal((await reopen(k)).length, 1);
+});
+
+test('CLOUD-3 concurrent copies of one staff batch add it once, and a new change can add a namesake', async () => {
+    let clock = Date.UTC(2026, 11, 11, 14);
+    const k = kvell({ clock: () => clock });
+    await addCenter(k, DANA);
+    const data = change2(await seen(k, DANA));
+    data.change.steps.push({ ...data.change.steps[0], fields: { Name: 'Dana Example', Role__c: 'Lead' } });
+    const wire = { change: JSON.stringify(data.change) };
+    const results = await Promise.all(Array.from({ length: 8 }, () => saveStaff(k, DANA, wire)));
+    assert.equal(results.filter((r) => r.ok).length, 1);
+    assert.equal(results.filter((r) => r.kind === 'changed').length, 7);
+    assert.deepEqual((await reopen(k)).map((r) => r.Name).sort(), ['Cara Float', 'Dana Example']);
+    assert.equal((await saveStaff(k, DANA, data)).kind, 'changed');
+    assert.equal((await reopen(k)).length, 2);
+    clock += 60000;
+    const next = { change: { ...data.change, seen: await seen(k, DANA) } };
+    assert.notEqual(next.change.seen, data.change.seen);
+    assert.equal((await saveStaff(k, DANA, next)).ok, true);
+    assert.equal((await reopen(k)).filter((t) => t.Name === 'Cara Float').length, 2);
 });
