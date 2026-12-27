@@ -476,3 +476,22 @@ describe('SHOW-765 two fields side by side are one gap apart, every pair alike, 
         expect(r.end).toBe(r.what);
     }, 60000);
 });
+
+// SHOW-71 / SHOW-644: the touch target is the whole control, including padding
+// and borders. Native buttons and links have different default box sizing.
+test.each([375, 430, 599, 600])('plan actions share one outer height at %ipx', async (frame) => {
+    needChrome();
+    const Home = require('c/kvellHome').default;
+    const markup = await markupOf('c-kvell-home', Home, { data: smallCenter(), today: MONDAY });
+    const probe = (root) => [...root.querySelectorAll('.plan-buttons > *')].map((el) => {
+        const { height, top } = el.getBoundingClientRect();
+        return { action: el.dataset.action, tag: el.localName, height, top };
+    });
+    const controls = layOut({ markup, component: 'kvellHome', width: 900, frame, probe });
+    expect(controls.map(({ action, tag }) => [action, tag])).toEqual([['print', 'button'], ['email', 'a'], ['text', 'a']]);
+    const print = controls[0];
+    if (frame < 600) expect(print.height).toBe(44);
+    else expect(print.height).toBeLessThan(44);
+    expect(controls.map((c) => c.height)).toEqual(controls.map(() => print.height));
+    expect(controls.map((c) => c.top)).toEqual(controls.map(() => print.top));
+}, 60000);

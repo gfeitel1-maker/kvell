@@ -211,6 +211,7 @@
  * their words centred as a button's are, at any height (a phone's taller targets too).
  */
 .plan-buttons a {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
