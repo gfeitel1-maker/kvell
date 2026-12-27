@@ -202,6 +202,7 @@ export class Place {
     declare door: RustDoor | null;
     declare keys: Record<string, string> | null;
     private staffReceipts: string[] = [];
+    private staffSince = 0;
     declare people: Record<string, { email: string; name: string }>;
     declare users: Record<string, string>;
     declare emails: Record<string, string>;
@@ -322,6 +323,9 @@ export class Place {
         const kept = this.kept.read();
         const receipts = this.kept.recall('staffReceipts') ?? [];
         if (!Array.isArray(receipts) || !receipts.every((r) => typeof r === 'string')) throw new Error('Unreadable staff receipts');
+        const since = this.kept.recall('staffSince') ?? 0;
+        if (typeof since !== 'number' || !Number.isFinite(since)) throw new Error('Unreadable staff cutoff');
+        this.staffSince = since;
         this.staffReceipts = receipts;
         this.people = (this.kept.recall('people') as typeof this.people | null) ?? {}; // id -> { email, name }, as `remember('people', …)` kept it
         this.users = Object.fromEntries(Object.entries(this.people).map(([id, p]) => [id, p.name]));
@@ -382,8 +386,12 @@ export class Place {
         this.wayBack.arrive(person);
         if (!this.door) throw unread(); // a write of its own failed, and what is kept couldn't be read after it
         this.desk.arrive(person);
-        if (receipt && this.staffReceipts.includes(receipt)) {
-            return { ok: false, kind: 'changed', message: 'This staff change was already saved. Reload to check the list before adding anyone else.' };
+        if (receipt) {
+            const seen = (changeOf(name, params) as { seen?: unknown } | null)?.seen;
+            const stale = this.staffSince > 0 && !(typeof seen === 'string' && Date.parse(seen) >= this.staffSince);
+            if (stale || this.staffReceipts.includes(receipt)) {
+                return { ok: false, kind: 'changed', message: 'Reload and check the staff list before adding anyone else.' };
+            }
         }
         const door = this.door!;
         const host = kvellHost(door, { me: person.id, deliver: deliverCloud, formLinks: this.formLinks(origin), move: this.desk.callsFor(person), keep: (p) => keepInLog(p) });
@@ -409,10 +417,20 @@ export class Place {
                 const people = this.forgotten();
                 const erased = value?.ok === true && Boolean((changeOf(name, params) as { erase?: unknown } | null)?.erase);
                 const move = erased ? this.desk.withoutTyped() : null;
-                // Store only recent digests, atomically with the records. Discard them on erasure.
-                const recent = erased ? [] : receipt && value?.ok ? [...this.staffReceipts.slice(-127), receipt] : null;
-                this.kept.write(door, { ...(recent ? { staffReceipts: recent } : {}), ...(people ? { people } : {}), ...(move ? { move } : {}) });
+                // Erasure and a full window discard the old digests. Require a fresh read from
+                // the keeper's own clock so clearing the receipts cannot revive an older request.
+                const added = receipt && value?.ok ? receipt : null;
+                const reset = erased || (added && this.staffReceipts.length >= 128);
+                const recent = reset ? [] : added ? [...this.staffReceipts, added] : null;
+                const since = reset ? Date.parse(door.now()) : null;
+                this.kept.write(door, {
+                    ...(recent ? { staffReceipts: recent } : {}),
+                    ...(since !== null ? { staffSince: since } : {}),
+                    ...(people ? { people } : {}),
+                    ...(move ? { move } : {})
+                });
                 if (recent) this.staffReceipts = recent;
+                if (since !== null) this.staffSince = since;
                 if (people) this.people = people;
                 if (move) this.desk.readAgain();
             } catch {

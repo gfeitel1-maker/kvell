@@ -1313,3 +1313,39 @@ test('CLOUD-3 concurrent copies of one staff batch add it once, and a new change
     assert.equal((await saveStaff(k, DANA, next)).ok, true);
     assert.equal((await reopen(k)).filter((t) => t.Name === 'Cara Float').length, 2);
 });
+
+test('CLOUD-2 erasure rejects an old create, but a fresh read permits a namesake', async () => {
+    const k = kvell();
+    await addCenter(k, DANA);
+    const location = k.place().door.records.centers[0].Id;
+    const data = change2(await seen(k, DANA), location);
+    const save = async (params) => (await k.call(DANA, 'KvellController.applyChange', params)).body.value;
+    assert.equal((await save(data)).ok, true);
+    const id = (await reopen(k))[0].Id;
+    const inactive = { label: 'Made inactive', area: 'Teachers', action: 'Changed', location,
+        seen: await seen(k, DANA), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id, fields: { Active__c: false } }] };
+    assert.equal((await save({ change: inactive })).ok, true);
+    assert.equal((await save({ change: { erase: id, name: 'Cara Float', location, seen: await seen(k, DANA) } })).ok, true);
+    const count = async () => (await reopen(k)).filter((r) => r.Name === 'Cara Float').length;
+    assert.equal(await count(), 0);
+    await save(data);
+    assert.equal(await count(), 0);
+    assert.equal((await save(change2(await seen(k, DANA), location))).ok, true);
+    assert.equal(await count(), 1);
+});
+
+test('CLOUD-2 a delayed retry stays stale when the receipt window rolls over', async () => {
+    const k = kvell();
+    await addCenter(k, DANA);
+    const data = change2(await seen(k, DANA));
+    const save = () => k.call(DANA, 'KvellController.applyChange', data);
+    assert.equal((await save()).body.value.ok, true);
+    for (let i = 0; i < 129; i++) {
+        assert.equal((await addTeacher(k, DANA, 'Example ' + i)).body.value.ok, true);
+    }
+    assert.equal((await reopen(k)).length, 130);
+    await save();
+    assert.equal((await reopen(k)).length, 130);
+    assert.equal((await addTeacher(k, DANA, 'New Example')).body.value.ok, true);
+    assert.equal((await reopen(k)).length, 131);
+});
