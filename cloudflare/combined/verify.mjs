@@ -136,6 +136,7 @@ export async function verify(out) {
                 }
                 if (width === 1280) await verifySeason(chrome, waitFor);
                 await verifyQueues(chrome, waitFor);
+                await verifyMorning(chrome, waitFor);
                 for (const [key, host] of [
                     ['teachers', 'c-kvell-teachers'],
                     ['day', 'c-kvell-usual-rooms'],
@@ -200,7 +201,7 @@ async function verifyIntake(chrome, waitFor, width) {
     for (const name of ['Casey Test', 'Robin Example']) assert.equal(names.filter(n=>n===name).length,1);
     assert(!names.includes('Pat Test'));
     assert(await chrome.js(`
-        const el=document.querySelector('#status');
+        const el=document.querySelector('#camp-status');
         return el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
     `), 'Clipped preview notice at ' + width);
 }
@@ -326,4 +327,30 @@ async function verifySeason(chrome, waitFor) {
     await click('[data-nav="today"]');
     await click('[data-screen="home"]');
     await waitFor('[data-count="requests"]');
+}
+
+async function verifyMorning(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await click('[data-screen="leave"]');
+    await click('[data-action="day:0"]');
+    await click('[data-action="away:3"]');
+    await click('[data-action="relief:2:2"]');
+    await click('#summer [data-overview]');
+    await waitFor('dialog[open]');
+    assert.match(await chrome.js("return document.getElementById('summary').textContent"), /Mon 6 · 0 below two · 1 off/);
+    await click('#close');
+    await click('#summer .camp-link');
+    await waitFor('#school');
+    await click('#school .camp-link');
+    await click('[data-screen="day"]');
+    await waitFor('[data-column="2"]');
+    const team = n => chrome.js('return [...deep(document,`[data-column="'+n+'"]`)[0].querySelectorAll(".card-name")].map(el=>el.textContent.trim()).sort()');
+    assert.deepEqual(await team(1),['Drew Fox','Robin West']);
+    assert.deepEqual(await team(2),['Mika Green','Zoe Cole']);
+    await click('[data-action="clear:3"]');
+    await waitFor('[data-column="2"]');
+    assert.deepEqual(await team(2),['Kai Bell','Mika Green','Zoe Cole']);
 }

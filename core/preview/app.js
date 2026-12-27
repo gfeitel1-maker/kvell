@@ -61,7 +61,7 @@ const key = centerKey(new URLSearchParams(window.location.search).get('center'))
 // D255: today is the computer's own date, as a center's Kvell takes its own. Outside the trial, ?today=2026-12-07 fixes
 // it instead, so the tests and the screen check see the same day on every run. The example centers' made-up records are
 // placed from the day shown: today, or on a closed day the next open one, where the frame goes ("Not open today").
-const TODAY = todayAsked() ?? localToday();
+const TODAY = COMBINED ? '2026-07-06' : todayAsked() ?? localToday();
 const SHOWN = shownDay(TODAY);
 showPicker(key);
 const started = performance.now();
@@ -327,6 +327,7 @@ function showPicker(chosen) {
     words.textContent = 'Example center';
     label.append(words);
     const select = document.createElement('select');
+    if (COMBINED) select.title = 'Changing example resets both departments';
     for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
     // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
@@ -397,4 +398,13 @@ function todayAsked() {
 function localToday() {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+// Combined preview only. Expose counts, never another department's records.
+export function schoolSummary(today) {
+    if (accessAs || joinedAs || several || center.peopleAlone()) return null;
+    const records = center.data();
+    const range = records.range;
+    if (range && (today < range.from || today > range.to)) return ['Open ECLC to load this date'];
+    return atAGlance({ data: records, today }).map(item => item.text);
 }

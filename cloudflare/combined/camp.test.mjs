@@ -162,3 +162,36 @@ test('coverage counts only people assigned on that day, with two as baseline and
     assert.equal(read(14,1,0),0);
     assert.equal(read(13,1,1),0);
 });
+
+test('call-out restores the actual day and replacement cannot export a gap', () => {
+    const {change,read} = camp();
+    change(1);
+    change(3,0,2,0);
+    change(3,0,0xffffffff,0);
+    assert.equal(read(16,0,0),2);
+    for(let i=1;i<=3;i++){
+        change(2);
+        change(3,i,1,0);
+    }
+    assert.equal(change(19,3,2,0),0);
+    assert.notEqual(change(19,2,2,0),0);
+    assert.equal(read(13,1,0),2);
+    assert.equal(change(18,0,0,0),0);
+    assert.equal(read(9,0,0),2);
+    assert.equal(read(9,3,1),0);
+});
+
+test('stale or conflicting staff do not inflate counts or silently return from leave', () => {
+    const { change, read } = camp();
+    change(3,0,1,2);
+    change(13,0,1);
+    change(4,0,1);
+    assert.equal(read(13,1,2),0);
+    change(3,0,0xffffffff,2);
+    assert.equal(change(18,0,0,2),3);
+    change(6,0);
+    assert.equal(change(18,0,0,2),4);
+    assert.equal(read(9,0,2)>>>0,0xffffffff);
+    assert.equal(change(16,0,0,2),0);
+    assert.equal(read(9,0,2),0);
+});

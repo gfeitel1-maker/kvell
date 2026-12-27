@@ -9,15 +9,9 @@ import { combinedPreview } from '../trial/rollup.config.mjs';
 const out = resolve(process.argv[2]);
 mkdirSync(out);
 const file = (name) => join(out, name);
-const { output, ...input } = combinedPreview();
-const bundle = await rollup(input);
-try {
-    await bundle.write({ ...output, file: file('app.js') });
-} finally {
-    await bundle.close();
-}
+const input = combinedPreview();
+write(file('app.js'), "import './camp.js';");
 for (const [name, source] of Object.entries({
-    'index.html': 'cloudflare/trial/index.html',
     'kvell-mark.svg': 'core/brand/kvell-mark.svg',
     'kvell-logo.svg': 'core/brand/kvell-logo.svg',
     'favicon.ico': 'core/brand/kvell.ico',
@@ -28,16 +22,17 @@ appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-C
 run(process.execPath, ['core/build/page.mjs', '--css', file('kvell-page.css')]);
 appendFileSync(
     file('kvell-page.css'),
-    '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar header{flex-wrap:wrap}.picker select{max-width:35vw}}',
+    '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar{height:auto;position:static;min-height:var(--kv-target-touch)}.bar header{flex-wrap:wrap;row-gap:var(--kv-space-1)}.bar ~ :is(#app,#camp-app){--kv-host-top:0}.bar #status{display:none}.picker select{max-width:35vw}}',
 );
 const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
 write(
     file('camp.html'),
     read('cloudflare/combined/camp.html', 'utf8').replace(
         '/* shared */',
-        () => read(file('kvell-page.css'), 'utf8') + shared,
+        () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
     ),
 );
+copyFileSync(file('camp.html'), file('index.html'));
 // The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
 run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
 const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {

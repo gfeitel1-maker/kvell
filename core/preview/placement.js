@@ -8,7 +8,8 @@ import Rooms from 'c/kvellRooms';
 import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
 import { rulesReady } from 'c/kvellRules';
-import { startWorkspace } from '../../cloudflare/combined/camp.ts';
+import { schoolSummary } from './app';
+import { startWorkspace, campSummary } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -63,7 +64,7 @@ startWorkspace(
         };
         if (!frame.isConnected) {
             frame.append(document.getElementById('workspace'));
-            document.getElementById('app').append(frame);
+            document.getElementById('camp-app').append(frame);
         }
         if (!target) return;
         const connect = view => {
@@ -103,6 +104,8 @@ startWorkspace(
             });
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
+            // Match the school demo clock on the assignment variant of the week.
+            if (weekIndex === 0) home.shadowRoot.querySelector('.day-name')?.classList.add('kv-today-name');
             return;
         }
         if (screen === 'Groups') {
@@ -142,3 +145,62 @@ startWorkspace(
         target.append(view);
     },
 );
+
+// Keep both live roots in this document. A reload intentionally resets the preview.
+const school = document.getElementById('school');
+const summer = document.getElementById('summer');
+const overview = document.getElementById('overview');
+const summary = document.getElementById('summary');
+const schoolUrl = '/' + location.search;
+function switchView() {
+    overview.close();
+    const camp = ['/camp', '/camp.html'].includes(location.pathname);
+    (camp ? school : summer).remove();
+    const active = camp ? summer : school;
+    active.hidden = false;
+    if (!active.isConnected) document.body.prepend(active);
+    document.title = (camp ? 'Camp' : 'ECLC') + ' · Kvell';
+    window.scrollTo(0, 0);
+}
+function visit(url) {
+    history.pushState(null, '', url);
+    switchView();
+}
+function openSummary() {
+    summary.replaceChildren();
+    for (const [name,url] of [['Camp','/camp' + location.search],['ECLC',schoolUrl]]) {
+        const open = document.createElement('button');
+        open.className = 'kv-button kv-button_secondary';
+        open.textContent = 'Open ' + name;
+        open.onclick = () => visit(url);
+        summary.append(open);
+        for (const {label,date,text} of campSummary()) {
+            const line = document.createElement('div');
+            line.className = 'kv-row kv-small-muted';
+            const counts = schoolSummary(date);
+            line.textContent = label + ' · ' + (name === 'Camp' ? text : counts?.slice(0, 2).join(' · ') ?? 'Unavailable');
+            summary.append(line);
+        }
+    }
+    overview.showModal();
+}
+for (const root of [school, summer]) {
+    const link = root.querySelector('.camp-link');
+    if (!link) continue;
+    link.href = root === school ? '/camp' + location.search : schoolUrl;
+    link.onclick = e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        visit(link.href);
+    };
+    if (!schoolSummary('2026-07-06')) continue;
+    const both = document.createElement('button');
+    both.className = 'kv-button kv-button_text';
+    both.textContent = 'Both departments';
+    both.dataset.overview = '';
+    both.onclick = openSummary;
+    link.after(both);
+}
+document.getElementById('close').onclick = () => overview.close();
+window.addEventListener('popstate', switchView);
+switchView();

@@ -34,18 +34,30 @@
         </style>
     </head>
     <body>
+        <section id="school">
+            <div class="bar"><header><h1>Kvell (preview)</h1></header><p id="status" role="status"></p></div>
+            <div id="app"></div>
+        </section>
+        <section id="summer" hidden>
         <div class="bar">
             <header>
                 <h1>Kvell (preview)</h1>
                 <a class="camp-link" href="/">ECLC</a> <button id="access" class="kv-button kv-button_text"></button>
             </header>
         </div>
-        <div id="app"></div>
+        <div id="camp-app"></div>
         <div id="workspace">
-            <p id="status" class="kv-status">Fictional data only · Reload to reset</p>
+            <p id="camp-status" class="kv-status">Fictional data only · Reload to reset</p>
             <div id="notice" class="kv-status" role="status"></div>
             <div id="content" class="kv-form">Opening Camp…</div>
         </div>
+        </section>
+        <dialog id="overview" class="kv-card" aria-label="Both departments">
+            <h2>This week · Both departments</h2>
+            <p class="kv-small-muted">Synthetic director view · This tab only · Reload resets both departments</p>
+            <div class="kv-form" id="summary"></div>
+            <button class="kv-button kv-button_secondary" id="close">Close</button>
+        </dialog>
         <script type="module" src="/camp.js"></script>
     </body>
 </html>
