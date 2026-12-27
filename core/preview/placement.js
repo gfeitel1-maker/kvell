@@ -4,6 +4,7 @@ import Leave from 'c/kvellLeave';
 import ToSend from 'c/kvellToSend';
 import App from 'c/kvellApp';
 import Home from 'c/kvellHome';
+import Rooms from 'c/kvellRooms';
 import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
 import { rulesReady } from 'c/kvellRules';
@@ -24,10 +25,20 @@ const pages = {
     history: 'History',
 };
 let navigate;
-frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(pages[key] ?? key, id));
+let rooms;
+const filters = new Map();
+frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(id !== undefined && key === 'day' ? key : pages[key] ?? key, id));
 startWorkspace(
-    ({ target, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onGroups, onQueue, week, weekIndex, name, onNavigate }) => {
-        navigate = onNavigate;
+    ({ target, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
+        if (screen !== 'Groups' || !target) filters.clear();
+        navigate = (key, id) => {
+            if (rooms && (key === 'day' || key === 'ageGroup')) {
+                rooms.barPick(key, id);
+                filters.set(key, id);
+            } else if (key === 'add-room') onNavigate(key, filters.get('ageGroup'));
+            else onNavigate(key, id);
+        };
+        rooms = null;
         const key = Object.keys(pages).find((k) => pages[k] === screen) ?? 'setup';
         frame.department = {
             name,
@@ -94,6 +105,25 @@ startWorkspace(
             target.append(home);
             return;
         }
+        if (screen === 'Groups') {
+            const view = createElement('c-kvell-rooms', { is: Rooms });
+            rooms = view;
+            view.assignmentEditor = true;
+            view.today = today;
+            view.data = data;
+            for (const [pick, value] of filters) view.barPick(pick, value);
+            view.addEventListener('bar', event => {
+                if (view === rooms) frame.department = { ...frame.department, bar: event.detail };
+            });
+            view.addEventListener('placement', e => onMove(e.detail.teacherId, e.detail.roomId));
+            view.addEventListener('openteacher', e => onSelect(e.detail.teacherId));
+            view.addEventListener('editassignment', ({ detail }) => onNavigate(detail.kind === 'room' ? 'Groups' : 'unit', detail.id));
+            view.append(...target.childNodes);
+            target.append(view);
+            const input = target.querySelector('input[name="name"]');
+            if (input) input.focus();
+            return;
+        }
         const list = screen === 'Staff';
         const view = list
             ? createElement('c-kvell-teachers', { is: Teachers })
@@ -104,7 +134,7 @@ startWorkspace(
         } else {
             view.assignmentOnly = true;
             view.addEventListener('placement', (e) => onMove(e.detail.teacherId, e.detail.roomId));
-            view.addEventListener('openroom', onGroups);
+            view.addEventListener('openroom', event => onNavigate('Groups', event.detail.roomId));
         }
         view.today = today;
         view.data = data;

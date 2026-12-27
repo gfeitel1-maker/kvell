@@ -204,36 +204,17 @@ function people() {
         '</div>'
     );
 }
+let editingGroup: { kind: 'group' | 'unit'; index: number; unit: number } | null = null;
 function structure() {
-    return (
-        units
-            .map((u, i) =>
-                card(
-                    esc(u),
-                    form('unit:' + i, field('Unit', 'name', u), 'Rename') +
-                        groups
-                            .map((g, k) =>
-                                g.unit === i
-                                    ? expand(
-                                          esc(g.name),
-                                          staff.filter((_, n) => get(8, n) === k + 1).length + ' staff',
-                                          form(
-                                              'group:' + k,
-                                              field('Group', 'name', g.name) + select('Unit', 'unit', units, i),
-                                          ),
-                                      )
-                                    : '',
-                            )
-                            .join('') +
-                        form(
-                            'group:' + groups.length,
-                            field('New group', 'name') + select('Unit', 'unit', units, i),
-                            'Add group',
-                        ),
-                ),
-            )
-            .join('') + card('New unit', form('unit:' + units.length, field('Name', 'name'), 'Add unit'))
-    );
+    if (!editingGroup) return '<div id="shared"></div>';
+    const { kind, index } = editingGroup;
+    const unit = kind === 'unit';
+    const name = unit ? units[index] : groups[index]?.name;
+    const title = name ? esc(name) : 'New ' + kind;
+    const fields = unit ? field('Unit', 'name', name) :
+        field('Group', 'name', name) + select('Unit', 'unit', units, groups[index]?.unit ?? editingGroup.unit);
+    return '<div id="shared">' + card(title, form(kind + ':' + index, fields, name ? 'Save' : 'Add ' + kind) +
+        btn('Close', 'closegroup')) + '</div>';
 }
 function intake() {
     return card(
@@ -469,7 +450,6 @@ type SharedScreen = {
     plan: { all: string; summary: string };
     onDay(date: string): void;
     onSelect(id: string): void;
-    onGroups(): void;
     onMove(id: string, room: string | null): void;
 };
 let mount: (screen: SharedScreen) => void;
@@ -502,18 +482,18 @@ function present(target: HTMLElement | null) {
             displayOrder: i,
             active: true,
         })),
-        usualBlocks: teachers.map((t) => {
+        usualBlocks: teachers.flatMap((t) => {
             const i = Number(t.id) - 1,
-                group = page === 'Staff' ? get(8, i) : job(i);
-            return {
-                id: 'shift-' + t.id,
+                group = page === 'Staff' || page === 'Groups' ? get(8, i) : job(i);
+            return (page === 'Groups' ? [1, 2, 3, 4, 5] : [day + 1]).map(weekday => ({
+                id: 'shift-' + t.id + '-' + weekday,
                 teacherId: t.id,
-                weekday: day + 1,
+                weekday,
                 start,
                 end,
                 roomId: group ? String(group) : null,
                 kind: group ? 'room' : 'onShift',
-            };
+            }));
         }),
         absences: [],
         covers: [],
@@ -572,6 +552,10 @@ function present(target: HTMLElement | null) {
                 const selectedDay = summaries.findIndex(d => d.date === id);
                 if (selectedDay >= 0) day = selectedDay;
             }
+            if (key === 'Groups' && id) return run('editgroup:' + (Number(id) - 1));
+            if (key === 'add-room') return run('editgroup:' + groups.length + ':' + (id || '1'));
+            if (key === 'add-age-group') return run('editunit:' + units.length);
+            if (key === 'unit' && id) return run('editunit:' + (Number(id) - 1));
             if (key === 'Staff' && id) run('editstaff:' + (Number(id) - 1));
             else run('go:' + key);
         },
@@ -584,14 +568,11 @@ function present(target: HTMLElement | null) {
         onSelect(id) {
             run('editstaff:' + (Number(id) - 1));
         },
-        onGroups() {
-            run('go:Groups');
-        },
         onMove(id, room) {
             const form = new FormData();
             form.set('group', room ?? '0');
             form.set('span', wholeWeek ? '1' : '0');
-            run('assign:' + (Number(id) - 1), form);
+            run((page === 'Groups' ? 'home:' : 'assign:') + (Number(id) - 1), form);
         },
     });
 }
@@ -643,7 +624,16 @@ function action(a: string, f = new FormData()) {
     const name = val('name');
     message = '';
     switch (op) {
+        case 'editgroup':
+        case 'editunit':
+            editingGroup = { kind: op === 'editgroup' ? 'group' : 'unit', index: i, unit: Number(a.split(':')[2] ?? 1) - 1 };
+            page = 'Groups';
+            break;
+        case 'closegroup':
+            editingGroup = null;
+            break;
         case 'go':
+            editingGroup = null;
             selected = -1;
             wholeWeek = false;
             page = x === 'Camp' ? 'This week' : x;
@@ -737,6 +727,10 @@ function action(a: string, f = new FormData()) {
             if (get(1) || get(2)) throw new Error(err[2]);
             if (['group', 'unit', 'setup', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
             switch (op) {
+                case 'home':
+                    act(14, i, +val('group'));
+                    message = 'Home group updated. Daily coverage is unchanged.';
+                    break;
                 case 'assign':
                     if (val('span') === '1') act(15, i, +val('group'), week * 5);
                     else act(3, i, +val('group'), week * 5 + day);
@@ -773,6 +767,8 @@ function action(a: string, f = new FormData()) {
                     if (units.some((u, k) => k !== i && u.toLowerCase() === name.toLowerCase()))
                         throw new Error('That unit already exists.');
                     units[i] = name;
+                    editingGroup = null;
+                    message = 'Unit saved.';
                     break;
                 case 'group':
                     if (
@@ -782,6 +778,8 @@ function action(a: string, f = new FormData()) {
                         throw new Error('Choose a unique group name.');
                     if (i === groups.length) act(1);
                     groups[i] = { name, unit: +val('unit') };
+                    editingGroup = null;
+                    message = 'Group saved.';
                     break;
                 case 'example':
                     pasted = 'Alex Reed\tUnit head\t' + groups[0].name + '\nSam Lee\tCounselor';

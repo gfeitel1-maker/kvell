@@ -66,6 +66,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     // One selected date, no ratio projections. The owner of the day commits the move.
     @api assignmentOnly = false;
+    @api homeGroups = false;
     @api query = '';
     _data: Records | undefined;
     board: Board | null = null;
@@ -484,7 +485,7 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     get askManyDays() {
-        return this.asked.weekdays.length > 1;
+        return !this.homeGroups && this.asked.weekdays.length > 1;
     }
 
     /** ROOMS-704, ROOMS-717: the card's days as day marks, filled for the days that move. */
@@ -575,6 +576,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     get askNote() {
         if (this.ask?.error) return '';
+        if (this.homeGroups) return 'Changes the home group. Daily coverage stays as planned.';
         if (this.waitingForDay) return `Reading ${shortDate(this.askFirstDay, this.today)}'s records…`;
         return '';
     }

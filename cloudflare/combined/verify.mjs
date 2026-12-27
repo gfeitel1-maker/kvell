@@ -61,7 +61,7 @@ export async function verify(out) {
                 deviceScaleFactor: 1,
                 mobile: false,
             });
-            let reference;
+            let reference, rooms;
             for (const route of ['index.html', 'camp.html']) {
                 await chrome.send('Page.navigate', { url: url + route });
                 for (let i = 0; i < 80; i++) {
@@ -97,7 +97,24 @@ export async function verify(out) {
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
                 assert.equal(metrics.overflow, false, route + ' at ' + width);
+                const compareRooms = async () => {
+                    await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
+                    await waitFor('c-kvell-rooms');
+                    await waitFor('[data-bar="add-room"]');
+                    await waitFor('.board-card');
+                    return chrome.js(`
+                        const root=deep(document,'c-kvell-rooms')[0].shadowRoot;
+                        const style=e=>{const s=getComputedStyle(e);return [s.fontSize,s.padding,s.borderRadius,s.gap];};
+                        return {
+                            picks:deep(document,'select[data-pick]').map(e=>[e.dataset.pick,...style(e)]),
+                            actions:deep(document,'button[data-bar]').map(e=>[e.dataset.bar,...style(e)]),
+                            lists:[...root.querySelectorAll('[data-list]')].map(e=>[e.dataset.list,...style(e)]),
+                            board:style(root.querySelector('c-kvell-usual-rooms').shadowRoot.querySelector('.board-card'))
+                        };
+                    `);
+                };
                 if (!reference) {
+                    rooms = await compareRooms();
                     reference = metrics;
                     continue;
                 }
@@ -125,6 +142,8 @@ export async function verify(out) {
                     await chrome.js('deep(document,\'[data-screen="' + key + '"]\')[0].click();');
                     await waitFor(host);
                 }
+                assert.deepEqual(await compareRooms(), rooms, 'Groups must match Rooms at ' + width);
+                await verifyGroups(chrome, waitFor);
                 await verifyIntake(chrome, waitFor, width);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
@@ -225,4 +244,37 @@ async function verifyQueues(chrome, waitFor) {
         return document.querySelector('[data-action="day:2"][aria-current="true"]')?.textContent==='Wed 8'
             && oaks.querySelector('.room-name').textContent==='Oaks' && !oaks.querySelector('.card-name');
     `), 'Weekly Coverage must land on Wednesday with Oaks unassigned');
+}
+
+async function verifyGroups(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await chrome.js(`
+        const pick=deep(document,'select[data-pick="ageGroup"]')[0];
+        pick.value='2';
+        pick.dispatchEvent(new Event('change'));
+    `);
+    await click('[data-bar="add-room"]');
+    await waitFor('form[data-action="group:3"]');
+    assert.equal(await chrome.js("return document.querySelector('select[name=unit]').value"), '1');
+    const save = name => chrome.js(`
+        const form=document.querySelector('form[data-action="group:3"]');
+        form.querySelector('input').value=${JSON.stringify(name)};
+        form.requestSubmit();
+    `);
+    await save('Oaks');
+    assert(await chrome.js("return document.querySelector('#notice').textContent.includes('unique')"));
+    await save('Birch');
+    await click('[data-column="4"] .column-head');
+    await waitFor('form[data-action="group:3"]');
+    assert.equal(await chrome.js("return document.querySelector('input[name=name]').value"), 'Birch');
+    await save('Birches');
+    await waitFor('[data-column="4"]');
+    assert(await chrome.js(`
+        const group=deep(document,'[data-column="4"]')[0];
+        return group.querySelector('.room-name').textContent==='Birches' &&
+            !deep(document,'[data-column="1"]').length;
+    `), 'Edited group should remain under the selected unit');
 }
