@@ -1,0 +1,270 @@
+//! In-memory Camp example. Group IDs are stable one-based indexes, zero means unassigned.
+//! The combined site has no service credentials or persistent storage. Role switching
+//! is a demonstration only. An installed adapter must derive authority from its host.
+use std::cell::RefCell;
+const DAYS: usize = 8 * 5;
+const OFF: u32 = u32::MAX;
+#[derive(Default, Clone)]
+struct Job {
+    group: u32,
+    week: Vec<u32>,
+    linked: bool,
+    stale: bool,
+    conflict: Option<usize>,
+}
+#[derive(Clone, Default)]
+struct Camp {
+    jobs: Vec<Job>,
+    groups: u32,
+    recovering: bool,
+    pending: Vec<usize>,
+    disabled: bool,
+    reviewed: bool,
+    owner: bool,
+    history: Vec<(usize, usize, u32)>,
+}
+#[derive(Debug, PartialEq, Eq)]
+#[repr(u32)]
+enum Error {
+    Invalid = 1,
+    Closed,
+    Refresh,
+    Busy,
+    Permission,
+    Review,
+    Absent,
+    Confirm,
+}
+type Result = std::result::Result<(), Error>;
+impl Camp {
+    fn open(&self) -> Result {
+        if self.disabled || self.recovering {
+            Err(Error::Closed)
+        } else {
+            Ok(())
+        }
+    }
+    fn owner(&self) -> Result {
+        if self.owner {
+            Ok(())
+        } else {
+            Err(Error::Permission)
+        }
+    }
+    fn assign(&mut self, id: usize, day: usize, group: u32) -> Result {
+        self.open()?;
+        let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
+        if day >= DAYS || (group != OFF && group > self.groups) {
+            return Err(Error::Invalid);
+        }
+        if group != 0 && group != OFF {
+            if job.stale {
+                return Err(Error::Refresh);
+            }
+            if job.conflict == Some(day % 5) {
+                return Err(Error::Busy);
+            }
+            if job.week[day] == OFF {
+                return Err(Error::Absent);
+            }
+        }
+        if job.week[day] != group {
+            job.week[day] = group;
+            self.history.push((id, day, group));
+            self.reviewed = false;
+        }
+        Ok(())
+    }
+    fn command(&mut self, op: u32, id: usize, value: u32, day: usize) -> Result {
+        match op {
+            1 => {
+                self.open()?;
+                self.reviewed = false;
+                self.groups += 1;
+            }
+            2 => {
+                self.open()?;
+                if value > self.groups {
+                    return Err(Error::Invalid);
+                }
+                self.reviewed = false;
+                self.jobs.push(Job {
+                    week: vec![0; DAYS],
+                    group: value,
+                    ..Job::default()
+                });
+            }
+            3 => return self.assign(id, day, value),
+            4 => {
+                self.open()?;
+                self.owner()?;
+                let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
+                if value != 1 || job.linked {
+                    return Err(Error::Confirm);
+                }
+                job.linked = true;
+                job.stale = true;
+                self.reviewed = false;
+            }
+            5 | 6 => {
+                self.open()?;
+                self.owner()?;
+                let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
+                if !job.linked {
+                    return Err(Error::Invalid);
+                }
+                job.stale = op == 5;
+                // The synthetic second job occupies Wednesday.
+                if op == 6 {
+                    job.conflict = Some(2);
+                }
+                self.reviewed = false;
+            }
+            7 => {
+                self.owner()?;
+                self.open()?;
+                self.recovering = true;
+                self.pending = self
+                    .jobs
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, j)| j.linked.then_some(i))
+                    .collect();
+                self.reviewed = false;
+            }
+            8 => {
+                self.owner()?;
+                if !self.recovering || !self.pending.contains(&id) || value != 1 {
+                    return Err(Error::Confirm);
+                }
+                self.pending.retain(|i| *i != id);
+                self.jobs[id].stale = true;
+            }
+            9 => {
+                self.owner()?;
+                if !self.recovering || !self.pending.is_empty() {
+                    return Err(Error::Review);
+                }
+                self.recovering = false;
+            }
+            10 => {
+                self.owner()?;
+                self.open()?;
+                self.reviewed = true;
+            }
+            11 => {
+                self.owner()?;
+                self.open()?;
+                if !self.reviewed {
+                    return Err(Error::Review);
+                }
+                self.disabled = true;
+                self.reviewed = false;
+            }
+            12 => {
+                self.owner()?;
+                self.disabled = false;
+            }
+            13 => {
+                self.owner = value == 1;
+                self.reviewed = false;
+            }
+            14 => {
+                self.open()?;
+                if value > self.groups {
+                    return Err(Error::Invalid);
+                }
+                let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
+                if value != 0 && job.stale && job.group != value {
+                    return Err(Error::Refresh);
+                }
+                job.group = value;
+                self.reviewed = false;
+            }
+            // All-or-nothing placement for the selected work week.
+            15 => {
+                self.open()?;
+                if day >= DAYS || !day.is_multiple_of(5) || value == OFF {
+                    return Err(Error::Invalid);
+                }
+                let mut next = self.clone();
+                for d in day..day + 5 {
+                    next.assign(id, d, value)?;
+                }
+                *self = next;
+            }
+            _ => return Err(Error::Invalid),
+        }
+        Ok(())
+    }
+}
+thread_local! {static CAMP:RefCell<Camp>=RefCell::new(Camp::default());}
+#[unsafe(no_mangle)]
+pub extern "C" fn change(op: u32, id: usize, value: u32, day: usize) -> u32 {
+    CAMP.with_borrow_mut(|c| c.command(op, id, value, day).err().map_or(0, |e| e as u32))
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
+    CAMP.with_borrow(|c| {
+        let j = c.jobs.get(id);
+        match key {
+            1 => c.recovering as u32,
+            2 => c.disabled as u32,
+            3 => c.owner as u32,
+            4 => c.reviewed as u32,
+            5 => c.pending.contains(&id) as u32,
+            6 => j.is_some_and(|j| j.linked) as u32,
+            7 => j.is_some_and(|j| j.stale) as u32,
+            8 => j.map_or(0, |j| j.group),
+            9 => j.and_then(|j| j.week.get(day)).copied().unwrap_or_default(),
+            10 => c.history.len() as u32,
+            11 => c.history.get(id).map_or(0, |&(job, d, g)| match day {
+                0 => job as u32,
+                1 => d as u32,
+                _ => g,
+            }),
+            _ => 0,
+        }
+    })
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn main() {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn decisions_survive_retries() {
+        let mut c = Camp::default();
+        let mut run = |op, v| c.command(op, 0, v, 0);
+        run(1, 0).unwrap();
+        run(2, 0).unwrap();
+        assert_eq!(run(4, 1), Err(Error::Permission));
+        run(13, 1).unwrap();
+        assert_eq!(run(4, 0), Err(Error::Confirm));
+        run(4, 1).unwrap();
+        assert_eq!(run(3, 1), Err(Error::Refresh));
+        run(6, 0).unwrap();
+        run(3, 1).unwrap();
+        run(7, 0).unwrap();
+        assert_eq!(run(9, 0), Err(Error::Review));
+        run(13, 0).unwrap();
+        assert_eq!(run(8, 1), Err(Error::Permission));
+        assert_eq!(run(3, 0), Err(Error::Closed));
+        run(13, 1).unwrap();
+        run(8, 1).unwrap();
+        run(9, 0).unwrap();
+        assert_eq!(run(3, 1), Err(Error::Refresh));
+        run(6, 0).unwrap();
+        run(10, 0).unwrap();
+        run(3, 0).unwrap();
+        assert_eq!(run(11, 0), Err(Error::Review));
+        run(10, 0).unwrap();
+        run(11, 0).unwrap();
+        assert_eq!(run(3, 1), Err(Error::Closed));
+        run(12, 0).unwrap();
+        assert_eq!(c.history.len(), 2);
+        assert_eq!(c.assign(0, 2, 1), Err(Error::Busy));
+        c.assign(0, 1, OFF).unwrap();
+        assert_eq!(c.assign(0, 1, 1), Err(Error::Absent));
+    }
+}

@@ -662,7 +662,20 @@ impl<H: Host> Door<H> {
             }
             for id in self.teachers_of(e) {
                 let own = rows.iter().find(|r| r.get_ref("Job").same(&id));
-                if own.is_some_and(|own| Self::told_at(rows, own) > seen) {
+                // Only the person receiving the assignment needs fresh availability.
+                // A removal or moving work away must still be possible.
+                let assigned = self
+                    .find(Self::object_of(e)?.1, e.get_ref("id"))
+                    .is_some_and(|row| row.get_ref("Teacher__c").same(&id));
+                let waiting = assigned
+                    && own.is_some_and(|own| {
+                        rows.iter().any(|r| {
+                            !r.get_ref("Job").same(&id)
+                                && r.get_ref("Person").same(own.get_ref("Person"))
+                                && self.redo_from(r).is_some()
+                        })
+                    });
+                if waiting || own.is_some_and(|own| Self::told_at(rows, own) > seen) {
                     let name = self.name_of("teachers", &id);
                     return changed(format!(
                         "The times {name} can be here changed since you opened it. {NOTHING}"

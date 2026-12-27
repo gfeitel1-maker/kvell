@@ -2497,7 +2497,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             if (!PLANS.includes(e.o) || e.op === 'delete') continue;
             for (const id of teachersOf(e)) {
                 const own = rows.find((r) => r.Job === id);
-                if (own && toldAt(rows, own) > seen) throw changed(`The times ${nameOf('Kvell_Teacher__c', id)} can be here changed since you opened it. Nothing was saved.`);
+                const assigned = find(e.o, e.id)?.Teacher__c === id;
+                const waiting = assigned && own && rows.some((r) => r.Person === own.Person && r.Job !== id && redoFrom(r) !== null);
+                if (waiting || (own && toldAt(rows, own) > seen)) throw changed(`The times ${nameOf('Kvell_Teacher__c', id)} can be here changed since you opened it. Nothing was saved.`);
             }
         }
     }
