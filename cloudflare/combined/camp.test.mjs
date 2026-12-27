@@ -117,3 +117,18 @@ test('whole weeks are atomic and a late summer change invalidates a prior review
     assert.equal(read(9, 0, 0), 0);
     assert.equal(read(9, 0, 39), 1);
 });
+
+test('clearing a day or a week never cancels time off implicitly', () => {
+    const { change, read } = camp();
+    const off = 0xffffffff;
+    assert.equal(change(15, 0, 1, 0), 0);
+    assert.equal(change(3, 0, off, 1), 0);
+    assert.equal(change(15, 0, 0, 0), 0);
+    assert.equal(read(9, 0, 0), 0);
+    assert.equal(read(9, 0, 1) >>> 0, off);
+    assert.equal(change(3, 0, 0, 1), 7);
+    assert.equal(read(9, 0, 1) >>> 0, off);
+    assert.equal(change(16, 0, 0, 1), 0);
+    assert.equal(read(9, 0, 1), 0);
+    assert.notEqual(change(16, 0, 0, 1), 0);
+});

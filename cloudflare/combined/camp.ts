@@ -311,7 +311,7 @@ function owner() {
         ) +
         card(
             'Disable Camp',
-            '<p>Review the remaining week. Disabling preserves assignments and history.</p>' +
+            '<p>Review assignments across the season. Disabling preserves assignments and history.</p>' +
                 future() +
                 btn('I reviewed future work', 'review') +
                 (get(4) ? btn('Disable Camp', 'disable') : ''),
@@ -586,7 +586,7 @@ function action(a: string, f = new FormData()) {
                     message = 'Time off saved. Previous group removed for this day.';
                     break;
                 case 'clear':
-                    act(3, i, 0, week * 5 + day);
+                    act(16, i, 0, week * 5 + day);
                     message = 'Available for reassignment.';
                     break;
                 case 'setup':

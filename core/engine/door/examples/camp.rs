@@ -94,7 +94,20 @@ impl Camp {
                     ..Job::default()
                 });
             }
-            3 => return self.assign(id, day, value),
+            3 => {
+                if value == 0 && self.jobs.get(id).and_then(|j| j.week.get(day)) == Some(&OFF) {
+                    return Err(Error::Absent);
+                }
+                return self.assign(id, day, value);
+            }
+            // Cancelling approved time off is always a separate single-day command.
+            16 => {
+                self.open()?;
+                if self.jobs.get(id).and_then(|j| j.week.get(day)) != Some(&OFF) {
+                    return Err(Error::Invalid);
+                }
+                return self.assign(id, day, 0);
+            }
             4 => {
                 self.open()?;
                 self.owner()?;
@@ -189,6 +202,9 @@ impl Camp {
                 }
                 let mut next = self.clone();
                 for d in day..day + 5 {
+                    if value == 0 && next.jobs.get(id).is_some_and(|j| j.week[d] == OFF) {
+                        continue;
+                    }
                     next.assign(id, d, value)?;
                 }
                 *self = next;
