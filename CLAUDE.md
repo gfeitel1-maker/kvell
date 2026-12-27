@@ -86,3 +86,9 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   its section of `skills/` (use, change, design, move, test, deliver), for one part in `<part>/skills/`.
   `skills/README.md` has the sections, the rules every one keeps, and how to add to them;
   `scripts/skills.test.js` holds it to that.
+
+## Shared editor requirements
+
+@AGENTS.md
+
+Apply these requirements together with the rules above. Read the private handoff before editing.
