@@ -7,8 +7,10 @@ import Home from 'c/kvellHome';
 import Rooms from 'c/kvellRooms';
 import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
+import { shortDate } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
-import { startWorkspace } from '../../cloudflare/combined/camp.ts';
+import { TODAY, canCompare, schoolWeek } from './app';
+import { startWorkspace, campSummary } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -63,7 +65,7 @@ startWorkspace(
         };
         if (!frame.isConnected) {
             frame.append(document.getElementById('workspace'));
-            document.getElementById('app').append(frame);
+            document.getElementById('camp-app').append(frame);
         }
         if (!target) return;
         const connect = view => {
@@ -89,7 +91,8 @@ startWorkspace(
         }
         if (screen === 'This week') {
             const home = createElement('c-kvell-home', { is: Home });
-            home.assignmentWeek = { data, today, days, blocked, plan };
+            const calendar = days.map(d => ({ ...d, name: shortDate(d.date, TODAY) }));
+            home.assignmentWeek = { data, today: TODAY, days: calendar, blocked, plan };
             connect(home);
             home.addEventListener('printassignment', ({ detail }) => {
                 const print = document.createElement('iframe');
@@ -103,6 +106,11 @@ startWorkspace(
             });
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
+            // Keep the shared weekly calendar's current and elapsed date treatments.
+            home.shadowRoot.querySelectorAll('.day-name').forEach((label,i) => {
+                if (days[i].date === TODAY) label.classList.add('kv-today-name');
+                if (days[i].date < TODAY) label.classList.add('kv-muted');
+            });
             return;
         }
         if (screen === 'Groups') {
@@ -142,3 +150,64 @@ startWorkspace(
         target.append(view);
     },
 );
+
+// Keep both live roots in this document. A reload intentionally resets the preview.
+const school = document.getElementById('school');
+const summer = document.getElementById('summer');
+const overview = document.getElementById('overview');
+const summary = document.getElementById('summary');
+const schoolUrl = '/' + location.search;
+function switchView() {
+    overview.close();
+    const camp = ['/camp', '/camp.html'].includes(location.pathname);
+    (camp ? school : summer).remove();
+    const active = camp ? summer : school;
+    active.hidden = false;
+    if (!active.isConnected) document.body.prepend(active);
+    document.title = (camp ? 'Camp' : 'ECLC') + ' · Kvell';
+    window.scrollTo(0, 0);
+}
+function visit(url) {
+    history.pushState(null, '', url);
+    switchView();
+}
+function openSummary() {
+    summary.replaceChildren();
+    const days = campSummary();
+    const schoolDays = schoolWeek(days[0].date);
+    for (const [name,url] of [['Camp','/camp' + location.search],['ECLC',schoolUrl]]) {
+        const open = document.createElement('button');
+        open.className = 'kv-button kv-button_secondary';
+        open.textContent = 'Open ' + name;
+        open.onclick = () => visit(url);
+        summary.append(open);
+        for (const {label,date,text} of days) {
+            const line = document.createElement('div');
+            line.className = 'kv-row kv-small-muted';
+            const schoolDay = schoolDays.find(d => d.date === date);
+            line.textContent = label + ' · ' + (name === 'Camp' ? text : schoolDay?.line ?? 'Unavailable');
+            summary.append(line);
+        }
+    }
+    overview.showModal();
+}
+for (const root of [school, summer]) {
+    const link = root.querySelector('.camp-link');
+    if (!link) continue;
+    link.href = root === school ? '/camp' + location.search : schoolUrl;
+    link.onclick = e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        visit(link.href);
+    };
+    if (!canCompare()) continue;
+    const both = document.createElement('button');
+    both.className = 'kv-button kv-button_text';
+    both.textContent = 'Both departments';
+    both.dataset.overview = '';
+    both.onclick = openSummary;
+    link.after(both);
+}
+document.getElementById('close').onclick = () => overview.close();
+window.addEventListener('popstate', switchView);
+switchView();

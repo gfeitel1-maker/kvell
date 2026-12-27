@@ -43,7 +43,8 @@ import { moveDesk } from 'c/kvellMoveDesk';
 import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
-import { atAGlance } from 'c/kvellRoundUp';
+import { clockIn } from 'c/kvellGrid';
+import { atAGlance, weekPlace } from 'c/kvellRoundUp';
 import { rulesReady } from 'c/kvellRules';
 import { TRIAL, COMBINED } from './trial';
 import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
@@ -327,6 +328,7 @@ function showPicker(chosen) {
     words.textContent = 'Example center';
     label.append(words);
     const select = document.createElement('select');
+    if (COMBINED) select.title = 'Changing example resets both departments';
     for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
     // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
@@ -398,3 +400,16 @@ function localToday() {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
+
+// Combined preview only. Expose counts, never another department's records.
+export function canCompare() {
+    return !accessAs && !joinedAs && !several && !center.peopleAlone();
+}
+export function schoolWeek(week) {
+    if (!canCompare()) return [];
+    const data = center.data();
+    const now = clockIn(data.center?.timeZone, Date.now());
+    return weekPlace({ data, today: TODAY, week, now }).days;
+}
+
+export { TODAY };

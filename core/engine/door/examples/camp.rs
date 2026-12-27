@@ -6,6 +6,7 @@ const DAYS: usize = 8 * 5;
 const OFF: u32 = u32::MAX;
 #[derive(Default, Clone)]
 struct Job {
+    prior: Vec<u32>,
     weeks: u8,
     group: u32,
     week: Vec<u32>,
@@ -44,6 +45,12 @@ impl Job {
     }
 }
 impl Camp {
+    fn count(&self, group: u32, d: usize) -> u32 {
+        self.jobs
+            .iter()
+            .filter(|j| j.week[d] == group && !j.stale && j.conflict != Some(d % 5))
+            .count() as u32
+    }
     fn open(&self) -> Result {
         if self.disabled || self.recovering {
             Err(Error::Closed)
@@ -79,6 +86,9 @@ impl Camp {
             }
         }
         if job.week[day] != group {
+            if group == OFF {
+                job.prior[day] = job.week[day];
+            }
             job.week[day] = group;
             self.history.push((id, day, group));
             self.reviewed = false;
@@ -100,6 +110,7 @@ impl Camp {
                 self.reviewed = false;
                 self.jobs.push(Job {
                     weeks: u8::MAX,
+                    prior: vec![0; DAYS],
                     week: vec![0; DAYS],
                     group: value,
                     ..Job::default()
@@ -131,13 +142,41 @@ impl Camp {
                 return self.assign(id, day, value);
             }
             // Cancelling approved time off is always a separate single-day command.
-            16 => {
+            // A suggested day move must still be safe when committed.
+            19 => {
+                let source = *self
+                    .jobs
+                    .get(id)
+                    .and_then(|j| j.week.get(day))
+                    .ok_or(Error::Invalid)?;
+                if value == 0
+                    || value > self.groups
+                    || source == value
+                    || source == OFF
+                    || self.count(value, day) >= 2
+                    || (source != 0 && self.count(source, day) <= 2)
+                {
+                    return Err(Error::Invalid);
+                }
+                return self.assign(id, day, value);
+            }
+            16 | 18 => {
                 self.open()?;
                 if self.jobs.get(id).is_some_and(|j| !j.available(day)) {
                     return Err(Error::OutsideWeek);
                 }
                 if self.jobs.get(id).and_then(|j| j.week.get(day)) != Some(&OFF) {
                     return Err(Error::Invalid);
+                }
+                if op == 18 {
+                    let mut next = self.clone();
+                    let prior = next.jobs[id].prior[day];
+                    next.jobs[id].week[day] = 0;
+                    next.assign(id, day, prior)?;
+                    if prior != 0 {
+                        *self = next;
+                        return Ok(());
+                    }
                 }
                 return self.assign(id, day, 0);
             }
@@ -266,14 +305,14 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
             7 => j.is_some_and(|j| j.stale) as u32,
             8 => j.map_or(0, |j| j.group),
             9 => j.and_then(|j| j.week.get(day)).copied().unwrap_or_default(),
+            16 => j
+                .and_then(|j| j.prior.get(day))
+                .copied()
+                .unwrap_or_default(),
             10 => c.history.len() as u32,
             12 => j.is_some_and(|job| job.available(day)) as u32,
             13..=15 if day < DAYS && id > 0 && id <= c.groups as usize => {
-                let assigned = c
-                    .jobs
-                    .iter()
-                    .filter(|job| job.week[day] == id as u32)
-                    .count() as u32;
+                let assigned = c.count(id as u32, day);
                 match key {
                     13 => assigned,
                     14 => (assigned < 2) as u32,
