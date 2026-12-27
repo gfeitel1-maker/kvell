@@ -22,8 +22,11 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
     });
     try {
         const guide = fs.readFileSync(path.join(root, 'OWNER.md'), 'utf8');
-        const links = [...guide.matchAll(/\]\(([^)#]+)\)/g)].map((m) => m[1]);
-        expect(links).toEqual(expect.arrayContaining([cloud, change, recovery]));
+        // Independent inventory. Do not use the checker's parser to build the fixture.
+        const links = [cloud, change, recovery, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
+            'cloudflare/skills/run-kvell-cloud-here/SKILL.md', 'windows/skills/build-windows-program/SKILL.md',
+            'salesforce/skills/deploy-to-org/SKILL.md', 'skills/test/screen-check/SKILL.md', 'docs/SECURITY.md',
+            'docs/engineering/department-template.md'];
         for (const name of ['OWNER.md', command, '.nvmrc', 'LICENSE.md', 'package.json', 'package-lock.json',
             'cloudflare/package-lock.json', 'core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock',
             'core/screens/staticresources/kvellRules.resource', 'core/door/kvellDoor.wasm', ...links]) {
@@ -37,6 +40,12 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
             copy(file);
         }
         const start = path.join(dir, 'OWNER.md');
+        fs.writeFileSync(start, guide + '\n[Setup](OWNER.md#setup)\n');
+        expect(check().status).toBe(0);
+        for (const bad of ['../outside.md#setup', 'missing.md#step', 'https://example.invalid/missing#section']) {
+            fs.writeFileSync(start, guide + '\n[Extra guide](' + bad + ')\n');
+            expect(check()).toMatchObject({ status: 1 });
+        }
         fs.writeFileSync(start, guide.replace(cloud, '../wiki/private.md'));
         expect(check()).toMatchObject({ status: 1, stderr: expect.stringContaining('OWNER.md') });
         copy('OWNER.md');

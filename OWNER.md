@@ -42,6 +42,12 @@ and undo it. Test denied access to another location where supported. Rehearse re
 Before accepting, verify the owner can repeat these steps without builder access. Confirm the live
 destination and sign-in separately. Record gaps and remove temporary access with approval.
 
+## Extend a department
+
+Use the [department template](docs/engineering/department-template.md) with your maintainer or AI.
+Record the enabled departments, the supported hosts and the tests you ran. A preview alone does
+not establish that a department can save or that a host supports it.
+
 ## Maintain
 
 Start with [change a center's copy](skills/change/change-kvell/SKILL.md) and the [behavior contract](docs/protocol/README.md).
@@ -73,3 +79,19 @@ and data separately. One location export cannot recover every location or its si
 Stop writes, preserve the current state and restore into a separate target. Compare counts, assignments
 and supported history. Recheck access and denial. Reconcile newer changes before an approved switch.
 Only roll back code when the previous build understands the current records. Never overwrite the only copy.
+
+### Check the organization after a restore
+
+A location file intentionally excludes access settings and links between jobs at different
+departments (FILE-1 and DATA-74). Matching record counts alone cannot confirm a complete restore.
+
+1. Keep the original available and rehearsal access restricted. Verify every expected location
+   and its history first. Re-establish the access policy independently using the owner's records.
+2. Have an authorized reviewer reconcile shared jobs against a trusted owner-held source.
+   Never infer identity from a name. Record unresolved links privately and keep the affected
+   schedules out of use until the owner verifies them.
+3. Rehearse with two jobs for one person and a second person of the same name. Confirm that
+   the correct jobs are linked. Change a shift and reopen the other department. A planner there
+   should see unavailable time without the other job's details. Check a denied user as well.
+4. Record an owner decision to switch only after these checks pass. If they fail, keep the
+   original in service and repeat recovery separately. Never add job links to a location file.

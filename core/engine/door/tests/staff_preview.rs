@@ -182,3 +182,38 @@ fn bounds_are_inclusive_and_bad_labels_do_not_leak() {
         );
     }
 }
+
+#[test]
+fn switching_departments_and_revoking_access_rechecks_every_review() {
+    let allowed = parse(ACCESS).unwrap();
+    let revoked = parse(&ACCESS.replace(
+        r#""Id":"director","Person":"p1""#,
+        r#""Id":"director","Person":"p1","Removed":true"#,
+    ))
+    .unwrap();
+    let rows = parse(STAFF).unwrap();
+    let review = |records: &Value, department: &Department| {
+        preview(records, "director", "2026-07-06", department, &rows)
+    };
+    let first = review(&allowed, &SUMMER);
+    same_json!(first.get("status"), text("ready"));
+    let denied = parse(r#"{"status":"denied"}"#).unwrap();
+    same_json!(review(&allowed, &SCHOOL), denied);
+    same_json!(review(&revoked, &SUMMER), denied);
+    same_json!(review(&allowed, &SUMMER), first);
+}
+
+#[test]
+fn namesakes_keep_their_own_roles_and_optional_groups() {
+    let body = r#"{"version":1,"staff":[{"name":"Alex Example","role":"Unit head","group":"Maples"},{"name":"Alex Example","role":"Counselor"}]}"#;
+    let result = check("director", &SUMMER, body);
+    same_json!(
+        result,
+        parse(r#"{"status":"ready","count":2,"unassigned":1,"issues":[]}"#).unwrap()
+    );
+    let changed = check("director", &SUMMER, &body.replace("Counselor", "Teacher"));
+    same_json!(
+        changed.get("issues"),
+        parse(r#"[{"row":2,"field":"role"}]"#).unwrap()
+    );
+}
