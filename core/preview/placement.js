@@ -7,8 +7,9 @@ import Home from 'c/kvellHome';
 import Rooms from 'c/kvellRooms';
 import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
+import { shortDate } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
-import { canCompare, schoolWeek } from './app';
+import { TODAY, canCompare, schoolWeek } from './app';
 import { startWorkspace, campSummary } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
@@ -90,7 +91,8 @@ startWorkspace(
         }
         if (screen === 'This week') {
             const home = createElement('c-kvell-home', { is: Home });
-            home.assignmentWeek = { data, today, days, blocked, plan };
+            const calendar = days.map(d => ({ ...d, name: shortDate(d.date, TODAY) }));
+            home.assignmentWeek = { data, today: TODAY, days: calendar, blocked, plan };
             connect(home);
             home.addEventListener('printassignment', ({ detail }) => {
                 const print = document.createElement('iframe');
@@ -104,8 +106,11 @@ startWorkspace(
             });
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
-            // Match the school demo clock on the assignment variant of the week.
-            if (weekIndex === 0) home.shadowRoot.querySelector('.day-name')?.classList.add('kv-today-name');
+            // Keep the shared weekly calendar's current and elapsed date treatments.
+            home.shadowRoot.querySelectorAll('.day-name').forEach((label,i) => {
+                if (days[i].date === TODAY) label.classList.add('kv-today-name');
+                if (days[i].date < TODAY) label.classList.add('kv-muted');
+            });
             return;
         }
         if (screen === 'Groups') {

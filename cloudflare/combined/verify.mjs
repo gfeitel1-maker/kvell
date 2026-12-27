@@ -92,7 +92,7 @@ export async function verify(out) {
                     const panels = [...home.shadowRoot.querySelectorAll('[data-panel]')].map(el=>el.dataset.panel);
                     const actions = [...home.shadowRoot.querySelectorAll('[data-count], [data-panel="plan"] [data-action]')];
                     const nav = [...first('c-kvell-nav').shadowRoot.querySelectorAll('[data-screen]')].map(el=>el.dataset.screen);
-                    return {panels,nav,look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
+                    return {panels,nav,dates:tiles.map(t=>t.querySelector('.day-name').textContent),look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
                         edges:[Math.round(rect.left),Math.round(innerWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
@@ -118,6 +118,7 @@ export async function verify(out) {
                     reference = metrics;
                     continue;
                 }
+                assert.deepEqual(metrics.dates,reference.dates,'Week dates must follow ECLC across year boundaries');
                 assert.deepEqual(metrics.panels,reference.panels,'Weekly panel order at ' + width);
                 assert.deepEqual(metrics.nav.filter(k=>k!=='people'),reference.nav.filter(k=>k!=='people'),'Menu order at ' + width);
                 assert.deepEqual(metrics.look, reference.look, 'Shared heading, rail and week token drift at ' + width);
@@ -243,7 +244,7 @@ async function verifyQueues(chrome, waitFor) {
     await waitFor('[data-column="2"]');
     assert(await chrome.js(`
         const maples = deep(document,'[data-column="2"]')[0];
-        return document.querySelector('[data-action="day:3"][aria-current="true"]')?.textContent==='Thu 9'
+        return document.querySelector('[data-action="day:3"][aria-current="true"]')?.textContent.startsWith('Thu ')
             && maples.querySelector('.room-name').textContent==='Maples' && maples.querySelectorAll('.card-name').length===1;
     `), 'Weekly Coverage must land on Thursday with Maples below two');
 }
@@ -288,6 +289,9 @@ async function verifySeason(chrome, waitFor) {
         await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
     };
     await click('[data-screen="day"]');
+    const first = new Date();
+    while (first.getDay()===0 || first.getDay()===6) first.setDate(first.getDate()+1);
+    first.setDate(first.getDate()-first.getDay()+1);
     const counselors = new Set();
     let prior;
     for (let week = 0; week < 8; week++) {
@@ -304,7 +308,7 @@ async function verifySeason(chrome, waitFor) {
                     date:document.querySelector('[data-action^="day:"][aria-current="true"]').textContent
                 };
             `);
-            assert.equal(roster.date, ['Mon','Tue','Wed','Thu','Fri'][day]+' '+new Date(Date.UTC(2026,6,6+7*week+day)).getUTCDate());
+            assert.equal(roster.date, ['Mon','Tue','Wed','Thu','Fri'][day]+' '+new Date(first.getFullYear(),first.getMonth(),first.getDate()+7*week+day).getDate());
             assert.equal(roster.groups.length,14);
             assert(roster.groups.every(g=>g.length===2 || g.length===3));
             assert.equal(roster.groups.filter(g=>g.length===3).length, week===0 && day===1 ? 6 : 7);
@@ -340,7 +344,7 @@ async function verifyMorning(chrome, waitFor) {
     await click('[data-action="relief:2:2"]');
     await click('#summer [data-overview]');
     await waitFor('dialog[open]');
-    assert.match(await chrome.js("return document.getElementById('summary').textContent"), /Mon 6 · 0 below two · 1 off/);
+    assert.match(await chrome.js("return document.getElementById('summary').textContent"), /Mon [0-9]+ · 0 below two · 1 off/);
     await click('#close');
     await click('#summer .camp-link');
     await waitFor('#school');

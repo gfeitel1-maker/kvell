@@ -26,9 +26,14 @@ function act(op: number, i = 0, v = 0, d = 0) {
     if (code) throw new Error(err[code]);
 }
 const off = 4294967295;
+// Local calendar dates, advanced in UTC so daylight-saving changes cannot move a shift.
+const local = new Date();
+const weekday = (local.getDay()+6)%7;
+const firstDay = weekday<5 ? weekday : 0;
+const monday = local.getDate() + (weekday<5 ? -weekday : 7-weekday);
 const datesOfSeason = Array.from(
     { length: 40 },
-    (_, d) => new Date(Date.UTC(2026, 6, 6 + Math.floor(d / 5) * 7 + (d % 5))),
+    (_, d) => new Date(Date.UTC(local.getFullYear(), local.getMonth(), monday + Math.floor(d / 5) * 7 + (d % 5))),
 );
 const labelDay = (d: number) =>
     datesOfSeason[d].toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short', timeZone: 'UTC' });
@@ -54,7 +59,7 @@ const groups = [
 type Staff = { name: string; role: string; activity?: string; rotation?: number; headOf?: number };
 const staff: Staff[] = [];
 const log: string[] = [];
-const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: '2026-07-09', endDate: '2026-07-09', status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
+const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: datesOfSeason[3].toISOString().slice(0,10), endDate: datesOfSeason[3].toISOString().slice(0,10), status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
 const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: 'Camp check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 const timeline: string[] = [];
@@ -64,7 +69,7 @@ function remember() {
         timeline.push(row(labelDay(get(11, i, 1)) + ' · ' + person(get(11, i)), group(get(11, i, 2))));
     }
 }
-let day = 0,
+let day = firstDay,
     page = 'This week',
     message = '',
     draft = '',
@@ -76,7 +81,7 @@ function add(name: string, role: string, g: number) {
 }
 groups.forEach(() => act(1));
 // Each group has a consistent lead and two rotating counselors. Complementary
-// weeks overlap for a third person in half the groups. Week one starts July 6.
+// weeks overlap for a third person in half the groups. Week one starts on the Monday of the first open week.
 const teams = [
     ['Robin West', 'Drew Fox', 'Mika Green'],
     ['Kai Bell', 'Zoe Cole', 'Leo Price'],
@@ -439,7 +444,7 @@ function view() {
         return (
             card(
                 'Your Camp',
-                '<p>Summer 2026 · July 6 to August 28 · Monday through Friday</p>' +
+                '<p>'+labelDay(0)+' to '+labelDay(39)+' · Monday through Friday</p>' +
                     form(
                         'setup',
                         field('Camp name', 'name', camp) +
@@ -642,7 +647,7 @@ function present(target: HTMLElement | null) {
         },
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
-            { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '–' + datesOfSeason[week * 5 + 4].getUTCDate(),
+            { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '–' + datesOfSeason[week * 5 + 4].toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),
         weekIndex: week,
         onQueue(change) {
             try {
@@ -695,7 +700,7 @@ function show() {
     reconcile();
     remember();
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
-    el('notice').textContent = message;
+    el('notice').textContent = message || (weekday>=5 && week===0 ? 'Not open today. Showing the next working week.' : '');
     el('content').innerHTML = view();
     present(document.getElementById('shared'));
 }
@@ -761,7 +766,7 @@ function action(a: string, f = new FormData()) {
         case 'week':
             week = i;
             days = weekDays(i);
-            day = 0;
+            day = i===0 ? firstDay : 0;
             break;
         case 'scope':
             wholeWeek = i === 1;
