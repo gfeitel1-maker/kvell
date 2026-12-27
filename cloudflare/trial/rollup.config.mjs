@@ -18,13 +18,15 @@ const swap = (entry) => ({
     }
 });
 
-export default screens('core/preview/app.js', 'cloudflare/trial/public/app.js', { first: [swap(ON)], part: 'core/preview/part.js' });
+function preview(entry, file) {
+    return screens('core/preview/app.js', file, { first: [swap(entry)], part: 'core/preview/part.js' });
+}
+
+export default preview(ON, 'cloudflare/trial/public/app.js');
 
 // The caller packages the separately reviewed Camp page and shared static assets.
 // Never let an environment variable change the original trial's contents.
 export function combinedPreview() {
-    const combined = fileURLToPath(new URL('combined.ts', import.meta.url));
-    return screens('core/preview/app.js', 'cloudflare/combined/public/app.js', {
-        first: [swap(combined)], part: 'core/preview/part.js'
-    });
+    const entry = fileURLToPath(new URL('combined.ts', import.meta.url));
+    return preview(entry, 'cloudflare/combined/public/app.js');
 }
