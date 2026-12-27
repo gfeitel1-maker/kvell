@@ -117,7 +117,7 @@ export default class KvellApp extends LightningElement {
     /** A host supplies the department's data and content. The frame still owns navigation,
      * the heading, responsive menu, search, dates and the space around every screen. */
     @api department?: {
-        title: string, name: string, key: string, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
+        title: string, name: string, key: string, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
         dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
     };
 
@@ -1424,7 +1424,8 @@ export default class KvellApp extends LightningElement {
         if (this.department) {
             const { key, name } = this.department;
             const items = SCREENS.filter(s => s.group && s.key !== PEOPLE).map(s => ({
-                key: s.key, label: labelOf(s, this.words), current: key === s.key, separator: false
+                key: s.key, label: labelOf(s, this.words), current: key === s.key, separator: false,
+                ...(this.department?.badges?.[s.key] ? { badge: String(this.department.badges[s.key]), badgeWords: ', ' + this.department.badges[s.key] + ' waiting' } : {})
             }));
             const at = items.findIndex(i => i.key === 'rooms');
             items.splice(at, 0, { key: 'department', label: name, separator: true, current: false });

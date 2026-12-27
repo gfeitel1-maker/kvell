@@ -1,4 +1,4 @@
-import type { Records } from 'kvell/types';
+import type { Records, Message, LeaveRequest } from 'kvell/types';
 // Synthetic in-tab example. Never persist staff or contact a scheduling service.
 type Engine = {
     change(op: number, id: number, v: number, d: number): number;
@@ -50,6 +50,9 @@ const groups = [
 ];
 const staff: { name: string; role: string }[] = [];
 const log: string[] = [];
+const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '3', startDate: '2026-07-09', endDate: '2026-07-09', status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
+const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
+    subject: 'Camp check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 const timeline: string[] = [];
 function remember() {
     while (timeline.length < get(10)) {
@@ -314,7 +317,7 @@ function view() {
         return card('Activity', log.map((s) => row(esc(s))).join('') + [...timeline].reverse().join(''));
     if (page === 'Owner review' || get(1) || get(2)) return owner();
     if (page === 'Calendar')
-        return card(
+        return matrix() + card(
             'Staff by day',
             staff
                 .map((p, i) =>
@@ -327,7 +330,9 @@ function view() {
                 .join(''),
         );
     if (page === 'Coverage') return board();
-    if (page === 'Staff') return people();
+    if (page === 'Staff') return people() + card('Without a home group',
+        staff.map((_, i) => !get(8,i) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '').join('') ||
+            '<p>All staff have home groups.</p>');
     if (page === 'Groups') return structure();
     if (page === 'Import') return intake();
     if (page === 'Setup')
@@ -355,7 +360,7 @@ function view() {
         );
     if (page === 'Time off')
         return (
-            dates() +
+            '<div id="shared"></div>' + dates() +
             card(
                 'Full-day time off',
                 staff
@@ -379,7 +384,7 @@ function view() {
         );
     if (page === 'To send')
         return (
-            dates() +
+            '<div id="shared"></div>' + dates() +
             card(
                 'Daily staffing summary',
                 '<p>' +
@@ -397,30 +402,63 @@ function view() {
                     '<p>Preview only. No messages are sent.</p>',
             )
         );
-    return (
-        '<div id="shared"></div>' +
-        card(
-            labelDay(week * 5 + day),
-            roster(day) + '<div class="kv-actions">' + btn('Edit coverage', 'edit:' + day) + '</div>',
-        ) +
-        matrix() +
-        card(
-            'Without a home group',
-            staff.map((_, i) => (!get(8, i) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '')).join('') ||
-                '<p>All staff have home groups.</p>',
-        )
-    );
+    return '<div id="shared"></div>';
 }
+type Edit =
+    | { type: 'saveRecord'; kind: 'request'; record: LeaveRequest }
+    | { type: 'saveRecord'; kind: 'message'; record: Message }
+    | { type: 'saveRecord'; kind: 'absence'; record: { teacherId: string; date: string; requestId: string; start?: string; end?: string } };
+type QueueAction = Edit | { type: 'saveRecords'; changes: Edit[] } | { type: 'sendMessages'; ids: string[] };
+
+// No transport. Validate a whole request before changing any assignment.
+function queueAction(change: QueueAction) {
+    const invalid = () => { throw new Error('Check this action. Camp supports full days in the current season.'); };
+    if (get(1) || get(2)) return invalid();
+    if (change.type === 'sendMessages') {
+        const drafts = change.ids.map(id => messages.find(m => m.id === id && m.status === 'draft'));
+        if (!drafts.length || drafts.some(m => !m)) return invalid();
+        drafts.forEach(m => Object.assign(m!, { status: 'sent', result: 'Simulated', sentAt: new Date().toISOString() }));
+        return 'Preview only. No messages were sent.';
+    }
+    const edits = change.type === 'saveRecords' ? change.changes : [change];
+    const apply = edits.map(edit => {
+        if (edit.kind === 'absence') {
+            const a = edit.record;
+            const d = datesOfSeason.findIndex(date => date.toISOString().slice(0,10) === a.date);
+            const i = Number(a.teacherId) - 1;
+            if (!staff[i] || d < 0 || a.start || a.end || !edits.some(e => e.kind === 'request' &&
+                e.record.id === a.requestId && e.record.status === 'accepted' && e.record.teacherId === a.teacherId)) return invalid();
+            return () => act(3, i, off, d);
+        }
+        if (edit.kind === 'request') {
+            const old = requests.find(r => r.id === edit.record.id && r.status === 'new');
+            if (!old || (edit.record.status === 'accepted' && !edits.some(e => e.kind === 'absence' && e.record.requestId === old.id))) return invalid();
+            return () => Object.assign(old, edit.record);
+        }
+        if (edit.kind === 'message') {
+            const old = messages.find(m => m.id === edit.record.id && m.status === 'draft');
+            if (!old) return invalid();
+            return () => Object.assign(old, edit.record);
+        }
+        return invalid();
+    });
+    apply.forEach(save => save());
+    return 'Saved in the preview.';
+}
+
 type SharedScreen = {
     target: HTMLElement | null;
     week: string;
     weekIndex: number;
     name: string;
+    onQueue(change: QueueAction): void;
     onNavigate(key: string, id?: string): void;
     screen: string;
     data: Records;
     today: string;
-    days: { date: string; name: string; line: string; chosen: boolean }[];
+    days: { date: string; name: string; line: string; chosen: boolean; missing: string[]; absent: string[] }[];
+    blocked: boolean;
+    plan: { all: string; summary: string };
     onDay(date: string): void;
     onSelect(id: string): void;
     onGroups(): void;
@@ -441,11 +479,12 @@ function present(target: HTMLElement | null) {
     const teachers = staff.flatMap((p, i) =>
         page === 'Coverage' && job(i) === off
             ? []
-            : [{ id: String(i + 1), name: p.name, role: p.role, active: true }],
+            : [{ id: String(i + 1), name: p.name, role: p.role, active: true, email: 'staff' + i + '@example.invalid' }],
     );
     const data: Records = {
         words,
-        center: { openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
+        center: { channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
+        messages, requests,
         teachers,
         ageGroups: units.map((name, i) => ({ id: String(i + 1), name })),
         rooms: groups.map((g, i) => ({
@@ -475,12 +514,14 @@ function present(target: HTMLElement | null) {
         programs: [],
     };
     const summaries = days.map((_, d) => {
-        const assigned = staff.filter((_, i) => job(i, d) > 0 && job(i, d) !== off).length;
+        const missing = groups.flatMap((_, k) => staff.some((_, i) => job(i, d) === k + 1) ? [] : [String(k + 1)]);
+        const absent = staff.flatMap((_, i) => job(i, d) === off ? [String(i + 1)] : []);
         const away = staff.filter((_, i) => job(i, d) === off).length;
         return {
             date: date(d),
             name: labelDay(week * 5 + d),
-            line: assigned + ' assigned · ' + away + ' off',
+            missing, absent,
+            line: (missing.length ? missing.length + ' uncovered' : 'Fully staffed') + ' · ' + away + ' absent',
             chosen: d === day,
         };
     });
@@ -491,9 +532,24 @@ function present(target: HTMLElement | null) {
         data: closed ? { words, teachers: [], rooms: [] } : data,
         today,
         days: summaries,
+        blocked: staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))),
+        plan: {
+            all: [camp, labelDay(week * 5 + day), ...groups.map((g,k) =>
+                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).join(', ') || 'No assignment'))].join('\n'),
+            summary: [camp, labelDay(week * 5 + day), ...staff.map((p,i)=>p.name + ' · ' + (job(i)===off ? 'Time off' : groups[job(i)-1]?.name ?? 'Unassigned'))].join('\n'),
+        },
         name: camp,
         week: labelDay(week * 5) + ' – ' + labelDay(week * 5 + 4),
         weekIndex: week,
+        onQueue(change) {
+            try {
+                message = queueAction(change);
+                log.unshift(message);
+            } catch (error) {
+                message = error instanceof Error ? error.message : 'Check this action.';
+            }
+            show();
+        },
         onNavigate(key, id) {
             if (key === 'previous' || key === 'next' || key === 'today') {
                 const n = key === 'today' ? 0 : week + (key === 'next' ? 1 : -1);

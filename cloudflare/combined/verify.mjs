@@ -89,7 +89,10 @@ export async function verify(out) {
                     const week=home.shadowRoot.querySelector('.week');
                     const box=(el)=>{const style=getComputedStyle(el);return ['fontFamily','fontSize','fontWeight','lineHeight','padding','borderRadius','color','backgroundColor'].map(k=>style[k]);};
                     const rect=week.getBoundingClientRect();
-                    return {look:[box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
+                    const panels = [...home.shadowRoot.querySelectorAll('[data-panel]')].map(el=>el.dataset.panel);
+                    const actions = [...home.shadowRoot.querySelectorAll('[data-count], [data-panel="plan"] [data-action]')];
+                    const nav = [...first('c-kvell-nav').shadowRoot.querySelectorAll('[data-screen]')].map(el=>el.dataset.screen);
+                    return {panels,nav,look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
                         edges:[Math.round(rect.left),Math.round(innerWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
@@ -98,18 +101,23 @@ export async function verify(out) {
                     reference = metrics;
                     continue;
                 }
+                assert.deepEqual(metrics.panels,reference.panels,'Weekly panel order at ' + width);
+                assert.deepEqual(metrics.nav.filter(k=>k!=='people'),reference.nav.filter(k=>k!=='people'),'Menu order at ' + width);
                 assert.deepEqual(metrics.look, reference.look, 'Shared heading, rail and week token drift at ' + width);
                 assert.deepEqual(metrics.edges, reference.edges, 'Shared page gutters at ' + width);
                 assert.equal(metrics.sizes.length, 5);
-                const compact = await chrome.js(`
-                    const button=document.querySelector('button[data-action^="edit:"]');
-                    return button && button.offsetWidth < button.closest('article').clientWidth*0.8;
+                const actions = await chrome.js(`
+                    const root=deep(document,'c-kvell-home')[0].shadowRoot;
+                    return [...root.querySelectorAll('[data-count], [data-panel="rooms"], [data-panel="plan"] [data-action]')]
+                        .map(el=>el.dataset.count||el.dataset.action||el.dataset.panel);
                 `);
-                assert.equal(compact, true, 'Coverage action stretched across its panel at ' + width);
+                assert.deepEqual(actions, ['coverage','timeOff','messages','requests','rooms','print','email','text'],
+                    'Missing weekly actions at ' + width);
                 for (const i of [0, 1]) {
                     const sizes = metrics.sizes.map((d) => d[i]);
                     assert(Math.max(...sizes) - Math.min(...sizes) <= 1, 'Unequal day boxes at ' + width);
                 }
+                await verifyQueues(chrome, waitFor);
                 for (const [key, host] of [
                     ['teachers', 'c-kvell-teachers'],
                     ['day', 'c-kvell-usual-rooms'],
@@ -175,4 +183,40 @@ async function verifyIntake(chrome, waitFor, width) {
         const el=document.querySelector('#status');
         return el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
     `), 'Clipped preview notice at ' + width);
+}
+
+// Follow a real decision through the shared dialogs, then check its effects on the other surfaces.
+async function verifyQueues(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    const counts = () => chrome.js(`
+        const root=deep(document,'c-kvell-home')[0].shadowRoot;
+        return [...root.querySelectorAll('[data-count] .kv-figure')].map(el=>el.textContent);
+    `);
+    const badges = () => chrome.js(`
+        const nav=deep(document,'c-kvell-nav')[0].shadowRoot;
+        return ['leave','tosend'].map(key=>nav.querySelector('[data-screen="'+key+'"] .badge')?.textContent||'');
+    `);
+    assert.deepEqual(await counts(),['1','1','1','1']);
+    assert.deepEqual(await badges(),['1','1']);
+    await click('[data-count="requests"]');
+    await click('c-kvell-leave');
+    await click('.kv-row');
+    await click('[data-action="accept"]:enabled');
+    await waitFor('[data-count="timeOff"]');
+    assert.deepEqual(await counts(),['2','2','1','0']);
+    await click('[data-count="timeOff"]');
+    await waitFor('.out-name');
+    assert(await chrome.js("return deep(document,'.out-name').some(el=>el.textContent==='Kai Bell')"));
+    await click('[data-action="close"]');
+    await click('[data-count="messages"]');
+    await click('[data-key="send-all"]:enabled');
+    await click('[data-action="send-all-yes"]');
+    await waitFor('[data-count="coverage"]');
+    assert.deepEqual(await counts(),['2','2','0','0']);
+    assert.deepEqual(await badges(),['','']);
+    await click('[data-count="coverage"]');
+    await waitFor('c-kvell-usual-rooms');
 }
