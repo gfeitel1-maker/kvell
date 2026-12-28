@@ -537,3 +537,21 @@ test('a request cannot remove another person’s leave after reassignment',async
         request({id:'old',status:'replaced'}),request({...pending,status:'accepted'})],
         {...before,absences:[{...linked,teacherId:'2'}]}));
 });
+
+const columns = {room:'group',roles:['Counselor','Unit head'],groups:['Unassigned','Acorns','Maples']};
+test('staff paste maps labeled columns, optional home and unique case matches',async()=>{
+    const {staffRows}=await import('./staffRows.ts');
+    const expected=[{name:'Lee',role:'Unit head',group:1},{name:'Jo',role:'Counselor',group:0}];
+    assert.deepEqual(staffRows('GROUP\tName\tJob / role\r\nacorns\tLee\tunit HEAD\r\n\tJo\tCounselor',columns),expected);
+    assert.deepEqual(staffRows('Lee\tUnit head\tAcorns\nJo\tCounselor',columns),expected);
+    assert.equal(staffRows('Role\tName\nCounselor\tJo',columns)[0].group,0);
+    assert.equal(staffRows('Team\tName\tJob\nMaples\tJo\tCounselor',{...columns,room:'team'})[0].group,2);
+    assert.equal(staffRows('Jo\tCounselor\tACORNS',{...columns,groups:['Unassigned','Acorns','acorns']})[0].group,-1);
+});
+test('staff paste refuses unexpected headers and cells before preview',async()=>{
+    const {staffRows}=await import('./staffRows.ts');
+    for(const paste of ['Name\tJob\tDay\nLee\tCounselor\tFriday','Name\tRole\tRole\nLee\tCounselor\tCounselor',
+        'Name\tRole\nLee\tCounselor\tMaples','Name\tGroup\nLee\tAcorns','Name\tRole\n\tCounselor',
+        'Lee\tCounselor\n'.repeat(101),'Lee\tCounselor\t'+'a'.repeat(24000)])
+        assert.throws(()=>staffRows(paste,columns));
+});
