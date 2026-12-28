@@ -449,8 +449,9 @@ function board() {
 }
 const seasonWeeks = Array.from({length:8}, (_,w)=>w);
 function placementDays(i:number,w:number){
-    const first=Math.max(firstDay,w*5);
-    const mask=get(20,i,first);
+    const today=localToday();
+    const first=seasonDates.findIndex((date,d)=>d>=w*5 && d<w*5+5 && date>=today);
+    const mask=first<0?0:get(20,i,first);
     const dates=seasonDates.slice(w*5,w*5+5).flatMap((_,k)=>mask&(1<<k)?[w*5+k]:[]);
     return {first,mask,dates};
 }
@@ -584,9 +585,12 @@ function intake() {
     );
 }
 let reviewedWork='';
-function upcoming(){
+function localToday(){
     const now=new Date();
-    const today=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
+    return new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
+}
+function upcoming(){
+    const today=localToday();
     const bookings=profile.shared?campBookings():[];
     return futureWork(seasonDates,today,d=>{
         const entries=staff.flatMap((p,i)=>{
@@ -1406,7 +1410,7 @@ function run(a: string, f?: FormData) {
     try {
         action(a, f);
     } catch (e) {
-        if (/^(assign|proceed|home|relief):/.test(a)) show();
+        if (/^(assign|proceed|home|relief|placeOpen):/.test(a)) show();
         el('notice').textContent = e instanceof Error ? e.message : 'Check this action.';
         el('notice').scrollIntoView({ block: 'nearest' });
     }
