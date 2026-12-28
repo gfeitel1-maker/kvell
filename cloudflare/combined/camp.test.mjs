@@ -711,3 +711,63 @@ test('desk attendance clips tours to the scheduled shift and counts distinct job
     assert.deepEqual(coverageIntervals('08:30','16:30',0,2,shifts.flatMap(s=>s.spans),{start:'16:00',need:3}).under,
         [{start:'16:10',end:'16:15',short:1,need:3}]);
 });
+
+test('restricted posts check every assignment path, including extra shifts and handoffs',()=>{
+    const {change, camp_read:read, desk_leg:leg, desk_split:split, desk_shift:shift, desk_read:segment} = new WebAssembly.Instance(module).exports;
+    assert.equal(change(1),0);
+    assert.equal(change(1),0);
+    assert.equal(change(27,2,0),0); // No grants until listed. IDs here are one-based.
+    assert.equal(change(27,2,2),0);
+    assert.equal(change(2,0,2),11);
+    assert.equal(change(2,0,1),0);
+    assert.equal(change(17,0,255),0);
+    assert.equal(change(27,2,1),1); // Cannot add a grant once staffing starts.
+    assert.equal(read(35,0,2),0);
+    assert.equal(read(35,0,1),1);
+    assert.equal(change(3,0,2,0),11);
+    assert.equal(change(15,0,2,0),11);
+    assert.equal(change(14,0,2),11);
+    assert.equal(change(21,0,2,255),11);
+    assert.equal(read(8,0),1);
+    assert.equal(split(0,0,0,2,720,480,960),11);
+    assert.equal(segment(0,0,1,0),0);
+    assert.equal(shift(0,0,1,480,720,480,960),0);
+    assert.equal(leg(0,0,1,2,720,960,480,960),11);
+    assert.equal(change(3,0,0,0),0);
+    assert.equal(shift(0,0,2,480,960,480,960),11);
+    assert.equal(read(9,0,0),0);
+    assert.equal(change(2,0,2),0);
+    assert.equal(change(17,1,255),0);
+    assert.equal(read(35,1,2),1);
+    assert.equal(split(1,0,0,1,720,480,960),0);
+    assert.equal(change(21,2,2,255),11);
+    assert.equal(change(21,2,1,255),0);
+    assert.equal(read(35,2,2),0);
+});
+
+test('Security clearance is independent of display labels, headcount edits and absence recovery',async()=>{
+    const {localProfile}=await import('./department.ts');
+    assert.deepEqual(localProfile('camp').restrictions,[]);
+    assert.deepEqual(localProfile('front-desk').restrictions,[]);
+    const security=localProfile('security');
+    assert.deepEqual(security.restrictions,[{post:2,jobs:[4,5,6,7]}]);
+    const {change,camp_read:read,desk_need:need}=new WebAssembly.Instance(module).exports;
+    assert.equal(change(1),0);
+    assert.equal(change(1),0);
+    assert.equal(change(27,3,0),1);
+    for(const {post,jobs} of security.restrictions){
+        assert.equal(change(27,post,0),0);
+        for(const id of jobs)assert.equal(change(27,post,id),0);
+    }
+    assert.equal(need(2,1,720,2),0);
+    for(let i=0;i<8;i++){
+        assert.equal(change(2,0,0),0);
+        const allowed=i>=3 && i<=6;
+        assert.equal(read(35,i,2),Number(allowed));
+        assert.equal(change(3,i,2,0),allowed?0:11);
+    }
+    assert.equal(change(3,3,0xffffffff,0),0);
+    assert.equal(change(18,3,0,0),0);
+    assert.equal(read(9,3,0),2);
+    assert.equal(change(3,0,2,0),11);
+});

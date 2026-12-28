@@ -60,7 +60,10 @@ Open the root, choose a different day and visit Coverage, Staff and Setup.
 Check that only the selected department appears and that reload clears changes.
 
 These are fictional, tab-only demonstrations. Security demonstrates daytime
-post coverage. It does not verify credentials, authorize officers or cover
+post coverage. Visitor gate requires example clearance. Only its three seeded
+officers and the on-call officer start cleared. Changing a name or job title
+does not grant clearance. New officers cannot cover this post. This fixture
+does not verify real credentials, authorize officers or cover
 overnight shifts. A real installation needs its own persistence and access controls.
 
 For a synthetic full-day assignment preview, start with `campProfile` in

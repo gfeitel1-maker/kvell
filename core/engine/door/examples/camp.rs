@@ -20,6 +20,12 @@ struct Need {
     at: u32,
     peak: u32,
 }
+#[derive(Clone, Default)]
+struct Post {
+    need: Option<Need>,
+    // None means unrestricted. An empty list means nobody is cleared.
+    cleared: Option<Vec<usize>>,
+}
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Leg {
     group: u32,
@@ -59,7 +65,7 @@ struct Camp {
     covers: Vec<Cover>,
     targets: Option<(u32, u32)>,
     jobs: Vec<Job>,
-    needs: Vec<Option<Need>>,
+    posts: Vec<Post>,
     recovering: bool,
     pending: Vec<usize>,
     disabled: bool,
@@ -80,6 +86,7 @@ enum Error {
     Confirm,
     OutsideWeek,
     Duty,
+    Qualification,
 }
 type Result = std::result::Result<(), Error>;
 impl Job {
@@ -163,16 +170,33 @@ impl Camp {
             Err(Error::Permission)
         }
     }
+    fn eligible(&self, id: usize, group: u32) -> Result {
+        if group
+            .checked_sub(1)
+            .and_then(|i| self.posts.get(i as usize))
+            .and_then(|post| post.cleared.as_ref())
+            .is_some_and(|ids| !ids.contains(&id))
+        {
+            return Err(Error::Qualification);
+        }
+        Ok(())
+    }
     fn assign(&mut self, id: usize, day: usize, group: u32) -> Result {
         self.place(id, day, group, None)
     }
     fn place(&mut self, id: usize, day: usize, group: u32, desk: Option<DeskDay>) -> Result {
         self.open()?;
+        self.eligible(id, group)?;
+        if let Some(next) = &desk {
+            for leg in &next.extra {
+                self.eligible(id, leg.group)?;
+            }
+        }
         if group != OFF && self.covering(id, day).is_some() {
             return Err(Error::Duty);
         }
         let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
-        if day >= DAYS || (group != OFF && group > self.needs.len() as u32) {
+        if day >= DAYS || (group != OFF && group > self.posts.len() as u32) {
             return Err(Error::Invalid);
         }
         if !job.available(day) {
@@ -279,7 +303,7 @@ impl Camp {
         for (i, leg) in legs.iter().enumerate() {
             let shift = leg.shift;
             if leg.group == 0
-                || leg.group as usize > self.needs.len()
+                || leg.group as usize > self.posts.len()
                 || !shift.fits(hours.start, hours.end)
                 || legs[..i]
                     .iter()
@@ -304,10 +328,10 @@ impl Camp {
         }
         let slot = group
             .checked_sub(1)
-            .and_then(|i| self.needs.get_mut(i))
+            .and_then(|i| self.posts.get_mut(i))
             .ok_or(Error::Invalid)?;
-        if *slot != Some(need) {
-            *slot = Some(need);
+        if slot.need != Some(need) {
+            slot.need = Some(need);
             self.reviewed = false;
         }
         Ok(())
@@ -350,6 +374,17 @@ impl Camp {
     }
     fn command(&mut self, op: u32, id: usize, value: u32, day: usize) -> Result {
         match op {
+            // Bootstrap only. Zero restricts a post with no grants. Positive values
+            // are one-based fixture job numbers, never names or role labels.
+            27 => {
+                if !self.jobs.is_empty() || id == 0 || id > self.posts.len() {
+                    return Err(Error::Invalid);
+                }
+                let grants = self.posts[id - 1].cleared.get_or_insert_with(Vec::new);
+                if value > 0 {
+                    grants.push((value - 1) as usize);
+                }
+            }
             26 => {
                 self.open()?;
                 if value == 0 || self.open_days(id, day) != value {
@@ -448,7 +483,7 @@ impl Camp {
             }
             20 => {
                 if self.targets.is_some()
-                    || !self.needs.is_empty()
+                    || !self.posts.is_empty()
                     || !self.jobs.is_empty()
                     || id == 0
                     || id > value as usize
@@ -461,13 +496,14 @@ impl Camp {
             1 => {
                 self.open()?;
                 self.reviewed = false;
-                self.needs.push(None);
+                self.posts.push(Post::default());
             }
             2 => {
                 self.open()?;
-                if value > self.needs.len() as u32 {
+                if value > self.posts.len() as u32 {
                     return Err(Error::Invalid);
                 }
+                self.eligible(self.jobs.len(), value)?;
                 self.reviewed = false;
                 self.jobs.push(Job {
                     weeks: u8::MAX,
@@ -519,7 +555,7 @@ impl Camp {
                     .and_then(|j| j.week.get(day))
                     .ok_or(Error::Invalid)?;
                 if value == 0
-                    || value > self.needs.len() as u32
+                    || value > self.posts.len() as u32
                     || source == value
                     || source == OFF
                     || self.count(value, day) >= self.targets().0
@@ -625,7 +661,8 @@ impl Camp {
             }
             14 => {
                 self.open()?;
-                if value > self.needs.len() as u32 {
+                self.eligible(id, value)?;
+                if value > self.posts.len() as u32 {
                     return Err(Error::Invalid);
                 }
                 let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
@@ -792,14 +829,14 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
                 .map_or(0, |s| if key == 30 { s.start } else { s.end }),
             32..=34 if day == 0 => id
                 .checked_sub(1)
-                .and_then(|i| c.needs.get(i))
-                .copied()
-                .flatten()
+                .and_then(|i| c.posts.get(i))
+                .and_then(|post| post.need)
                 .map_or(0, |n| match key {
                     32 => n.base,
                     33 => n.at,
                     _ => n.peak,
                 }),
+            35 => (day > 0 && day <= c.posts.len() && c.eligible(id, day as u32).is_ok()) as u32,
             20 => c.open_days(id, day),
             19 => c.can_spare(id, day) as u32,
             1 => c.recovering as u32,
@@ -820,7 +857,7 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
                 .unwrap_or_default(),
             10 => c.history.len() as u32,
             12 => j.is_some_and(|job| job.available(day)) as u32,
-            13..=15 if day < DAYS && id > 0 && id <= c.needs.len() => {
+            13..=15 if day < DAYS && id > 0 && id <= c.posts.len() => {
                 let assigned = c.count(id as u32, day);
                 match key {
                     13 => assigned,

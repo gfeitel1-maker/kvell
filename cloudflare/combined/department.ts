@@ -58,7 +58,10 @@ export function assignmentProfile(profile: AssignmentProfile) {
         )) throw new Error('Invalid assignment profile');
     // Only explicit fixtures have a shared pool. Job links remain a separate capability.
     const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
-    return { posts: profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : undefined, minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays), canImport: imports === 'allowed', room, shared: room!==undefined };
+    return {
+        // Only these seeded jobs hold the visitor gate clearance in the example.
+        restrictions: profile===securityProfile ? [{post:2, jobs:[4,5,6,7]}] : [],
+        posts: profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : undefined, minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays), canImport: imports === 'allowed', room, shared: room!==undefined };
 }
 
 // A shared booking can be released by another director. The local engine

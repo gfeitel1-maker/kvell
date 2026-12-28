@@ -54,6 +54,7 @@ const err = [
     'Confirm this link first.',
     'Not working this week.',
     'Check duty coverage. Release the substitute before changing their placement, duty or working week.',
+    'This post requires clearance. Choose a cleared officer or another post.',
 ];
 function act(op: number, i = 0, v = 0, d = 0) {
     const code = engine.change(op, i, v, d);
@@ -112,6 +113,13 @@ function add(name: string, role: string, g: number) {
     staff.push({ name, role });
 }
 groups.forEach(() => act(1));
+for (const {post,jobs} of profile.restrictions) {
+    const total = posts ? posts.teams.flat().length + posts.relief.length : 0;
+    if (jobs.some(id=>!Number.isInteger(id)||id<1||id>total)) throw new Error('Check the example clearance list.');
+    act(27,post,0);
+    for (const id of jobs) act(27,post,id);
+}
+const eligible = (id:number, post:number) => !post || Boolean(get(35,id,post));
 // Each group has a consistent lead and two rotating counselors. Complementary
 // weeks overlap for a third person in half the groups.
 const teams = [
@@ -199,8 +207,8 @@ const cap = (word: string) => word.charAt(0).toUpperCase()+word.slice(1);
 const tab = (s: string, a: string, current: boolean) =>
     `<button class="kv-button kv-button_text kv-focus ${current ? 'kv-selected' : ''}" aria-current="${current}" data-action="${a}">${s}</button>`;
 
-const select = (label: string, key: string, opts: string[], value: number) =>
-    `<label class="kv-field">${label}<select class="kv-select" name="${key}">${opts.map((s, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
+const select = (label: string, key: string, opts: string[], value: number, allowed?: (option:number)=>boolean) =>
+    `<label class="kv-field">${label}<select class="kv-select" name="${key}">${opts.map((s, i) => `<option value="${i}" ${allowed && !allowed(i) ? 'disabled' : ''} ${i === value ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
 const field = (label: string, key: string, value = '', type = 'text', required = true) =>
     `<label class="kv-field">${label}<input class="kv-input" ${required ? 'required' : ''} maxlength="75" type="${type}" name="${key}" value="${esc(value)}"></label>`;
 const form = (a: string, body: string, label = 'Save') =>
@@ -384,8 +392,10 @@ function relief() {
         const i=posts.away.person;
         const note=segments(i,d).map(s=>s.note).filter(Boolean).join(', ');
         const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
-        return card('Post coverage',(note?row(person(i),note):'')+
-            deskEditor({day:d,open:start,close:end,posts:model,spares:deskSpares(d)},{expand,row,field,form,select,esc}));
+        const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
+            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No cleared officers')).join('');
+        return card('Post coverage',clearances+(note?row(person(i),note):'')+
+            deskEditor({day:d,open:start,close:end,posts:model,spares:deskSpares(d),eligible},{expand,row,field,form,select,esc}));
     }
     const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
@@ -566,7 +576,7 @@ function edit(i: number) {
         select('Job / role', 'role', roles, p ? roles.indexOf(p.role) : 0) +
         '<div data-activity '+(p?.role==='Specialist'?'':'hidden')+'>'+field('Activity','activity',p?.activity,'text',false)+'</div>'+
         '<div data-head '+(p?.role==='Unit head'?'':'hidden')+'>'+select(cap(campWords.ageGroup)+' led','head',['Unassigned',...units],(p?.headOf??-1)+1)+'</div>'+
-        select('Home '+campWords.room, 'group', picks(), p ? get(8, i) : 0) +
+        select('Home '+campWords.room, 'group', picks(), p ? get(8, i) : 0, post=>eligible(i,post)) +
         '<fieldset class="kv-fieldset"><legend>Working weeks</legend><div class="kv-pair">'+weeks+'</div>'+
         '<span class="kv-small-muted">New weeks start without daily placements.</span></fieldset>'+
         '<div class="kv-small-strong" role="status" data-week-review hidden></div>',
