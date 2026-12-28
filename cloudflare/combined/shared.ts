@@ -1,7 +1,85 @@
-import { departments, locations, people, times } from './room.ts';
+import { schoolRooms, departments, locations, people, times } from './room.ts';
 import type { Command, VisibleSchedule } from './room.ts';
 
-export function sharedStaffing(monday:()=>string, department:()=>number) {
+import type { Records } from 'kvell/types';
+import type { Reservation, Shift } from './room.ts';
+
+const floatIds=people.map((_,i)=>'shared-float-'+i);
+export const floatIndex=(id:string)=>floatIds.indexOf(id);
+let currentRoom:VisibleSchedule|undefined;
+let send:(command:Command)=>Promise<boolean>;
+const allowed=(department:number)=>currentRoom && currentRoom.expires>Date.now() &&
+    (currentRoom.department<0||currentRoom.department===department);
+function dates(){
+    if(!currentRoom)return [];
+    const monday=Date.parse(currentRoom.monday);
+    return Array.from({length:40},(_,i)=>new Date(monday+(7*Math.floor(i/5)+i%5)*86400000).toISOString().slice(0,10));
+}
+const floats=people.map((name,i)=>({id:floatIds[i],name:name+' (shared)',role:'float',active:true,qualifiedLead:false}));
+const shifts=(department:number):Reservation[]=>currentRoom?.rows.filter((r):r is Reservation=>'department' in r&&r.department===department)??[];
+export function campFloats(date:string,start:string,end:string){
+    const day=dates().indexOf(date);
+    if(day<0||!allowed(0))return [];
+    return floats.flatMap((teacher,person)=>{
+        const rows=currentRoom!.rows.filter(r=>r.person===person&&r.day===day&&times[r.start]<end&&start<times[r.end]);
+        if(!rows.length)return [{...teacher,group:0}];
+        const r=rows[0];
+        return 'department' in r&&r.department===0&&times[r.start]<=start&&times[r.end]>=end?
+            [{...teacher,group:r.place+1}]:[];
+    });
+}
+export function partialCamp(date:string,start:string,end:string){
+    const day=dates().indexOf(date);
+    if(!allowed(0))return [];
+    return shifts(0).filter(r=>r.day===day&&(times[r.start]>start||times[r.end]<end))
+        .map(r=>({name:people[r.person],group:r.place,window:times[r.start]+'–'+times[r.end]}));
+}
+export async function placeFloat(person:number,date:string,start:string,end:string,group:number){
+    const day=dates().indexOf(date);
+    const candidate=campFloats(date,start,end).find(t=>floatIndex(t.id)===person);
+    if(!currentRoom||!candidate||group>locations[0].length)return false;
+    if(candidate.group&&!group){
+        const row=shifts(0).find(r=>r.person===person&&r.day===day&&times[r.start]===start&&times[r.end]===end);
+        return row?send({revision:currentRoom.revision,release:row.id}):false;
+    }
+    if(candidate.group||!group||!times.includes(start)||!times.includes(end))return false;
+    return send({revision:currentRoom.revision,book:{department:0,person,day,start:times.indexOf(start),end:times.indexOf(end),place:group-1}});
+}
+export function projectSchool(data:Records):Records{
+    if(!allowed(1))return data;
+    const days=dates();
+    const teachers=floats.map(t=>({...t,firstDay:days[0],inactiveFrom:new Date(Date.parse(days[39])+86400000).toISOString().slice(0,10)}));
+    const blocks=teachers.flatMap(t=>[1,2,3,4,5].map(weekday=>({teacherId:t.id,id:t.id+'-'+weekday,weekday,kind:'onShift' as const,start:'07:30',end:'17:30'})));
+    const covers=shifts(1).map(r=>({teacherId:floatIds[r.person],id:'shared-cover-'+r.id,date:days[r.day],roomId:schoolRooms[r.place],start:times[r.start],end:times[r.end]}));
+    const unavailable=currentRoom!.rows.flatMap(r=>'department' in r&&r.department===1?[]:[{
+        teacherId:floatIds[r.person],date:days[r.day],start:times[r.start],end:times[r.end]}]);
+    return {...data,teachers:[...(data.teachers??[]),...teachers],usualBlocks:[...(data.usualBlocks??[]),...blocks],
+        covers:[...(data.covers??[]),...covers],notHere:[...(data.notHere??[]),...unavailable]};
+}
+type BoardChange={type:string;kind?:string;id?:string;cover?:{teacherId:string;roomId:string;date:string;start:string;end:string;standsInFor?:string}};
+function referencesFixture(value:unknown):boolean{
+    if(typeof value==='string')return floatIndex(value)>=0||/^shared-cover-\d+$/.test(value);
+    return Boolean(value&&typeof value==='object'&&Object.values(value).some(referencesFixture));
+}
+export function saveSchool(change:BoardChange){
+    const cover=change.cover;
+    const blocked={ok:false,message:'Check Shared staffing and refresh before assigning.'};
+    if(!referencesFixture(change))return;
+    if(!currentRoom||!allowed(1))return blocked;
+    const revision=currentRoom.revision;
+    const result=(ok:boolean)=>ok?{ok}:blocked;
+    if(change.type==='removeRecord'&&change.kind==='cover'){
+        const row=shifts(1).find(r=>'shared-cover-'+r.id===change.id);
+        if(row)return send({revision,release:row.id}).then(result);
+    }
+    if(change.type!=='addCover'||!cover||cover.standsInFor)return blocked;
+    const book:Shift={department:1,day:dates().indexOf(cover.date),person:floatIndex(cover.teacherId),
+        place:schoolRooms.indexOf(cover.roomId),start:times.indexOf(cover.start),end:times.indexOf(cover.end)};
+    if(Object.values(book).includes(-1))return blocked;
+    return send({revision,book}).then(result);
+}
+
+export function sharedStaffing(monday:()=>string, department:()=>number,changed:()=>void) {
     const dialog=document.querySelector<HTMLDialogElement>('#staffing')!;
     const status=document.getElementById('room-status')!;
     const list=document.getElementById('reservations')!;
@@ -14,6 +92,8 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
     let timer:number|undefined;
     function clearRoom(){
         window.clearTimeout(timer);
+        currentRoom=undefined;
+        changed();
         state=undefined;
         code.value=key.value=room='';
         for(const field of document.querySelectorAll<HTMLInputElement>('#invites input'))field.value='';
@@ -28,8 +108,10 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
     };
     const team=picker('department',Array.from(departments));
     const person=picker('person',people);
-    const start=picker('start',times.slice(0,-1));
+    const start=picker('start',times);
     const end=picker('end',times);
+    for(const field of [start,end])field.replaceChildren(...Array.from(field.options).sort((a,b)=>a.text.localeCompare(b.text)));
+    start.value='0';
     end.value='8';
     const place=()=>picker('place',locations[+team.value]);
     team.onchange=place;
@@ -83,6 +165,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
         if(pending)return;
         pending=true;
         const before=state;
+        currentRoom=undefined;
         state=undefined;
         form.hidden=true;
         list.replaceChildren();
@@ -116,17 +199,24 @@ export function sharedStaffing(monday:()=>string, department:()=>number) {
         } catch {
             status.textContent='Connection interrupted. Refresh and check the schedule before trying again.';
         } finally {
+            currentRoom=state;
             pending=false;
+            changed();
             refresh.disabled=false;
             form.hidden=!state;
             access.hidden=Boolean(room);
             document.getElementById('room-active')!.hidden=!room;
         }
     }
+    send=async command=>{
+        if(!state||pending)return false;
+        await request({command});
+        return Boolean(currentRoom);
+    };
     form.onsubmit=e=>{
         e.preventDefault();
         if(!state)return;
-        if(+end.value<=+start.value){status.textContent='Choose an end after the start.';return;}
+        if(times[+end.value]<=times[+start.value]){status.textContent='Choose an end after the start.';return;}
         const value=(name:string)=>Number(new FormData(form).get(name));
         void request({command:{revision:state.revision,book:{person:+person.value,day:value('day'),start:+start.value,
             end:+end.value,department:+team.value,place:value('place')}}});

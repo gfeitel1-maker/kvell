@@ -1,5 +1,6 @@
 // Only the preview host creates custom elements. Both departments mount the same screens.
 import { createElement } from 'lwc';
+import DailyView from 'c/kvellDailyView';
 import MonthDays from 'c/kvellMonthDays';
 import History from 'c/kvellHistory';
 import Leave from 'c/kvellLeave';
@@ -11,10 +12,10 @@ import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
 import { shortDate } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
-import { TODAY, canCompare, schoolWeek } from './app';
-import { sharedStaffing } from '../../cloudflare/combined/shared.ts';
+import { TODAY, refreshSchool, canCompare, schoolWeek } from './app';
+import { projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { startWorkspace, campSummary, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
+import { startWorkspace, refreshCamp, campSummary, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -27,7 +28,7 @@ let rooms;
 const filters = new Map();
 frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(id !== undefined && key === 'day' ? key : pages[key] ?? key, id));
 startWorkspace(
-    ({ target, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
+    ({ target, grid, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
         if (screen !== 'Groups' || !target) filters.clear();
         let toolbar;
         const bind = view => {
@@ -163,6 +164,23 @@ startWorkspace(
             if (input) input.focus();
             return;
         }
+        if (grid) {
+            const daily = createElement('c-kvell-daily-view', { is: DailyView });
+            daily.words = data.words;
+            daily.rooms = data.rooms;
+            daily.ageGroups = data.ageGroups;
+            daily.plan = grid;
+            const open = ({ detail: { roomId } }) => {
+                onNavigate('placements', roomId);
+                const board = document.querySelector('c-kvell-usual-rooms');
+                const column = board?.shadowRoot.querySelector('[data-column="' + roomId + '"]');
+                column?.scrollIntoView({ block: 'center', inline: 'center' });
+                column?.querySelector('button')?.focus();
+            };
+            for (const event of ['openroom', 'assigncover', 'showcovers']) daily.addEventListener(event, open);
+            target.append(daily);
+            return;
+        }
         if (screen !== 'Staff' && screen !== 'Coverage') throw new Error('Missing department view');
         const list = screen === 'Staff';
         const view = list
@@ -199,7 +217,10 @@ function switchView() {
     (camp ? school : summer).remove();
     const active = camp ? summer : school;
     active.hidden = false;
-    if (!active.isConnected) document.body.prepend(active);
+    if (!active.isConnected) {
+        document.body.prepend(active);
+        if (camp) refreshCamp();
+    }
     document.title = (camp ? 'Camp' : 'ECLC') + ' · Kvell';
     window.scrollTo(0, 0);
 }
@@ -245,7 +266,10 @@ for (const root of [school, summer]) {
     link.after(both);
 }
 document.getElementById('close').onclick = () => overview.close();
-const openRoom = sharedStaffing(() => seasonStart, () => summer.isConnected ? 0 : 1);
+const openRoom = sharedStaffing(() => seasonStart, () => summer.isConnected ? 0 : 1, () => {
+    refreshSchool({ projectSchool, saveSchool });
+    if (summer.isConnected) refreshCamp();
+});
 document.getElementById('open-room').onclick = () => {
     overview.close();
     openRoom();

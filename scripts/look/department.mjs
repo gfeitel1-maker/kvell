@@ -23,5 +23,7 @@ assert(routes.length>=8);
 assert(host.includes('SCREENS.filter(route => route.group)') && host.includes('labelOf(route, campWords)'),
     'Build navigation from the shared screen registry');
 assert.doesNotMatch(host,/const pages = \{|\?\? 'setup'/,'No duplicate department menu or silent fallback');
+assert(host.includes("createElement('c-kvell-daily-view'") && host.includes("createElement('c-kvell-usual-rooms'"),
+    'Use the shared Coverage grid and placement board');
 for(const sample of ['<button>Save</button>', '<input class="custom">','<h2>Heading</h2>',
     '<style>.box{padding:13px}</style>', 'button.style.width="100%"'])assert.throws(()=>controls(sample));
