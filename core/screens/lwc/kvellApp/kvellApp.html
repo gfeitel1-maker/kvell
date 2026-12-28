@@ -165,7 +165,7 @@
                 <button class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
             </div>
             <!-- D151: while loading or moving to another location, the top bar stays, as the title row did. -->
-            <div lwc:if={department} class="page"><slot></slot></div>
+            <div lwc:if={slottedPage} class="page"><slot></slot></div>
             <p lwc:elseif={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
             <template lwc:else>
                 <c-kvell-home lwc:if={isHome} class="page" onbar={takeBar} onprintplan={homePrinting} data={data} today={today} now={centerClock} phone={phone} saved={saved} locations={locations} onsave={passSave} onopenday={openDay} onnavigate={navigate} onpopup={homePopup} ondaychange={homeDayChanged} onneeddata={passNeedData}></c-kvell-home>
@@ -195,6 +195,8 @@
                             <c-kvell-cycle-week lwc:if={showCycleWeek} data={data} date={date} onsave={passSave}></c-kvell-cycle-week>
                         </div>
                     <div id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
+                        <template lwc:if={department}><slot name="coverage"></slot></template>
+                        <template lwc:else>
                         <!-- What the board says after a cover is in the saved line (D200); only its offers stay here. -->
                         <div lwc:if={showAlso} class="day-status-row">
                             <!-- After a cover saved: the same teacher for the room's other times under, when the facts show them free (ACT-65). -->
@@ -231,6 +233,7 @@
                                 <c-kvell-shift-switch slot="corner" corner data={data} date={date} today={today} onswitchhours={openSwitchHours}></c-kvell-shift-switch>
                             </c-kvell-daily-view>
                         </div>
+                        </template>
                     </div>
                     </div>
                 </div>
@@ -257,7 +260,8 @@
                         </div>
                     </div>
                     <div id="setup-view" role="tabpanel" aria-label={setupPanelLabel}>
-                        <c-kvell-setup class="page" data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} form-link={formLink} onneedformlink={passNeedFormLink} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
+                        <template lwc:if={department}><slot name="setup"></slot></template>
+                        <c-kvell-setup lwc:else class="page" data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} form-link={formLink} onneedformlink={passNeedFormLink} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
                     </div>
                 </div>
                 <c-kvell-people lwc:if={isPeople} class="page" onbar={takeBar} people={people} onpeoplework={passPeopleWork}></c-kvell-people>
@@ -267,7 +271,14 @@
             </template>
             </div>
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->
-            <c-kvell-print-plan lwc:if={printsDay} class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
+            <template lwc:if={printsDay}>
+                <div lwc:if={department} class="print-plan">
+                    <template for:each={assignmentLines} for:item="line">
+                        <div key={line.key} class="kv-label">{line.text}</div>
+                    </template>
+                </div>
+                <c-kvell-print-plan lwc:else class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
+            </template>
         </main>
         <!-- A room at a time chosen on Coverage's board, or a room short chosen on This week: the room's pop-up
              over the screen (D187, D188, D236), the whole screen on a phone (SHOW-70, SHOW-88). -->

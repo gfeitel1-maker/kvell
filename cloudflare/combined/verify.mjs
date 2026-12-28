@@ -74,7 +74,7 @@ export async function verify(out) {
                 deviceScaleFactor: 1,
                 mobile: false,
             });
-            let reference, rooms;
+            let reference, rooms, screens;
             for (const route of ['index.html', 'camp.html']) {
                 await chrome.send('Page.navigate', { url: url + route });
                 for (let i = 0; i < 80; i++) {
@@ -127,11 +127,14 @@ export async function verify(out) {
                         };
                     `);
                 };
+                const actual = await screenContract(chrome, waitFor);
                 if (!reference) {
+                    screens = actual;
                     rooms = await compareRooms();
                     reference = metrics;
                     continue;
                 }
+                assert.deepEqual(actual, screens, 'Shared route, toolbar or token drift at ' + width);
                 assert.deepEqual(metrics.dates,reference.dates,'Week dates must follow ECLC across year boundaries');
                 assert.deepEqual(metrics.panels,reference.panels,'Weekly panel order at ' + width);
                 assert.deepEqual(metrics.nav.filter(k=>k!=='people'),reference.nav.filter(k=>k!=='people'),'Menu order at ' + width);
@@ -154,7 +157,7 @@ export async function verify(out) {
                 await verifyMorning(chrome, waitFor);
                 for (const [key, host] of [
                     ['teachers', 'c-kvell-teachers'],
-                    ['day', 'c-kvell-usual-rooms'],
+                    ['day', 'c-kvell-daily-view'],
                 ]) {
                     await chrome.js('deep(document,\'[data-screen="' + key + '"]\')[0].click();');
                     await waitFor(host);
@@ -255,6 +258,8 @@ async function verifyQueues(chrome, waitFor) {
     assert.deepEqual(await counts(),['1','2','0','0']);
     assert.deepEqual(await badges(),['','']);
     await click('[data-count="coverage"]');
+    await waitFor('c-kvell-daily-view');
+    await click('[data-action="layout:0"]');
     await waitFor('c-kvell-usual-rooms');
     await waitFor('[data-column="2"]');
     assert(await chrome.js(`
@@ -304,6 +309,7 @@ async function verifySeason(chrome, waitFor) {
         await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
     };
     await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
     const first = new Date();
     while (first.getDay()===0 || first.getDay()===6) first.setDate(first.getDate()+1);
     first.setDate(first.getDate()-first.getDay()+1);
@@ -402,6 +408,7 @@ async function verifyMorning(chrome, waitFor) {
     await click('#close');
     await click('#school .camp-link');
     await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
     await waitFor('[data-column="2"]');
     const team = n => chrome.js('return [...deep(document,`[data-column="'+n+'"]`)[0].querySelectorAll(".card-name")].map(el=>el.textContent.trim()).sort()');
     assert.deepEqual(await team(1),['Drew Fox','Robin West']);
@@ -426,21 +433,83 @@ async function verifyTools(chrome, waitFor) {
     await click('[data-bar="write"]');
     await waitFor('c-kvell-write-message');
     await click('[data-screen="calendar"]');
-    await click('c-kvell-month-days');
-    await click('button[data-value][aria-pressed="true"]');
-    await waitFor('c-kvell-usual-rooms');
-    await click('[data-action="layout:1"]');
+    await waitFor('c-kvell-school-year');
+    assert.equal(await chrome.js("return deep(document,'c-kvell-school-year')[0].shadowRoot.querySelectorAll('button[data-date]').length"),40);
+    await click('button[data-date]');
     await waitFor('c-kvell-daily-view');
     await waitFor('[data-room-id="2"]');
-    await click('[data-action="layout:0"]');
+    assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /of 15 groups covered/);
+    const printed = await chrome.js(`
+        const before=window.print;
+        let text='';
+        try {
+            window.print=()=>{text=deep(document,'c-kvell-app')[0].shadowRoot.querySelector('.print-plan')?.textContent || '';};
+            const tool=deep(document,'[data-tool="print"]')[0];
+            if(!tool || tool.disabled || tool.getAttribute('aria-disabled')==='true')throw Error('Print day unavailable');
+            tool.click();
+            await new Promise(resolve=>setTimeout(resolve,60));
+            window.dispatchEvent(new Event('afterprint'));
+            return text;
+        } finally {window.print=before;}
+    `);
+    assert.match(printed,/Maples/);
+    assert.match(printed,/Mika Green/);
+    await click('button[data-room-id="2"]');
     await waitFor('c-kvell-usual-rooms');
-    await click('[data-bar="shared-staffing"]');
+    await click('[data-action="room"]');
     await waitFor('#staffing[open]');
     await click('#room-close');
     await click('[data-tool="history"]');
     await waitFor('c-kvell-history');
     await click('[data-screen="setup"]');
-    await click('[data-action="go:History"]');
+    await waitFor('c-kvell-setup');
+    const rename = value => chrome.js(`
+        const name = deep(document,'c-kvell-setup')[0].shadowRoot.querySelector('input[data-field="name"]');
+        name.value = ${JSON.stringify(value)};
+        for (const type of ['input','change']) name.dispatchEvent(new Event(type,{bubbles:true}));
+        return document.getElementById('notice').textContent;
+    `);
+    assert.match(await rename(''), /not saved/);
+    assert.match(await rename('Summer Example'), /settings saved/);
+    await click('[data-section="History"]');
     await waitFor('c-kvell-history');
+    assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Summer Example')"));
     assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Mika Green')"));
+}
+
+// Visit through the menu. Compare visible controls as well as their owning screens.
+async function screenContract(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    const results = [];
+    for (const [route, component, control] of [
+        ['[data-screen="day"]','c-kvell-daily-view','[data-view="rooms"]'],
+        ['[data-view="week"]','c-kvell-calendar','[data-card="week"]'],
+        ['[data-view="month"]','c-kvell-calendar','[data-card="month"]'],
+        ['[data-screen="calendar"]','c-kvell-school-year','.year-title'],
+        ['[data-screen="setup"]','c-kvell-setup','[data-field="name"]'],
+        ['[data-tool="history"]','c-kvell-setup','c-kvell-history']
+    ]) {
+        await click(route);
+        await waitFor(component);
+        await waitFor(control);
+        const observed = await chrome.js(`
+            const visible = el => el.getClientRects().length > 0;
+            const root = deep(document,'${component}')[0];
+            const item = deep(document,'${control}').find(visible);
+            if (!item || !visible(root)) throw Error('Hidden screen or control on ${route}');
+            const style = getComputedStyle(item);
+            const tabs = deep(document,'[data-view]').filter(visible).map(e=>[e.dataset.view,e.ariaSelected]);
+            const actions = deep(document,'[data-bar],[data-pick]').filter(visible).map(e=>e.dataset.bar||e.dataset.pick);
+            return {tabs,actions,overflow:document.documentElement.scrollWidth>innerWidth,
+                style:[style.fontFamily,style.fontSize,style.fontWeight,style.padding,style.borderRadius,style.lineHeight]};
+        `);
+        assert.equal(observed.overflow,false,route);
+        results.push(observed);
+    }
+    await click('[data-screen="home"]');
+    await waitFor('c-kvell-home');
+    return results;
 }

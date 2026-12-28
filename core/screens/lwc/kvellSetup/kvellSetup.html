@@ -5,11 +5,13 @@
         <!-- D262: History holds the day's changes, then Back up or move in a card of its own (FILE-9). -->
         <div lwc:if={isHistory} class="history-page kv-main">
             <c-kvell-history class="history" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
-            <section class="kv-card kv-surface backup" aria-labelledby="backup-title">
+            <section lwc:if={showBackup} class="kv-card kv-surface backup" aria-labelledby="backup-title">
                 <div class="kv-list-head"><h2 id="backup-title" class="kv-title">Back up or move</h2></div>
                 <c-kvell-file-panel data={data} open-only={openOnly} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
             </section>
         </div>
+        <template lwc:if={assignmentSubpage}><slot></slot></template>
+        <template lwc:else>
 
         <!-- D116, D226: Messages: the section's settings in the wording's card, a message's wording opened in the side panel beside it. -->
         <c-kvell-message-wording lwc:if={isChannels} class="wording kv-main" label={channelsTitle} data={data} today={today} saved={saved} outer-status={statusShown} onsave={passImportSave}>
@@ -84,6 +86,17 @@
                         <c-kvell-time-field data-field="openTime" label="Opens at (required)" required value={centerDraft.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishCenter}></c-kvell-time-field>
                         <c-kvell-time-field data-field="closeTime" label="Closes at (required)" required value={centerDraft.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={finishCenter}></c-kvell-time-field>
                     </div>
+                    <template lwc:if={assignmentSection}>
+                        <label class="kv-field wide">Breaks
+                            <select class="kv-select" onchange={chooseBreak}>
+                                <template for:each={breakOptions} for:item="option">
+                                    <option key={option.value} value={option.value} selected={option.selected}>{option.label}</option>
+                                </template>
+                            </select>
+                        </label>
+                        <p class="kv-label wide">{assignmentPeriod}</p>
+                    </template>
+                    <template lwc:else>
                     <fieldset class="kv-fieldset wide">
                         <legend>Open on (required)</legend>
                         <span lwc:if={errors.openWeekdays} id="openWeekdays-error" class="kv-error">{errors.openWeekdays}</span>
@@ -195,7 +208,12 @@
                         <span id="centerContact-hint" class="kv-label">Said in a message when time off can't be approved: "Please talk to the office."</span>
                         <span lwc:if={errors.centerContact} id="centerContact-error" class="kv-error">{errors.centerContact}</span>
                     </div>
+                    </template>
                 </div>
+                <template lwc:if={assignmentSection}>
+                    <slot name="team"></slot>
+                </template>
+                <template lwc:else>
                 <div class="kv-actions">
                     <template lwc:if={sectionUnsaved}>
                         <button lwc:if={sectionRefused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
@@ -223,6 +241,7 @@
                 <!-- Quiet ways to a page the list of screens doesn't have: the move while one is open, and People and access while one person runs everything. -->
                 <button lwc:if={opensMove} class="kv-link kv-link_forward kv-focus" data-action="open-move" onclick={openMove}>Move to People and access</button>
                 <button lwc:if={isOneAdmin} class="kv-link kv-link_forward kv-focus" data-action="let-someone" onclick={openPeople}>Let someone else use Kvell</button>
+                </template>
             </template>
 
             <template lwc:if={isWhoOpens}>
@@ -297,7 +316,7 @@
                     onopenimport={openImport} onnavigate={passNavigate}></c-kvell-new-year>
             </template>
 
-            <div class="import-section" hidden={importHidden}>
+            <div lwc:if={showBackup} class="import-section" hidden={importHidden}>
                 <div class="kv-list-head"><h2 class="kv-title">Import from a spreadsheet</h2></div>
                 <c-kvell-import data={data} today={today} from={from} saved={saved} onsave={passImportSave}></c-kvell-import>
             </div>
@@ -334,5 +353,6 @@
                 </section>
             </aside>
         </div>
+        </template>
     </div>
 </template>

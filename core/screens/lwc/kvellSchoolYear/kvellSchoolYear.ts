@@ -120,6 +120,7 @@ function markOf(days: SpecialDay[]) {
  * (the days from a file), each answered through `saved`; `navigate` { screen: 'setup' }.
  */
 export default class KvellSchoolYear extends LightningElement {
+    @api season?: { dates: DateText[], title: string };
     @api today: DateText | undefined;
     _words: CenterWords | undefined;
     source: Records | undefined;
@@ -227,6 +228,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
     set data(value: Records | undefined) {
         this.source = value;
+        if (this.season) return;
         // Each open editor follows the records: fields not typed in show what they hold (SHOW-134).
         if (this.special) this.special = followSpecial(this.special, value);
         this.adoptMade(value);
@@ -427,6 +429,7 @@ export default class KvellSchoolYear extends LightningElement {
      * shown, so each open editor's draft not saved is kept as it is, for when the admin comes back.
      */
     disconnectedCallback() {
+        if (this.season) return;
         this.leaving = true;
         this.closeEditors();
         // Every save still waiting goes to the frame, which answers it: nothing is lost with the
@@ -438,6 +441,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** Back on the Calendar: a file read and not added comes back as it was, with the admin's changes to it. */
     connectedCallback() {
+        if (this.season) return;
         // Saves handed to the frame when the Calendar last went, still waiting: back here, so an
         // editor opened again takes its own back and nothing is sent or made twice (SHOW-134).
         this.leaving = false;
@@ -473,10 +477,12 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** KIND-11: September for a school year, else January. */
     get firstMonth() {
+        if (this.season) return Number(this.season.dates[0].slice(5, 7));
         return yearFirstMonth(this.sheet);
     }
 
     get year() {
+        if (this.season) return Number(this.season.dates[0].slice(0, 4));
         // Drawn only with today (hasData).
         return this.yearStart ?? yearOf(this.today as DateText, this.firstMonth);
     }
@@ -502,6 +508,7 @@ export default class KvellSchoolYear extends LightningElement {
     // ---------- the year ----------
 
     get yearTitle() {
+        if (this.season) return this.season.title;
         const said = this.yearSaid;
         return `${said.charAt(0).toUpperCase()}${said.slice(1)} ${this.yearSpan}`;
     }
@@ -572,6 +579,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** A day that can be chosen: one the center opens, or one a special program runs on (D106: it can run on a closed day). */
     choosable(d: DateText | null | undefined, programDates: Map<DateText, unknown[]> = this.programsByDate): d is DateText {
+        if (this.season) return Boolean(d && this.season.dates.includes(d));
         // Boolean(d) comes first, so d is a date from then on (Boolean doesn't narrow it for the checker).
         return Boolean(d) && (d as DateText) >= this.from && (d as DateText) <= this.to && (this.openDays.includes(weekdayOf(d as DateText)) || programDates.has(d as DateText));
     }
@@ -618,6 +626,7 @@ export default class KvellSchoolYear extends LightningElement {
             const m = ((this.firstMonth - 1 + i) % 12) + 1;
             const y = m >= this.firstMonth ? this.year : this.year + 1;
             const first = `${y}-${pad(m)}-01`;
+            if (this.season && !this.season.dates.some(date => date.slice(0, 7) === first.slice(0, 7))) continue;
             const cells: object[] = [];
             for (let b = 1; b < weekdayOf(first); b++) cells.push({ key: `${first}-blank-${b}`, blank: true });
             const notes: Note[] = [];
@@ -627,7 +636,7 @@ export default class KvellSchoolYear extends LightningElement {
                 const placed = programDates.get(d) ?? [];
                 const centerOpen = this.openDays.includes(weekdayOf(d));
                 // SETUP-88: a day a special program runs on can be chosen, even one the center never opens.
-                const open = centerOpen || placed.length > 0;
+                const open = this.season ? this.season.dates.includes(d) : centerOpen || placed.length > 0;
                 const mark = centerOpen ? markOf(days) : '';
                 const isToday = d === this.today;
                 const programWords = placed.map((p) => `${word('program', this.words)}: ${placedWords(p)}`).join('; ');
@@ -762,6 +771,11 @@ export default class KvellSchoolYear extends LightningElement {
      * @param event a day of the year pressed
      */
     chooseDay(event: { currentTarget: { dataset: { date: DateText } } }) {
+        if (this.season) {
+            const date = event.currentTarget.dataset.date;
+            if (this.season.dates.includes(date)) this.dispatchEvent(new CustomEvent('openday', { detail: { date } }));
+            return;
+        }
         const date = event.currentTarget.dataset.date;
         if (date !== this.chosen) this.closeEditors();
         this.closeProgram();
@@ -2144,7 +2158,7 @@ export default class KvellSchoolYear extends LightningElement {
     // ---------- shared ----------
 
     renderedCallback() {
-        if (this.hasData) tellBar(this, this.bar);
+        if (this.hasData && !this.season) tellBar(this, this.bar);
         if (this.editorFocus) {
             // A screen with its own shadow root; the special-day editor, once drawn, takes focus where it is told.
             ((this.template as NonNullable<typeof this.template>).querySelector('c-kvell-special-day-editor') as { focusOn(what: string): void } | null)?.focusOn(this.editorFocus);

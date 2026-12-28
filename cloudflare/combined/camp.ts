@@ -50,6 +50,7 @@ let camp = 'Willow Day Camp',
     end = '16:30',
     breaks = 0;
 export const campWords = {
+        center: 'Camp',
         teacher: 'staff member',
         teachers: 'staff',
         room: 'group',
@@ -301,25 +302,30 @@ function coveragePlan(date:string): DayPlan {
             overrides:[],noLead:[]};
     })};
 }
-let viewDay=false;
+let coverageView='rooms';
+let viewDay=true;
+const seasonDates=datesOfSeason.map(d=>d.toISOString().slice(0,10));
 let review='';
 function board() {
+    if(coverageView!=='rooms')return '<div id="shared"></div>';
     const partial=partialCamp(datesOfSeason[week*5+day].toISOString().slice(0,10),start,end);
     const gaps = days.flatMap((label, d) => {
         const missing = missingGroups(d);
         return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
     });
     return (
-        '<div class="kv-actions">'+tab('Placements','layout:0',!viewDay)+tab('Day','layout:1',viewDay)+'</div>'+
-        dates() + review +
+        (viewDay ? '' : dates()) +
+        '<div class="kv-actions"><span class="kv-small-strong" data-day-summary>'+ (groups.length-missingGroups(day).length) +
+        ' of '+groups.length+' groups covered · '+atGoal(day)+' with 3+</span>'+(viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1'))+
+        btn('Shared staffing','room')+'</div>'+review+
+        (viewDay ? '<div id="shared"></div>' : '')+
         (partial.length?card('Shared shifts outside the full-day count',partial.map(t=>row(t.name,esc(groups[t.group].name)+' · '+t.window)).join('')):'') +
-        (viewDay ? '<div id="shared"></div>' : '') + relief() +
-        '<p class="kv-label">2 per group · 3 preferred · ' + atGoal(day) + ' of ' + groups.length + ' at goal</p>' +
-        (gaps.length ? card('Below two this week', gaps.join('')) : '') +
         (viewDay ? '' : '<div class="kv-actions">' +
         tab('This day', 'scope:0', !wholeWeek) +
         tab('Whole week', 'scope:1', wholeWeek) +
         '</div><div id="shared"></div>') +
+        relief() +
+        (gaps.length ? card('Below two this week', gaps.join('')) : '') +
         card(
             'Time off',
             staff.map((_, i) => (job(i) === off ? row(person(i), btn('Cancel time off', 'clear:' + i)) : '')).join('') ||
@@ -452,17 +458,13 @@ function owner() {
         )
     );
 }
-function setupTabs(){
-    return '<div class="kv-actions tabs" role="group" aria-label="Setup sections">'+
-        tab('Your Camp','go:Setup',page==='Setup')+nav(['Import','History','Owner review'])+'</div>';
-}
 function view() {
     if (page === 'History')
-        return setupTabs()+'<div id="shared"></div>';
+        return '<div id="shared"></div>';
     if(get(1)||get(2))return owner();
-    if(page==='Owner review')return setupTabs()+owner();
+    if(page==='Owner review')return owner();
     if (page === 'Calendar')
-        return card('Open a day in Coverage','<div id="shared"></div>') + matrix() + card(
+        return '<div id="shared">'+matrix() + card(
             'Staff by day',
             staff
                 .map((p, i) =>
@@ -473,36 +475,15 @@ function view() {
                     ),
                 )
                 .join(''),
-        );
+        )+'</div>';
     if (page === 'Coverage') return board();
     if (page === 'Staff') return people() + card('Without a home group',
         staff.map((p, i) => !get(8,i) && !duty(p) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '').join('') ||
             '<p>All staff have home groups.</p>');
     if (page === 'Groups') return structure();
-    if (page === 'Import') return setupTabs()+intake();
+    if (page === 'Import') return '<div id="shared">'+intake()+'</div>';
     if (page === 'Setup')
-        return setupTabs()+(
-            card(
-                'Your Camp',
-                '<p>'+labelDay(0)+' to '+labelDay(39)+' · Monday through Friday</p>' +
-                    form(
-                        'setup',
-                        field('Camp name', 'name', camp) +
-                            field('Starts', 'start', start, 'time') +
-                            field('Ends', 'end', end, 'time') +
-                            select(
-                                'Breaks',
-                                'breaks',
-                                ['No breaks', '15 minutes', '30 minutes', '45 minutes', '60 minutes'],
-                                breaks,
-                            ),
-                    ),
-            ) +
-            card(
-                'Set up your team',
-                '<div class="kv-actions tabs">' + nav(['Groups', 'Staff']) + '</div>',
-            )
-        );
+        return '<div id="shared"><div slot="team" class="kv-actions">'+nav(['Groups','Staff'])+'</div></div>';
     if (page === 'Time off')
         return (
             dates() + relief() + '<div id="shared"></div>' +
@@ -616,9 +597,15 @@ type SharedScreen = {
     target: HTMLElement | null;
     history: Entry[];
     grid?:DayPlan;
+    coverageView:string;
+    season:{dates:string[]; title:string};
+    initialDay:string;
+    assignmentDays?:Record<string,{missing:string[];out:string[]}>;
     week: string;
     weekIndex: number;
     name: string;
+    breaks:number;
+    onSettings(values:{name:string;start:string;end:string;breaks:number}):void;
     onQueue(change: QueueAction): void;
     onNavigate(key: string, id?: string): void;
     screen: string;
@@ -644,7 +631,7 @@ function present(target: HTMLElement | null) {
     const shared=page==='Coverage'&&!wholeWeek?sharedAt(week*5+day):[];
     const data: Records = {
         words,
-        center: { channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
+        center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
         messages, requests,
         teachers: [...teachers,...shared],
         ageGroups: units.map((name, i) => ({ id: String(i + 1), name })),
@@ -690,7 +677,32 @@ function present(target: HTMLElement | null) {
     });
     const closed = Boolean(get(1) || get(2));
     mount({
-        target, history:log, grid:!closed && page==='Coverage' && viewDay ? coveragePlan(today):undefined,
+        target, breaks,
+        onSettings(values){
+            if(get(1)||get(2)||page!=='Setup')return;
+            const name=values.name.trim();
+            const valid=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+            const notice=el('notice');
+            if(!name||!valid(values.start)||!valid(values.end)||values.start>=values.end){
+                notice.textContent='Enter a name and valid hours with a later closing time. Changes were not saved.';
+                return;
+            }
+            if(name!==camp||start!==values.start||end!==values.end||breaks!==values.breaks){
+                camp=name;
+                start=values.start;
+                end=values.end;
+                breaks=values.breaks;
+                record('Setup','Camp settings saved · '+camp+' · '+start+'–'+end);
+            }
+            notice.textContent='Camp settings saved.';
+        },
+        history:log, coverageView, initialDay:seasonDates[firstDay],
+        season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(39)},
+        assignmentDays:page==='Coverage' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
+            missing:groups.filter((_,k)=>count(k+1,d)<2).map(g=>g.name),
+            out:staff.filter((_,i)=>get(9,i,d)===off).map(p=>p.name)
+        }])):undefined,
+        grid:!closed && page==='Coverage' && coverageView==='rooms' && viewDay ? coveragePlan(today):undefined,
         screen: page,
         data: closed ? { words, teachers: [], rooms: [] } : data,
         today,
@@ -715,12 +727,40 @@ function present(target: HTMLElement | null) {
             show();
         },
         onNavigate(key, id) {
+            if(key==='view' && id && ['rooms','week','month'].includes(id)){
+                coverageView=id;
+                run('layout:1');
+                return;
+            }
+            if(key==='pick' && id){
+                const selected=seasonDates.indexOf(id);
+                if(selected<0){el('notice').textContent='Choose an open day in this season.';return;}
+                week=Math.floor(selected/5);
+                days=weekDays(week);
+                run('day:'+selected%5);
+                return;
+            }
             if(key==='placements' && id){
                 run('layout:0');
                 return;
             }
             if (key === 'add' && page==='Staff') return run('editstaff:'+staff.length);
             if (key === 'previous' || key === 'next' || key === 'today') {
+                if(page==='Coverage'){
+                    const dir=key==='next'?1:-1;
+                    let next=week*5+day+dir*(coverageView==='week'?5:1);
+                    if(coverageView==='month'){
+                        const month=today.slice(0,7);
+                        const choices=seasonDates.filter(d=>dir>0?d.slice(0,7)>month:d.slice(0,7)<month);
+                        next=seasonDates.indexOf(choices[dir>0?0:choices.length-1]);
+                    }
+                    if(key==='today')next=firstDay;
+                    if(!seasonDates[next]){el('notice').textContent='Outside the season.';return;}
+                    week=Math.floor(next/5);
+                    days=weekDays(week);
+                    run('day:'+next%5);
+                    return;
+                }
                 const n = key === 'today' ? 0 : week + (key === 'next' ? 1 : -1);
                 if (n < 0 || n > 7) {
                     el('notice').textContent = 'Outside the season.';
@@ -832,7 +872,8 @@ function action(a: string, f = new FormData()) {
             editingGroup = null;
             break;
         case 'go':
-            viewDay=false;
+            coverageView='rooms';
+            viewDay=true;
             editingGroup = null;
             selected = -1;
             wholeWeek = false;
@@ -861,6 +902,8 @@ function action(a: string, f = new FormData()) {
             day = i;
             break;
         case 'edit':
+            coverageView='rooms';
+            viewDay=true;
             day = i;
             page = 'Coverage';
             break;
@@ -929,7 +972,7 @@ function action(a: string, f = new FormData()) {
             break;
         default:
             if (get(1) || get(2)) throw new Error(err[2]);
-            if (['group', 'unit', 'setup', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
+            if (['group', 'unit', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
             switch (op) {
                 case 'home':
                     act(14, i, +val('group'));
@@ -969,14 +1012,6 @@ function action(a: string, f = new FormData()) {
                     act(busy(i,week*5+day) ? 16 : 18, i, 0, week * 5 + day);
                     absenceDetails.delete(i+'-'+(week*5+day));
                     message = 'Time off canceled. '+assignment(i)+'.';
-                    break;
-                case 'setup':
-                    if (val('start') >= val('end')) throw new Error('Choose a later closing time.');
-                    camp = name;
-                    start = val('start');
-                    end = val('end');
-                    breaks = +val('breaks');
-                    message = 'Camp settings saved.';
                     break;
                 case 'staff': {
                     const role = roles[+val('role')],
@@ -1036,7 +1071,7 @@ function action(a: string, f = new FormData()) {
             }
     }
     if(message && ['staff','home','group','unit','setup','commit'].includes(op))
-        record(op==='setup'?'Setup':['group','unit'].includes(op)?'Rooms':'Teachers',message+(name?' · '+name:''));
+        record(['group','unit'].includes(op)?'Rooms':'Teachers',message+(name?' · '+name:''));
     show();
     if (message || op === 'go' || op === 'edit') window.scrollTo(0, 0);
 }

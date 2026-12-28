@@ -7,7 +7,7 @@
             <!-- One Tab stop for the week, as for the month; the arrow keys move between its days (U18). -->
             <div class="week" style={weekStyle} onkeydown={moveInWeek}>
                 <template for:each={weekDays} for:item="day">
-                    <button key={day.key} class={day.className} aria-label={day.label} title={day.label} tabindex={day.tabIndex} data-date={day.date} onclick={openDay}>
+                    <button key={day.key} class={day.className} aria-label={day.label} title={day.label} tabindex={day.tabIndex} disabled={day.disabled} data-date={day.date} onclick={openDay}>
                         <span class="day-head" aria-hidden="true"><span class={day.nameClass}>{day.head}</span><span class="day-line">{day.lineShown}</span></span>
                         <span lwc:if={day.rooms.length} class="day-rooms" aria-hidden="true">
                             <template for:each={day.rooms} for:item="room"><span key={room.key} class="day-room">{room.text}</span></template>
@@ -27,7 +27,7 @@
                     <span key={weekday.key} class="weekday kv-label">{weekday.name}</span>
                 </template>
                 <template for:each={monthDays} for:item="cell">
-                    <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} tabindex={cell.tabIndex} data-date={cell.date} onclick={openDay}>
+                    <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} tabindex={cell.tabIndex} disabled={cell.disabled} data-date={cell.date} onclick={openDay}>
                         <!-- The date and the facts on one white backing (U18). -->
                         <span class="cell-body kv-on-mark">
                             <span class="cell-head"><span class="cell-number">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span><span lwc:if={cell.week} class="cell-week kv-label" aria-hidden="true">{cell.week}</span></span>
