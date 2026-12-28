@@ -316,6 +316,8 @@ const STAYS_JAVASCRIPT = {
     'cloudflare/combined/verify.mjs': 'a rendered comparison tool',
     'cloudflare/combined/build.mjs': 'a build configuration',
     'cloudflare/combined/camp.test.mjs': 'a test',
+    'cloudflare/combined/calendar.test.mjs': 'a test',
+    'cloudflare/combined/readiness.test.mjs': 'a test',
     'cloudflare/cloud.test.mjs': 'a test',
     'cloudflare/move.test.mjs': 'a test',
     'cloudflare/wayBack.test.mjs': 'a test',

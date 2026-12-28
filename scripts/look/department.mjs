@@ -49,3 +49,10 @@ function checkScreens(source) {
 checkScreens(host);
 for(const name of ['daily-view','calendar','school-year','setup'])
     assert.throws(()=>checkScreens(host.replace("createElement('c-kvell-"+name+"'", "createElement('c-local'")));
+
+// The WASM slots are mapped in calendar.ts. Another date conversion can drift on Saturdays.
+function calendarSlots(source) {
+    assert.doesNotMatch(source,/\b(?:week|day|index|d|i|w)\s*[*%/]\s*5\b/, 'Use the department calendar for season slots');
+}
+for (const file of ['camp.ts','shared.ts','futureWork.ts','seasonalLeave.ts']) calendarSlots(read(root+file));
+for (const sample of ['week * 5 + day', 'i%5', 'Math.floor(day / 5)']) assert.throws(()=>calendarSlots(sample));

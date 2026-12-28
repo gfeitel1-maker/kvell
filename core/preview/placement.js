@@ -346,9 +346,10 @@ const summer = document.getElementById('summer');
 const overview = document.getElementById('overview');
 const summary = document.getElementById('summary');
 const schoolUrl = '/' + location.search;
+const assignmentPath = profile.posts ? '/front-desk' : '/camp';
 function switchView() {
     overview.close();
-    const camp = ['/camp', '/camp.html'].includes(location.pathname);
+    const camp = [assignmentPath, assignmentPath+'.html'].includes(location.pathname);
     (camp ? school : summer).remove();
     const active = camp ? summer : school;
     active.hidden = false;
@@ -425,7 +426,18 @@ for (const root of [school, summer]) {
     const link = root.querySelector('.camp-link');
     if (!link) continue;
     if (root === school) link.textContent = campWords.center + ' ' + campWords.teachers;
-    link.href = root === school ? '/camp' + location.search : schoolUrl;
+    link.href = root === school ? assignmentPath + location.search : schoolUrl;
+    // A separate tab keeps each in-memory assignment workspace intact.
+    if (profile.shared || profile.posts) {
+        const other = document.createElement('a');
+        other.className = 'camp-link';
+        other.href = profile.posts ? '/camp' : '/front-desk';
+        other.textContent = profile.posts ? 'Camp' : 'Front Desk';
+        other.target = '_blank';
+        other.rel = 'noopener';
+        other.title = 'Open ' + other.textContent + ' in a new tab';
+        link.after(other);
+    }
     link.onclick = e => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();

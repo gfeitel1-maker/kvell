@@ -1,3 +1,4 @@
+import { seasonFrom } from './calendar.ts';
 import { unbooked } from './staffPlan.ts';
 import { schoolRooms, departments, locations, people, times } from './room.ts';
 import type { Command, VisibleSchedule } from './room.ts';
@@ -13,12 +14,13 @@ let currentRoom:VisibleSchedule|undefined;
 export let needsCampCheck:()=>boolean=()=>false;
 export let checkCampPlan:()=>Promise<boolean>|undefined=()=>undefined;
 let send:(command:Command)=>Promise<boolean>;
-const allowed=(department:number)=>currentRoom && currentRoom.expires>Date.now() &&
+const ready=(room:VisibleSchedule|undefined):room is VisibleSchedule=>Boolean(room && room.expires>Date.now());
+const allowed=(department:number)=>ready(currentRoom) &&
     (currentRoom.department<0||currentRoom.department===department);
 function dates(){
     if(!currentRoom)return [];
     const monday=Date.parse(currentRoom.monday);
-    return Array.from({length:40},(_,i)=>new Date(monday+(7*Math.floor(i/5)+i%5)*86400000).toISOString().slice(0,10));
+    return seasonFrom(monday).map(date=>date.toISOString().slice(0,10));
 }
 const floats=people.map((name,i)=>({id:floatIds[i],name:name+' (shared)',role:'float',active:true,qualifiedLead:false}));
 const shifts=(department:number):Reservation[]=>currentRoom?.rows.filter((r):r is Reservation=>'department' in r&&r.department===department)??[];
@@ -59,7 +61,7 @@ export function partialCamp(date:string,start:string,end:string){
     const day=dates().indexOf(date);
     if(!allowed(0))return [];
     return shifts(0).filter(r=>r.day===day&&times[r.start]<end&&times[r.end]>start&&(times[r.start]>start||times[r.end]<end))
-        .map(r=>({name:people[r.person],group:r.place,start:times[r.start],end:times[r.end],window:times[r.start]+'–'+times[r.end]}));
+        .map(r=>({person:r.person,name:people[r.person],group:r.place,start:times[r.start],end:times[r.end],window:times[r.start]+'–'+times[r.end]}));
 }
 export async function placeFloat(person:number,date:string,start:string,end:string,group:number){
     const day=dates().indexOf(date);
@@ -116,19 +118,26 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
     const code=document.querySelector<HTMLInputElement>('#room-code')!;
     const refresh=document.querySelector<HTMLButtonElement>('#refresh-room')!;
     const roomControls=[refresh,key,...dialog.querySelectorAll<HTMLButtonElement>('#room-create,#room-join,#room-leave')];
-    let room='',state:VisibleSchedule|undefined,pending=false;
+    let room='',pending:object|undefined;
     let timer:number|undefined;
-    function clearRoom(){
+    function controls(){
+        for(const control of roomControls)control.disabled=Boolean(pending);
+        form.hidden=!ready(currentRoom);
+        access.hidden=Boolean(room);
+        document.getElementById('room-active')!.hidden=!room;
+    }
+    function clearRoom(message:string){
         window.clearTimeout(timer);
+        pending=undefined;
         currentRoom=undefined;
-        changed();
-        state=undefined;
         code.value=key.value=room='';
         for(const field of document.querySelectorAll<HTMLInputElement>('#invites input'))field.value='';
         list.replaceChildren();
-        access.hidden=false;
-        document.getElementById('room-active')!.hidden=true;
+        controls();
+        status.textContent=message;
+        changed();
     }
+    const expire=()=>clearRoom('This room expired. Create another room to continue.');
     const picker=(name:string,labels:string[])=>{
         const select=form.elements.namedItem(name) as HTMLSelectElement;
         select.replaceChildren(...labels.map((label,i)=>new Option(label,String(i))));
@@ -144,9 +153,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
     const place=()=>picker('place',locations[+team.value]);
     team.onchange=place;
     function draw(current:VisibleSchedule) {
-        const dates=Array.from({length:40},(_,i)=>{
-            const date=new Date(current.monday);
-            date.setUTCDate(date.getUTCDate()+7*Math.floor(i/5)+i%5);
+        const dates=seasonFrom(Date.parse(current.monday)).map(date=>{
             return date.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
         });
         const chosen=(form.elements.namedItem('day') as HTMLSelectElement).value;
@@ -184,84 +191,83 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
         document.getElementById('room-expiry')!.textContent='Expires '+new Date(current.expires).toLocaleTimeString();
         code.value=room;
         window.clearTimeout(timer);
-        timer=window.setTimeout(()=>{
-            clearRoom();
-            status.textContent='This room expired. Create another room to continue.';
-        },Math.max(0,current.expires-Date.now()));
+        timer=window.setTimeout(expire,Math.max(0,current.expires-Date.now()));
     }
     async function request(input:{create?:string;command?:Command}={}) {
-        if(pending)return;
-        pending=true;
-        const before=state;
+        if(pending)return false;
+        if(currentRoom&&!ready(currentRoom)){
+            expire();
+            return false;
+        }
+        if(input.command&&input.command.revision!==currentRoom?.revision)return false;
+        // Expiry invalidates this request even if the response is already decoding.
+        pending=input;
         currentRoom=undefined;
-        state=undefined;
-        form.hidden=true;
+        controls();
         list.replaceChildren();
-        for(const control of roomControls)control.disabled=true;
         status.textContent='Checking shared staffing…';
         try {
             const response=await fetch('/api/staffing',{method:'POST',headers:{'Content-Type':'application/json'},
                 body:JSON.stringify({...input,room}),signal:AbortSignal.timeout(10000)});
+            if(pending!==input)return false;
             if(response.status===403 && !input.command){
-                clearRoom();
-                status.textContent='Check the invitation code.';
-                return;
+                clearRoom('Check the invitation code.');
+                return false;
             }
             if(response.status===410){
-                clearRoom();
-                status.textContent='Room expired or unavailable. Create a room or check the code.';
-                return;
+                clearRoom('Room expired or unavailable. Create a room or check the code.');
+                return false;
             }
             if(!response.ok){
                 status.textContent=response.status===409?'Conflict. Another assignment overlaps or the schedule changed. Refresh before assigning.':
                     response.status===400?'Check the room code or assignment.':'Could not save. Refresh to check current assignments.';
-                if(!before&&!code.value)room='';
-                return;
+                if(!code.value)room='';
+                return false;
             }
-            const result=await response.json();
-            if(input.create)room=result.codes[0];
-            const current:VisibleSchedule=result;
+            const current:VisibleSchedule=await response.json();
+            if(pending!==input)return false;
+            if(!ready(current)){
+                expire();
+                return false;
+            }
+            if(input.create)room=current.codes![0];
             draw(current);
-            state=current;
+            currentRoom=current;
             status.textContent=input.command?('book' in input.command?'Assignment saved.':'Assignment released.'):'Shared schedule refreshed.';
+            return true;
         } catch {
-            status.textContent='Connection interrupted. Refresh and check the schedule before trying again.';
+            if(pending===input)status.textContent='Connection interrupted. Refresh and check the schedule before trying again.';
+            return false;
         } finally {
-            currentRoom=state;
-            pending=false;
-            for(const control of roomControls)control.disabled=false;
-            changed();
-            form.hidden=!state;
-            access.hidden=Boolean(room);
-            document.getElementById('room-active')!.hidden=!room;
+            if(pending===input){
+                pending=undefined;
+                controls();
+                changed();
+            }
         }
     }
-    needsCampCheck=()=>pending || Boolean(room && state?.department!==1);
+    needsCampCheck=()=>Boolean(pending || (room && currentRoom?.department!==1));
     checkCampPlan=()=>{
         if(!needsCampCheck())return undefined;
-        if(!state || pending || state.expires<=Date.now())return Promise.resolve(false);
-        const snapshot=state;
+        if(!ready(currentRoom))return Promise.resolve(false);
+        const snapshot=currentRoom;
         return fetch('/api/staffing',{method:'POST',headers:{'Content-Type':'application/json'},
             body:JSON.stringify({room}),signal:AbortSignal.timeout(10000)})
             .then(async response=>{
                 if(!response.ok)return false;
                 const latest:VisibleSchedule=await response.json();
-                return state===snapshot && snapshot.expires>Date.now() &&
+                return currentRoom===snapshot && ready(snapshot) &&
                     latest.expires===snapshot.expires && latest.monday===snapshot.monday &&
                     latest.department===snapshot.department && latest.revision===snapshot.revision;
             }).catch(()=>false);
     };
-    send=async command=>{
-        if(!state||pending)return false;
-        await request({command});
-        return Boolean(currentRoom);
-    };
+    send=command=>request({command});
     form.onsubmit=e=>{
         e.preventDefault();
-        if(!state)return;
+        if(!ready(currentRoom))return;
         if(times[+end.value]<=times[+start.value]){status.textContent='Choose an end after the start.';return;}
         const value=(name:string)=>Number(new FormData(form).get(name));
-        void request({command:{revision:state.revision,book:{person:+person.value,day:value('day'),start:+start.value,
+        void request({command:{revision:currentRoom.revision,book:{person:+person.value,day:value('day'),start:+start.value,
             end:+end.value,department:+team.value,place:value('place')}}});
     };
     refresh.onclick=()=>request();
@@ -274,8 +280,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
     document.getElementById('room-close')!.onclick=()=>dialog.close();
     document.getElementById('room-leave')!.onclick=()=>{
         if(pending)return;
-        clearRoom();
-        status.textContent='Left this room.';
+        clearRoom('Left this room.');
     };
     return ()=>{
         team.disabled=false;

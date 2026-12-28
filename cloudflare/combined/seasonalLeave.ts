@@ -40,7 +40,7 @@ export function planLeave(edits:LeaveEdit[],season:Season){
     const days=new Set<string>();
     const check=(teacher:string,date:string)=>{
         const d=dates.indexOf(date);
-        if(d<0)throw new Error('Choose a weekday in the current season.');
+        if(d<0)throw new Error('Choose an open day in the current season.');
         const person=Number(teacher)-1;
         if(String(person+1)!==teacher||!Number.isInteger(person)||person<0||!available(person,d))
             throw new Error(date+' is outside this person’s working weeks. Check Staff or change the dates.');
