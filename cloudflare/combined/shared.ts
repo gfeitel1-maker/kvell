@@ -42,7 +42,7 @@ export function campBookings(){
 export function poolWindows(week:string[],start:string,end:string){
     if(!allowed(0)||!allowed(1))return [];
     const calendar=dates(),bookings=[...shifts(0),...shifts(1)];
-    return week.map(date=>({date,staff:people.map((name,person)=>({
+    return week.filter(date=>calendar.includes(date)).map(date=>({date,staff:people.map((name,person)=>({
         name,windows:unbooked(start,end,bookings.filter(b=>b.day===calendar.indexOf(date)&&b.person===person)
             .map(b=>({start:times[b.start],end:times[b.end]}))),
     }))}));

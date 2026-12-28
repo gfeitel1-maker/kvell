@@ -798,6 +798,20 @@ async function verifyManualMove(chrome, waitFor) {
         return !document.querySelector('[data-action=enable],[data-action=disable]') &&
             document.getElementById('notice').textContent.includes('Refresh Shared staffing');
     `),'Stale shared work must invalidate the review before disabling');
+    await click('#summer [data-overview]');
+    await click('#open-room');
+    await click('#room-leave');
+    await chrome.js(`
+        const monday=new Date(Date.parse(window.sampleRoom.monday)+70*86400000).toISOString().slice(0,10);
+        window.fetch=async()=>Response.json({...window.sampleRoom,monday},{status:201});
+    `);
+    await click('#room-create');
+    await waitFor('#reservations button');
+    await click('#room-close');
+    await click('#summer [data-overview]');
+    assert(!await chrome.js("return document.querySelector('#summary').textContent.includes('unbooked')"),
+        'A different season must never be advertised as unbooked');
+    await click('#close');
 }
 
 async function verifyStaffWeeks(chrome, waitFor, url) {
