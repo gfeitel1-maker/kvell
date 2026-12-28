@@ -7,7 +7,7 @@ import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
 import { absenceDetail, planLeave, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
-import { campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
+import { checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
 type Engine = {
     change(op: number, id: number, v: number, d: number): number;
@@ -1037,6 +1037,27 @@ function checkRows() {
         )
         .join('');
 }
+let checking:HTMLElement|undefined;
+export async function outputPlan(text:string,mode:'print'|'copy'){
+    const source=el('shared');
+    if(!source || checking===source || get(1) || get(2) || planBlocked())return;
+    const check=profile.shared && checkCampPlan();
+    if(check){
+        checking=source;
+        el('notice').textContent='Checking shared staffing…';
+        const verified=await check;
+        if(checking===source)checking=undefined;
+        if(!source.isConnected)return;
+        if(!verified){
+            el('notice').textContent='Refresh Shared staffing in Both departments and review the plan before sharing.';
+            el('notice').scrollIntoView({block:'nearest'});
+            return;
+        }
+        el('notice').textContent='';
+    }
+    if(mode==='print')printPlan(text);
+    else await copySummary(text);
+}
 async function copySummary(summary:string){
     const button=el('content').querySelector('[data-action="copy"]');
     let notice='Summary copied.';
@@ -1107,10 +1128,7 @@ function action(a: string, f = new FormData()) {
             break;
         case 'print':
         case 'copy': {
-            if(page!=='tosend' || get(1) || get(2) || planBlocked())return;
-            const summary=plans().summary;
-            if(op==='print')printPlan(summary);
-            else void copySummary(summary);
+            if(page==='tosend')void outputPlan(plans().summary,op);
             return;
         }
         case 'match':

@@ -18,7 +18,7 @@ import { rulesReady } from 'c/kvellRules';
 import { TODAY, refreshSchool, canCompare, schoolWeek } from './app';
 import { projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { startWorkspace, refreshCamp, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
+import { outputPlan, startWorkspace, refreshCamp, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -191,7 +191,7 @@ startWorkspace(
             const calendar = days.map(d => ({ ...d, name: shortDate(d.date, TODAY) }));
             home.assignmentWeek = { data, today: TODAY, days: calendar, blocked, plan };
             connect(home);
-            home.addEventListener('printassignment', ({ detail }) => printPlan(detail.text));
+            home.addEventListener('printassignment', ({ detail }) => outputPlan(detail.text, 'print'));
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
             // Keep the shared weekly calendar's current and elapsed date treatments.
