@@ -17,6 +17,14 @@ const whole=(record:LeaveRequest | Partial<Absence>)=>{
     if(record.start || record.end)throw new Error('Choose a full day. Partial days are unavailable for seasonal assignments.');
 };
 
+export function absenceDetail(details:Map<string,Pick<Absence,'id'|'reason'|'requestId'>>,key:string){
+    const current=details.get(key);
+    if(current)return current;
+    const created={id:'leave-'+crypto.randomUUID()};
+    details.set(key,created);
+    return created;
+}
+
 // The shared editor plans the request. Validate its complete result against
 // the seasonal roster before the first change to the assignment engine.
 export function planLeave(edits:LeaveEdit[],season:Season){
@@ -24,6 +32,7 @@ export function planLeave(edits:LeaveEdit[],season:Season){
     const requests=season.requests.map(r=>({...r}));
     const absences=season.absences.map(a=>({...a}));
     const decisions=edits.flatMap(e=>e.kind==='request' && e.record.status==='accepted'?[e.record]:[]);
+    if(new Set(absences.map(a=>a.id)).size!==absences.length)invalid();
     if(!edits.length || decisions.length>1)invalid();
     const decision=decisions[0];
     const original=requests.find(r=>r.id===decision?.id);
@@ -75,7 +84,7 @@ export function planLeave(edits:LeaveEdit[],season:Season){
         }
         if(e.type==='removeRecord'){
             const n=absences.findIndex(a=>a.id===e.id);
-            if(n<0 || (edits.length>1 && (!earlier || absences[n].requestId!==earlier || days.has(absences[n].date))))invalid();
+            if(n<0 || (edits.length>1 && (!earlier || absences[n].teacherId!==decision?.teacherId || absences[n].requestId!==earlier || days.has(absences[n].date))))invalid();
             absences.splice(n,1);
             continue;
         }
@@ -87,6 +96,7 @@ export function planLeave(edits:LeaveEdit[],season:Season){
         }else if(a.requestId || edits.length!==1)invalid();
         const n=a.id?absences.findIndex(old=>old.id===a.id):-1;
         if(a.id && n<0)invalid();
+        if(n>=0 && absences[n].requestId && absences[n].teacherId!==a.teacherId)invalid();
         if(absences.some((old,k)=>n!==k && old.teacherId===a.teacherId && old.date===a.date))
             throw new Error('Time off is already recorded for '+a.date+'.');
         if(n>=0)Object.assign(absences[n],a);
@@ -96,7 +106,7 @@ export function planLeave(edits:LeaveEdit[],season:Season){
         if(earlier){
             if(!touched.has(earlier))invalid();
             for(const a of absences)if(a.requestId===earlier){
-                if(!days.has(a.date))invalid();
+                if(a.teacherId!==decision.teacherId || !days.has(a.date))invalid();
                 a.requestId=decision.id;
             }
         }

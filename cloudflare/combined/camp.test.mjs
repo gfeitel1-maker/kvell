@@ -510,3 +510,30 @@ test('a replacement or cancellation only removes the earlier request’s own dat
     const revised=planLeave([cancel[1],request({...current,status:'accepted',startDate:dates[0]})],before);
     assert.equal(revised.absences[0].requestId,'r');
 });
+
+test('moving time off and marking the original day off again preserves both identities',async()=>{
+    const {planLeave,absenceDetail}=await import('./seasonalLeave.ts');
+    const map=new Map();
+    const seeded=absenceDetail(map,'0-0');
+    assert.equal(absenceDetail(map,'0-0').id,seeded.id);
+    const first={teacherId:'1',date:dates[0],...seeded};
+    const move={type:'saveRecord',kind:'absence',record:{...first,date:dates[1]}};
+    const moved=planLeave([move],{...leaveState,absences:[first]});
+    map.delete('0-0');
+    const fresh={teacherId:'1',date:dates[0],...absenceDetail(map,'0-0')};
+    assert.notEqual(first.id,fresh.id);
+    const result=planLeave([{type:'removeRecord',kind:'absence',id:first.id}],
+        {...leaveState,absences:[fresh,...moved.absences]});
+    assert.deepEqual(result.absences,[fresh]);
+});
+test('a request cannot remove another person’s leave after reassignment',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const linked={teacherId:'1',date:dates[0],requestId:'old',id:'a'};
+    const before={...leaveState,available:()=>true,absences:[linked],
+        requests:[{...accepted,id:'old'},{...pending,replacesId:'old'}]};
+    assert.throws(()=>planLeave([{type:'saveRecord',kind:'absence',
+        record:{id:'a',teacherId:'2',date:dates[0]}}],before));
+    assert.throws(()=>planLeave([{type:'removeRecord',kind:'absence',id:'a'},
+        request({id:'old',status:'replaced'}),request({...pending,status:'accepted'})],
+        {...before,absences:[{...linked,teacherId:'2'}]}));
+});

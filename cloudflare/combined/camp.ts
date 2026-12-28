@@ -2,7 +2,7 @@ import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/k
 import { clock } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
-import { planLeave, type LeaveEdit } from './seasonalLeave.ts';
+import { absenceDetail, planLeave, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
@@ -680,7 +680,7 @@ function absences():Absence[]{
     return staff.flatMap((_,i)=>seasonDates.flatMap((date,d)=>{
         if(get(9,i,d)!==off)return [];
         const key=i+'-'+d;
-        return [{teacherId:String(i+1),date,...(absenceDetails.get(key)??{id:'absence-'+key})}];
+        return [{teacherId:String(i+1),date,...absenceDetail(absenceDetails,key)}];
     }));
 }
 function saveLeave(edits:LeaveEdit[]){
