@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
+import { publish } from './assets.mjs';
 // Run from the repository root with an empty output path. The trial stays separate.
 import { execFileSync as run } from 'node:child_process';
-import { readFileSync as read, readdirSync, writeFileSync as write, mkdirSync, copyFileSync, appendFileSync } from 'node:fs';
+import { existsSync, readFileSync as read, readdirSync, writeFileSync as write, mkdirSync, copyFileSync, appendFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { verify } from './verify.mjs';
 import { screens } from '../../core/build/screens.mjs';
@@ -12,7 +12,7 @@ import { localProfile } from './department.ts';
 import assert from 'node:assert/strict';
 
 // Standalone builds exclude the school adapter and room service.
-const editions = new Map([['camp','Camp'],['front-desk','Front Desk'],['security','Security']]);
+import { editions } from './editions.mjs';
 
 const localOnly = {
     name: 'local-assignment-host',
@@ -45,7 +45,7 @@ function standalonePage(html, edition) {
         .replace(/<a class="camp-link"[^>]*>ECLC<\/a>/, '')
         .replace(/<dialog id="overview"[\s\S]*?<script type="module"/, '<script type="module"')
         .replace('Camp · Kvell', title+' · Kvell').replace('Opening Camp…', 'Opening '+title+'…');
-    assert(!page.includes('<dialog') && page.includes('data-edition=') && page.includes('src="/camp.js"'));
+    assert(!page.includes('<dialog') && page.includes('data-edition='));
     return page;
 }
 
@@ -59,13 +59,15 @@ function checkLocal(file, edition) {
     }
 }
 
-const edition = process.argv[3];
-if (process.argv.length > 4 || (edition !== undefined && !editions.has(edition))) throw new Error('Unknown department');
-const out = resolve(process.argv[2]);
+const [, , destination, mode, previous] = process.argv;
+if (mode === '--previous') {
+    assert(previous && process.argv.length === 5, 'Supply one previous combined build');
+} else if (process.argv.length > 4 || (mode !== undefined && !editions.has(mode))) throw new Error('Unknown department');
+const edition = previous ? undefined : mode;
+const out = resolve(destination);
 mkdirSync(out);
 const file = (name) => join(out, name);
 const input = combinedPreview();
-if (!edition) write(file('app.js'), "import './camp.js';");
 for (const [name, source] of Object.entries({
     'kvell-mark.svg': 'core/brand/kvell-mark.svg',
     'kvell-logo.svg': 'core/brand/kvell-logo.svg',
@@ -116,12 +118,8 @@ run(
     { cwd: 'core/engine', stdio: 'inherit' },
 );
 
-// Bind each document to the module and engine built together.
-const integrity = (name) => 'sha256-' + createHash('sha256').update(read(file(name))).digest('base64');
-const page = read('cloudflare/combined/camp.html', 'utf8')
-        .replace('SCRIPT_HASH', integrity('camp.js'))
-        .replace('ENGINE_HASH', integrity('camp.wasm'))
-        .replace(
+const page = publish(out, read('cloudflare/combined/camp.html', 'utf8'), Boolean(edition), previous)
+    .replace(
         '/* shared */',
         () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
     );
@@ -132,5 +130,11 @@ if (edition) {
     write(file('camp.html'), page);
     copyFileSync(file('camp.html'), file('index.html'));
     write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
+    // The independent post host contains neither the school mount nor room services.
+    const security = file('security');
+    run(process.execPath, ['cloudflare/combined/build.mjs', security, 'security'], {stdio:'inherit'});
+    const prior = previous && join(previous, 'security');
+    const entry = join(security, 'index.html');
+    write(entry, publish(security, read(entry, 'utf8'), false, prior && existsSync(prior) ? prior : undefined, true));
     await verify(out);
 }

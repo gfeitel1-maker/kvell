@@ -3,14 +3,18 @@
 import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { startChrome, sleep } from '../../skills/tools/browser.mjs';
 
 export async function verify(out) {
-    const files = new Set(readdirSync(out));
-    for (const bundle of ['app.js', 'camp.js']) {
+    const files = new Set(readdirSync(out, {recursive:true, withFileTypes:true})
+        .filter(entry => entry.isFile())
+        .map(entry => relative(out, join(entry.parentPath, entry.name)).split(sep).join('/')));
+    const script = readFileSync(join(out, 'index.html'), 'utf8').match(/src="\/(v-[a-f0-9]{64}\/camp\.js)"/)[1];
+    const engine = script.replace(/\.js$/, '.wasm');
+    for (const bundle of [...files].filter(name => name.endsWith('.js'))) {
         assert.doesNotMatch(
             readFileSync(join(out, bundle), 'utf8'),
             /\b(localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|WebSocket)\b/,
@@ -31,12 +35,12 @@ export async function verify(out) {
     const pending = new Promise(resolve => { release = resolve; });
     let stale, served;
     const server = createServer(async (request, response) => {
-        const name = request.url.split('?')[0].slice(1) || 'index.html';
+        const name = request.url.split('?')[0].slice(1).replace(/(^|\/)$/, '$1index.html');
         if (request.method !== 'GET' || !files.has(name) || name === '_headers') {
             response.writeHead(404).end();
             return;
         }
-        if (name === 'camp.wasm') await pending;
+        if (name === engine) await pending;
         response.writeHead(200, { 'Content-Type': mime[name.split('.').at(-1)], 'Content-Security-Policy': csp });
         if (request.url === '/camp.html?fixture') {
             // Only this loopback server provides a second installation. No public query switch.
@@ -52,7 +56,7 @@ export async function verify(out) {
         // Still executable, but from a different build. Only integrity checks should reject these.
         if (stale === name) {
             served = name;
-            response.end(Buffer.concat([bytes, name === 'camp.js' ? Buffer.from('\n') : Buffer.from([0, 1, 0])]));
+            response.end(Buffer.concat([bytes, name === script ? Buffer.from('\n') : Buffer.from([0, 1, 0])]));
             return;
         }
         response.end(bytes);
@@ -88,13 +92,13 @@ export async function verify(out) {
         const rejected = new Set();
         chrome.on('Log.entryAdded', ({ entry }) => {
             if (/integrity/i.test(entry.text)) {
-                for (const asset of ['camp.js', 'camp.wasm']) {
+                for (const asset of [script, engine]) {
                     if (entry.text.includes(url + asset)) rejected.add(asset);
                 }
             }
         });
         await chrome.send('Log.enable');
-        for (const asset of ['camp.js', 'camp.wasm']) {
+        for (const asset of [script, engine]) {
             stale = asset;
             await chrome.send('Page.navigate', { url: url + 'front-desk.html?stale=' + asset });
             for (let i = 0; i < 100 && !rejected.has(asset); i++) await sleep(50);
@@ -109,6 +113,10 @@ export async function verify(out) {
             assert(await chrome.js("return deep(document,'.day-slot button').some(b => b.getClientRects().length) && !document.querySelector('#loading')"));
         }
         await chrome.send('Log.disable');
+        const security = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=security]').href");
+        await chrome.send('Page.navigate', { url: security });
+        await waitFor('.day-slot button');
+        assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
         for (const width of [1280, 768, 375]) {
             await chrome.send('Emulation.setDeviceMetricsOverride', {
                 width,

@@ -1,3 +1,4 @@
+import { clockSpan, wallTime } from './staffPlan.ts';
 type Person = { id: number; name: string };
 type Times = { start: string; end: string };
 type Post = {
@@ -24,9 +25,9 @@ export function deskEditor(model: Model, ui: Controls): string {
     const options = ['Choose staff', ...model.spares.map(person => person.name)];
     const posts = ['Choose post', ...model.posts.map(post => post.name)];
 
-    const range = ({ start, end }: Times) => esc(start) + '–' + esc(end);
+    const range = ({ start, end }: Times) => esc(clockSpan(start,end));
     const hours = ({ start, end }: Times) =>
-        field('Start', 'start', start, 'time') + field('End', 'end', end, 'time');
+        field('Start', 'start', wallTime(start), 'time') + field('End', 'end', wallTime(end), 'time');
 
     return model.posts.map(post => {
         const target = `${post.id}:${model.day}`;
@@ -52,10 +53,10 @@ export function deskEditor(model: Model, ui: Controls): string {
             return expand('Add relief', detail, form(`relieve:${target}:${index}`,
                     select('Staff', 'person', options, 0, cleared) + hours(gap), 'Assign relief'));
         }).join('');
-        const needs = expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(post.at)}`,
+        const needs = expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(wallTime(post.at))}`,
             form(`need:${post.id}`,
                 field('At opening', 'base', String(post.base), 'number') +
-                field('Change at', 'at', post.at, 'time') +
+                field('Change at', 'at', wallTime(post.at), 'time') +
                 field('Until closing', 'peak', String(post.peak), 'number'), 'Save for all days'));
         return row(esc(post.name), range({ start: model.open, end: model.close })) + relief +
             expand('Staffing and shifts', esc(post.name), needs + shifts);

@@ -59,6 +59,7 @@ export function assignmentProfile(profile: AssignmentProfile) {
     // Only explicit fixtures have a shared pool. Job links remain a separate capability.
     const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
     return {
+        overnight: profile===securityProfile,
         // Only these seeded jobs hold the visitor gate clearance in the example.
         restrictions: profile===securityProfile ? [{post:2, jobs:[4,5,6,7]}] : [],
         posts: profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : undefined, minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays), canImport: imports === 'allowed', room, shared: room!==undefined };
@@ -69,4 +70,10 @@ export function assignmentProfile(profile: AssignmentProfile) {
 export function reliefDecision(minimum: number, local: number, shared: number) {
     if (local > minimum) return 'assign';
     return local + shared > minimum ? 'review' : 'blocked';
+}
+
+// A service day belongs to the date it opens. After midnight the same
+// operation continues on the next clock day, before the next opening.
+export function serviceMinute(minute:number, open:number):number {
+    return minute < open ? minute + 1440 : minute;
 }

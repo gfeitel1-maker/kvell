@@ -213,7 +213,8 @@ startWorkspace(
         if (sections) {
             const view = createElement('c-kvell-setup', { is: Setup });
             view.assignmentSection = screen;
-            view.assignmentPeriod = season.title + ' · Monday through Friday';
+            view.assignmentPeriod = season.title + (profile.weekdays[0] === 2 ? ' · Tuesday through Saturday' : ' · Monday through Friday') +
+                (profile.overnight ? ' · An earlier closing time ends the next day. Shifts and time off follow the opening date.' : '');
             view.breakIndex = breaks;
             view.addEventListener('assignmentsettings', event => onSettings(event.detail));
             view.today = currentDate;
@@ -291,32 +292,41 @@ startWorkspace(
             return;
         }
         if (grid) {
-            const daily = createElement('c-kvell-daily-view', { is: DailyView });
-            daily.words = data.words;
-            daily.rooms = data.rooms;
-            daily.ageGroups = data.ageGroups;
-            daily.plan = grid;
-            const open = ({ detail: { roomId } }) => {
-                onNavigate('placements', roomId);
-                queueMicrotask(() => {
-                    const board = document.querySelector('c-kvell-usual-rooms');
-                    const column = board?.shadowRoot.querySelector('[data-column="' + roomId + '"]');
-                    column?.scrollIntoView({ block: 'center', inline: 'center' });
-                    column?.querySelector('button')?.focus();
-                });
-            };
-            for (const event of ['openroom', 'assigncover', 'showcovers']) daily.addEventListener(event, open);
-            const line = createElement('c-kvell-day-line', { is: DayLine });
-            const corner = createElement('c-kvell-shift-switch', { is: ShiftSwitch });
-            corner.slot = 'corner';
-            corner.corner = true;
-            // Full-day assignment policy has no hourly switches or early break requests.
-            for (const control of [line, corner]) {
-                control.date = today;
-                control.today = currentDate;
+            if (grid.length > 1) target.classList.add('kv-form');
+            for (const plan of grid) {
+                if (plan.date !== today) {
+                    const date = document.createElement('h2');
+                    date.className = 'kv-title';
+                    date.textContent = 'After midnight · ' + shortDate(plan.date, today);
+                    target.append(date);
+                }
+                const daily = createElement('c-kvell-daily-view', { is: DailyView });
+                daily.words = data.words;
+                daily.rooms = data.rooms;
+                daily.ageGroups = data.ageGroups;
+                daily.plan = plan;
+                const open = ({ detail: { roomId } }) => {
+                    onNavigate('placements', roomId);
+                    queueMicrotask(() => {
+                        const board = document.querySelector('c-kvell-usual-rooms');
+                        const column = board?.shadowRoot.querySelector('[data-column="' + roomId + '"]');
+                        column?.scrollIntoView({ block: 'center', inline: 'center' });
+                        column?.querySelector('button')?.focus();
+                    });
+                };
+                for (const event of ['openroom', 'assigncover', 'showcovers']) daily.addEventListener(event, open);
+                const line = createElement('c-kvell-day-line', { is: DayLine });
+                const corner = createElement('c-kvell-shift-switch', { is: ShiftSwitch });
+                corner.slot = 'corner';
+                corner.corner = true;
+                // Full-day assignment policy has no hourly switches or early break requests.
+                for (const control of [line, corner]) {
+                    control.date = plan.date;
+                    control.today = currentDate;
+                }
+                daily.append(corner);
+                target.append(line, daily);
             }
-            daily.append(corner);
-            target.append(line, daily);
             return;
         }
         if (screen !== 'teachers' && screen !== 'day') throw new Error('Missing department view');
@@ -433,14 +443,16 @@ for (const root of [school, summer]) {
     link.href = root === school ? assignmentPath + location.search : schoolUrl;
     // A separate tab keeps each in-memory assignment workspace intact.
     if (profile.shared) {
-        const other = document.createElement('a');
-        other.className = 'camp-link';
-        other.href = profile.posts ? '/camp' : '/front-desk';
-        other.textContent = profile.posts ? 'Camp' : 'Front Desk';
-        other.target = '_blank';
-        other.rel = 'noopener';
-        other.title = 'Open ' + other.textContent + ' in a new tab';
-        link.after(other);
+        for (const [path, label] of [[profile.posts ? '/camp' : '/front-desk', profile.posts ? 'Camp' : 'Front Desk'], ['/security/', 'Security']]) {
+            const other = document.createElement('a');
+            other.className = 'camp-link';
+            other.href = path;
+            other.textContent = label;
+            other.target = '_blank';
+            other.rel = 'noopener';
+            other.title = 'Open ' + label + ' in a new tab';
+            link.after(other);
+        }
     }
     link.onclick = e => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
