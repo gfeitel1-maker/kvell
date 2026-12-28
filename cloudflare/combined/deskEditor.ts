@@ -6,7 +6,7 @@ type Post = {
     base: number;
     at: string;
     peak: number;
-    people: (Person & Times)[];
+    people: (Person & Times & { index: number })[];
     gaps: (Times & { short: number; need?: number })[];
 };
 type Model = { day: number; open: string; close: string; posts: Post[]; spares: Person[] };
@@ -22,16 +22,27 @@ type Controls = {
 export function deskEditor(model: Model, ui: Controls): string {
     const { expand, row, field, form, select, esc } = ui;
     const options = ['Choose staff', ...model.spares.map(person => person.name)];
+    const posts = ['Choose post', ...model.posts.map(post => post.name)];
+    const destination = select('Post', 'post', posts, 0);
     const range = ({ start, end }: Times) => esc(start) + '–' + esc(end);
     const hours = ({ start, end }: Times) =>
         field('Start', 'start', start, 'time') + field('End', 'end', end, 'time');
 
     return model.posts.map(post => {
         const target = `${post.id}:${model.day}`;
-        const shifts = post.people.map(person =>
-            expand(esc(person.name), range(person),
-                form(`shift:${person.id}:${target}`, hours(person), 'Save shift'))
-        ).join('');
+        const shifts = post.people.map(person => {
+            const assignment = `${person.id}:${target}`;
+            const segment = `${assignment}:${person.index}`;
+            const primary = person.index === 0;
+            const edit = form(`shift:${primary ? assignment : segment}`, hours(person), 'Save shift');
+            const handoff = expand('Handoff', 'Move to another post for the rest of this shift',
+                form(`split:${segment}`, destination + field('Switch at', 'at', '', 'time'), 'Save handoff'));
+            const extra = primary
+                ? expand('Add shift', 'Choose hours outside existing shifts',
+                    form(`leg:${assignment}`, destination + hours({ start: '', end: '' }), 'Add shift'))
+                : form(`remove:${segment}`, '', 'Remove this shift');
+            return expand(esc(person.name), range(person), edit + handoff + extra);
+        }).join('');
         const relief = post.gaps.map((gap, index) => {
             const detail = `${range(gap)} · ${gap.short} short${gap.need === undefined ? '' : ' of ' + gap.need}`;
             if (!model.spares.length) return row('No unassigned staff', detail);

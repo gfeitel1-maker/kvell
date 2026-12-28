@@ -280,6 +280,30 @@ export async function verify(out) {
             return document.getElementById('notice').textContent;
         `);
         await deskClick('[data-action="day:3"]');
+        const shifts=()=>chrome.js(`
+            const forms=[...document.querySelectorAll('form[data-action^="shift:0:"]')];
+            return forms.map(f=>f.elements.start.value+'–'+f.elements.end.value).join(', ');
+        `);
+        await saveDesk('split:0:1:3:0',{post:'2',at:'12:00'});
+        assert.match(await shifts(),/08:30–12:00/);
+        assert.match(await shifts(),/12:00–16:30/);
+        assert.match(await saveDesk('shift:0:2:3:1',{start:'11:59'}),/overlap/);
+        // Discard the rejected draft and read the saved schedule from a fresh render.
+        await deskClick('[data-action="day:4"]');
+        await deskClick('[data-action="day:3"]');
+        assert.match(await shifts(),/12:00–16:30/);
+        await deskClick('[data-screen="leave"]');
+        await deskClick('[data-action="away:0"]');
+        assert.doesNotMatch(await shifts(),/12:00–16:30/);
+        await deskClick('[data-action="clear:0"]');
+        assert.match(await shifts(),/12:00–16:30/);
+        await saveDesk('remove:0:2:3:1',{});
+        assert.doesNotMatch(await shifts(),/12:00–16:30/);
+        await saveDesk('leg:0:1:3',{post:'2',start:'12:10',end:'14:00'});
+        assert.match(await shifts(),/12:10–14:00/);
+        await saveDesk('remove:0:2:3:1',{});
+        await saveDesk('shift:0:1:3',{end:'16:30'});
+        await deskClick('[data-screen="day"]');
         assert.match(await saveDesk('relieve:1:3:0',{}),/Choose available/);
         assert.match(await saveDesk('relieve:1:3:0',{person:'1',start:'15:00',end:'15:30'}),/covers part/);
         await saveDesk('relieve:1:3:0',{person:'1',start:'16:00',end:'16:10'});
