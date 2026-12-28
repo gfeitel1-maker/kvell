@@ -102,3 +102,47 @@ test('The shift editor shows the next day and submits ordinary wall times for ha
     assert.ok(fields.some(([key,value])=>key==='end'&&value==='02:30'));
     assert.ok(fields.every(([,value])=>!value.includes(':')||value<'24:00'));
 });
+
+test('Staffing restores the original service dates and one live message per conversation', async () => {
+    const { readState, restoreThreads } = await import('./staffingState.ts');
+    const state = {
+        version:1, department:'security', first:'2026-12-28', camp:'Security', start:'22:00', end:'30:00', breaks:0,
+        units:['Campus'], groups:[{name:'Gate',unit:0}], staff:[{name:'Lee',role:'Officer'}],
+        commands:[], log:[], requests:[], absenceDetails:[], approvals:[], dutyLog:[],
+        messages:[{id:'one',teacherId:'1',date:'2027-01-01',status:'draft'}],
+        conversations:[{i:0,d:4,last:{place:'Gate',hours:''},baseline:{place:'',hours:''},notice:'one'}],
+    };
+    const saved = readState(structuredClone(state),'security');
+    assert.equal(departmentCalendar([1,2,3,4,5], new Date(saved.first+'T12:00:00')).seasonDates[4], '2027-01-01');
+    const threads = restoreThreads(saved);
+    threads.get('0:4').notice.status='sent';
+    assert.equal(saved.messages[0].status,'sent');
+    for (const bad of [null, {version:2}, {department:'camp'}, {first:'2026-02-30'}, {groups:[{name:'x',unit:2}]},
+        {breaks:7}, {messages:[]}, {staff:[]}, {log:[null]}]) {
+        assert.throws(()=>restoreThreads(readState(bad && {...state,...bad}, 'security')));
+    }
+});
+
+test('Only successful staffing mutations replay, and restoration never opens as owner', async () => {
+    const { trackEngine } = await import('./staffingState.ts');
+    const calls=[];
+    const raw={change:(op,i,v,d)=>{calls.push([op,i,v,d]);return i===99 ? 1:0;},desk_hours:()=>0,camp_read:()=>42};
+    const commands=[];
+    const engine=trackEngine(raw,commands);
+    engine.change(3,99,1,0);
+    engine.change(3,0,4294967295,0);
+    engine.desk_hours(1320,1800);
+    engine.change(13,0,1,0);
+    engine.change(10,0,0,0);
+    assert.equal(engine.camp_read(),42);
+    assert.deepEqual(commands,[['change',3,0,4294967295,0],['desk_hours',1320,1800]]);
+    engine.change(11,0,0,0);
+    assert.deepEqual(commands.slice(2),[['change',13,0,1,0],['change',10,0,0,0],['change',11,0,0,0]]);
+    calls.length=0;
+    trackEngine(raw,commands);
+    assert.deepEqual(calls,[[3,0,4294967295,0],[13,0,1,0],[10,0,0,0],[11,0,0,0],[13,0,0,0]]);
+    for (const invalid of [['change',3,99,1,0],['change',3,-1,0,0],['change',3],['change',20,1,1,0],
+        ['toString'], ['camp_read',1,0,0], ['desk_hours',-1,6]]) {
+        assert.throws(()=>trackEngine(raw,[invalid]));
+    }
+});

@@ -353,3 +353,27 @@ describe('one person in two departments, from the joining to the other one\'s Co
         expect(center.data().mayHaveChanged).toBeUndefined();
     });
 });
+
+test('independent school restores its own coverage, messages and history and refuses incompatible access state', async () => {
+    const storage = { value: null, save(value) { this.value = JSON.parse(JSON.stringify(value)); } };
+    const reopen = () => previewCenter(withChannels(smallCenter()), {
+        me: ME, users: { [ME]: 'You' }, today: MONDAY, at: AT, storage
+    });
+    const center = reopen();
+    expect(storage.value).toBeNull();
+    const added = await center.saver.save({ type: 'addCover', cover: {
+        teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00'
+    } });
+    expect(added.ok).toBe(true);
+    const restored = reopen();
+    expect(restored.data().covers).toEqual(center.data().covers);
+    expect(restored.data().messages).toEqual(center.data().messages);
+    expect(restored.history()).toEqual(center.history());
+    const saved = storage.value;
+    for (const invalid of [{ ...saved, version: 99 }, { ...saved, records: {} },
+        { ...saved, state: { ...saved.state, access: {} } }, { ...saved, history: null }]) {
+        storage.value = invalid;
+        expect(reopen).toThrow();
+        expect(storage.value).toBe(invalid);
+    }
+});

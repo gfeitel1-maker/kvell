@@ -901,3 +901,78 @@ test('only selected departments appear in owner order with no implicit dependenc
         assert.throws(() => selection(invalid));
     }
 });
+
+test('owner storage works across providers and preserves the first simultaneous save', async t => {
+    const { departmentRequest, sqliteDepartment } = await import('./storage.ts');
+    const { DatabaseSync } = await import('node:sqlite');
+    const dir = mkdtempSync(join(tmpdir(), 'kvell-owner-'));
+    const path = join(dir, 'departments.db');
+    let db = new DatabaseSync(path);
+    t.after(() => { db.close(); rmSync(dir, {recursive:true,force:true}); });
+    const origin = 'https://center.invalid';
+    const open = async id => sqliteDepartment(db,id);
+    const call = (id, value, auth = open, from = origin) => departmentRequest(new Request(
+        origin + '/api/kvell/v1/departments/' + id, value ? {
+            method:'PUT', headers:{Origin:from,'Content-Type':'application/json'}, body:JSON.stringify(value)
+        } : {}), auth);
+    const first = {revision:1, value:{
+        version:1, department:'camp', first:'2026-12-28', camp:'Test', start:'08:30', end:'16:30', breaks:0,
+        units:['North'], groups:[{name:'Acorns',unit:0}], staff:[{name:'Lee',role:'Counselor'}],
+        commands:[], log:[], requests:[], absenceDetails:[], approvals:[], dutyLog:[], messages:[], conversations:[]
+    }};
+    const denied = async () => null;
+    assert.equal((await call('camp', null, denied)).status,403);
+    assert.equal((await call('camp', first, denied)).status,403);
+    assert.equal((await call('camp', first, open, 'https://other.invalid')).status,403);
+    assert.equal((await call('missing')).status,404);
+    assert.equal((await call('camp', {revision:1,value:null})).status,400);
+    assert.equal((await call('camp', {revision:1,value:{text:'x'.repeat(2097152)}})).status,413);
+    for (const id of ['security','front-desk','camp']) {
+        assert.deepEqual(await (await call(id)).json(),{revision:0,value:null});
+        const doc = {...first,value:{...first.value,department:id}};
+        const results = await Promise.all([call(id,doc),call(id,doc)]);
+        assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+    }
+    db.close();
+    db = new DatabaseSync(path);
+    const second = {revision:2,value:{...first.value,camp:'New'}};
+    for (const value of [{name:'broken'}, {...first.value,department:'security'}, {...first.value,commands:[['invalid']]}]) {
+        assert.equal((await call('camp',{revision:2,value})).status,400);
+    }
+    assert.equal((await call('eclc',first)).status,400);
+    assert.deepEqual(await (await call('camp')).json(),first);
+    assert.equal((await call('camp',second)).status,200);
+    assert.equal((await call('camp',first)).status,409);
+    assert.deepEqual(await (await call('camp')).json(),second);
+    assert.deepEqual((await (await call('security')).json()).value,{...first.value,department:'security'});
+    assert.equal((await call('camp',second,async()=>{throw Error('offline');})).status,503);
+    let row = null;
+    const alternative = async () => ({
+        load:async()=>row,
+        commit:async(expected,value)=>{
+            if (expected !== (row?.revision ?? 0)) return false;
+            row = {revision:expected + 1,value};
+            return true;
+        }
+    });
+    assert.equal((await call('camp',first,alternative)).status,200);
+    assert.deepEqual(await (await call('camp',null,alternative)).json(),first);
+});
+
+test('owner review survives an intervening hours check before disable and restart', async () => {
+    const {trackEngine} = await import('./staffingState.ts');
+    const fresh = () => {
+        const raw = new WebAssembly.Instance(module).exports;
+        assert.equal(raw.change(20,2,3,0),0);
+        return raw;
+    };
+    const journal = [];
+    const engine = trackEngine(fresh(),journal);
+    assert.equal(engine.change(13,0,1,0),0);
+    assert.equal(engine.change(10,0,0,0),0);
+    assert.equal(engine.desk_hours(510,1020),0);
+    assert.equal(engine.change(11,0,0,0),0);
+    const reopened = trackEngine(fresh(),journal);
+    assert.equal(reopened.camp_read(1,0,0),engine.camp_read(1,0,0));
+    assert.equal(reopened.camp_read(3,0,0),0);
+});

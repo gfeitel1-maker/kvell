@@ -2,7 +2,7 @@
  * The preview's center: an example center's records held in the in-memory door (memoryDoor.js) as
  * Salesforce would hold them, read back through kvellRecords, and changed through Kvell's own save
  * sequence (kvellSave) with the door as its adapter, so a change in the preview saves, is refused,
- * drafts messages, is kept in the history and is undone as in Salesforce. Nothing leaves the page.
+ * drafts messages, is kept in the history and is undone as in Salesforce. Only an installed center forwards snapshots to its own storage adapter.
  *
  * previewCenter(data, { me, users, today, at, access, emails }) -> { door, saver, data(), read(), load(id), history(),
  * location(), locations(), open(id), people, person, peopleAlone() }. `access`, a center whose access Kvell keeps
@@ -28,9 +28,43 @@ export function sendInPreview(message, teacher) {
     return { status: 'Sent', result: 'Sent by email.' };
 }
 
-export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, joined, emails = {}, move }) {
+// One fixed demonstration center. Never reinterpret a snapshot with a different
+// authority model (joined jobs or managed access) as an unrestricted installation.
+function storedDoor(storage, records, options) {
+    const value = storage.value;
+    if (value !== null) {
+        const state = value?.state;
+        const lists = Object.keys(memoryDoor().records);
+        if (value?.version !== 1 || !state || typeof state !== 'object' || 'access' in state || 'joined' in state ||
+            ![state.time, state.n, state.idLast].every(n => Number.isSafeInteger(n) && n >= 0) ||
+            ![state.touched, state.chosen, state.removed, value.history].every(Array.isArray) ||
+            !value.history.every(h => typeof h?.id === 'string' && Number.isFinite(Date.parse(h.at)) && Array.isArray(h.records)) ||
+            !lists.every(key => Array.isArray(value.records?.[key]) && value.records[key].every(row => typeof row?.Id === 'string')) ||
+            Object.keys(value.records).length !== lists.length) {
+            throw new Error('Unrecognized school data.');
+        }
+    }
+    const saved = value && { ...value.state, history: value.history };
+    const door = memoryDoor(value?.records ?? records, { ...options, clock: Date.now, saved });
+    // Form submissions, file restore and location changes also call the door
+    // directly. Snapshot only completed mutations, including erase and undo.
+    for (const method of ['apply', 'send']) {
+        const change = door[method];
+        door[method] = (...args) => {
+            const answer = change(...args);
+            if (answer.ok) storage.save({ version: 1, records: door.records, state: door.state(), history: door.history });
+            return answer;
+        };
+    }
+    return door;
+}
+
+export function previewCenter(start, { me, users = {}, overseers, today, at = Date.now(), access, joined, emails = {}, move, storage }) {
     // Several locations (D119) come as a list, one center's data each; nothing else changes.
-    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access, ...(joined ? { joined } : {}) } } : {}) });
+    const records = Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start);
+    const options = { start: at, me, users, emails, ...(overseers ? { overseers } : {}), ...(access ? { saved: { access, ...(joined ? { joined } : {}) } } : {}) };
+    if (storage && (access || joined || move)) throw new Error('This school needs its original access settings.');
+    const door = storage ? storedDoor(storage, records, options) : memoryDoor(records, options);
     const desk = move?.setting ? deskOver(door, { users, emails, ...move }) : null;
     /** A change to the door; an erasure takes what was typed into the move away too. */
     const apply = (change) => {

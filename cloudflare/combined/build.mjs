@@ -109,8 +109,19 @@ async function bundle({ output, ...options }, file = output.file) {
     }
 }
 
+// The public host and static examples never receive a storage capability.
+function installation(enabled) {
+    return replace({preventAssignment:true, 'import.meta.kvellInstalled': String(enabled)});
+}
+
+function installedPage(page) {
+    return page.replaceAll('Kvell (preview)', 'Kvell')
+        .replace('Fictional data only · Reload to reset', 'Sample staffing data')
+        .replace('</header>', '<span class="kv-status" role="status" id="installation-status">Opening saved data…</span></header>');
+}
+
 let engine;
-async function build(destination, edition, previous) {
+async function build(destination, edition, previous, installed = false) {
     const out = resolve(destination);
     mkdirSync(out);
     const file = name => join(out, name);
@@ -121,7 +132,16 @@ async function build(destination, edition, previous) {
     run(process.execPath, ['core/build/page.mjs', '--css', file('kvell-page.css')]);
     if (edition === 'eclc') {
         trial('index.html');
-        return bundle(school, file('app.js'));
+        if (!installed) return bundle(school, file('app.js'));
+        const inject = {
+            name: 'school-storage',
+            transform(code, id) {
+                if (id !== resolve('core/preview/app.js')) return;
+                return "import { openStorage } from '../../cloudflare/combined/storage.ts';\n" +
+                    code.replace('globalThis.kvellOpenStorage(', 'openStorage(');
+            },
+        };
+        return bundle({...school, plugins:[inject, installation(true), ...school.plugins]}, file('app.js'));
     }
     copyFileSync('core/brand/kvell-logo.svg', file('kvell-logo.svg'));
     appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
@@ -132,6 +152,7 @@ async function build(destination, edition, previous) {
     await bundle(screens('core/preview/placement.js', file('camp.js'), {
         part: 'core/preview/part.js',
         first: [
+            installation(installed),
             replace({preventAssignment:true, 'import.meta.kvellEdition': String(Boolean(edition)), 'import.meta.kvellProfile': edition ? JSON.stringify(localProfile(edition)) : 'undefined'}),
             ...(edition ? [localOnly] : []),
             combinedPreview().plugins[0],
@@ -168,7 +189,7 @@ async function build(destination, edition, previous) {
     }
 }
 
-async function independent(destination, ids) {
+async function independent(destination, ids, installed) {
     const selected = selection(ids);
     const root = resolve(destination);
 
@@ -177,13 +198,17 @@ async function independent(destination, ids) {
     if (multi) mkdirSync(root);
     for (const [id, label] of selected) {
         const dir = multi ? join(root, id) : root;
-        await build(dir, id);
-        if (multi) {
+        await build(dir, id, undefined, installed);
+        const js = read(join(dir, id === 'eclc' ? 'app.js' : 'camp.js'), 'utf8');
+        assert.equal(js.includes('/api/kvell/v1/departments/'), installed, 'Wrong storage mode for ' + id);
+        if (multi || installed) {
             const page = join(dir, 'index.html');
-            const html = read(page, 'utf8').replace('src="/camp.js"', 'src="./camp.js"')
+            const source = read(page, 'utf8');
+            const html = source.replace('src="/camp.js"', 'src="./camp.js"')
                 .replace('href="/favicon.ico"', 'href="./favicon.ico"')
                 .replace('<h1>Kvell (preview)</h1>', '<h1><a href="../">Departments</a> · ' + label + '</h1>');
-            write(page, html);
+            const content = multi ? html : source;
+            write(page, installed ? installedPage(content) : content);
         }
     }
     if (multi) {
@@ -193,7 +218,7 @@ async function independent(destination, ids) {
         const links = [...selected].map(([id, label]) => '<a class="kv-button kv-button_secondary" href="./' + id + '/">' + label + '</a>');
         const html = read('cloudflare/trial/index.html', 'utf8')
             .replace(/<div id="app">[\s\S]*?<\/script>/, '<main class="kv-card"><h2>Departments</h2><p>Fictional data only. Leaving a department resets its changes.</p><nav class="kv-actions">' + links.join('') + '</nav></main>');
-        write(join(root, 'index.html'), html);
+        write(join(root, 'index.html'), installed ? html.replace('Fictional data only. Leaving a department resets its changes.', 'Wait for Saved before leaving a department.').replaceAll('Kvell (preview)', 'Kvell') : html);
     }
 }
 
@@ -201,7 +226,7 @@ if (import.meta.main) {
     const [destination, mode, ...args] = process.argv.slice(2);
     if (!destination) throw new Error('Supply a fresh output directory');
     run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
-    if (mode === '--only') await independent(destination, args);
+    if (mode === '--only' || mode === '--install') await independent(destination, args, mode === '--install');
     else if (mode === '--previous') {
         assert(args.length === 1 && args[0], 'Supply one previous combined build');
         await build(destination, undefined, args[0]);

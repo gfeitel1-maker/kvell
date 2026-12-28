@@ -6,7 +6,7 @@
 // records sit in the in-memory door (memoryDoor.js) as Salesforce would hold them, and every change
 // goes through Kvell's own save sequence (kvellSave), so the preview saves, refuses, drafts messages,
 // keeps the history (R16) and takes changes back with Undo (R15) as Salesforce does. Changes live only
-// until the page is reloaded.
+// until the page is reloaded unless an independent installation supplies a store.
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
 // Outside the trial, ?center=access opens a center whose access Kvell keeps itself, for People and access (centers/access.js):
@@ -50,21 +50,23 @@ import { TRIAL, COMBINED } from './trial';
 import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
 // Only the two reviewed synthetic identities can be selected in a combined public build.
-const example = new URLSearchParams(window.location.search).get('center');
+// Only an explicit installation supplies this adapter. A URL can never select another saved center.
+const storage = import.meta.kvellInstalled === true ? await globalThis.kvellOpenStorage('eclc') : null;
+const example = storage ? 'demo' : new URLSearchParams(window.location.search).get('center');
 const accessAs = !TRIAL || (COMBINED && example === 'access') ? accessPerson(example) : null;
 const moving = TRIAL ? null : moveKey(new URLSearchParams(window.location.search).get('center'));
 const joinedAs = !TRIAL || (COMBINED && example === 'joined-both') ? joinedPerson(example) : null;
 const ME = accessAs ?? joinedAs ?? (moving ? 'dana' : 'preview-you');
 const JORDAN = 'preview-jordan';
 const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
-const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
-const key = centerKey(new URLSearchParams(window.location.search).get('center'));
+const several = example === LOCATIONS_KEY;
+const key = centerKey(example);
 // D255: today is the computer's own date, as a center's Kvell takes its own. Outside the trial, ?today=2026-12-07 fixes
 // it instead, so the tests and the screen check see the same day on every run. The example centers' made-up records are
 // placed from the day shown: today, or on a closed day the next open one, where the frame goes ("Not open today").
 const TODAY = todayAsked() ?? localToday();
 const SHOWN = shownDay(TODAY);
-showPicker(key);
+if (!storage) showPicker(key);
 const started = performance.now();
 // The rules are made ready before anything is built or shown, as the frame in Salesforce waits for them
 // with its first read of the records (kvellRules): the preview's center asks them as it is set up.
@@ -86,7 +88,7 @@ const kept = accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.loca
 const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
 const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
-const earlier = earlierToday(data); // newest first: made before the page opened
+const earlier = storage ? [] : earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
 if (alone) {
     // A few special days already on the calendar, so the year shows its marks (invented).
@@ -103,7 +105,21 @@ if (alone) {
 }
 // The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins. A center in its
 // move, which has no such form here, would list it among who opens it.
-const center = previewCenter(places ?? data, { me: ME, users: kept?.users ?? PEOPLE, overseers: moving ? [ME] : [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, joined: kept.joined, emails: kept.emails, move: kept.move } : {}) });
+function openCenter() {
+    try {
+        return previewCenter(places ?? data, { storage, me: ME, users: kept?.users ?? PEOPLE, overseers: moving ? [ME] : [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, joined: kept.joined, emails: kept.emails, move: kept.move } : {}) });
+    } catch (error) {
+        if (storage) {
+            const note = document.createElement('p');
+            note.className = 'page-note';
+            note.setAttribute('role', 'alert');
+            note.textContent = 'Kvell could not open this school. Check the saved copy before trying again. Nothing was overwritten.';
+            document.getElementById('app').replaceChildren(note);
+        }
+        throw error;
+    }
+}
+const center = openCenter();
 const { door, saver } = center;
 if (center.move) {
     await center.move.arrive(ME); // they opened Kvell, and the move is worked out before the records are read, as Cloudflare does for every call
@@ -118,7 +134,11 @@ export function refreshSchool(adapter) {
     app.data = projected(center.data());
 }
 const firstLocation = center.location();
-const named = (h) => (h.byId === FORM_BY ? { ...h, by: FORM_NAME } : h);
+const named = (h) => ({
+    ...h,
+    ...(storage ? { day: localToday(new Date(h.at)) } : {}),
+    ...(h.byId === FORM_BY ? { by: FORM_NAME } : {})
+});
 const history = () => [...center.history().map(named), ...(center.location() === firstLocation ? earlier : [])];
 const form = previewForm(door, { today: TODAY, base: () => `${window.location.origin}${window.location.pathname}${window.location.search}` });
 if (center.peopleAlone()) showPeopleAlone();
@@ -132,15 +152,17 @@ function listen() {
     app.data = projected(center.data());
     app.today = TODAY;
     app.addEventListener('switchlocation', (e) => showLocation(e.detail.id));
-    app.addEventListener('addlocation', (e) => {
+    app.addEventListener('addlocation', async (e) => {
         const { name, token } = e.detail;
         const answer = door.apply({ ...newLocationChange(name, center.data(), door.now()), location: center.location() });
+        if (storage) await storage.flush();
         if (answer.ok) showLocation(Object.values(answer.ids)[0]);
         else app.saved = { token, ok: false, error: answer.message, said: null };
     });
-    app.addEventListener('removelocation', (e) => {
+    app.addEventListener('removelocation', async (e) => {
         const here = center.location();
         const answer = door.apply({ ...removeLocationChange(center.data(), door.now()), location: here });
+        if (storage) await storage.flush();
         if (answer.ok) showLocation(center.locations().find((l) => l.id !== here).id);
         else app.saved = { token: e.detail.token, ok: false, error: answer.message, said: null };
     });
@@ -150,7 +172,11 @@ function listen() {
             if (detail.location !== center.location()) showLocation(detail.location);
             return;
         }
-        const apply = async (change) => door.apply(change);
+        const apply = async (change) => {
+            const answer = door.apply(change);
+            if (storage) await storage.flush();
+            return answer;
+        };
         const here = { location: center.location(), words: center.data().words, savedAt: new Date().toISOString(), others: center.locations().map((l) => l.name) };
         await fileWork({ ...door.file, apply }, detail, here, (work) => (app.fileWork = work), (e) => e.message);
         app.data = projected(center.read());
@@ -189,6 +215,7 @@ function listen() {
     app.addEventListener('save', async (e) => {
         const { change } = e.detail;
         const result = await (sharedBoard?.saveSchool(change) ?? saver.save(change));
+        if (storage) await storage.flush();
         // Every change sent with a token is answered, so no screen waits for ever (SHOW-134).
         if (!result || result.asked) {
             if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "That change wasn't saved.", said: null };
@@ -317,7 +344,11 @@ function showForm() {
     formShown.dataset.key = wanted;
     const page = createElement('c-kvell-time-off-form', { is: KvellTimeOffForm });
     page.today = TODAY;
-    page.sendRequest = async (request) => form.send(wanted, request);
+    page.sendRequest = async (request) => {
+        const answer = await form.send(wanted, request);
+        if (storage) await storage.flush();
+        return answer;
+    };
     formShown.append(page);
     for (const child of holder.children) child.hidden = true;
     holder.append(formShown);
@@ -403,8 +434,7 @@ function todayAsked() {
 }
 
 /** The computer's own date (D255). */
-function localToday() {
-    const now = new Date();
+function localToday(now = new Date()) {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 

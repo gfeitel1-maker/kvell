@@ -17,7 +17,7 @@ export async function verify(out) {
     for (const bundle of [...files].filter(name => /\.[cm]?[jt]s$/.test(name))) {
         assert.doesNotMatch(
             readFileSync(join(out, bundle), 'utf8'),
-            /\b(localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|WebSocket)\b/,
+            /\b(localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|WebSocket)\b|\/api\/kvell\/v1\/departments\//,
             'The combined examples must stay in memory',
         );
     }

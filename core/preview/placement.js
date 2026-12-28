@@ -342,7 +342,7 @@ startWorkspace(
                 form.today=currentDate;
                 form.words=data.words;
                 form.sendRequest=async request=>{
-                    const answer=submitRequest(request);
+                    const answer=await submitRequest(request);
                     if(answer.outcome==='sent'){
                         const badges=frame.department.badges;
                         frame.department={...frame.department,badges:{...badges,leave:badges.leave+1}};
