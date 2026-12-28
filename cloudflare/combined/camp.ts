@@ -162,8 +162,8 @@ const tab = (s: string, a: string, current: boolean) =>
 
 const select = (label: string, key: string, opts: string[], value: number) =>
     `<label class="kv-field">${label}<select class="kv-select" name="${key}">${opts.map((s, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
-const field = (label: string, key: string, value = '', type = 'text') =>
-    `<label class="kv-field">${label}<input class="kv-input" required maxlength="75" type="${type}" name="${key}" value="${esc(value)}"></label>`;
+const field = (label: string, key: string, value = '', type = 'text', required = true) =>
+    `<label class="kv-field">${label}<input class="kv-input" ${required ? 'required' : ''} maxlength="75" type="${type}" name="${key}" value="${esc(value)}"></label>`;
 const form = (a: string, body: string, label = 'Save') =>
     `<form class="kv-actions" data-action="${a}">${body}<button class="kv-button">${label}</button></form>`;
 const expand = (title: string, detail: string, body: string) =>
@@ -241,7 +241,7 @@ const reliefNames=(g:number,d:number)=>sharedAt(d).filter(t=>t.group===g).map(t=
 const count = (g:number,d:number) => get(13,g,d)+reliefNames(g,d).length;
 function relief() {
     const d=week*5+day;
-    const duties=staff.flatMap((p,i)=>duty(p) && (job(i) || busy(i,d)) ?
+    const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ?
         [row(esc(roleName(p)), person(i)+' · '+(busy(i,d)?'Check availability':group(job(i)))+' · Needs review')] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
         const candidates=staff.flatMap((p,i)=>{
@@ -338,17 +338,75 @@ function board() {
         )
     );
 }
+const seasonWeeks = Array.from({length:8}, (_,w)=>w);
 function edit(i: number) {
     const p = staff[i];
+    const weeks = seasonWeeks.map(w => {
+        const current = !p || Boolean(get(12,i,w*5));
+        const date = labelDay(w*5);
+        return `<button class="kv-button kv-chip" type="button" data-week-index="${w}" aria-pressed="${current}" aria-label="Week ${w+1}, ${date}">${w+1} · ${date.slice(5)}</button>`;
+    }).join('');
     return form(
         'staff:' + i,
-        (p ? '<p class="kv-label">' + esc(roleName(p)) + ' · Weeks ' +
-            Array.from({length: 8}, (_, w) => get(12,i,w*5) ? w+1 : null).filter(Boolean).join(', ') + '</p>' : '') +
-            field('Name', 'name', p?.name) +
-            select('Job / role', 'role', roles, p ? roles.indexOf(p.role) : 0) +
-            select('Home '+campWords.room, 'group', picks(), p ? get(8, i) : 0),
+        field('Name', 'name', p?.name) +
+        select('Job / role', 'role', roles, p ? roles.indexOf(p.role) : 0) +
+        '<div data-activity '+(p?.role==='Specialist'?'':'hidden')+'>'+field('Activity','activity',p?.activity,'text',false)+'</div>'+
+        '<div data-head '+(p?.role==='Unit head'?'':'hidden')+'>'+select(cap(campWords.ageGroup)+' led','head',['Unassigned',...units],(p?.headOf??-1)+1)+'</div>'+
+        select('Home '+campWords.room, 'group', picks(), p ? get(8, i) : 0) +
+        '<fieldset class="kv-fieldset"><legend>Working weeks</legend><div class="kv-pair">'+weeks+'</div>'+
+        '<span class="kv-small-muted">New weeks start without daily placements.</span></fieldset>'+
+        '<div class="kv-small-strong" role="status" data-week-review hidden></div>',
         p ? 'Save' : 'Add '+campWords.teachers,
     );
+}
+function staffFields(editor: HTMLFormElement) {
+    const role=roles[Number(editor.querySelector<HTMLSelectElement>('[name=role]')!.value)];
+    editor.querySelector<HTMLElement>('[data-activity]')!.hidden=role!=='Specialist';
+    editor.querySelector<HTMLElement>('[data-head]')!.hidden=role!=='Unit head';
+    const note=editor.querySelector<HTMLElement>('[data-week-review]')!;
+    if(!note.hidden){
+        note.hidden=true;
+        editor.querySelector('button:not([type])')!.textContent='Save';
+    }
+}
+function submitStaff(editor: HTMLFormElement, data: FormData) {
+    const i=Number(editor.dataset['action']!.split(':')[1]);
+    const weeks=Array.from(editor.querySelectorAll<HTMLElement>('[data-week-index][aria-pressed=true]'),
+        chip=>Number(chip.dataset['weekIndex']));
+    const mask=weeks.reduce((m,w)=>m | (1<<w),0);
+    const note=editor.querySelector<HTMLElement>('[data-week-review]')!;
+    const removed=seasonWeeks.flatMap(w=>{
+        if(mask&(1<<w))return [];
+        const first=w*5;
+        const days=seasonDates.slice(first,first+5).map((_,j)=>get(9,i,first+j));
+        if(days[0] && days[0]!==off && days.every(g=>g===days[0]))
+            return [groups[days[0]-1].name+' · '+labelDay(first)+' – '+labelDay(first+4)];
+        return days.flatMap((g,j)=>g?[labelDay(first+j)+' · '+(g===off?'Time off':groups[g-1].name)]:[]);
+    });
+    if(staff[i] && requests.some(request=>{
+        if(request.status!=='new' || request.teacherId!==String(i+1))return false;
+        return seasonDates.some((date,d)=>date>=(request.startDate??'') && date<=(request.endDate??request.startDate??'9999-12-31') && get(12,i,d) && !(mask & (1<<Math.floor(d/5))));
+    })){
+        note.textContent='Review the pending time off request before removing its week.';
+        note.hidden=false;
+        note.scrollIntoView({block:'nearest'});
+        return;
+    }
+    const summary='Remove these daily placements? '+removed.join(', ');
+    if(mask && removed.length && (note.hidden || note.textContent!==summary)){
+        if(seasonDates.some((_,d)=>!(mask & (1<<Math.floor(d/5))) && get(9,i,d)===off)){
+            note.textContent='Keep weeks with approved time off selected. Review time off separately.';
+        } else {
+            note.textContent=summary;
+            editor.querySelector('button:not([type])')!.textContent='Remove placements and save';
+        }
+        note.hidden=false;
+        note.scrollIntoView({block:'nearest'});
+        return;
+    }
+    data.set('mask',String(mask));
+    data.set('confirmed',removed.length?'yes':'no');
+    run(editor.dataset['action']!,data);
 }
 let selected = -1;
 function people() {
@@ -1022,14 +1080,27 @@ function action(a: string, f = new FormData()) {
                     message = 'Time off canceled. '+assignment(i)+'.';
                     break;
                 case 'staff': {
-                    const role = roles[+val('role')],
-                        g = +val('group');
-                    if (i === staff.length) add(name, role, g);
-                    else {
-                        act(14, i, g);
-                        staff[i] = staff[i].role === role ? { ...staff[i], name } : { name, role };
+                    const role=roles[Number(val('role'))], g=Number(val('group')), mask=Number(val('mask'));
+                    if(!role || !Number.isInteger(g) || g<0 || g>groups.length) throw new Error(err[1]);
+                    if(!mask)throw new Error('Choose at least one working week.');
+                    const next:Staff={name,role};
+                    if(role==='Specialist' && val('activity')) next.activity=val('activity');
+                    if(role==='Unit head' && Number(val('head'))){
+                        const index=Number(val('head'))-1;
+                        if(!units[index]) throw new Error(err[1]);
+                        next.headOf=index;
                     }
-                    message = cap(campWords.teachers)+' saved.';
+                    const prior=staff[i];
+                    if(prior?.role===role && prior.rotation!==undefined)next.rotation=prior.rotation;
+                    if(prior && prior.name===name && prior.role===role && next.activity===prior.activity &&
+                        next.headOf===prior.headOf && g===get(8,i) &&
+                        seasonWeeks.every(w=>Boolean(get(12,i,w*5))===Boolean(mask&(1<<w)))){
+                        el('notice').textContent='No changes to save.';
+                        return;
+                    }
+                    act(val('confirmed')==='yes'?22:21,i,g,mask);
+                    staff[i]=next;
+                    message=cap(campWords.teachers)+' saved. '+roleName(next)+' · Weeks '+seasonWeeks.filter(w=>mask&(1<<w)).map(w=>w+1).join(', ');
                     break;
                 }
                 case 'unit':
@@ -1095,13 +1166,22 @@ function run(a: string, f?: FormData) {
 el('workspace').addEventListener('submit', (e) => {
     e.preventDefault();
     const target = e.target as HTMLFormElement;
+    if(target.dataset['action']?.startsWith('staff:')) return submitStaff(target,new FormData(target));
     run(target.dataset['action']!, new FormData(target));
 });
 el('workspace').addEventListener('click', (e) => {
+    const chip=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-week-index]');
+    if(chip){
+        chip.setAttribute('aria-pressed',String(chip.getAttribute('aria-pressed')!=='true'));
+        staffFields(chip.form!);
+        return;
+    }
     const target = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
     if (target) run(target.dataset['action']!);
 });
 el('workspace').addEventListener('input', (e) => {
+    const editor=(e.target as HTMLElement).closest<HTMLFormElement>('form[data-action^="staff:"]');
+    if(editor) staffFields(editor);
     if(e.target instanceof HTMLInputElement && e.target.id==='find-staff'){
         const term=e.target.value.toLowerCase();
         el('content').querySelectorAll<HTMLElement>('[data-away],[data-action^="away:"],[data-action^="clear:"]').forEach(button=>{
