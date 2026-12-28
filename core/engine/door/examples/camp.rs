@@ -10,8 +10,19 @@ struct Shift {
     end: u32,
 }
 impl Shift {
+    // Anchor to the opening date. A service window ends before the next
+    // opening, so shifts on consecutive service dates cannot overlap.
+    fn valid_window(self, overnight: bool) -> bool {
+        self.start < self.end
+            && if overnight {
+                self.start < 1440 && self.end < self.start + 1440
+            } else {
+                self.end <= 1440
+            }
+    }
+
     fn fits(self, open: u32, close: u32) -> bool {
-        open <= self.start && self.start < self.end && self.end <= close && close <= 1440
+        open <= self.start && self.start < self.end && self.end <= close
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -62,6 +73,8 @@ struct Cover {
 }
 #[derive(Clone, Default)]
 struct Camp {
+    // Only overnight installations bind every edit to one service window.
+    service: Option<Shift>,
     covers: Vec<Cover>,
     targets: Option<(u32, u32)>,
     jobs: Vec<Job>,
@@ -90,6 +103,14 @@ enum Error {
 }
 type Result = std::result::Result<(), Error>;
 impl Job {
+    fn uses_post(&self, post: u32) -> bool {
+        self.group == post
+            || self.week.iter().enumerate().any(|(day, &g)| {
+                g == post
+                    || (g == OFF && self.prior[day] == post)
+                    || self.shifts[day].extra.iter().any(|leg| leg.group == post)
+            })
+    }
     fn available(&self, day: usize) -> bool {
         day < DAYS && self.weeks & (1 << (day / 5)) != 0
     }
@@ -252,6 +273,12 @@ impl Camp {
     ) -> Result {
         self.open()?;
         let job = self.jobs.get(id).ok_or(Error::Invalid)?;
+        if self
+            .service
+            .map_or(hours.end > 1440, |window| window != hours)
+        {
+            return Err(Error::Invalid);
+        }
         let saved = job.shifts.get(day).ok_or(Error::Invalid)?;
         let current = job.week[day];
         if current == OFF {
@@ -337,10 +364,32 @@ impl Camp {
         Ok(())
     }
 
-    fn check_hours(&self, open: u32, close: u32) -> Result {
+    fn set_clearance(&mut self, id: usize, post: u32, grant: usize) -> Result {
         self.open()?;
-        if open >= close
-            || close > 1440
+        self.owner()?;
+        let job = self.jobs.get(id).ok_or(Error::Invalid)?;
+        let grants = post
+            .checked_sub(1)
+            .and_then(|p| self.posts.get_mut(p as usize))
+            .and_then(|p| p.cleared.as_mut())
+            .ok_or(Error::Invalid)?;
+        match grant {
+            0 if job.uses_post(post) => return Err(Error::Qualification),
+            0 if grants.contains(&id) => grants.retain(|&i| i != id),
+            1 if !grants.contains(&id) => grants.push(id),
+            0 | 1 => return Ok(()),
+            _ => return Err(Error::Invalid),
+        }
+        self.reviewed = false;
+        Ok(())
+    }
+    fn set_hours(&mut self, open: u32, close: u32) -> Result {
+        self.open()?;
+        let hours = Shift {
+            start: open,
+            end: close,
+        };
+        if !hours.valid_window(self.service.is_some())
             || self
                 .jobs
                 .iter()
@@ -349,6 +398,12 @@ impl Camp {
                 .any(|s| !s.fits(open, close))
         {
             return Err(Error::Invalid);
+        }
+        if let Some(current) = &mut self.service
+            && *current != hours
+        {
+            *current = hours;
+            self.reviewed = false;
         }
         Ok(())
     }
@@ -374,6 +429,18 @@ impl Camp {
     }
     fn command(&mut self, op: u32, id: usize, value: u32, day: usize) -> Result {
         match op {
+            29 => return self.set_clearance(id, value, day),
+            28 => {
+                self.open()?;
+                let hours = Shift {
+                    start: u32::try_from(id).map_err(|_| Error::Invalid)?,
+                    end: value,
+                };
+                if self.service.is_some() || !self.jobs.is_empty() || !hours.valid_window(true) {
+                    return Err(Error::Invalid);
+                }
+                self.service = Some(hours);
+            }
             // Bootstrap only. Zero restricts a post with no grants. Positive values
             // are one-based fixture job numbers, never names or role labels.
             27 => {
@@ -806,7 +873,7 @@ pub extern "C" fn desk_need(group: usize, base: u32, at: u32, peak: u32) -> u32 
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn desk_hours(open: u32, close: u32) -> u32 {
-    CAMP.with_borrow(|c| c.check_hours(open, close).map_or_else(|e| e as u32, |_| 0))
+    CAMP.with_borrow_mut(|c| c.set_hours(open, close).map_or_else(|e| e as u32, |_| 0))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn change(op: u32, id: usize, value: u32, day: usize) -> u32 {

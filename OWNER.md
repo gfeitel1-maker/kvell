@@ -42,6 +42,16 @@ and undo it. Test denied access to another location where supported. Rehearse re
 Before accepting, verify the owner can repeat these steps without builder access. Confirm the live
 destination and sign-in separately. Record gaps and remove temporary access with approval.
 
+## Choose independent departments
+
+Run `node cloudflare/combined/build.mjs ../my-site --only security front-desk` with one or more
+of `eclc`, `camp`, `front-desk`, `security` in display order. Use a fresh directory and serve
+its root over HTTP with directory indexes. A single selection opens directly. Multiple
+selections share a department menu. Leaving a department resets its fictional data.
+Open departments in separate tabs to keep work visible. No shared staffing or persistence
+is included. Never combine this output with a previous installation or room worker.
+Verify each selected link and confirm the output contains no unselected department folders.
+
 ## Extend a department
 
 Use the [department template](docs/engineering/department-template.md) with your maintainer or AI.
@@ -59,12 +69,21 @@ API bindings or other department pages are needed. Never overlay an older output
 Open the root, choose a different day and visit Coverage, Staff and Setup.
 Check that only the selected department appears and that reload clears changes.
 
-These are fictional, tab-only demonstrations. Security demonstrates daytime
-post coverage. Visitor gate requires example clearance. Only its three seeded
-officers and the on-call officer start cleared. Changing a name or job title
-does not grant clearance. New officers cannot cover this post. This fixture
-does not verify real credentials, authorize officers or cover
-overnight shifts. A real installation needs its own persistence and access controls.
+For a combined preview update, keep a verified copy of the last published output
+and run `node cloudflare/combined/build.mjs ../next --previous ../last`.
+Publish the complete new directory together. Each combined page uses one versioned
+folder for its script and both engines. The update retains one previous set so
+an older page can still open during rollout. Check a fresh page and an older
+page before retiring the last copy. If startup stalls, reload the page.
+
+Security is an independent synthetic example at `/security/`. In Setup, use a later
+opening than closing time for overnight coverage (for example 22:00 to 06:00).
+One shift window under 24 hours applies to each service date. The opening date owns
+the shift and time off. Coverage labels the next calendar day after midnight.
+In Owner review, switch to owner to grant or revoke Visitor gate clearance by job.
+Clear home, scheduled and recoverable placements before revoking. Renaming keeps
+the same job. This preview resets on reload and verifies no real credentials.
+A real installation needs its own persistence and access controls.
 
 For a synthetic full-day assignment preview, start with `campProfile` in
 `cloudflare/combined/department.ts`. Set the department words, minimum and preferred

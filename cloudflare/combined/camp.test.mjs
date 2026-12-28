@@ -1,3 +1,5 @@
+import { publish } from './build.mjs';
+import { selection } from './editions.ts';
 import './calendar.test.mjs';
 import './readiness.test.mjs';
 // Run with node --test cloudflare/combined/camp.test.mjs from the repository root.
@@ -5,7 +7,7 @@ import './readiness.test.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const temp = mkdtempSync(join(tmpdir(), 'kvell-camp-'));
@@ -770,4 +772,132 @@ test('Security clearance is independent of display labels, headcount edits and a
     assert.equal(change(18,3,0,0),0);
     assert.equal(read(9,3,0),2);
     assert.equal(change(3,0,2,0),11);
+});
+
+test('Security uses one start date across midnight, including split shifts and absence recovery', async()=>{
+    const {change, desk_hours:hours, desk_leg:leg, desk_shift:shift, desk_split:split, desk_read:read}=new WebAssembly.Instance(module).exports;
+    const night=[1320,1800]; // 22:00 to 06:00 on the following date.
+    assert.equal(hours(...night),1); // Existing daytime installations stay daytime only.
+    assert.equal(change(28,1320,2760),1);
+    assert.equal(change(28,510,990),0);
+    assert.equal(change(1),0);
+    assert.equal(change(1),0);
+    assert.equal(change(2),0);
+    assert.equal(change(28,...night),1);
+    assert.equal(shift(0,0,1,...night,...night),1);
+    assert.equal(hours(...night),0);
+    for(const range of [[1320,360],[1320,1320],[1320,2760],[1440,1800],[0,0xffffffff]])
+        assert.equal(hours(...range),1);
+    assert.equal(shift(0,0,1,...night,...night),0);
+    assert.equal(split(0,0,0,2,1440,...night),0);
+    const plan=()=>[0,1].map(i=>[0,1,2].map(key=>read(0,0,i,key)));
+    const expected=[[1,1320,1440],[2,1440,1800]];
+    assert.deepEqual(plan(),expected);
+    assert.equal(leg(0,0,1,2,1439,1740,...night),1);
+    assert.equal(shift(0,1,1,60,120,0,360),1); // Cannot supply a different window for tomorrow.
+    assert.equal(shift(0,1,1,60,120,...night),1);
+    assert.equal(shift(0,1,1,1500,1560,...night),0);
+    assert.equal(change(3,0,0xffffffff,0),0);
+    assert.equal(read(0,0,1,0),0);
+    assert.equal(read(0,1,0,1),1500);
+    assert.equal(hours(1320,1799),1);
+    assert.equal(change(18,0,0,0),0);
+    assert.deepEqual(plan(),expected);
+    const {localProfile,serviceMinute}=await import('./department.ts');
+    assert.equal(localProfile('security').overnight,true);
+    for(const id of ['camp','front-desk'])assert.equal(localProfile(id).overnight,false);
+    assert.deepEqual([1320,1439,0,360].map(t=>serviceMinute(t,1320)),[1320,1439,1440,1800]);
+});
+
+test('only owners can change clearance and every restorable assignment protects its grant',()=>{
+    const {change,camp_read:read,desk_split:split}=new WebAssembly.Instance(module).exports;
+    const clearance=(grant)=>change(29,0,2,grant);
+    for(const args of [[1],[1],[27,2],[2],[2]])assert.equal(change(...args),0);
+    assert.equal(clearance(1),5);
+    assert.equal(change(13,0,1),0);
+    for(const args of [[29,0,1,1],[29,2,2,1],[29,0,3,1],[29,0,2,2]])assert.equal(change(...args),1);
+    assert.equal(read(35,0,2),0);
+    assert.equal(clearance(1),0);
+    assert.equal(clearance(1),0);
+    assert.equal(read(35,0,2),1);
+    assert.equal(read(35,1,2),0);
+    assert.equal(change(14,0,2),0);
+    assert.equal(clearance(0),11);
+    assert.equal(change(14,0,1),0);
+    assert.equal(change(3,0,2,39),0);
+    assert.equal(clearance(0),11);
+    assert.equal(change(3,0,0xffffffff,39),0);
+    assert.equal(clearance(0),11);
+    assert.equal(change(18,0,0,39),0);
+    assert.equal(change(3,0,1,39),0);
+    assert.equal(split(0,39,0,2,720,510,990),0);
+    assert.equal(change(3,0,0xffffffff,39),0);
+    assert.equal(clearance(0),11);
+    assert.equal(change(16,0,0,39),0);
+    assert.equal(change(10),0);
+    assert.equal(clearance(0),0);
+    assert.equal(read(4),0);
+    assert.equal(read(35,0,2),0);
+    assert.equal(change(3,0,2,39),11);
+    assert.equal(change(10),0);
+    assert.equal(change(11),0);
+    assert.equal(clearance(1),2);
+    assert.equal(read(35,0,2),0);
+});
+
+test('old and new documents load their own startup files across one rollout', t => {
+    const files = ['camp.js', 'camp.wasm', 'kvellRules.wasm'];
+    function build(changed, previous, standalone = false) {
+        const out = mkdtempSync(join(tmpdir(), 'kvell-release-'));
+        t.after(() => rmSync(out, {recursive:true, force:true}));
+        for (const name of files) writeFileSync(join(out, name), name === changed ? 'new' : name);
+        const template = readFileSync('cloudflare/combined/camp.html', 'utf8');
+        const page = publish(out, template, standalone, previous);
+        writeFileSync(join(out, 'index.html'), page);
+        return {out, src: page.match(/src="(\/[^"]*camp\.js)"/)[1]};
+    }
+    const first = build();
+    function checkVersion(src) {
+        const [root, folder, file, ...extra] = src.split('/');
+        assert.match(folder, /^v-[a-f0-9]{64}$/);
+        assert.deepEqual([root, file, ...extra], ['', 'camp.js']);
+    }
+    checkVersion(first.src);
+    assert.equal(build().src, first.src);
+    for (const changed of files) {
+        const next = build(changed, first.out);
+        checkVersion(next.src);
+        assert.notEqual(first.src, next.src);
+        for (const name of files) {
+            for (const src of [first.src, next.src]) {
+                const path = new URL(name, 'https://example.invalid' + src).pathname;
+                assert.equal(readFileSync(join(next.out, path), 'utf8'), src === next.src && name === changed ? 'new' : name);
+            }
+        }
+        const third = build(changed, next.out);
+        assert.deepEqual(readdirSync(third.out).sort(), ['index.html', next.src.split('/')[1]]);
+    }
+    const legacy = build(undefined, undefined, true);
+    assert.equal(legacy.src, '/camp.js');
+    const migrated = build('camp.js', legacy.out);
+    assert.equal(readFileSync(join(migrated.out, 'camp.js'), 'utf8'), 'camp.js');
+    const linked = mkdtempSync(join(tmpdir(), 'kvell-link-'));
+    t.after(() => rmSync(linked, {recursive:true, force:true}));
+    writeFileSync(join(linked, 'index.html'), readFileSync(join(first.out, 'index.html')));
+    const dir = first.src.split('/')[1];
+    symlinkSync(join(first.out, dir), join(linked, dir), 'junction');
+    assert.throws(() => build('camp.js', linked), /directory/i);
+    writeFileSync(join(first.out, first.src), 'unexpected');
+    assert.throws(() => build('camp.js', first.out), /previous/i);
+});
+
+test('only selected departments appear in owner order with no implicit dependency', () => {
+    const ids = ['security', 'camp', 'eclc', 'front-desk'];
+    for (let mask = 1; mask < 16; mask++) {
+        const chosen = ids.filter((_, i) => mask & (1 << i));
+        assert.deepEqual([...selection(chosen).keys()], chosen);
+    }
+    for (const invalid of [[], ['camp', 'camp'], ['unknown'], ['../camp'], ['eclc', '']]) {
+        assert.throws(() => selection(invalid));
+    }
 });

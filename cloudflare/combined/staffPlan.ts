@@ -6,6 +6,24 @@ export function breakPolicy(index:number,open:string,close:string){
 }
 
 type Span={start:string;end:string};
+// The scheduling engine anchors times to opening day. Only the editor and the
+// shared daily grid need wall clocks. Keep 24:00 as a grid closing boundary.
+export function wallTime(time:string){
+    return time<'24:00' ? time : String(Number(time.slice(0,2))-24).padStart(2,'0')+time.slice(2);
+}
+export function clockSpan(start:string,end:string){
+    return wallTime(start)+'–'+wallTime(end)+(end>='24:00'?' next day':'');
+}
+export function gridWindows(start:string,end:string){
+    return end>'24:00' ? [{start,end:'24:00'},{start:'24:00',end}] : [{start,end}];
+}
+export function gridSpans<T extends Span>(spans:readonly T[],window:Span){
+    const display=window.start==='24:00'?wallTime:(v:string)=>v;
+    return spans.filter(s=>s.start<window.end&&window.start<s.end).map(s=>({...s,
+        start:display(s.start<window.start?window.start:s.start),
+        end:display(s.end>window.end?window.end:s.end),
+    }));
+}
 export function coverageIntervals(start:string,end:string,base:number,minimum:number,shifts:readonly (Span & {person?:number})[],peak?:{start:string;need:number}){
     const within=shifts.filter(s=>s.start<end && start<s.end && s.start<s.end);
     const edges=[...new Set([start,end,...(peak && start<peak.start && peak.start<end ? [peak.start]:[]),...within.flatMap(s=>[s.start,s.end]).filter(t=>start<t&&t<end)])].sort();
@@ -38,7 +56,7 @@ export function staffPlan(day:Day){
         ...day.uncovered,
     ];
     const short=day.groups.flatMap(g=>g.gaps?
-        g.gaps.map(s=>g.name+' · '+s.short+' short of '+(s.need??day.minimum)+' · '+s.start+'–'+s.end):
+        g.gaps.map(s=>g.name+' · '+s.short+' short of '+(s.need??day.minimum)+' · '+clockSpan(s.start,s.end)):
         g.count<day.minimum?[g.name+' · '+(day.minimum-g.count)+' short of '+day.minimum+' · '+day.hours]:[]);
     return {
         all:['Assignments · '+day.date,title,...assignments].join('\n'),
@@ -55,9 +73,18 @@ export function unbooked(start:string,end:string,bookings:readonly Span[]){
 
 // An assignment stays visible while a timed duty removes only its overlap from post coverage.
 export function postPresence(person:number, shift:Span, away:Span & {person:number;label:string}) {
-    const start=shift.start>away.start?shift.start:away.start;
-    const end=shift.end<away.end?shift.end:away.end;
-    if(person!==away.person || start>=end)return {spans:[{person,...shift}],note:''};
-    const spans=[{person,start:shift.start,end:start},{person,start:end,end:shift.end}].filter(s=>s.start<s.end);
-    return {spans,note:away.label+' '+start+'–'+end};
+    let spans=[{person,...shift}];
+    const notes:string[]=[];
+    if(person===away.person){
+        const tomorrow=(time:string)=>String(Number(time.slice(0,2))+24)+time.slice(2);
+        const windows=shift.end>'24:00'?[away,{start:tomorrow(away.start),end:tomorrow(away.end)}]:[away];
+        for(const window of windows){
+            const start=shift.start>window.start?shift.start:window.start;
+            const end=shift.end<window.end?shift.end:window.end;
+            if(start>=end)continue;
+            notes.push(away.label+' '+clockSpan(start,end));
+            spans=spans.flatMap(s=>s.start>=end||s.end<=start?[s]:[{...s,end:start},{...s,start:end}]).filter(s=>s.start<s.end);
+        }
+    }
+    return {spans,note:notes.join(', ')};
 }

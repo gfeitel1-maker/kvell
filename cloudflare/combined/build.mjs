@@ -1,18 +1,18 @@
 import { createHash } from 'node:crypto';
 // Run from the repository root with an empty output path. The trial stays separate.
 import { execFileSync as run } from 'node:child_process';
-import { readFileSync as read, readdirSync, writeFileSync as write, mkdirSync, copyFileSync, appendFileSync } from 'node:fs';
+import { lstatSync, renameSync, existsSync, readFileSync as read, readdirSync, writeFileSync as write, mkdirSync, copyFileSync, appendFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { verify } from './verify.mjs';
 import { screens } from '../../core/build/screens.mjs';
 import { rollup } from 'rollup';
-import { combinedPreview } from '../trial/rollup.config.mjs';
+import school, { combinedPreview } from '../trial/rollup.config.mjs';
 import replace from '@rollup/plugin-replace';
 import { localProfile } from './department.ts';
 import assert from 'node:assert/strict';
 
 // Standalone builds exclude the school adapter and room service.
-const editions = new Map([['camp','Camp'],['front-desk','Front Desk'],['security','Security']]);
+import { editions, selection } from './editions.ts';
 
 const localOnly = {
     name: 'local-assignment-host',
@@ -45,7 +45,7 @@ function standalonePage(html, edition) {
         .replace(/<a class="camp-link"[^>]*>ECLC<\/a>/, '')
         .replace(/<dialog id="overview"[\s\S]*?<script type="module"/, '<script type="module"')
         .replace('Camp · Kvell', title+' · Kvell').replace('Opening Camp…', 'Opening '+title+'…');
-    assert(!page.includes('<dialog') && page.includes('data-edition=') && page.includes('src="/camp.js"'));
+    assert(!page.includes('<dialog') && page.includes('data-edition='));
     return page;
 }
 
@@ -59,78 +59,175 @@ function checkLocal(file, edition) {
     }
 }
 
-const edition = process.argv[3];
-if (process.argv.length > 4 || (edition !== undefined && !editions.has(edition))) throw new Error('Unknown department');
-const out = resolve(process.argv[2]);
-mkdirSync(out);
-const file = (name) => join(out, name);
-const input = combinedPreview();
-if (!edition) write(file('app.js'), "import './camp.js';");
-for (const [name, source] of Object.entries({
-    'kvell-mark.svg': 'core/brand/kvell-mark.svg',
-    'kvell-logo.svg': 'core/brand/kvell-logo.svg',
-    'favicon.ico': 'core/brand/kvell.ico',
-    _headers: 'cloudflare/trial/_headers',
-}))
-    copyFileSync(source, file(name));
-appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
-run(process.execPath, ['core/build/page.mjs', '--css', file('kvell-page.css')]);
-appendFileSync(
-    file('kvell-page.css'),
-    '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar{height:auto;position:static;min-height:var(--kv-target-touch)}.bar header{flex-wrap:wrap;row-gap:var(--kv-space-1)}.bar ~ :is(#app,#camp-app){--kv-host-top:0}.bar #status{display:none}.picker select{max-width:35vw}}',
-);
-const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
-// The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
-run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
-const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
-    part: 'core/preview/part.js',
-    first: [
-        replace({preventAssignment:true, 'import.meta.kvellEdition': String(Boolean(edition)), 'import.meta.kvellProfile': edition ? JSON.stringify(localProfile(edition)) : 'undefined'}),
-        ...(edition ? [localOnly] : []),
-        input.plugins[0],
-    ],
-});
-const workspace = await rollup(options);
-try {
-    await workspace.write(target);
-} finally {
-    await workspace.close();
-}
-run(
-    'rustc',
-    [
-        '--edition',
-        '2024',
-        '--crate-type',
-        'cdylib',
-        '--target',
-        'wasm32-unknown-unknown',
-        '-C',
-        'opt-level=s',
-        '-C',
-        'strip=symbols',
-        'door/examples/camp.rs',
-        '-o',
-        file('camp.wasm'),
-    ],
-    { cwd: 'core/engine', stdio: 'inherit' },
-);
+const files = ['camp.js', 'camp.wasm', 'kvellRules.wasm'];
+const digest = bytes => createHash('sha256').update(bytes).digest();
+const integrity = hash => 'sha256-' + hash.toString('base64');
+const folder = hashes => 'v-' + digest(Buffer.concat(hashes)).toString('hex') + '/';
 
-// Bind each document to the module and engine built together.
-const integrity = (name) => 'sha256-' + createHash('sha256').update(read(file(name))).digest('base64');
-const page = read('cloudflare/combined/camp.html', 'utf8')
-        .replace('SCRIPT_HASH', integrity('camp.js'))
-        .replace('ENGINE_HASH', integrity('camp.wasm'))
-        .replace(
-        '/* shared */',
-        () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
+// Keep exactly the last document's files, never a recursive copy of the last build.
+function retain(out, previous, current, security) {
+    const html = read(join(previous, 'index.html'), 'utf8');
+    const match = html.match(/<script type="module" integrity="([^"]+)" data-engine="([^"]+)" src="\/(?:security\/)?(v-[a-f0-9]{64}\/)?camp\.js">/);
+    assert(match && (security ? html.includes('data-edition="security"') : html.includes('id="staffing"')), 'Expected a previous combined preview');
+    const [, script, engine, dir = ''] = match;
+    assert(lstatSync(join(previous, dir.slice(0, -1))).isDirectory(), 'Expected a previous release directory');
+    const assets = files.map(name => {
+        const path = join(previous, dir, name);
+        assert(lstatSync(path).isFile());
+        return read(path);
+    });
+    const hashes = assets.map(digest);
+    assert(script === integrity(hashes[0]) && engine === integrity(hashes[1]) &&
+        (!dir || dir === folder(hashes)), 'Previous preview files disagree');
+    if (dir === current) return;
+    if (dir) mkdirSync(join(out, dir));
+    files.forEach((name, i) => write(join(out, dir, name), assets[i], {flag:'wx'}));
+}
+
+// Both engines load beside the script. Any byte change gives all three a new URL.
+export function publish(out, template, standalone, previous, security = false) {
+    const hashes = files.map(name => digest(read(join(out, name))));
+    const dir = standalone ? '' : folder(hashes);
+    if (dir) {
+        mkdirSync(join(out, dir));
+        for (const name of files) renameSync(join(out, name), join(out, dir, name));
+        if (previous) retain(out, previous, dir, security);
+    }
+    return template.replace('SCRIPT_HASH', integrity(hashes[0]))
+        .replace('ENGINE_HASH', integrity(hashes[1]))
+        .replace('src="/camp.js"', 'src="/' + (security ? 'security/' : '') + dir + 'camp.js"');
+}
+
+async function build(destination, edition, previous) {
+    const out = resolve(destination);
+    mkdirSync(out);
+    const file = (name) => join(out, name);
+    const input = combinedPreview();
+    for (const [name, source] of Object.entries({
+        'kvell-mark.svg': 'core/brand/kvell-mark.svg',
+        'kvell-logo.svg': 'core/brand/kvell-logo.svg',
+        'favicon.ico': 'core/brand/kvell.ico',
+        _headers: 'cloudflare/trial/_headers',
+    }))
+        copyFileSync(source, file(name));
+    appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
+    run(process.execPath, ['core/build/page.mjs', '--css', file('kvell-page.css')]);
+    appendFileSync(
+        file('kvell-page.css'),
+        '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar{height:auto;position:static;min-height:var(--kv-target-touch)}.bar header{flex-wrap:wrap;row-gap:var(--kv-space-1)}.bar ~ :is(#app,#camp-app){--kv-host-top:0}.bar #status{display:none}.picker select{max-width:35vw}}',
     );
-if (edition) {
-    write(file('index.html'), standalonePage(page, edition));
-    checkLocal(file, edition);
-} else {
-    write(file('camp.html'), page);
-    copyFileSync(file('camp.html'), file('index.html'));
-    write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
-    await verify(out);
+    const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
+    // The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
+    const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
+        part: 'core/preview/part.js',
+        first: [
+            replace({preventAssignment:true, 'import.meta.kvellEdition': String(Boolean(edition)), 'import.meta.kvellProfile': edition ? JSON.stringify(localProfile(edition)) : 'undefined'}),
+            ...(edition ? [localOnly] : []),
+            input.plugins[0],
+        ],
+    });
+    const workspace = await rollup(options);
+    try {
+        await workspace.write(target);
+    } finally {
+        await workspace.close();
+    }
+    run(
+        'rustc',
+        [
+            '--edition',
+            '2024',
+            '--crate-type',
+            'cdylib',
+            '--target',
+            'wasm32-unknown-unknown',
+            '-C',
+            'opt-level=s',
+            '-C',
+            'strip=symbols',
+            'door/examples/camp.rs',
+            '-o',
+            file('camp.wasm'),
+        ],
+        { cwd: 'core/engine', stdio: 'inherit' },
+    );
+
+    const page = publish(out, read('cloudflare/combined/camp.html', 'utf8'), Boolean(edition), previous)
+        .replace(
+            '/* shared */',
+            () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
+        );
+    if (edition) {
+        write(file('index.html'), standalonePage(page, edition));
+        checkLocal(file, edition);
+    } else {
+        write(file('camp.html'), page);
+        copyFileSync(file('camp.html'), file('index.html'));
+        write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
+        // The independent post host contains neither the school mount nor room services.
+        const security = file('security');
+        await build(security, 'security');
+        const prior = previous && join(previous, 'security');
+        const entry = join(security, 'index.html');
+        write(entry, publish(security, read(entry, 'utf8'), false, prior && existsSync(prior) ? prior : undefined, true));
+        await verify(out);
+    }
+}
+
+async function independent(destination, ids) {
+    const selected = selection(ids);
+    const root = resolve(destination);
+
+    const copy = (from, to) => copyFileSync(from, join(root, to));
+    const multi = selected.size > 1;
+    if (multi) mkdirSync(root);
+    for (const [id, label] of selected) {
+        const dir = multi ? join(root, id) : root;
+        if (id === 'eclc') {
+            mkdirSync(dir);
+            const { output, ...options } = school;
+            const bundle = await rollup(options);
+            try {
+                await bundle.write({ ...output, file: join(dir, 'app.js') });
+            } finally {
+                await bundle.close();
+            }
+            for (const file of ['index.html', '_headers']) copyFileSync('cloudflare/trial/' + file, join(dir, file));
+            copyFileSync('core/brand/kvell-mark.svg', join(dir, 'kvell-mark.svg'));
+            copyFileSync('core/brand/kvell.ico', join(dir, 'favicon.ico'));
+            run(process.execPath, ['core/build/page.mjs', '--css', join(dir, 'kvell-page.css')]);
+        } else {
+            await build(dir, id);
+        }
+        if (multi) {
+            const page = join(dir, 'index.html');
+            const html = read(page, 'utf8').replace('src="/camp.js"', 'src="./camp.js"')
+                .replace('href="/favicon.ico"', 'href="./favicon.ico"')
+                .replace('<h1>Kvell (preview)</h1>', '<h1><a href="../">Departments</a> · ' + label + '</h1>');
+            write(page, html);
+        }
+    }
+    if (multi) {
+        const first = ids[0] + '/';
+        for (const file of ['_headers', 'kvell-page.css', 'favicon.ico', 'kvell-mark.svg']) copy(join(root, first, file), file);
+        appendFileSync(join(root, 'kvell-page.css'), read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root'));
+        const links = [...selected].map(([id, label]) => '<a class="kv-button kv-button_secondary" href="./' + id + '/">' + label + '</a>');
+        const html = read('cloudflare/trial/index.html', 'utf8')
+            .replace(/<div id="app">[\s\S]*?<\/script>/, '<main class="kv-card"><h2>Departments</h2><p>Fictional data only. Leaving a department resets its changes.</p><nav class="kv-actions">' + links.join('') + '</nav></main>');
+        write(join(root, 'index.html'), html);
+    }
+}
+
+if (import.meta.main) {
+    const [destination, mode, ...args] = process.argv.slice(2);
+    if (!destination) throw new Error('Supply a fresh output directory');
+    run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
+    if (mode === '--only') await independent(destination, args);
+    else if (mode === '--previous') {
+        assert(args.length === 1 && args[0], 'Supply one previous combined build');
+        await build(destination, undefined, args[0]);
+    } else {
+        if (args.length || (mode !== undefined && !editions.has(mode))) throw new Error('Unknown department');
+        await build(destination, mode);
+    }
 }

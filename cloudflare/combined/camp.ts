@@ -1,13 +1,13 @@
 import { departmentCalendar } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
-import { postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
+import { clockSpan, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
-import { clock, toMinutes, toTime } from 'c/kvellDateTime';
+import { addDays, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
-import { assignmentProfile, campProfile, deskProfile, reliefDecision } from './department.ts';
+import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
@@ -24,7 +24,7 @@ type Engine = {
 };
 const integrity = document.querySelector<HTMLScriptElement>('script[data-engine]')?.dataset['engine'];
 if (!integrity) throw new Error('Reload Kvell to update its startup files.');
-const { instance } = await WebAssembly.instantiateStreaming(fetch('/camp.wasm', { integrity }));
+const { instance } = await WebAssembly.instantiateStreaming(fetch(new URL('camp.wasm', import.meta.url), { integrity }));
 const engine = instance.exports as unknown as Engine;
 declare global {
     interface ImportMeta { readonly kvellEdition: boolean; readonly kvellProfile: ReturnType<typeof assignmentProfile> }
@@ -112,6 +112,10 @@ function add(name: string, role: string, g: number) {
     act(2, 0, g);
     staff.push({ name, role });
 }
+const validClock=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const serviceTime=(time:string)=>end>='24:00' ? toTime(serviceMinute(toMinutes(time),toMinutes(start))) : time;
+const minutes=(time:string)=>serviceMinute(toMinutes(wallTime(time)),toMinutes(start));
+if(profile.overnight)act(28,toMinutes(start),toMinutes(end));
 groups.forEach(() => act(1));
 for (const {post,jobs} of profile.restrictions) {
     const total = posts ? posts.teams.flat().length + posts.relief.length : 0;
@@ -235,7 +239,7 @@ function currentBreak(){
 function plans(){
     const d=slot(week, day);
     return staffPlan({
-        center:camp,date:labelDay(d),hours:start+'–'+end,breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
+        center:camp,date:labelDay(d),hours:clockSpan(start,end),breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
         groups:groups.map((g,k)=>{
             const {lowest,under,relief}=intervals(k+1,d);
             const people=namesAt(k+1,d);
@@ -309,7 +313,7 @@ function readSegments(id:number,d:number){
         const hours=posts && group && read(2) ? {start:toTime(read(1)),end:toTime(read(2))} : {start,end};
         const presence=posts && group ? postPresence(id,hours,posts.away) : undefined;
         const note=presence?.note ?? '';
-        const label=posts ? ' · '+hours.start+'–'+hours.end+(note?' · '+note:'') : '';
+        const label=posts ? ' · '+clockSpan(hours.start,hours.end)+(note?' · '+note:'') : '';
         result.push({id,index,group,...hours,note,label,spans:presence?.spans ?? []});
         if(!posts || !group)break;
     }
@@ -333,8 +337,8 @@ function weeklyCount(g:number){
     return local.length+new Set(shared).size;
 }
 function requirement(g:number){
-    return get(32,g) ? {base:get(32,g),at:toTime(get(33,g)),peak:get(34,g)} :
-        {base:minimum,at:posts!.peak.start,peak:posts!.peak.need};
+    return get(32,g) ? {base:get(32,g),at:serviceTime(toTime(get(33,g))),peak:get(34,g)} :
+        {base:minimum,at:serviceTime(posts!.peak.start),peak:posts!.peak.need};
 }
 function postStaff(g:number,d:number){
     return staff.flatMap((p,i)=>availableOn(i,d) && !busy(i,d) ?
@@ -423,7 +427,7 @@ function destination(i:number,d:number):Assignment {
     const g=placed(i,d);
     if(!availableOn(i,d) || g===off) return {place:g===off?'Time off':'Not working',hours:'',away:true};
     if(posts && g)return {place:itinerary(i,d),hours:''};
-    return {place:groups[g-1]?.name ?? (dutyLabel(i,d)||'Unassigned'),hours:clock(start)+'–'+clock(end)};
+    return {place:groups[g-1]?.name ?? (dutyLabel(i,d)||'Unassigned'),hours:clock(start)+'–'+clock(wallTime(end))+(end>='24:00'?' next day':'')};
 }
 function trackDay(i:number,d:number,before:Assignment){
     if(seasonDates[d]<localToday())return;
@@ -504,10 +508,11 @@ function impact(i:number,target:number,span:boolean) {
     return warnings.join(' ');
 }
 // The common Coverage grid consumes the Camp engine's headcount, never a child ratio.
-function coveragePlan(date:string): DayPlan {
-    const hours={open:start,close:end};
+function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
+    const hours={open:wallTime(window.start),close:window.end==='24:00'?window.end:wallTime(window.end)};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
-        const {staffing,under}=intervals(k+1,slot(week, day));
+        const shifts=intervals(k+1,slot(week,day));
+        const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
             staffing,under,
@@ -673,7 +678,7 @@ function personal(i:number){
                 '<p>'+body+'</p>')+'</div>';
         }).join('');
     return '<div data-personal>'+expand('Staff preview','Week '+(week+1),
-        '<p>'+esc(staff[i].name)+' · '+start+'–'+end+' · '+currentBreak()+'</p>'+shifts+decisions+
+        '<p>'+esc(staff[i].name)+' · '+clockSpan(start,end)+' · '+currentBreak()+'</p>'+shifts+decisions+
         (notices?'<h3 class="kv-title">Messages</h3>'+notices:'')+
         '<p>Full days only · Use '+exampleEmail(i)+' · Fictional data stays in this tab.</p><div data-request-form></div>')+'</div>';
 }
@@ -754,7 +759,7 @@ function future(){
     const weeks=upcoming();
     const ready=get(4) && reviewedWork===workKey(weeks);
     return card('Disable '+profile.words.center,
-        '<p>Review today and the remaining season · '+start+'–'+end+' · '+currentBreak()+'. Disabling affects this tab only. Assignments and history stay available when you reopen.</p>'+
+        '<p>Review today and the remaining season · '+clockSpan(start,end)+' · '+currentBreak()+'. Disabling affects this tab only. Assignments and history stay available when you reopen.</p>'+
         (profile.shared?'<p>Shared bookings are shown for reference. Manage them in Shared staffing.</p>':'')+
         (weeks.map(({week,days})=>expand('Week '+week,days.length+(days.length===1?' day':' days'),
             days.map(({day,entries})=>expand(labelDay(day),entries.length+' to review',
@@ -824,6 +829,12 @@ function owner() {
             '<p>Close scheduling and reconcile the current sample links. This exercise uses the active roster in this tab.</p>' +
                 btn('Start reconciliation', 'recover'),
         ) : '') +
+        profile.restrictions.map(({post})=>card(esc(groups[post-1].name)+' · Qualifications',
+            '<p>Example clearances only. Remove assignments and the home post before revoking clearance.</p>'+
+            staff.map((_,id)=>{
+                const cleared=eligible(id,post);
+                return row(person(id),btn(cleared?'Revoke clearance':'Grant clearance','clearance:'+id+':'+post+':'+Number(!cleared)));
+            }).join(''))).join('')+
         future()
     );
 }
@@ -888,9 +899,7 @@ function view() {
                     ' · ' +
                     labelDay(slot(week, day)) +
                     ' · ' +
-                    start +
-                    '–' +
-                    end + ' · ' + currentBreak() +
+                    clockSpan(start,end) + ' · ' + currentBreak() +
                     '</p>' +
                     roster(day) +
                     btn('Print', 'print') +
@@ -996,7 +1005,7 @@ type SharedScreen = {
     target: HTMLElement | null;
     history: Entry[];
     submitRequest?:(request:StaffRequest)=>{outcome:string;message?:string};
-    grid?:DayPlan;
+    grid?:DayPlan[];
     coverageView:string;
     season:{dates:string[]; title:string};
     initialDay:string;
@@ -1031,7 +1040,7 @@ function present(target: HTMLElement | null) {
     const shared=page==='day'&&!wholeWeek?pool(slot(week,day)).staff:[];
     const data: Records = {
         words,
-        center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [...profile.weekdays], openTime: start, closeTime: end },
+        center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [...profile.weekdays], openTime: start, closeTime: wallTime(end) },
         messages, requests,
         teachers: [...teachers,...shared],
         ageGroups: units.map((name, i) => ({ id: String(i + 1), name })),
@@ -1049,7 +1058,7 @@ function present(target: HTMLElement | null) {
             const weekdays=page==='rooms' ? profile.weekdays : [profile.weekdays[day]];
             return weekdays.flatMap(weekday=>shifts.map(s=>({
                 id:'shift-'+t.id+'-'+weekday+(s.index?'-'+s.index:''),
-                teacherId:t.id,weekday,start:s.start,end:s.end,
+                teacherId:t.id,weekday,start:wallTime(s.start),end:wallTime(s.end),
                 roomId:s.group ? String(s.group) : null,
                 kind:s.group ? 'room' as const : 'onShift' as const,
             })));
@@ -1088,28 +1097,30 @@ function present(target: HTMLElement | null) {
         onSettings(values){
             if(get(1)||get(2)||page!=='setup')return;
             const name=values.name.trim();
-            const valid=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
             const notice=el('notice');
-            if(!name||!valid(values.start)||!valid(values.end)||values.start>=values.end){
-                notice.textContent='Enter a name and valid hours with a later closing time. Changes were not saved.';
+            if(!name||!validClock(values.start)||!validClock(values.end)||values.start===values.end||
+                (!profile.overnight && values.start>values.end)){
+                notice.textContent=profile.overnight?'Enter a name and different opening and closing times.':'Enter a name and valid hours with a later closing time. Changes were not saved.';
                 return;
             }
-            if(posts && engine.desk_hours(toMinutes(values.start),toMinutes(values.end))){
-                notice.textContent='These hours would cut off a saved shift. Edit the shift first.';
-                return;
-            }
-            if(!breakPolicy(values.breaks,values.start,values.end)){
+            const open=toMinutes(values.start),close=serviceMinute(toMinutes(values.end),open);
+            const closing=toTime(close);
+            if(!breakPolicy(values.breaks,values.start,closing)){
                 notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
                 return;
             }
-            if(name!==camp||start!==values.start||end!==values.end||breaks!==values.breaks){
+            if(posts && engine.desk_hours(open,close)){
+                notice.textContent='These hours would cut off a saved shift. Edit the shift first.';
+                return;
+            }
+            if(name!==camp||start!==values.start||end!==closing||breaks!==values.breaks){
                 camp=name;
                 start=values.start;
-                end=values.end;
+                end=closing;
                 breaks=values.breaks;
-                record('Setup',profile.words.center+' settings saved · '+camp+' · '+start+'–'+end+' · '+currentBreak());
+                record('Setup',profile.words.center+' settings saved · '+camp+' · '+clockSpan(start,end)+' · '+currentBreak());
             }
-            notice.textContent=profile.words.center+' settings saved.';
+            notice.textContent=profile.words.center+' settings saved.'+(profile.overnight?' '+clockSpan(start,end):'');
         },
         history:log, coverageView, initialDay:seasonDates[currentOpenDay()]??localToday(),currentDate:localToday(),
         season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(seasonDates.length-1)},
@@ -1117,7 +1128,7 @@ function present(target: HTMLElement | null) {
             missing:groups.filter((_,k)=>intervals(k+1,d).under.length).map(g=>g.name),
             out:staff.filter((_,i)=>placed(i,d)===off).map(p=>p.name)
         }])):undefined,
-        grid:!closed && page==='day' && coverageView==='rooms' && viewDay ? coveragePlan(today):undefined,
+        grid:!closed && page==='day' && coverageView==='rooms' && viewDay ? gridWindows(start,end).map((window,i)=>coveragePlan(addDays(today,i),window)):undefined,
         screen: page,
         data: closed ? { words, teachers: [], rooms: [] } : data,
         today,
@@ -1302,24 +1313,24 @@ function saveDesk(action:string,val:(key:string)=>string){
     const g=Number(op==='need'||op==='relieve'?x:y),d=slot(week,day);
     const post=groups[g-1];
     if(!posts || !post || !['leave','day'].includes(page))throw new Error(err[1]);
-    const valid=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+    const time=(key:string)=>validClock(val(key))?serviceTime(val(key)):'';
     if(op==='need'){
-        const base=Number(val('base')),peak=Number(val('peak')),at=val('at');
+        const base=Number(val('base')),peak=Number(val('peak')),at=time('at');
         if(![base,peak].every(n=>Number.isInteger(n)&&n>=1&&n<=99))
             throw new Error('Enter 1 to 99 staff for each part of the day.');
-        if(!valid(at)||at<=start||at>=end)throw new Error('Choose a change time between opening and closing.');
+        if(!at||at<=start||at>=end)throw new Error('Choose a change time between opening and closing.');
         const prior=requirement(g);
         if(base===prior.base && at===prior.at && peak===prior.peak)return 'Staffing already matches.';
-        const code=engine.desk_need(g,base,toMinutes(at),peak);
+        const code=engine.desk_need(g,base,toMinutes(wallTime(at)),peak);
         if(code)throw new Error(err[code]);
-        const text=post.name+' · '+base+' at opening · '+peak+' from '+at+' every open day.';
+        const text=post.name+' · '+base+' at opening · '+peak+' from '+wallTime(at)+' every open day.';
         record('Setup',text);
         return text;
     }
-    const from=val('start'),until=val('end');
+    const from=time('start'),until=time('end');
     const timed=op!=='remove' && op!=='split';
-    if(timed && (!valid(from)||!valid(until)||from<start||until>end||from>=until))
-        throw new Error('Choose a start before the end, within '+start+'–'+end+'.');
+    if(timed && (!from||!until||from<start||until>end||from>=until))
+        throw new Error('Choose a start before the end, within '+clockSpan(start,end)+'.');
     const relief=op==='relieve';
     let i=Number(x);
     if(relief){
@@ -1330,7 +1341,7 @@ function saveDesk(action:string,val:(key:string)=>string){
         if(Number(y)!==d || !gap || from>=gap.end || until<=gap.start)
             throw new Error('Choose a shift that covers part or all of this gap.');
         if(postPresence(i,{start:from,end:until},posts.away).note)
-            throw new Error('Relief overlaps a tour. Adjust the times or choose another person.');
+            throw new Error('Relief overlaps a '+posts.away.label.toLowerCase()+'. Adjust the times or choose another person.');
     }
     if(!staff[i] || (!relief && Number(z)!==d))throw new Error(err[1]);
     const before=destination(i,d);
@@ -1341,17 +1352,17 @@ function saveDesk(action:string,val:(key:string)=>string){
     const target=Number(val('post'));
     if((op==='leg'||op==='split') && (!groups[target-1] || (op==='split' && target===g)))
         throw new Error('Choose a destination post for this shift.');
-    const open=toMinutes(start),close=toMinutes(end);
+    const open=minutes(start),close=minutes(end);
     let code:number;
     if(op==='split'){
-        const at=val('at');
-        if(!valid(at)||at<=source.start||at>=source.end)throw new Error('Choose a handoff inside this shift.');
-        code=engine.desk_split(i,d,index,target,toMinutes(at),open,close);
+        const at=time('at');
+        if(!at||at<=source.start||at>=source.end)throw new Error('Choose a handoff inside this shift.');
+        code=engine.desk_split(i,d,index,target,minutes(at),open,close);
     }else if(relief){
-        code=engine.desk_shift(i,d,g,toMinutes(from),toMinutes(until),open,close);
+        code=engine.desk_shift(i,d,g,minutes(from),minutes(until),open,close);
     }else{
         code=engine.desk_leg(i,d,op==='leg'?schedule.length:index,op==='remove'?0:op==='leg'?target:g,
-            timed?toMinutes(from):0,timed?toMinutes(until):0,open,close);
+            timed?minutes(from):0,timed?minutes(until):0,open,close);
     }
     if(code)throw new Error(code===1?'Check the post and hours. Shifts cannot overlap.':err[code]);
     trackDay(i,d,before);
@@ -1474,6 +1485,16 @@ function action(a: string, f = new FormData()) {
             if (get(1) || get(2)) throw new Error(err[2]);
             if (['group', 'unit', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
             switch (op) {
+                case 'clearance': {
+                    const [,,post,grant]=a.split(':').map(Number);
+                    if(page!=='people'||!get(3)||!staff[i]||!profile.restrictions.some(r=>r.post===post))throw new Error(err[5]);
+                    if(grant!==Number(!eligible(i,post)))throw new Error('Review the current clearance first.');
+                    const code=engine.change(29,i,post,grant);
+                    if(code)throw new Error(code===11?'Remove the home post and all shifts here, including those held during time off, before revoking clearance.':err[code]);
+                    message=staff[i].name+' · '+groups[post-1].name+' clearance '+(grant?'granted.':'revoked.');
+                    record('Setup',message);
+                    break;
+                }
                 case 'remove':
                 case 'split':
                 case 'leg':
