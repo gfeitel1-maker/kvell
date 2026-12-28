@@ -555,3 +555,20 @@ test('staff paste refuses unexpected headers and cells before preview',async()=>
         'Lee\tCounselor\n'.repeat(101),'Lee\tCounselor\t'+'a'.repeat(24000)])
         assert.throws(()=>staffRows(paste,columns));
 });
+
+test('a time off cancellation belongs to Absences once, even when restored unassigned',async()=>{
+    const {placementHistory}=await import('./staffHistory.ts');
+    const move=placementHistory();
+    const event=(id,day,to)=>move(id,day,'Alex','Tuesday',to);
+    assert.equal(event(1,2,null).area,'Absences');
+    assert.equal(event(1,3,'Pines').area,'Schedules');
+    assert.equal(event(2,2,'Pines').area,'Schedules');
+    assert.equal(event(1,2,'Unassigned').area,'Absences');
+    assert.equal(event(1,2,'Acorns').area,'Schedules');
+});
+test('history names decisions without copying private request text',async()=>{
+    const {requestHistory}=await import('./staffHistory.ts');
+    const label=status=>requestHistory(pending,{...accepted,status,text:'private'},'Alex',d=>d);
+    assert.equal(label('notApproved'),'Declined request, Alex · 2026-07-09 – 2026-07-13');
+    assert.equal(label('accepted'),'Accepted request, Alex · 2026-07-09 – 2026-07-13');
+});

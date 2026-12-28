@@ -849,4 +849,22 @@ async function verifySeasonalLeave(chrome, waitFor, url) {
     await waitFor('[data-action="away:3"]');
     await click('[data-action="day:4"]');
     await waitFor('[data-action="clear:3"]');
+
+    await click('[data-screen="setup"]');
+    await click('[data-section="history"]');
+    await waitFor('c-kvell-history');
+    const entries=async key=>{
+        await click('[data-key="'+key+'"]');
+        return chrome.js(`return [...deep(document,'c-kvell-history')[0].shadowRoot.querySelectorAll('.kv-row-what')].map(row=>row.textContent)`);
+    };
+    const absences=await entries('Absences');
+    assert.equal(absences.length,3);
+    assert.match(absences[0],/Canceled time off.*Kai Bell.*Thu.*Maples/);
+    assert.equal(absences.filter(row=>row.startsWith('Added time off')).length,2);
+    assert.deepEqual(await entries('Schedules'),[]);
+    const requests=await entries('Requests');
+    assert.equal(requests.filter(row=>row.startsWith('Accepted request')).length,1);
+    assert.match(requests.join(' '),/Accepted request.*Kai Bell.*Thu.*Fri/);
+    assert(requests.some(row=>row.includes('Outside season')));
+    assert(!requests.join(' ').includes('Please may'));
 }
