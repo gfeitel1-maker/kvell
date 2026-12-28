@@ -72,10 +72,10 @@ export function unbooked(start:string,end:string,bookings:readonly Span[]){
 }
 
 // An assignment stays visible while a timed duty removes only its overlap from post coverage.
-export function postPresence(person:number, shift:Span, away:Span & {person:number;label:string}) {
+export function postPresence(person:number, shift:Span, ...blocks:(Span & {person:number;label:string})[]) {
     let spans=[{person,...shift}];
     const notes:string[]=[];
-    if(person===away.person){
+    for(const away of blocks)if(person===away.person){
         const tomorrow=(time:string)=>String(Number(time.slice(0,2))+24)+time.slice(2);
         const windows=shift.end>'24:00'?[away,{start:tomorrow(away.start),end:tomorrow(away.end)}]:[away];
         for(const window of windows){

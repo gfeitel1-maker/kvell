@@ -5,16 +5,15 @@ type Times = { start: string; end: string };
 type Post = {
     id: number;
     name: string;
-    session?: (Times & {label:string;need:number}) | null;
+    sessions?: (Times & {label:string;need:number})[];
     base: number;
     at: string;
     peak: number;
     people: (Person & Times & { index: number })[];
     gaps: (Times & { short: number; need?: number })[];
 };
-type Model = { day: number; open: string; close: string; posts: Post[]; spares: Person[]; eligible(id:number,post:number):boolean };
+type Model = { day: number; open: string; close: string; posts: Post[]; spares(post:number): Person[]; eligible(id:number,post:number):boolean };
 export function deskEditor(model: Model): string {
-    const options = ['Choose staff', ...model.spares.map(person => person.name)];
     const posts = ['Choose post', ...model.posts.map(post => post.name)];
 
     const range = ({ start, end }: Times) => esc(clockSpan(start,end));
@@ -37,21 +36,23 @@ export function deskEditor(model: Model): string {
                 : form(`remove:${segment}`, '', 'Remove this shift');
             return expand(esc(person.name), range(person), edit + handoff + extra);
         }).join('');
-        const cleared = (choice:number) => !choice || model.eligible(model.spares[choice-1].id,post.id);
+        const spares=model.spares(post.id);
+        const options = ['Choose staff', ...spares.map(person => person.name)];
+        const cleared = (choice:number) => !choice || model.eligible(spares[choice-1].id,post.id);
         const relief = post.gaps.map((gap, index) => {
             const detail = `${range(gap)} · ${gap.short} short${gap.need === undefined ? '' : ' of ' + gap.need}`;
-            if (!model.spares.length) return row('No unassigned staff', detail);
-            if (!model.spares.some(person=>model.eligible(person.id,post.id))) return row('No cleared staff available', detail);
+            if (!spares.length) return row('No unassigned staff', detail);
+            if (!spares.some(person=>model.eligible(person.id,post.id))) return row('No cleared staff available', detail);
             return expand('Add relief', detail, form(`relieve:${target}:${index}`,
                     select('Staff', 'person', options, 0, cleared) + hours(gap), 'Assign relief'));
         }).join('');
-        const needs = post.session===null ? row('No class scheduled','') : post.session ? row(esc(post.session.label),post.session.need+' required · '+range(post.session)) :
+        const needs = post.sessions ? post.sessions.map(item=>row(esc(item.label),item.need+' required · '+range(item))).join('') || row('No class scheduled','') :
             expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(wallTime(post.at))}`,
             form(`need:${post.id}`,
                 field('At opening', 'base', String(post.base), 'number') +
                 field('Change at', 'at', wallTime(post.at), 'time') +
                 field('Until closing', 'peak', String(post.peak), 'number'), 'Save for all days'));
-        return row(esc(post.name), range(post.session ?? { start: model.open, end: model.close })) + relief +
+        return row(esc(post.name), post.sessions ? post.sessions.map(range).join(', ') : range({ start: model.open, end: model.close })) + relief +
             expand('Staffing and shifts', esc(post.name), needs + shifts);
     }).join('');
 }

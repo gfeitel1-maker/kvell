@@ -85,7 +85,7 @@ test('Overnight shifts count patrol only where it overlaps each date', async () 
 test('The shift editor shows the next day and submits ordinary wall times for handoffs and relief', async () => {
     const { deskEditor } = await import('./deskEditor.ts');
     const html=deskEditor({
-        day:4,open:'22:00',close:'30:00',spares:[{id:6,name:'Ivy'}],eligible:()=>true,
+        day:4,open:'22:00',close:'30:00',spares:()=>[{id:6,name:'Ivy'}],eligible:()=>true,
         posts:[{id:2,name:'Gate',base:1,at:'25:00',peak:2,
             people:[{id:3,index:1,name:'Kai',start:'24:30',end:'30:00'}],
             gaps:[{start:'25:00',end:'26:30',short:1}]}],
@@ -144,7 +144,12 @@ test('Only successful staffing mutations replay, and restoration never opens as 
     }
 });
 
-import { defaults, fitnessForm, readFitness, validateFitness } from './fitness.ts';
+const defaults = {
+    sessions:[{ label:'Strength class', start:'10:00', end:'11:00', days:[0,1,2,3,4] }],
+    training:[{ person:1, start:'09:00', end:'10:00', days:[0,1,2,3,4] }],
+};
+
+import { fitnessForm, readFitness, validateFitness } from './fitness.ts';
 
 const fitnessTeam = [{name:'A', role:'Attendant'}, {name:'B', role:'Trainer'}, {name:'C', role:'Trainer'}];
 const checkedFitness = value => validateFitness(value, '08:00', '18:00', fitnessTeam);
@@ -160,30 +165,63 @@ test('Fitness keeps class days independent of training days and can turn trainin
     data.append('awayDay','2');
     const saved = checkedFitness(readFitness(data));
     assert.deepEqual(saved, {
-        session:{label:'Ride & Stretch', start:'08:00', end:'08:45', days:[0,4]},
-        away:{person:2, start:'17:00', end:'18:00', days:[2]},
+        sessions:[{label:'Ride & Stretch', start:'08:00', end:'08:45', days:[0,4]}],
+        training:[{person:2, start:'17:00', end:'18:00', days:[2]}],
     });
     const html = fitnessForm(saved, fitnessTeam);
     assert.match(html,/Ride &amp; Stretch/);
     assert.equal(html.match(/ checked/g)?.length,3);
     data.delete('awayDay');
-    assert.deepEqual(checkedFitness(readFitness(data)), {...saved,away:{...saved.away,days:[]}});
+    assert.deepEqual(checkedFitness(readFitness(data)), {...saved,training:[{...saved.training[0],days:[]}]});
 });
 
 test('Fitness rejects invalid times, weekdays and trainer choices without changing defaults', () => {
     for (const patch of [{start:'07:59'}, {end:'18:01'}, {start:'10:60'}, {end:'10:00'},
         {days:[1,1]}, {days:[5]}, {days:['0']}, {label:' '}]) {
-        assert.throws(() => checkedFitness({...defaults,session:{...defaults.session,...patch}}));
+        assert.throws(() => checkedFitness({...defaults,sessions:[{...defaults.sessions[0],...patch}]}));
     }
     for (const person of [0,3,'1']) {
-        assert.throws(() => checkedFitness({...defaults,away:{...defaults.away,person}}));
+        assert.throws(() => checkedFitness({...defaults,training:[{...defaults.training[0],person}]}));
     }
     assert.deepEqual(checkedFitness(defaults),defaults);
 });
 
 test('a former trainer may have a disabled block but cannot be scheduled', () => {
-    const migrated = {...defaults,away:{...defaults.away,days:[]}};
+    const migrated = {...defaults,training:[{...defaults.training[0],days:[]}]};
     const staff = [{name:'A',role:'Attendant'},{name:'B',role:'Attendant'}];
     assert.deepEqual(validateFitness(migrated,'10:00','16:00',staff),migrated);
     assert.throws(()=>validateFitness(defaults,'08:00','16:00',staff),/trainer/);
+});
+
+test('legacy Fitness upgrades both collections and rejects partial or excessive schedules', () => {
+    const session = defaults.sessions[0], away = defaults.training[0];
+    assert.deepEqual(checkedFitness({session,away}),defaults);
+    assert.throws(() => checkedFitness({sessions:[],away}));
+    assert.throws(() => checkedFitness({...defaults,training:Array(33).fill({...away,days:[]})}));
+    assert.deepEqual(checkedFitness({sessions:[],training:[]}),{sessions:[],training:[]});
+});
+
+test('Fitness shares a studio, separates trainers and permits adjoining or alternate days', () => {
+    const first = {...defaults.sessions[0],days:[1,3]};
+    const trainer = defaults.training[0];
+    const plan = {
+        sessions:[first,{...first,days:[0,2]},{...first,start:'11:00',end:'12:00'}],
+        training:[trainer,{...trainer,person:2},{...trainer,start:'10:00',end:'11:00'}],
+    };
+    assert.deepEqual(checkedFitness(plan),plan);
+    assert.throws(() => checkedFitness({...plan,sessions:[first,{...first,start:'10:59',end:'12:00',days:[3]}]}),/overlaps.*Thursday/);
+    assert.throws(() => checkedFitness({...plan,training:[trainer,{...trainer,start:'08:00',end:'11:00'}]}),/overlaps.*Monday/);
+});
+
+test('additional recurring Fitness rows keep their own days and trainer', () => {
+    const data = new FormData();
+    for (const [key,value] of Object.entries({
+        classLabel:'Spin',sessionStart:'09:00',sessionEnd:'10:00',sessionDay:'3',
+        classLabel1:'Cycle',sessionStart1:'09:00',sessionEnd1:'10:00',sessionDay1:'1',
+        trainer:'1',awayStart:'11:00',awayEnd:'12:00',awayDay:'1',
+        trainer1:'2',awayStart1:'11:00',awayEnd1:'12:00',awayDay1:'1',
+    })) data.set(key,value);
+    const saved = checkedFitness(readFitness(data));
+    assert.deepEqual(saved.sessions.map(s=>[s.label,s.days]),[['Spin',[3]],['Cycle',[1]]]);
+    assert.deepEqual(saved.training.map(s=>s.person),[1,2]);
 });

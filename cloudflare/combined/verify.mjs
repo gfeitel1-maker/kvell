@@ -142,7 +142,21 @@ export async function verify(out) {
                 form.elements.sessionEnd.value='11:00';
                 form.elements.classLabel.value='Morning mobility';
                 form.elements.awayStart.value='08:45';
-                form.requestSubmit();
+                const current=()=>document.querySelector('form[data-action="fitness"]');
+                const add=key=>current().querySelector('button[data-fitness="'+key+'"]:not([data-remove])').click();
+                add('sessions');
+                add('training');
+                const fields=current().elements;
+                fields.classLabel1.value='Spin';
+                fields.sessionDay1[0].checked=true;
+                fields.awayDay1[0].checked=true;
+                for(const field of ['session','away']){
+                    current().requestSubmit();
+                    if(!document.querySelector('#notice').textContent.includes('overlap'))return false;
+                    fields[field+'Start1'].value=field==='session'?'13:00':'14:00';
+                    fields[field+'End1'].value=field==='session'?'14:00':'15:00';
+                }
+                current().requestSubmit();
                 return document.querySelector('#notice').textContent.includes('updated');
             `),'Fitness setup must reject invalid times and accept corrections at '+width);
             await chrome.js(`deep(document,'[data-screen="home"]')[0].click()`);
@@ -150,7 +164,7 @@ export async function verify(out) {
             await chrome.js(`deep(document,'.day-slot button')[0].click(); deep(document,'[data-screen="leave"]')[0].click()`);
             await waitFor('[data-action="away:3"]');
             assert(await chrome.js(`const text=document.querySelector('#content').textContent;
-                return text.includes('Morning mobility') && text.includes('Training 08:45–10:00')`));
+                return text.includes('Spin') && text.includes('Training 14:00–15:00') && text.includes('Morning mobility') && text.includes('Training 08:45–10:00')`));
 
             await waitFor('[data-action="away:3"]');
             await chrome.js(`document.querySelector('[data-action="away:3"]').click()`);
@@ -176,12 +190,19 @@ export async function verify(out) {
                 return true;
             `),'Only a qualified substitute can take the class');
             await waitFor('[data-action="shift:5:3:0"]');
+            assert(await chrome.js(`
+                const later=document.querySelector('[data-action="relieve:3:0:0"]');
+                if(later.elements.start.value!=='13:00' || later.elements.end.value!=='14:00')return false;
+                later.elements.person.value='2';
+                later.requestSubmit();
+                return !!document.querySelector('[data-action="shift:5:3:0:1"]');
+            `),'The same substitute can cover a second class without filling the break');
             await chrome.js(`deep(document,'[data-screen="setup"]')[0].click()`);
             await waitFor('[data-action="fitness"]');
             await chrome.js(`
                 const form=document.querySelector('[data-action="fitness"]');
                 form.closest('details').open=true;
-                for(const day of form.elements.awayDay) day.checked=false;
+                for(const day of [...form.elements.awayDay,...form.elements.awayDay1]) day.checked=false;
                 form.requestSubmit();
                 deep(document,'[data-screen="day"]')[0].click();
             `);

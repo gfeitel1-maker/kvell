@@ -47,7 +47,7 @@ export function readState(value:unknown, department:string):StaffingState {
         (p.activity===undefined||text(p.activity)) && (p.headOf===undefined||unit(p.headOf))));
     if (s.fitness !== undefined) {
         check(department==='fitness');
-        validateFitness(s.fitness, s.start, s.end, s.staff);
+        s.fitness=validateFitness(s.fitness, s.start, s.end, s.staff);
     }
     rows(s.log);
     check(s.log.every(e=>date(e.day)&&[e.area,e.label,e.by].every(text)&&Number.isSafeInteger(e.at)));

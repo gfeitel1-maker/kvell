@@ -2,25 +2,24 @@ import { field, form, select } from './controls.ts';
 
 type Block = { start:string; end:string; days:number[] };
 type Team = { name:string; role:string }[];
-export type Fitness = { session:Block & { label:string }; away:Block & { person:number } };
+type Session = Block & { label:string };
+type Training = Block & { person:number };
+export type Fitness = { sessions:Session[]; training:Training[] };
 
+const limit = 32;
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-export const defaults:Fitness = {
-    session:{ label:'Strength class', start:'10:00', end:'11:00', days:[0,1,2,3,4] },
-    away:{ person:1, start:'09:00', end:'10:00', days:[0,1,2,3,4] },
-};
-
 export function validateFitness(value:unknown, open:string, close:string, staff:Team):Fitness {
-    const settings = value as Fitness;
-    const label = settings?.session?.label;
-    const person = settings?.away?.person;
-    if (typeof label !== 'string' || !label.trim() || label.length > 75 || /[\r\n]/.test(label))
-        throw new Error('Enter a class name of up to 75 characters.');
-    if (!Number.isInteger(person) || !staff[person] ||
-        (settings.away.days?.length && staff[person].role !== 'Trainer'))
-        throw new Error('Choose a trainer for the training block.');
+    const settings = value as Partial<Fitness> & {session:Session; away:Training};
+    const legacy = !('sessions' in settings || 'training' in settings);
+    const sessions = legacy ? [settings.session] : settings.sessions;
+    const training = legacy ? [settings.away] : settings.training;
+    if (!Array.isArray(sessions) || !Array.isArray(training))
+        throw new Error('Check the Fitness schedule.');
+    if (sessions.length > limit || training.length > limit)
+        throw new Error('Keep up to 32 classes and 32 training blocks.');
     const time = (s:string) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
-    function block({start,end,days}:Block, title:string):Block {
+    const busy = new Map<string,Block[]>();
+    function block({start,end,days}:Block, title:string, resource:string):Block {
         if (!time(start) || !time(end) || start >= end)
             throw new Error(title + ' must start before it ends.');
         if (!Array.isArray(days) || new Set(days).size !== days.length ||
@@ -28,39 +27,91 @@ export function validateFitness(value:unknown, open:string, close:string, staff:
             throw new Error('Choose valid weekdays for ' + title + '.');
         if (days.length && (start < open || end > close))
             throw new Error(title + ' must be within Fitness hours.');
-        return { start, end, days:[...days] };
+        const result = { start, end, days:[...days] };
+        for (const day of days) {
+            const key = resource + '/' + day;
+            const prior = busy.get(key) ?? [];
+            if (prior.some(b => start < b.end && b.start < end))
+                throw new Error(title + ' overlaps another booking on ' + weekdays[day] + '.');
+            prior.push(result);
+            busy.set(key, prior);
+        }
+        return result;
     }
     return {
-        session:{ label:label.trim(), ...block(settings.session, 'Class') },
-        away:{ person, ...block(settings.away, 'Training') },
+        sessions:Array.from(sessions, session => {
+            const label = session?.label;
+            if (typeof label !== 'string' || !label.trim() || label.length > 75 || /[\r\n]/.test(label))
+                throw new Error('Enter a class name of up to 75 characters.');
+            return { label:label.trim(), ...block(session, 'Class', 'studio') };
+        }),
+        training:Array.from(training, away => {
+            const person = away?.person;
+            if (!Number.isInteger(person) || !staff[person] ||
+                (away.days?.length && staff[person].role !== 'Trainer'))
+                throw new Error('Choose a trainer for the training block.');
+            return { person, ...block(away, 'Training', String(person)) };
+        }),
     };
 }
 
-export function fitnessForm(value:Fitness, staff:Team):string {
-    function schedule(key:keyof Fitness, title:string) {
-        const {start,end,days} = value[key];
-        return field(title + ' start', key + 'Start', start, 'time') +
-            field(title + ' end', key + 'End', end, 'time') +
+const suffix = (i:number) => i ? String(i) : '';
+function rows(value:Fitness, staff:Team, key:keyof Fitness):string {
+    const isClass = key === 'sessions';
+    const name = isClass ? 'class' : 'training block';
+    const prefix = isClass ? 'session' : 'away';
+    const action = '<button class="kv-button kv-button_secondary" type="button" data-fitness="' + key + '"';
+    return value[key].map((item:Session | Training,i:number) => {
+        const id = suffix(i);
+        const title = (isClass ? 'Class' : 'Training') + (i ? ' ' + (i+1) : '');
+        const target = 'label' in item ? field('Class name', 'classLabel' + id, item.label) :
+            select('Trainer', 'trainer' + id, staff.map((p,j) => j===item.person && p.role!=='Trainer' ? 'Choose a trainer' : p.name),
+                item.person, j => staff[j].role === 'Trainer' || (!item.days.length && item.person===j));
+        return '<div class="kv-actions" role="group" aria-label="' + title + '">' + target +
+            field(title + ' start', prefix + 'Start' + id, item.start, 'time') +
+            field(title + ' end', prefix + 'End' + id, item.end, 'time') +
             '<div class="kv-actions" role="group" aria-label="' + title + ' days">' +
-            weekdays.map((day,i) => '<label class="kv-check"><input class="kv-input" type="checkbox" name="' + key +
-                'Day" value="' + i + '"' + (days.includes(i) ? ' checked' : '') + '>' + day + '</label>').join('') + '</div>';
-    }
+            weekdays.map((day,j) => '<label class="kv-check"><input class="kv-input" type="checkbox" name="' + prefix +
+                'Day' + id + '" value="' + j + '"' + (item.days.includes(j) ? ' checked' : '') + '>' + day + '</label>').join('') + '</div>' +
+            action + ' data-remove="' + i + '">Remove ' + name + '</button></div>';
+    }).join('') + action + (value[key].length >= limit ? ' disabled' : '') + '>Add ' + name + '</button>';
+}
+
+export function fitnessForm(value:Fitness, staff:Team):string {
     return form('fitness',
         '<p class="kv-small-muted">These times repeat weekly. Clear all days to turn off a class or training block.</p>' +
-        field('Class name', 'classLabel', value.session.label) + schedule('session', 'Class') +
-        select('Trainer', 'trainer', staff.map((p,i) => i===value.away.person && p.role!=='Trainer' ? 'Choose a trainer' : p.name),
-            value.away.person, i => staff[i].role === 'Trainer' || (!value.away.days.length && value.away.person===i)) +
-        schedule('away', 'Training'), 'Save Fitness schedule');
+        rows(value,staff,'sessions') + rows(value,staff,'training'), 'Save Fitness schedule');
 }
 
 export function readFitness(data:FormData):Fitness {
     const number = (v:FormDataEntryValue|null) => typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN;
-    const block = (key:keyof Fitness) => ({
-        start:String(data.get(key + 'Start') ?? ''), end:String(data.get(key + 'End') ?? ''),
-        days:data.getAll(key + 'Day').map(number),
+    const block = (key:string,id:string) => ({
+        start:String(data.get(key + 'Start' + id) ?? ''), end:String(data.get(key + 'End' + id) ?? ''),
+        days:data.getAll(key + 'Day' + id).map(number),
     });
-    return {
-        session:{ label:String(data.get('classLabel') ?? '').trim(), ...block('session') },
-        away:{ person:number(data.get('trainer')), ...block('away') },
-    };
+    const sessions:Session[] = [], training:Training[] = [];
+    for (let i=0; data.has('sessionStart' + suffix(i)); i++) {
+        const id = suffix(i);
+        sessions.push({ label:String(data.get('classLabel' + id) ?? ''), ...block('session',id) });
+    }
+    for (let i=0; data.has('awayStart' + suffix(i)); i++) {
+        const id = suffix(i);
+        training.push({ person:number(data.get('trainer' + id)), ...block('away',id) });
+    }
+    return {sessions,training};
+}
+
+export function editFitness(button:HTMLButtonElement, staff:Team):void {
+    const form = button.form;
+    const {fitness:key, remove} = button.dataset;
+    if (!form || (key !== 'sessions' && key !== 'training')) return;
+    const draft = readFitness(new FormData(form));
+    if (remove !== undefined) draft[key].splice(Number(remove),1);
+    else if (key === 'sessions') draft.sessions.push({start:'10:00',end:'11:00',label:'',days:[]});
+    else draft.training.push({start:'09:00',end:'10:00',person:staff.findIndex(p => p.role==='Trainer'),days:[]});
+    const focus = remove !== undefined ? 'button[data-fitness="' + key + '"]:not([data-remove])' :
+        '[name="' + (key === 'sessions' ? 'classLabel' : 'trainer') + suffix(draft[key].length-1) + '"]';
+    const parent = form.parentElement;
+    form.outerHTML = fitnessForm(draft,staff);
+    parent?.querySelector<HTMLElement>(focus)?.focus();
 }
