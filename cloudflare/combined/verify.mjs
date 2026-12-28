@@ -176,6 +176,18 @@ export async function verify(out) {
                 return true;
             `),'Only a qualified substitute can take the class');
             await waitFor('[data-action="shift:5:3:0"]');
+            await chrome.js(`deep(document,'[data-screen="setup"]')[0].click()`);
+            await waitFor('[data-action="fitness"]');
+            await chrome.js(`
+                const form=document.querySelector('[data-action="fitness"]');
+                form.closest('details').open=true;
+                for(const day of form.elements.awayDay) day.checked=false;
+                form.requestSubmit();
+                deep(document,'[data-screen="day"]')[0].click();
+            `);
+            await waitFor('[data-day-summary]');
+            assert(await chrome.js(`return document.querySelector('[data-day-summary]').textContent.includes('2 of 3 posts covered') &&
+                !document.querySelector('#content').textContent.includes('Training 08:45')`),'Turning off training must preserve ordinary post and class coverage');
             assert(await chrome.js(`return !document.querySelector('[data-action="relieve:3:0:0"]') &&
                 document.documentElement.scrollWidth<=innerWidth`),'Confirmed class relief must close the gap');
             let reference, rooms, screens;

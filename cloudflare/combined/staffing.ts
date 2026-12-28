@@ -135,7 +135,9 @@ const session = posts?.session;
 const everyDay = [...offsets];
 let fitness: Fitness | undefined = session && posts ? saved?.fitness ?? {
     session:{label:session.label,start:session.start,end:session.end,days:everyDay},
-    away:{person:posts.away.person,start:posts.away.start,end:posts.away.end,days:everyDay},
+    away:{person:posts.away.person,start:posts.away.start,end:posts.away.end,
+        days:saved && (saved.staff[posts.away.person]?.role!=='Trainer' || saved.start>posts.away.start || saved.end<posts.away.end)
+            ? [] : everyDay},
 } : undefined;
 const instructor = session ? seedJobs.findIndex(job=>job.home===session.post) : -1;
 function training(d:number) {
@@ -263,7 +265,7 @@ function readSegments(id:number,d:number){
         const presence=away && group ? postPresence(id,hours,away) : undefined;
         const note=presence?.note ?? '';
         const label=posts ? ' · '+clockSpan(hours.start,hours.end)+(note?' · '+note:'') : '';
-        result.push({id,index,group,...hours,note,label,spans:presence?.spans ?? []});
+        result.push({id,index,group,...hours,note,label,spans:presence?.spans ?? (posts && group ? [{person:id,...hours}] : [])});
         if(!posts || !group)break;
     }
     return result.sort((a,b)=>a.start.localeCompare(b.start));
@@ -1457,7 +1459,7 @@ function action(a: string, f = new FormData()) {
                     const role=roles[Number(val('role'))], g=Number(val('group')), mask=Number(val('mask'));
                     if(!role || !Number.isInteger(g) || g<0 || g>groups.length) throw new Error(err[1]);
                     if(!mask)throw new Error('Choose at least one working week.');
-                    if (fitness?.away.person===i && role!=='Trainer') throw new Error('Choose another trainer in Setup before changing this role.');
+                    if (fitness?.away.person===i && fitness.away.days.length && role!=='Trainer') throw new Error('Choose another trainer in Setup before changing this role.');
                     const next:Staff={name,role};
                     if(role==='Specialist' && val('activity')) next.activity=val('activity');
                     if(role==='Unit head' && Number(val('head'))){
