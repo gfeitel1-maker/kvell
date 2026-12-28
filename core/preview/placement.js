@@ -16,9 +16,9 @@ import Placements from 'c/kvellUsualRooms';
 import { shortDate } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
 import { TODAY, refreshSchool, canCompare, schoolWeek } from './app';
-import { projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
+import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { outputPlan, startWorkspace, refreshCamp, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
+import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -48,6 +48,52 @@ function printPlan(planText) {
         print.contentWindow.print();
     } finally { print.remove(); }
 }
+// Native print cannot wait for a room read. The explicit Print day action
+// uses the same checked, isolated output as the weekly screen.
+let daySummary;
+let blockedCoverage = false;
+const campApp = document.getElementById('camp-app');
+const printWarning = document.createElement('p');
+printWarning.className = 'kv-label';
+printWarning.textContent = 'Refresh staff availability before printing.';
+window.addEventListener('beforeprint', () => {
+    if (!blockedCoverage || !campApp.isConnected) return;
+    campApp.hidden = true;
+    campApp.after(printWarning);
+});
+window.addEventListener('afterprint', () => {
+    if (!printWarning.parentNode) return;
+    printWarning.remove();
+    campApp.hidden = false;
+});
+let approvedLink;
+frame.addEventListener('click', event => {
+    if (!profile.shared || !needsCampCheck()) return;
+    const path = event.composedPath();
+    const tool = path.find(node => node.dataset?.tool === 'print');
+    if (tool && daySummary && tool.getAttribute('aria-disabled') !== 'true') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        frame.shadowRoot.querySelector('[data-action="close-menu"]')?.click();
+        void outputPlan(daySummary, 'print');
+        return;
+    }
+    if (!path.some(node => node.localName === 'c-kvell-home')) return;
+    const link = path.find(node => node.localName === 'a' && ['email','text'].includes(node.dataset.action));
+    if (!link || approvedLink === link) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const href = link.href;
+    // Both long variants can have the same paste-instruction href.
+    const choice = link.getRootNode().querySelector('[data-plan]:checked');
+    void withVerifiedPlan(() => {
+        if (!link.isConnected || link.href !== href || !choice?.checked) return;
+        // Resume the shared screen's own link and long-message fallback once.
+        approvedLink = link;
+        try { link.click(); } finally { approvedLink = undefined; }
+    });
+}, true);
+
 startWorkspace(
     key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
     ({ target, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
@@ -74,7 +120,11 @@ startWorkspace(
         rooms = null;
         const key = Object.hasOwn(sectionsOfSetup, screen) ? 'setup' : screen;
         if (!Object.hasOwn(pages, key)) throw new Error('Unknown department screen');
-        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView, summary: blocked ? undefined : plan.summary } : undefined;
+        blockedCoverage = key === 'day' && blocked;
+        daySummary = key === 'day' && target && !blocked ? plan.summary : undefined;
+        const summary = daySummary && profile.shared && needsCampCheck()
+            ? 'Use Print day to verify shared staffing before printing.' : daySummary;
+        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView, summary } : undefined;
         const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
             key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: ''
         })) : undefined;

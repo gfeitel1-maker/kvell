@@ -642,6 +642,75 @@ async function verifyManualMove(chrome, waitFor) {
     assert.equal(result.checks,2,'One verification per pending action');
     assert(!result.unexpected);
     assert.match(result.notice,/Refresh shared staffing/i);
+    await click('[data-screen="home"]');
+    await waitFor('a[data-action="email"]');
+    const linkChecks=await chrome.js(`
+        const home=deep(document,'c-kvell-home')[0].shadowRoot;
+        const reached=[];
+        let reads=0;
+        for(const stale of [true,false]){
+            window.fetch=async ()=>{
+                reads++;
+                return Response.json(stale?{...window.sampleRoom,revision:2,rows:[]}:window.sampleRoom);
+            };
+            for(const action of ['email','text']){
+                const link=home.querySelector('a[data-action="'+action+'"]');
+                const prevent=e=>{e.preventDefault();e.stopImmediatePropagation();reached.push([action,stale]);};
+                link.addEventListener('click',prevent,true);
+                link.click();
+                await new Promise(resolve=>setTimeout(resolve,50));
+                link.removeEventListener('click',prevent,true);
+            }
+        }
+        return {reached,reads};
+    `);
+    assert.deepEqual(linkChecks,{reached:[['email',false],['text',false]],reads:4});
+    await click('[data-screen="day"]');
+    await waitFor('[data-tool="print"]');
+    assert(await chrome.js(`
+        window.dispatchEvent(new Event('beforeprint'));
+        await new Promise(resolve=>setTimeout(resolve,40));
+        const native=deep(document,'c-kvell-app')[0].shadowRoot.querySelector('.print-plan')?.textContent;
+        window.dispatchEvent(new Event('afterprint'));
+        return native?.includes('Print day') && !native.includes('Alex River');
+    `),'A synchronous browser print must not expose unverified shared assignments');
+    const attempts=await chrome.js(`
+        const append=document.body.append, print=window.print;
+        const outputs=[];
+        try {
+            window.print=()=>outputs.push('parent');
+            document.body.append=function(frame){
+                append.call(this,frame);
+                if(frame.tagName==='IFRAME')frame.contentWindow.print=()=>outputs.push(frame.contentDocument.body.innerText);
+            };
+            for(const stale of [true,false]){
+                window.fetch=async ()=>Response.json(stale?{...window.sampleRoom,revision:2,rows:[]}:window.sampleRoom);
+                deep(document,'[data-tool="print"]')[0].click();
+                await new Promise(resolve=>setTimeout(resolve,60));
+            }
+            return outputs;
+        } finally {document.body.append=append; window.print=print;}
+    `);
+    assert.equal(attempts.length,1);
+    assert.match(attempts[0],/Day summary · Tue/);
+    await click('#access');
+    await click('[data-screen="people"]');
+    await click('[data-action="match:0"]');
+    await click('[data-action="link:0"]');
+    await click('[data-screen="leave"]');
+    await click('[data-action="day:0"]');
+    await click('[data-screen="day"]');
+    await waitFor('[data-tool="print"][aria-disabled="true"]');
+    assert(await chrome.js(`
+        window.fetch=async ()=>Response.json({...window.sampleRoom,revision:2,rows:[]});
+        const app=document.querySelector('#camp-app');
+        const shared=app.innerText.includes('Alex River') || deep(document,'c-kvell-daily-view').length>0;
+        window.dispatchEvent(new Event('beforeprint'));
+        await new Promise(resolve=>setTimeout(resolve,40));
+        const protectedPage=app.hidden && document.body.innerText.includes('Refresh staff availability');
+        window.dispatchEvent(new Event('afterprint'));
+        return shared && protectedPage && !app.hidden;
+    `),'Native print must hide blocked Coverage and restore it afterwards');
 }
 
 async function verifyStaffWeeks(chrome, waitFor, url) {

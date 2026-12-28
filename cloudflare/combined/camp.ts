@@ -1038,7 +1038,7 @@ function checkRows() {
         .join('');
 }
 let checking:HTMLElement|undefined;
-export async function outputPlan(text:string,mode:'print'|'copy'){
+export async function withVerifiedPlan(proceed:()=>void){
     const source=el('shared');
     if(!source || checking===source || get(1) || get(2) || planBlocked())return;
     const check=profile.shared && checkCampPlan();
@@ -1055,8 +1055,10 @@ export async function outputPlan(text:string,mode:'print'|'copy'){
         }
         el('notice').textContent='';
     }
-    if(mode==='print')printPlan(text);
-    else await copySummary(text);
+    proceed();
+}
+export function outputPlan(text:string,mode:'print'|'copy'){
+    return withVerifiedPlan(()=>mode==='print'?printPlan(text):void copySummary(text));
 }
 async function copySummary(summary:string){
     const button=el('content').querySelector('[data-action="copy"]');
