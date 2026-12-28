@@ -16,6 +16,7 @@ struct Job {
 }
 #[derive(Clone, Default)]
 struct Camp {
+    targets: Option<(u32, u32)>,
     jobs: Vec<Job>,
     groups: u32,
     recovering: bool,
@@ -45,6 +46,10 @@ impl Job {
     }
 }
 impl Camp {
+    fn targets(&self) -> (u32, u32) {
+        self.targets.unwrap_or((2, 3))
+    }
+
     fn count(&self, group: u32, d: usize) -> u32 {
         self.jobs
             .iter()
@@ -97,6 +102,18 @@ impl Camp {
     }
     fn command(&mut self, op: u32, id: usize, value: u32, day: usize) -> Result {
         match op {
+            20 => {
+                if self.targets.is_some()
+                    || self.groups != 0
+                    || !self.jobs.is_empty()
+                    || id == 0
+                    || id > value as usize
+                    || value > 65535
+                {
+                    return Err(Error::Invalid);
+                }
+                self.targets = Some((id as u32, value));
+            }
             1 => {
                 self.open()?;
                 self.reviewed = false;
@@ -153,8 +170,8 @@ impl Camp {
                     || value > self.groups
                     || source == value
                     || source == OFF
-                    || self.count(value, day) >= 2
-                    || (source != 0 && self.count(source, day) <= 2)
+                    || self.count(value, day) >= self.targets().0
+                    || (source != 0 && self.count(source, day) <= self.targets().0)
                 {
                     return Err(Error::Invalid);
                 }
@@ -315,8 +332,8 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
                 let assigned = c.count(id as u32, day);
                 match key {
                     13 => assigned,
-                    14 => (assigned < 2) as u32,
-                    _ => (assigned >= 3) as u32,
+                    14 => (assigned < c.targets().0) as u32,
+                    _ => (assigned >= c.targets().1) as u32,
                 }
             }
             11 => c.history.get(id).map_or(0, |&(job, d, g)| match day {

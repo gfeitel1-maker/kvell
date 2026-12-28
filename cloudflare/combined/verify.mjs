@@ -37,6 +37,16 @@ export async function verify(out) {
         }
         if (name === 'camp.wasm') await pending;
         response.writeHead(200, { 'Content-Type': mime[name.split('.').at(-1)], 'Content-Security-Policy': csp });
+        if (request.url === '/camp.html?fixture') {
+            // Only this loopback server provides a second installation. No public query switch.
+            const fixture = {
+                name: 'Workshop', minimum: 1, ideal: 2, imports: 'disabled',
+                words: {center:'Workshop', teacher:'maker', teachers:'makers', room:'studio', rooms:'studios', ageGroup:'team', ageGroups:'teams'}
+            };
+            response.end(readFileSync(join(out, name),'utf8').replace('</head>',
+                `<meta name="assignment-profile" content='${JSON.stringify(fixture)}'></head>`));
+            return;
+        }
         response.end(readFileSync(join(out, name)));
     });
     server.listen(0, '127.0.0.1');
@@ -169,6 +179,38 @@ export async function verify(out) {
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
+        await chrome.send('Page.navigate', { url: url + 'camp.html?manual' });
+        await waitFor('#summer:not([hidden]) [data-overview]');
+        await verifyManualMove(chrome, waitFor);
+        await chrome.send('Page.navigate', { url: url + 'camp.html?fixture' });
+        await waitFor('meta[name="assignment-profile"]');
+        await waitFor('c-kvell-home');
+        for (const [key, component] of [
+            ['rooms','rooms'], ['day','daily-view'], ['teachers','teachers'], ['calendar','school-year'],
+            ['leave','leave'], ['tosend','to-send'], ['setup','setup'], ['home','home']
+        ]) {
+            await chrome.js(`deep(document,'[data-screen="${key}"]')[0].click()`);
+            await waitFor('#summer c-kvell-app');
+            await waitFor('c-kvell-'+component);
+            assert(await chrome.js(`
+                const find = sel => deep(document,sel).find(el=>el.getClientRects().length);
+                return !!find('c-kvell-${component}') && !find('[data-action="room"],[data-action="go:import"],[data-section="import"],[data-overview]');
+            `), 'Unexpected workshop screen or capabilities on '+key);
+            if (key === 'teachers') {
+                await chrome.js("deep(document,'[data-bar=add]')[0].click()");
+                await waitFor('form[data-action^="staff:"]');
+                assert(await chrome.js(`
+                    const form=document.querySelector('form[data-action^="staff:"]');
+                    if (!form.textContent.includes('Home studio')) return false;
+                    form.querySelector('[name=name]').value='Taylor Sample';
+                    form.querySelector('[name=group]').value='1';
+                    form.requestSubmit();
+                    return document.getElementById('notice').textContent.includes('Makers saved');
+                `), 'Workshop must be able to add a local maker with a home studio');
+            }
+            if (key === 'day') assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /14 of 14 studios covered · [0-9]+ with 2[+]/);
+        }
+        console.log('Workshop inherited the assignment screens with independent targets and restricted capabilities');
     } finally {
         if (chrome) await chrome.close();
         server.close();
@@ -179,11 +221,11 @@ export async function verify(out) {
 async function verifyIntake(chrome, waitFor, width) {
     const staff = async () => {
         await chrome.js(`deep(document,'[data-screen="teachers"]')[0].click()`);
-        await waitFor('button[data-action="go:Import"]');
+        await waitFor('button[data-action="go:import"]');
     };
     const open = async () => {
         await staff();
-        await chrome.js(`document.querySelector('[data-action="go:Import"]').click()`);
+        await chrome.js(`document.querySelector('[data-action="go:import"]').click()`);
         await waitFor('textarea[name="rows"]');
     };
     const fill = (text) => chrome.js(`
@@ -406,6 +448,7 @@ async function verifyMorning(chrome, waitFor) {
     const summary = await chrome.js("return [...document.querySelectorAll('#summary .kv-row')].slice(5).map(row=>row.textContent.split(' · ').slice(1).join(' · '))");
     assert.deepEqual(summary,facts,'Director must see the same actionable gaps as ECLC');
     await click('#close');
+    assert.equal(await chrome.js("return document.querySelector('#school .camp-link').textContent"), 'Camp staff');
     await click('#school .camp-link');
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');
@@ -471,7 +514,7 @@ async function verifyTools(chrome, waitFor) {
     `);
     assert.match(await rename(''), /not saved/);
     assert.match(await rename('Summer Example'), /settings saved/);
-    await click('[data-section="History"]');
+    await click('[data-section="history"]');
     await waitFor('c-kvell-history');
     assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Summer Example')"));
     assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Mika Green')"));
@@ -512,4 +555,47 @@ async function screenContract(chrome, waitFor) {
     await click('[data-screen="home"]');
     await waitFor('c-kvell-home');
     return results;
+}
+
+// Simulate a director whose last room snapshot still shows a full-day booking.
+// A local move must show the independent floor even if the booking has been released elsewhere.
+async function verifyManualMove(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
+    await click('[data-action="day:0"]');
+    await click('#summer [data-overview]');
+    await click('#open-room');
+    await chrome.js(`
+        window.fetch=async (_,options)=>Response.json({
+            monday:JSON.parse(options.body).create,codes:['owner','camp','school'],department:-1,
+            expires:Date.now()+60000,revision:1,
+            rows:[{id:1,person:0,department:0,place:1,day:0,start:0,end:9}]
+        },{status:201});
+        document.getElementById('room-create').click();
+    `);
+    await waitFor('#reservations button');
+    await click('#room-close');
+    await waitFor('[data-column="2"]');
+    assert(await chrome.js(`
+        const col=deep(document,'[data-column="2"]')[0];
+        if(!col.textContent.includes('Alex River (shared)'))return false;
+        col.querySelector('button[aria-label="Move Zoe Cole to another group"]').click();
+        return true;
+    `));
+    await waitFor('select[data-field="to"]');
+    await chrome.js(`
+        const field=deep(document,'select[data-field="to"]')[0];
+        field.value=[...field.options].find(o=>o.textContent.includes('Acorns')).value;
+        field.dispatchEvent(new Event('change'));
+    `);
+    await click('[data-action="confirm-move"]');
+    await waitFor('[data-action^="proceed:"]');
+    assert.match(await chrome.js("return document.querySelector('#content').textContent"), /Maples would have 1 left/);
+    await click('[data-action="day:0"]');
+    await waitFor('[data-column="2"]');
+    assert(await chrome.js(`return deep(document,'[data-column="2"]')[0].textContent.includes('Zoe Cole')`));
 }

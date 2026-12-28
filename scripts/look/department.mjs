@@ -22,6 +22,15 @@ const routes=Array.from(registry.matchAll(/\{ key: '([a-z]+)', label:[^\n]*?grou
 assert(routes.length>=8);
 assert(host.includes('SCREENS.filter(route => route.group)') && host.includes('labelOf(route, campWords)'),
     'Build navigation from the shared screen registry');
+function stableRoutes(source) {
+    assert.doesNotMatch(source, /Object\.keys\(pages\)\.find|(?:screen|page|key)\s*[!=]+\s*['"][A-Z]|go:[A-Z]|onNavigate\(pages\[/,
+        'Route by screen ID, never by translated text');
+}
+stableRoutes(host);
+stableRoutes(read(root+'camp.ts'));
+for (const mutation of ["page === 'Groups'", "onNavigate(pages[key])", "Object.keys(pages).find(k => pages[k] === screen)"])
+    assert.throws(() => stableRoutes(mutation));
+assert.doesNotMatch(read(root+'department.ts'), /createElement|document\.|<button|<style/, 'Department profiles contain data only');
 assert.doesNotMatch(host,/const pages = \{|\?\? 'setup'/,'No duplicate department menu or silent fallback');
 assert(host.includes("createElement('c-kvell-daily-view'") && host.includes("createElement('c-kvell-usual-rooms'"),
     'Use the shared Coverage grid and placement board');
