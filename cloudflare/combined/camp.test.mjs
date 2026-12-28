@@ -1,3 +1,5 @@
+import './calendar.test.mjs';
+import './readiness.test.mjs';
 // Run with node --test cloudflare/combined/camp.test.mjs from the repository root.
 // Test the actual WebAssembly exports including refused commands with no UI present.
 import { test } from 'node:test';
@@ -673,4 +675,23 @@ test('pool windows subtract both departments and never extend beyond opening hou
     assert.deepEqual(gaps([]),['08:30–16:30']);
     assert.deepEqual(gaps([{start:'12:00',end:'16:00'},{start:'09:00',end:'12:00'}]),['08:30–09:00','16:00–16:30']);
     assert.deepEqual(gaps([{start:'07:00',end:'18:00'}]),[]);
+});
+
+test('post coverage splits changes in demand, tours and relief at exact boundaries', async () => {
+    const {coverageIntervals, staffPlan}=await import('./staffPlan.ts');
+    const check=shifts=>coverageIntervals('15:00','17:00',1,2,shifts,{start:'16:00',need:3});
+    const staff=[{start:'15:00',end:'15:45',person:1},{start:'16:15',end:'17:00',person:1},
+        {start:'16:00',end:'17:00',person:2}];
+    const result=check(staff);
+    assert.deepEqual(result.under,[
+        {start:'15:45',end:'16:00',short:1,need:2},
+        {start:'16:00',end:'16:15',short:1,need:3},
+    ]);
+    const relief={start:'15:45',end:'16:00',person:3};
+    assert.deepEqual(check([...staff,relief,relief]).under,result.under.slice(1));
+    assert.equal(check([...staff,relief,relief]).staffing[0].have,2);
+    assert.deepEqual(check([...staff,{...relief,end:'16:15'}]).under,[]);
+    const {summary}=staffPlan({center:'Desk',date:'Sat',hours:'15:00–17:00',minimum:2,rooms:'posts',
+        groups:[{name:'Welcome',people:[],count:1,gaps:result.under}],duties:[],absent:[],unassigned:[],uncovered:[]});
+    assert.match(summary,/1 short of 3 · 16:00–16:15/);
 });

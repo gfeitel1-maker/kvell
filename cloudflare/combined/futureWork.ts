@@ -1,3 +1,4 @@
+import { weekOf } from './calendar.ts';
 export type Placement={name:string; assignment:string};
 
 // Keep the season's original week numbers even when earlier days drop out.
@@ -7,7 +8,7 @@ export function futureWork(dates:readonly string[],today:string,placements:(day:
         if(date<today)return;
         const entries=placements(day);
         if(!entries.length)return;
-        const week=Math.floor(day/5)+1;
+        const week=weekOf(day)+1;
         const days=weeks.get(week)??[];
         days.push({day,date,entries});
         weeks.set(week,days);

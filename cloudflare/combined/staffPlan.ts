@@ -6,23 +6,25 @@ export function breakPolicy(index:number,open:string,close:string){
 }
 
 type Span={start:string;end:string};
-export function coverageIntervals(start:string,end:string,base:number,need:number,shifts:readonly Span[]){
+export function coverageIntervals(start:string,end:string,base:number,minimum:number,shifts:readonly (Span & {person?:number})[],peak?:{start:string;need:number}){
     const within=shifts.filter(s=>s.start<end && start<s.end && s.start<s.end);
-    const edges=[...new Set([start,end,...within.flatMap(s=>[s.start,s.end]).filter(t=>start<t&&t<end)])].sort();
+    const edges=[...new Set([start,end,...(peak && start<peak.start && peak.start<end ? [peak.start]:[]),...within.flatMap(s=>[s.start,s.end]).filter(t=>start<t&&t<end)])].sort();
     const staffing:(Span & {need:number;have:number})[]=[];
     for(const [i,from] of edges.slice(0,-1).entries()){
-        const have=base+within.filter(s=>s.start<=from&&from<s.end).length;
+        const need=peak && from>=peak.start ? peak.need : minimum;
+        const active=within.filter(s=>s.start<=from&&from<s.end);
+        const have=base+new Set(active.map(s=>s.person??s)).size;
         const prior=staffing.at(-1);
-        if(prior?.have===have)prior.end=edges[i+1];
+        if(prior?.have===have && prior.need===need)prior.end=edges[i+1];
         else staffing.push({start:from,end:edges[i+1],need,have});
     }
-    const under=staffing.flatMap(s=>s.have<need?[{start:s.start,end:s.end,short:need-s.have}]:[]);
+    const under=staffing.flatMap(s=>s.have<s.need?[{start:s.start,end:s.end,short:s.need-s.have,...(peak?{need:s.need}:{})}]:[]);
     return {staffing,under,lowest:Math.min(...staffing.map(s=>s.have))};
 }
 
 type Day = {
-    center:string; date:string; hours:string; breakLabel:string; minimum:number; rooms:string;
-    groups:{name:string; people:string[]; count:number; gaps?:(Span & {short:number})[]}[];
+    center:string; date:string; hours:string; breakLabel:string; minimum:number; rooms:string; variable?:boolean;
+    groups:{name:string; people:string[]; count:number; gaps?:(Span & {short:number;need?:number})[]}[];
     duties:{label:string; name:string}[];
     uncovered:string[]; absent:string[]; unassigned:string[];
 };
@@ -36,12 +38,12 @@ export function staffPlan(day:Day){
         ...day.uncovered,
     ];
     const short=day.groups.flatMap(g=>g.gaps?
-        g.gaps.map(s=>g.name+' · '+s.short+' short of '+day.minimum+' · '+s.start+'–'+s.end):
+        g.gaps.map(s=>g.name+' · '+s.short+' short of '+(s.need??day.minimum)+' · '+s.start+'–'+s.end):
         g.count<day.minimum?[g.name+' · '+(day.minimum-g.count)+' short of '+day.minimum+' · '+day.hours]:[]);
     return {
         all:['Assignments · '+day.date,title,...assignments].join('\n'),
         summary:['Day summary · '+day.date,title,'Absent: '+(day.absent.join(', ')||'None'),
-            ...short.length?short:['All '+day.rooms+' meet the minimum of '+day.minimum+'.'],
+            ...short.length?short:[day.variable?'All '+day.rooms+' meet coverage targets.':'All '+day.rooms+' meet the minimum of '+day.minimum+'.'],
             ...day.unassigned.length?['Unassigned: '+day.unassigned.join(', ')]:[],
             ...assignments].join('\n'),
     };

@@ -85,7 +85,8 @@ export async function verify(out) {
                 mobile: false,
             });
             let reference, rooms, screens;
-            for (const route of ['index.html', 'camp.html']) {
+            for (const route of ['index.html', 'camp.html','front-desk.html']) {
+                const desk=route==='front-desk.html';
                 await chrome.send('Page.navigate', { url: url + route });
                 for (let i = 0; i < 80; i++) {
                     if (
@@ -99,7 +100,7 @@ export async function verify(out) {
                     await sleep(80);
                 }
                 assert.equal(await chrome.js('return location.pathname'), '/' + route);
-                await waitFor(route === 'camp.html' ? '#summer:not([hidden]) [data-overview]' : '#school:not([hidden]) [data-overview]');
+                await waitFor(desk ? '#summer a[href="/camp"][target="_blank"]' : route === 'camp.html' ? '#summer:not([hidden]) [data-overview]' : '#school:not([hidden]) [data-overview]');
                 await waitFor('c-kvell-home');
                 await waitFor('.day-slot button');
                 const metrics = await chrome.js(`
@@ -116,7 +117,12 @@ export async function verify(out) {
                     const panels = [...home.shadowRoot.querySelectorAll('[data-panel]')].map(el=>el.dataset.panel);
                     const actions = [...home.shadowRoot.querySelectorAll('[data-count], [data-panel="plan"] [data-action]')];
                     const nav = [...first('c-kvell-nav').shadowRoot.querySelectorAll('[data-screen]')].map(el=>el.dataset.screen);
-                    return {panels,nav,dates:tiles.map(t=>t.querySelector('.day-name').textContent),look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
+                    const selected=tiles.find(t=>t.classList.contains('kv-selected'));
+                    const label=selected.querySelector('.day-name');
+                    const tone=getComputedStyle(label).getPropertyValue('--kv-'+(label.classList.contains('kv-today-name')?'blue':'ink')).trim();
+                    const rgb=tone.match(/^#([0-9a-f]{6})$/i)?.[1].match(/../g).map(h=>parseInt(h,16));
+                    return {selected:box(selected),label:box(label),labelColor:rgb?'rgb('+rgb.join(', ')+')':tone,
+                        panels,nav,dates:tiles.map(t=>t.querySelector('.day-name').textContent),look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
                         edges:[Math.round(rect.left),Math.round(innerWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
@@ -145,10 +151,21 @@ export async function verify(out) {
                     continue;
                 }
                 assert.deepEqual(actual, screens, 'Shared route, toolbar or token drift at ' + width);
-                assert.deepEqual(metrics.dates,reference.dates,'Week dates must follow ECLC across year boundaries');
+                if(desk) {
+                    assert.deepEqual(metrics.dates.map(date=>date.slice(0,3)),['Tue','Wed','Thu','Fri','Sat']);
+                    assert.equal(await chrome.js("return document.querySelectorAll('[data-overview],[data-action=room]').length"),0);
+                } else assert.deepEqual(metrics.dates,reference.dates,'Week dates must follow ECLC across year boundaries');
                 assert.deepEqual(metrics.panels,reference.panels,'Weekly panel order at ' + width);
                 assert.deepEqual(metrics.nav.filter(k=>k!=='people'),reference.nav.filter(k=>k!=='people'),'Menu order at ' + width);
-                assert.deepEqual(metrics.look, reference.look, 'Shared heading, rail and week token drift at ' + width);
+                if(desk){
+                    // Monday is closed at the desk. Compare the selected tile in each calendar
+                    // and verify its label against the shared today or future token.
+                    assert.deepEqual(metrics.look.slice(0,-2),reference.look.slice(0,-2));
+                    assert.deepEqual(metrics.selected,reference.selected);
+                    const expected=[...reference.label];
+                    expected[6]=metrics.labelColor;
+                    assert.deepEqual(metrics.label,expected);
+                } else assert.deepEqual(metrics.look, reference.look, 'Shared heading, rail and week token drift at ' + width);
                 assert.deepEqual(metrics.edges, reference.edges, 'Shared page gutters at ' + width);
                 assert.equal(metrics.sizes.length, 5);
                 const actions = await chrome.js(`
@@ -161,6 +178,10 @@ export async function verify(out) {
                 for (const i of [0, 1]) {
                     const sizes = metrics.sizes.map((d) => d[i]);
                     assert(Math.max(...sizes) - Math.min(...sizes) <= 1, 'Unequal day boxes at ' + width);
+                }
+                if(desk) {
+                    assert.deepEqual(await compareRooms(),rooms,'Front Desk post board must match Rooms');
+                    continue;
                 }
                 if (width === 1280) await verifySeason(chrome, waitFor);
                 await verifyQueues(chrome, waitFor);
@@ -220,6 +241,43 @@ export async function verify(out) {
         assert(await chrome.js(`return !document.querySelector('#content [data-action^="match:"],#content [data-action^="stale:"],#content [data-action="recover"]')`),
             'A standalone profile cannot inherit Camp job links');
         console.log('Workshop inherited the assignment screens with independent targets and restricted capabilities');
+        await chrome.send('Page.navigate', {url:url+'front-desk.html'});
+        await waitFor('#summer a[href="/camp"][target="_blank"]');
+        await waitFor('#summer:not([hidden]) c-kvell-home');
+        const deskClick=async selector=>{
+            await waitFor(selector);
+            await chrome.js('deep(document,'+JSON.stringify(selector)+')[0].click()');
+        };
+        await deskClick('[data-screen="day"]');
+        await waitFor('c-kvell-daily-view');
+        const deskText=()=>chrome.js("return document.getElementById('content').innerText");
+        assert.match(await deskText(),/16:00–16:15 · 1 short of 3/);
+        assert.match(await deskText(),/1 of 2 posts covered/);
+        await deskClick('[data-action="layout:0"]');
+        await deskClick('[data-action="day:4"]');
+        await waitFor('[data-column="2"]');
+        assert.match(await deskText(),/Sat/);
+        assert.doesNotMatch(await deskText(),/Mon |Counselor|Acorns/);
+        await deskClick('button[aria-label^="Move Ivy Hart"]');
+        await waitFor('select[data-field="to"]');
+        await chrome.js(`
+            const field=deep(document,'select[data-field="to"]')[0];
+            field.value=[...field.options].find(o=>o.textContent.includes('Welcome desk')).value;
+            field.dispatchEvent(new Event('change'));
+        `);
+        await deskClick('[data-action="confirm-move"]');
+        assert.match(await deskText(),/2 of 2 posts covered/);
+        await deskClick('[data-action="day:3"]');
+        assert.match(await deskText(),/1 of 2 posts covered/);
+        await deskClick('[data-action="day:4"]');
+        assert.match(await deskText(),/2 of 2 posts covered/);
+        await deskClick('[data-screen="teachers"]');
+        await deskClick('[data-bar=add]');
+        await waitFor('form[data-action^="staff:"]');
+        assert.deepEqual(await chrome.js("return [...document.querySelectorAll('[name=role] option')].map(o=>o.textContent)"),
+            ['Associate','Supervisor','On call']);
+        assert.match(await deskText(),/Home post/);
+        console.log('Front Desk used shared Coverage, Saturday placements and Staff with a timed gap');
     } finally {
         if (chrome) await chrome.close();
         server.close();

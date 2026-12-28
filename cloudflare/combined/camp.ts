@@ -1,3 +1,4 @@
+import { departmentCalendar } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
@@ -5,7 +6,7 @@ import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
 import { clock } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
-import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
+import { assignmentProfile, campProfile, deskProfile, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWindows, sharedWeek, campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
@@ -17,7 +18,9 @@ type Engine = {
 const { instance } = await WebAssembly.instantiateStreaming(fetch('/camp.wasm'));
 const engine = instance.exports as unknown as Engine;
 const configured = document.querySelector<HTMLMetaElement>('meta[name="assignment-profile"]');
-export const profile = assignmentProfile(configured ? JSON.parse(configured.content) : campProfile);
+const installation = ['/front-desk','/front-desk.html'].includes(location.pathname) ? deskProfile : campProfile;
+export const profile = assignmentProfile(configured ? JSON.parse(configured.content) : installation);
+const {posts}=profile;
 const { minimum, ideal, canImport } = profile;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
 const get = (key: number, i = 0, d = 0) => engine.camp_read(key, i, d) >>> 0;
@@ -41,37 +44,24 @@ function act(op: number, i = 0, v = 0, d = 0) {
     if (code) throw new Error(err[code]);
 }
 const off = 4294967295;
-// Local calendar dates, advanced in UTC so daylight-saving changes cannot move a shift.
-const local = new Date();
-const weekday = (local.getDay()+6)%7;
-const firstDay = weekday<5 ? weekday : 0;
-const monday = local.getDate() + (weekday<5 ? -weekday : 7-weekday);
-const datesOfSeason = Array.from(
-    { length: 40 },
-    (_, d) => new Date(Date.UTC(local.getFullYear(), local.getMonth(), monday + Math.floor(d / 5) * 7 + (d % 5))),
-);
-const labelDay = (d: number) =>
-    datesOfSeason[d].toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short', timeZone: 'UTC' });
+const { seasonWeeks, offsets, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
+    labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays);
 let week = 0;
-const weekDays = (w: number) =>
-    datesOfSeason
-        .slice(w * 5, w * 5 + 5)
-        .map((d) => d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + ' ' + d.getUTCDate());
 let days = weekDays(0);
-const roles = ['Counselor', 'Unit head', 'Director', 'Specialist', 'Counselor in training'];
+const roles = posts?.roles ?? ['Counselor', 'Unit head', 'Director', 'Specialist', 'Counselor in training'];
 let camp = profile.name,
     start = '08:30',
     end = '16:30',
     breaks = 0;
 export const campWords = profile.words;
-const units = ['Sprouts', 'Trailblazers', 'Explorers', 'Pathfinders', 'Voyagers'];
-const groups = [
+const units = posts?.units ?? ['Sprouts', 'Trailblazers', 'Explorers', 'Pathfinders', 'Voyagers'];
+const groups = (posts?.posts ?? [
     ['Acorns', 'Maples', 'Willows'],
     ['Oaks', 'Cedars', 'Pines'],
     ['Otters', 'Herons', 'Foxes'],
     ['Hawks', 'Falcons', 'Eagles'],
     ['Orion', 'Polaris'],
-].flatMap((names, unit) => names.map(name => ({ name, unit })));
+]).flatMap((names, unit) => names.map(name => ({ name, unit })));
 type Staff = { name: string; role: string; activity?: string; rotation?: number; headOf?: number };
 const staff: Staff[] = [];
 type Entry={day:string;id:string;area:string;label:string;at:number;by:string};
@@ -80,8 +70,8 @@ function record(area:string,label:string,by=get(3)?'Owner':'Director'){
     log.unshift({day:localToday(),id:'event-'+log.length,area,label,at:Date.now(),by});
 }
 const absenceDetails=new Map<string,Pick<Absence,'id'|'reason'|'requestId'>>();
-const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: datesOfSeason[3].toISOString().slice(0,10), endDate: datesOfSeason[3].toISOString().slice(0,10), status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
-const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
+const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: seasonDates[3], endDate: seasonDates[3], status: 'new', checked: true, source: 'manual', text: 'Please may I take '+weekdayName(3)+' off?' }];
+const messages: Message[] = posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 let recorded=0;
 const describePlacement=placementHistory();
@@ -106,7 +96,7 @@ function add(name: string, role: string, g: number) {
 }
 groups.forEach(() => act(1));
 // Each group has a consistent lead and two rotating counselors. Complementary
-// weeks overlap for a third person in half the groups. Week one starts on the Monday of the first open week.
+// weeks overlap for a third person in half the groups.
 const teams = [
     ['Robin West', 'Drew Fox', 'Mika Green'],
     ['Kai Bell', 'Zoe Cole', 'Leo Price'],
@@ -134,6 +124,10 @@ function seasonal(person: Staff, home = 0, weeks = 255) {
 function rotation(skip: number) {
     return 255 ^ (1 << skip) ^ (1 << (skip + 4));
 }
+if(posts){
+    posts.teams.forEach((team,k)=>team.forEach(name=>seasonal({name,role:roles[0]},k+1)));
+    posts.relief.forEach(name=>seasonal({name,role:'On call'}));
+} else {
 teams.forEach(([lead, second, third], k) => {
     seasonal({ name: lead, rotation: 2, role: 'Counselor' }, k + 1);
     seasonal({ name: second, rotation: 1, role: 'Counselor' }, k + 1, rotation(3 - (k % 4)));
@@ -147,6 +141,7 @@ const activities = ['Archery', 'Arts and crafts', 'Swimming', 'Music', 'Drama', 
 ['Ari Lane', 'Bea May', 'Reese Chen', 'Ana Brooks', 'Sid Rivers']
     .forEach((name, headOf) => seasonal({ name, role: 'Unit head', headOf }));
 act(3, 1, off, 1);
+}
 remember(true); // Seed absence, not a director action.
 // These are the local rehearsal's original counterparts. The WASM job
 // indexes are append-only. Later jobs never acquire a counterpart by name.
@@ -163,8 +158,8 @@ const esc = (v: string) =>
     v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const person = (i: number) => esc(staff[i].name);
 const group = (g: number) => (g === off ? 'Time off' : g ? esc(groups[g - 1].name) : 'Unassigned');
-const job = (i: number, d = day) => get(9, i, week * 5 + d);
-const working = (i: number, d = day) => Boolean(get(12, i, week * 5 + d));
+const job = (i: number, d = day) => get(9, i, slot(week, d));
+const working = (i: number, d = day) => Boolean(get(12, i, slot(week, d)));
 const duty = (p: Staff) => p.activity ?? (p.headOf === undefined ? '' : units[p.headOf]);
 const roleName = (p: Staff) => [p.role, duty(p)].filter(Boolean).join(' · ');
 const coveredBy=(holder:number,d:number)=>get(17,holder,d)-1;
@@ -174,13 +169,13 @@ function dutyLabel(i:number,d:number){
     return holder<0 ? duty(staff[i]) : duty(staff[holder])+' (cover)';
 }
 const assignment = (i: number, d = day) => !working(i,d) ? 'Not working this week' :
-    job(i,d) === off ? 'Time off' : busy(i,week*5+d) ? 'Check availability' : groups[job(i,d)-1]?.name ?? (dutyLabel(i,week*5+d) || 'Unassigned');
+    job(i,d) === off ? 'Time off' : busy(i,slot(week, d)) ? 'Check availability' : job(i,d) ? groups[job(i,d)-1].name+tourLabel(i) : (dutyLabel(i,slot(week, d)) || 'Unassigned');
 const card = (title: string, body: string) =>
     `<article class="kv-card kv-panel-card"><h2 class="kv-title">${title}</h2>${body}</article>`;
 const row = (a: string, b = '') => `<div class="kv-row row kv-small-muted"><strong>${a}</strong>${b}</div>`;
 const btn = (label: string, action: string, cls = 'kv-button kv-button_secondary') =>
     `<button class="${cls}" data-action="${action}">${label}</button>`;
-const minimumLabel = minimum === 2 ? 'two' : String(minimum);
+const minimumLabel = posts ? 'target' : minimum === 2 ? 'two' : String(minimum);
 const cap = (word: string) => word.charAt(0).toUpperCase()+word.slice(1);
 const tab = (s: string, a: string, current: boolean) =>
     `<button class="kv-button kv-button_text kv-focus ${current ? 'kv-selected' : ''}" aria-current="${current}" data-action="${a}">${s}</button>`;
@@ -196,28 +191,29 @@ const expand = (title: string, detail: string, body: string) =>
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
 const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
 function uncovered(k:number) {
-    return staff.flatMap((p,i)=>duty(p) && coveredBy(i,week*5+k)<0 && working(i,k) && (job(i,k) || busy(i,week*5+k)) ? [roleName(p)+' · Needs review'] : []);
+    return staff.flatMap((p,i)=>duty(p) && coveredBy(i,slot(week, k))<0 && working(i,k) && (job(i,k) || busy(i,slot(week, k))) ? [roleName(p)+' · Needs review'] : []);
 }
 function onDuty(d: number) {
     return staff.flatMap((p,i)=>{
-        const label=dutyLabel(i,week*5+d);
-        return label && working(i,d) && !job(i,d) && !busy(i,week*5+d) ? [{label,name:p.name}] : [];
+        const label=dutyLabel(i,slot(week, d));
+        return label && working(i,d) && !job(i,d) && !busy(i,slot(week, d)) ? [{label,name:p.name}] : [];
     });
 }
 function planBlocked(){
-    return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,week*5+day));
+    return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,slot(week, day)));
 }
 function currentBreak(){
     return breakPolicy(breaks,start,end) ?? 'Check break length';
 }
 function plans(){
-    const d=week*5+day;
+    const d=slot(week, day);
     return staffPlan({
-        center:camp,date:labelDay(d),hours:start+'–'+end,breakLabel:currentBreak(),minimum,rooms:campWords.rooms,
-        groups:groups.map((g,k)=>({
-            name:g.name,count:count(k+1,d),gaps:intervals(k+1,d).under,
-            people:staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(rosterRelief(k+1,d)),
-        })),
+        center:camp,date:labelDay(d),hours:start+'–'+end,breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
+        groups:groups.map((g,k)=>{
+            const {lowest,under,relief}=intervals(k+1,d);
+            const people=staff.flatMap((p,i)=>job(i)===k+1?[p.name+tourLabel(i)]:[]);
+            return {name:g.name,count:lowest,gaps:under,people:people.concat(relief)};
+        }),
         duties:onDuty(day),uncovered:uncovered(day),
         absent:staff.filter((_,i)=>job(i)===off).map(p=>p.name),
         unassigned:staff.filter((_,i)=>working(i)&&!job(i)&&!dutyLabel(i,d)&&!busy(i,d)).map(p=>p.name),
@@ -231,8 +227,8 @@ function roster(d: number) {
                 row(
                     esc(g.name),
                     staff
-                        .map((_, i) => (job(i, d) === k + 1 ? person(i) : ''))
-                        .filter(Boolean).concat(rosterRelief(k+1,week*5+d))
+                        .map((_, i) => (job(i, d) === k + 1 ? person(i)+tourLabel(i) : ''))
+                        .filter(Boolean).concat(rosterRelief(k+1,slot(week, d)))
                         .join(', ') || '<small>No assignment</small>',
                 ),
             )
@@ -255,14 +251,14 @@ function matrix() {
                             g.unit === k
                                 ? expand(
                                       esc(g.name),
-                                      staff.filter((_, i) => days.some((_, d) => job(i, d) === n + 1)).length + new Set(days.flatMap((_,j)=>reliefNames(n+1,week*5+j).concat(partialFor(n+1,week*5+j).map(s=>s.name+' (shared)')))).size + ' staff',
+                                      staff.filter((_, i) => days.some((_, d) => job(i, d) === n + 1)).length + new Set(days.flatMap((_,j)=>reliefNames(n+1,slot(week, j)).concat(partialFor(n+1,slot(week, j)).map(s=>s.name+' (shared)')))).size + ' staff',
                                       days
                                           .map((d, j) =>
                                               row(
                                                   d,
                                                   staff
-                                                      .map((_, i) => (job(i, j) === n + 1 ? person(i) : ''))
-                                                      .filter(Boolean).concat(rosterRelief(n+1,week*5+j))
+                                                      .map((_, i) => (job(i, j) === n + 1 ? person(i)+tourLabel(i) : ''))
+                                                      .filter(Boolean).concat(rosterRelief(n+1,slot(week, j)))
                                                       .join(', ') || 'No assignment',
                                               ),
                                           )
@@ -277,17 +273,29 @@ function matrix() {
 }
 let wholeWeek = false;
 function missingGroups(d: number) {
-    return groups.flatMap((_, k) => count(k+1,week*5+d)<minimum ? [String(k + 1)] : []);
+    return groups.flatMap((_, k) => intervals(k+1,slot(week, d)).under.length ? [String(k + 1)] : []);
 }
 function atGoal(d: number) {
-    return groups.filter((_, k) => count(k+1,week*5+d)>=ideal).length;
+    return groups.filter((_, k) => count(k+1,slot(week, d))>=ideal).length;
 }
-const busy = (i:number,d:number) => get(7,i) || (get(6,i) && d%5===2);
-const sharedAt=(d:number)=>!profile.shared ? [] : campFloats(datesOfSeason[d].toISOString().slice(0,10),start,end);
+const busy = (i:number,d:number) => get(7,i) || (get(6,i) && dayOf(d)===2);
+const sharedAt=(d:number)=>!profile.shared ? [] : campFloats(seasonDates[d],start,end);
 const reliefNames=(g:number,d:number)=>sharedAt(d).filter(t=>t.group===g).map(t=>t.name);
 const partialFor=(g:number,d:number)=>profile.shared?partialCamp(seasonDates[d],start,end).filter(s=>s.group===g-1):[];
-const rosterRelief=(g:number,d:number)=>reliefNames(g,d).concat(partialFor(g,d).map(s=>s.name+' (shared) '+s.window));
-const intervals=(g:number,d:number)=>coverageIntervals(start,end,get(13,g,d)+reliefNames(g,d).length,minimum,partialFor(g,d));
+
+const rosterRelief=(g:number,d:number,full=reliefNames(g,d),partial=partialFor(g,d))=>
+    full.concat(partial.map(s=>s.name+' (shared) '+s.window));
+const away=posts?.away;
+const tourLabel=(i:number)=>away && i===away.person && start<away.end && end>away.start
+    ? ' · '+away.label+' '+(start>away.start?start:away.start)+'–'+(end<away.end?end:away.end) : '';
+function intervals(g:number,d:number){
+    const full=reliefNames(g,d), partial=partialFor(g,d);
+    const absent=away && start<away.end && end>away.start && get(9,away.person,d)===g &&
+        !busy(away.person,d) && covering(away.person,d)<0 ? away : undefined;
+    const shifts=absent ? [{start,end:absent.start},{start:absent.end,end}] : partial;
+    const coverage=coverageIntervals(start,end,get(13,g,d)+full.length-(absent?1:0),minimum,shifts,posts?.peak);
+    return {...coverage,relief:rosterRelief(g,d,full,partial)};
+}
 const count = (g:number,d:number) => intervals(g,d).lowest;
 function dutyChoices(d:number){
     return staff.flatMap((p,i)=>{
@@ -310,7 +318,16 @@ function dutyRow(i:number,d:number){
             '</select></label>', 'Assign for this day') : '<p>No spare staff. Review Coverage before moving anyone.</p>');
 }
 function relief() {
-    const d=week*5+day;
+    if(posts){
+        const d=slot(week,day);
+        const {person:i}=posts.away;
+        const tour=tourLabel(i) && job(i)>0 && job(i)!==off ? row(person(i),tourLabel(i).slice(3)) : '';
+        const peak=posts.peak;
+        const gaps=groups.flatMap((_,k)=>intervals(k+1,d).under.map(s=>
+            row(group(k+1),s.start+'–'+s.end+' · '+s.short+' short of '+s.need)));
+        return card('Post coverage',row('Staff per post',end<=peak.start?String(minimum):start>=peak.start?String(peak.need):minimum+' until '+peak.start+' · '+peak.need+' after')+tour+gaps.join(''));
+    }
+    const d=slot(week, day);
     const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
         const candidates=staff.flatMap((p,i)=>{
@@ -393,12 +410,17 @@ function reconcile(){
 }
 function impact(i:number,target:number,span:boolean) {
     const warnings:string[]=[];
-    for(const k of span?[0,1,2,3,4]:[day]){
-        const source=job(i,k), d=week*5+k;
+    for(const k of span?offsets:[day]){
+        const source=job(i,k), d=slot(week, k);
         if(target && (busy(i,d)||source===off)) return ''; // engine refuses the entire move
         if(source===target || source===off)continue;
         if(source && !busy(i,d)) {
             const local=get(13,source,d);
+            if(posts){
+                if(intervals(source,d).staffing.some(s=>s.have<=s.need))
+                    warnings.push(days[k]+': '+group(source)+' may need relief.');
+                continue;
+            }
             const decision=reliefDecision(minimum,local,reliefNames(source,d).length);
             if(decision!=='assign') warnings.push(days[k]+': '+group(source)+' would have '+(local-1)+' left.'+
                 (decision==='review'?' Shared bookings may change and are excluded.':''));
@@ -412,21 +434,19 @@ function impact(i:number,target:number,span:boolean) {
 function coveragePlan(date:string): DayPlan {
     const hours={open:start,close:end};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
-        const {staffing,under}=intervals(k+1,week*5+day);
-        const need=minimum;
-        const interval={start,end};
-        return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required:[{...interval,need}],
+        const {staffing,under}=intervals(k+1,slot(week, day));
+        const required=staffing.map(({start,end,need})=>({start,end,need}));
+        return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
             staffing,under,
             overrides:[],noLead:[]};
     })};
 }
 let coverageView='rooms';
 let viewDay=true;
-const seasonDates=datesOfSeason.map(d=>d.toISOString().slice(0,10));
 let review='';
 function board() {
     if(coverageView!=='rooms')return '<div id="shared"></div>';
-    const partial=!profile.shared ? [] : partialCamp(datesOfSeason[week*5+day].toISOString().slice(0,10),start,end);
+    const partial=!profile.shared ? [] : partialCamp(seasonDates[slot(week, day)],start,end);
     const gaps = days.flatMap((label, d) => {
         const missing = missingGroups(d);
         return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
@@ -451,12 +471,11 @@ function board() {
         )
     );
 }
-const seasonWeeks = Array.from({length:8}, (_,w)=>w);
 function placementDays(i:number,w:number){
     const today=localToday();
-    const first=seasonDates.findIndex((date,d)=>d>=w*5 && d<w*5+5 && date>=today);
+    const first=seasonDates.findIndex((date,d)=>weekOf(d)===w && date>=today);
     const mask=first<0?0:get(20,i,first);
-    const dates=seasonDates.slice(w*5,w*5+5).flatMap((_,k)=>mask&(1<<k)?[w*5+k]:[]);
+    const dates=weekDates(w).flatMap((_,k)=>mask&(1<<k)?[slot(w, k)]:[]);
     return {first,mask,dates};
 }
 function placementChoices(i:number){
@@ -465,7 +484,7 @@ function placementChoices(i:number){
     const options=seasonWeeks.map(w=>{
         const {first,mask,dates}=placementDays(i,w);
         if(!mask)return '';
-        const range=dates.length===5 ? labelDay(first)+' – '+labelDay(first+4) : dates.map(labelDay).join(', ');
+        const range=dates.length===offsets.length ? labelDay(first)+' – '+labelDay(lastSlot(w)) : dates.map(labelDay).join(', ');
         return row('Week '+(w+1)+' · '+range,
             btn('Assign '+dates.length+(dates.length===1?' day':' days'),'placeOpen:'+i+':'+w+':'+home+':'+mask));
     }).join('');
@@ -474,8 +493,8 @@ function placementChoices(i:number){
 function edit(i: number) {
     const p = staff[i];
     const weeks = seasonWeeks.map(w => {
-        const current = !p || Boolean(get(12,i,w*5));
-        const date = labelDay(w*5);
+        const current = !p || Boolean(get(12,i,slot(w)));
+        const date = labelDay(slot(w));
         return `<button class="kv-button kv-chip" type="button" data-week-index="${w}" aria-pressed="${current}" aria-label="Week ${w+1}, ${date}">${w+1} · ${date.slice(5)}</button>`;
     }).join('');
     return form(
@@ -513,15 +532,14 @@ function submitStaff(editor: HTMLFormElement, data: FormData) {
     const note=editor.querySelector<HTMLElement>('[data-week-review]')!;
     const removed=seasonWeeks.flatMap(w=>{
         if(mask&(1<<w))return [];
-        const first=w*5;
-        const days=seasonDates.slice(first,first+5).map((_,j)=>get(9,i,first+j));
+        const days=offsets.map(j=>get(9,i,slot(w, j)));
         if(days[0] && days[0]!==off && days.every(g=>g===days[0]))
-            return [groups[days[0]-1].name+' · '+labelDay(first)+' – '+labelDay(first+4)];
-        return days.flatMap((g,j)=>g?[labelDay(first+j)+' · '+(g===off?'Time off':groups[g-1].name)]:[]);
+            return [groups[days[0]-1].name+' · '+labelDay(slot(w))+' – '+labelDay(lastSlot(w))];
+        return days.flatMap((g,j)=>g?[labelDay(slot(w, j))+' · '+(g===off?'Time off':groups[g-1].name)]:[]);
     });
     if(staff[i] && requests.some(request=>{
         if(request.status!=='new' || request.teacherId!==String(i+1))return false;
-        return seasonDates.some((date,d)=>date>=(request.startDate??'') && date<=(request.endDate??request.startDate??'9999-12-31') && get(12,i,d) && !(mask & (1<<Math.floor(d/5))));
+        return seasonDates.some((date,d)=>date>=(request.startDate??'') && date<=(request.endDate??request.startDate??'9999-12-31') && get(12,i,d) && !(mask & (1<<weekOf(d))));
     })){
         note.textContent='Review the pending time off request before removing its week.';
         note.hidden=false;
@@ -530,7 +548,7 @@ function submitStaff(editor: HTMLFormElement, data: FormData) {
     }
     const summary='Remove these daily placements? '+removed.join(', ');
     if(mask && removed.length && (note.hidden || note.textContent!==summary)){
-        if(seasonDates.some((_,d)=>!(mask & (1<<Math.floor(d/5))) && get(9,i,d)===off)){
+        if(seasonDates.some((_,d)=>!(mask & (1<<weekOf(d))) && get(9,i,d)===off)){
             note.textContent='Keep weeks with approved time off selected. Review time off separately.';
         } else {
             note.textContent=summary;
@@ -549,12 +567,12 @@ const approvals=new Map<string,Map<string,string>>();
 const exampleEmail=(i:number)=>'staff'+i+'@example.invalid';
 function personal(i:number){
     const shifts=seasonWeeks.map(w=>{
-        const list=seasonDates.slice(w*5,w*5+5).map((_,k)=>{
-            const d=w*5+k,g=get(9,i,d);
+        const list=weekDates(w).map((_,k)=>{
+            const d=slot(w, k),g=get(9,i,d);
             const place=!get(12,i,d)?'Not working':g===off?'Time off':busy(i,d)?'Check availability':destination(i,d).place;
             return row(labelDay(d),esc(place));
         }).join('');
-        const title='Week '+(w+1),range=labelDay(w*5)+' – '+labelDay(w*5+4);
+        const title='Week '+(w+1),range=labelDay(slot(w))+' – '+labelDay(lastSlot(w));
         return w===week?list:expand(title,range,list);
     }).join('');
     const decisions=requests.filter(q=>q.teacherId===String(i+1)&&q.startDate).map(q=>{
@@ -795,7 +813,7 @@ function view() {
                 '<p>' +
                     esc(camp) +
                     ' · ' +
-                    labelDay(week * 5 + day) +
+                    labelDay(slot(week, day)) +
                     ' · ' +
                     start +
                     '–' +
@@ -859,9 +877,9 @@ function saveLeave(edits:LeaveEdit[],by?:string){
     }
     requests.splice(0,requests.length,...plan.requests);
     if(focus!==undefined){
-        week=Math.floor(focus/5);
+        week=weekOf(focus);
         days=weekDays(week);
-        day=focus%5;
+        day=dayOf(focus);
     }
     const answer=edits.find(e=>e.kind==='request' && e.record.status==='accepted');
     if(answer?.kind==='request')return answer.record.startDate?'Request accepted.':'Earlier request canceled.';
@@ -929,18 +947,18 @@ type SharedScreen = {
 };
 let mount: (screen: SharedScreen) => void;
 function present(target: HTMLElement | null) {
-    const date = (i: number) => datesOfSeason[week * 5 + i].toISOString().slice(0, 10);
+    const date = (i: number) => seasonDates[slot(week, i)];
     const today = date(day);
     const words = campWords;
     const teachers = staff.flatMap((p, i) =>
         page === 'day' && (!working(i) || job(i) === off)
             ? []
-            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,week*5+day)>=0 ? dutyLabel(i,week*5+day) : roleName(p), active: true, email: exampleEmail(i) }],
+            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,slot(week, day))>=0 ? dutyLabel(i,slot(week, day)) : roleName(p), active: true, email: exampleEmail(i) }],
     );
-    const shared=page==='day'&&!wholeWeek?sharedAt(week*5+day):[];
+    const shared=page==='day'&&!wholeWeek?sharedAt(slot(week, day)):[];
     const data: Records = {
         words,
-        center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
+        center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [...profile.weekdays], openTime: start, closeTime: end },
         messages, requests,
         teachers: [...teachers,...shared],
         ageGroups: units.map((name, i) => ({ id: String(i + 1), name })),
@@ -954,7 +972,7 @@ function present(target: HTMLElement | null) {
         usualBlocks: [...teachers,...shared].flatMap((t) => {
             const i = Number(t.id) - 1,
                 group = 'group' in t ? t.group : page === 'teachers' || page === 'rooms' ? get(8, i) : job(i);
-            return (page === 'rooms' ? [1, 2, 3, 4, 5] : [day + 1]).map(weekday => ({
+            return (page === 'rooms' ? profile.weekdays : [profile.weekdays[day]]).map(weekday => ({
                 id: 'shift-' + t.id + '-' + weekday,
                 teacherId: t.id,
                 weekday,
@@ -976,9 +994,9 @@ function present(target: HTMLElement | null) {
         const away = staff.filter((_, i) => job(i, d) === off).length;
         return {
             date: date(d),
-            name: labelDay(week * 5 + d),
+            name: labelDay(slot(week, d)),
             missing, absent,
-            line: (missing.length ? missing.length + ' below '+minimum : minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(uncovered(d).length?' · Review duties':''),
+            line: (missing.length ? missing.length + ' below '+(posts?'target':minimum) : posts?'All posts covered':minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(uncovered(d).length?' · Review duties':''),
             chosen: d === day,
         };
     });
@@ -1018,9 +1036,9 @@ function present(target: HTMLElement | null) {
             notice.textContent=profile.words.center+' settings saved.';
         },
         history:log, coverageView, initialDay:seasonDates[currentOpenDay()]??localToday(),currentDate:localToday(),
-        season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(39)},
+        season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(seasonDates.length-1)},
         assignmentDays:page==='day' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
-            missing:groups.filter((_,k)=>count(k+1,d)<minimum).map(g=>g.name),
+            missing:groups.filter((_,k)=>intervals(k+1,d).under.length).map(g=>g.name),
             out:staff.filter((_,i)=>get(9,i,d)===off).map(p=>p.name)
         }])):undefined,
         grid:!closed && page==='day' && coverageView==='rooms' && viewDay ? coveragePlan(today):undefined,
@@ -1031,8 +1049,7 @@ function present(target: HTMLElement | null) {
         blocked: planBlocked(),
         plan: plans(),
         name: camp,
-        week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
-            { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '–' + datesOfSeason[week * 5 + 4].toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),
+        week: 'Week ' + (week + 1) + ' · ' + weekRange(week),
         onQueue(change,settle) {
             let ok=false;
             try {
@@ -1060,9 +1077,9 @@ function present(target: HTMLElement | null) {
             if(key==='pick' && id){
                 const selected=seasonDates.indexOf(id);
                 if(selected<0){el('notice').textContent='Choose an open day in this season.';return;}
-                week=Math.floor(selected/5);
+                week=weekOf(selected);
                 days=weekDays(week);
-                run('day:'+selected%5);
+                run('day:'+dayOf(selected));
                 return;
             }
             if(key==='placements' && id){
@@ -1073,7 +1090,7 @@ function present(target: HTMLElement | null) {
             if (key === 'previous' || key === 'next' || key === 'today') {
                 if(page==='day'){
                     const dir=key==='next'?1:-1;
-                    let next=week*5+day+dir*(coverageView==='week'?5:1);
+                    let next=slot(week, day)+dir*(coverageView==='week'?offsets.length:1);
                     if(coverageView==='month'){
                         const month=today.slice(0,7);
                         const choices=seasonDates.filter(d=>dir>0?d.slice(0,7)>month:d.slice(0,7)<month);
@@ -1081,13 +1098,13 @@ function present(target: HTMLElement | null) {
                     }
                     if(key==='today')next=currentOpenDay();
                     if(!seasonDates[next]){el('notice').textContent='Outside the season.';return;}
-                    week=Math.floor(next/5);
+                    week=weekOf(next);
                     days=weekDays(week);
-                    run('day:'+next%5);
+                    run('day:'+dayOf(next));
                     return;
                 }
-                const n = key === 'today' ? Math.floor(currentOpenDay()/5) : week + (key === 'next' ? 1 : -1);
-                if (n < 0 || n > 7) {
+                const n = key === 'today' ? weekOf(currentOpenDay()) : week + (key === 'next' ? 1 : -1);
+                if (n < 0 || n >= seasonWeeks.length) {
                     el('notice').textContent = 'Outside the season.';
                     return;
                 }
@@ -1095,14 +1112,14 @@ function present(target: HTMLElement | null) {
                 return;
             }
             if (key === 'day' && id) {
-                const selectedDay = datesOfSeason.findIndex(d => d.toISOString().slice(0,10) === id);
+                const selectedDay = seasonDates.indexOf(id);
                 if (selectedDay < 0) {
-                    el('notice').textContent='Choose a weekday from '+labelDay(0)+' to '+labelDay(39)+'.';
+                    el('notice').textContent='Choose an open day from '+labelDay(0)+' to '+labelDay(seasonDates.length-1)+'.';
                     return;
                 }
-                week=Math.floor(selectedDay/5);
+                week=weekOf(selectedDay);
                 days=weekDays(week);
-                day=selectedDay%5;
+                day=dayOf(selectedDay);
             }
             if (key === 'rooms' && id) return run('editgroup:' + (Number(id) - 1));
             if (key === 'add-room') return run('editgroup:' + groups.length + ':' + (id || '1'));
@@ -1142,7 +1159,7 @@ function show() {
     reconcile();
     remember();
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
-    el('notice').textContent = message || (week===Math.floor(currentOpenDay()/5) && seasonDates[currentOpenDay()]!==localToday() ? 'Not open today. Showing the next working week.' : '');
+    el('notice').textContent = message || (week===weekOf(currentOpenDay()) && seasonDates[currentOpenDay()]!==localToday() ? 'Not open today. Showing the next working week.' : '');
     el('content').innerHTML = view();
     present(document.getElementById('shared'));
 }
@@ -1233,7 +1250,7 @@ function action(a: string, f = new FormData()) {
         case 'week':
             week = i;
             days = weekDays(i);
-            day = i===Math.floor(currentOpenDay()/5) ? currentOpenDay()%5 : 0;
+            day = i===weekOf(currentOpenDay()) ? dayOf(currentOpenDay()) : 0;
             break;
         case 'layout':
             viewDay=i===1;
@@ -1334,11 +1351,11 @@ function action(a: string, f = new FormData()) {
                     message = 'Home '+campWords.room+' updated. Daily coverage is unchanged.';
                     break;
                 case 'release-duty':
-                    act(25,i,0,week*5+day);
+                    act(25,i,0,slot(week, day));
                     message='Cover released. Review this duty.';
                     break;
                 case 'duty': {
-                    const d=week*5+day,sub=Number(val('sub'));
+                    const d=slot(week, day),sub=Number(val('sub'));
                     if(!val('sub') || !dutyChoices(d).some(o=>o.i===sub))throw new Error(err[10]);
                     const before=destination(sub,d);
                     act(24,i,sub,d);
@@ -1350,7 +1367,7 @@ function action(a: string, f = new FormData()) {
                     break;
                 }
                 case 'relief': {
-                    const g=Number(a.split(':')[2]), d=week*5+day;
+                    const g=Number(a.split(':')[2]), d=slot(week, day);
                     if(staff[i].role!=='Counselor')throw new Error(err[1]);
                     const before=destination(i,d);
                     act(19,i,g,d);
@@ -1369,21 +1386,21 @@ function action(a: string, f = new FormData()) {
                         message='Review the effect on coverage before moving.';
                         break;
                     }
-                    const moved=(span?[0,1,2,3,4]:[day]).filter(k=>job(i,k)!==g);
-                    const prior=moved.map(k=>destination(i,week*5+k));
-                    if(span)act(15,i,g,week*5);
-                    else act(3,i,g,week*5+day);
-                    moved.forEach((k,n)=>trackDay(i,week*5+k,prior[n]));
-                    message = 'Assignment updated.'+(moved.some(k=>seasonDates[week*5+k]>=localToday())?' Check To send.':'');
+                    const moved=(span?offsets:[day]).filter(k=>job(i,k)!==g);
+                    const prior=moved.map(k=>destination(i,slot(week, k)));
+                    if(span)act(15,i,g,slot(week));
+                    else act(3,i,g,slot(week, day));
+                    moved.forEach((k,n)=>trackDay(i,slot(week, k),prior[n]));
+                    message = 'Assignment updated.'+(moved.some(k=>seasonDates[slot(week, k)]>=localToday())?' Check To send.':'');
                     break;
                 }
                 case 'away':
-                    act(3, i, off, week * 5 + day);
-                    message = staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,week*5+day)-1]?.name ?? roleName(staff[i]));
+                    act(3, i, off, slot(week, day));
+                    message = staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,slot(week, day))-1]?.name ?? roleName(staff[i]));
                     break;
                 case 'clear':
-                    act(busy(i,week*5+day) ? 16 : 18, i, 0, week * 5 + day);
-                    absenceDetails.delete(i+'-'+(week*5+day));
+                    act(busy(i,slot(week, day)) ? 16 : 18, i, 0, slot(week, day));
+                    absenceDetails.delete(i+'-'+(slot(week, day)));
                     message = 'Time off canceled. '+assignment(i)+'.';
                     break;
                 case 'staff': {
@@ -1401,7 +1418,7 @@ function action(a: string, f = new FormData()) {
                     if(prior?.role===role && prior.rotation!==undefined)next.rotation=prior.rotation;
                     if(prior && prior.name===name && prior.role===role && next.activity===prior.activity &&
                         next.headOf===prior.headOf && g===get(8,i) &&
-                        seasonWeeks.every(w=>Boolean(get(12,i,w*5))===Boolean(mask&(1<<w)))){
+                        seasonWeeks.every(w=>Boolean(get(12,i,slot(w)))===Boolean(mask&(1<<w)))){
                         const choices=el('content').querySelector<HTMLElement>('[data-fill]');
                         if(choices)choices.hidden=false;
                         const preview=el('content').querySelector<HTMLElement>('[data-personal]');
@@ -1524,19 +1541,19 @@ export function startWorkspace(accept: typeof isRoute, render: typeof mount, pri
     show();
 }
 
-export const seasonStart=datesOfSeason[0].toISOString().slice(0,10);
+export const seasonStart=seasonDates[0];
 export function directorWindows(){
-    return profile.shared && !get(1) && !get(2)?poolWindows(seasonDates.slice(week*5,week*5+5),start,end):[];
+    return profile.shared && !get(1) && !get(2)?poolWindows(weekDates(week),start,end):[];
 }
 export function directorShifts(){
-    return profile.shared && !get(1) && !get(2)?sharedWeek(seasonDates.slice(week*5,week*5+5),groups.map(g=>g.name)):[];
+    return profile.shared && !get(1) && !get(2)?sharedWeek(weekDates(week),groups.map(g=>g.name)):[];
 }
 export function campSummary() {
     return days.map((label,k)=>{
-        const d=week*5+k;
+        const d=slot(week, k);
         const out=staff.filter((_,i)=>job(i,k)===off).length;
         const conflicts=staff.filter((_,i)=>working(i,k)&&job(i,k)!==off&&busy(i,d)).length;
-        return {label,date:datesOfSeason[d].toISOString().slice(0,10),
+        return {label,date:seasonDates[d],
             text:get(1)||get(2)?'Closed for review':
             missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' duties to review'};
     });

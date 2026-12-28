@@ -33,6 +33,7 @@ write(
     ),
 );
 copyFileSync(file('camp.html'), file('index.html'));
+write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
 // The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
 run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
 const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
