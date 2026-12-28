@@ -316,3 +316,46 @@ test('show shared-dependent relief for review without promising an unsafe local 
         assert.equal(reliefDecision(minimum,minimum+1,0),'assign');
     }
 });
+
+test('season edits remove only reviewed placements, preserve absences and leave new weeks unassigned',()=>{
+    const {change,read}=camp();
+    assert.equal(change(1),0);
+    assert.equal(change(17,0,255),0);
+    assert.equal(change(3,0,1,0),0);
+    assert.equal(change(3,0,2,5),0);
+    assert.equal(change(3,0,2,6),0);
+    assert.equal(change(3,0,0xffffffff,6),0);
+    const before=read(10);
+    assert.equal(change(21,0,2,254),6);
+    assert.equal(change(22,0,2,252),7);
+    assert.equal(read(8),0);
+    assert.equal(read(10),before);
+    assert.equal(read(9,0,0),1);
+    assert.equal(change(22,0,2,254),0);
+    assert.equal(read(8),2);
+    assert.equal(read(12,0,0),0);
+    assert.equal(read(9,0,0),0);
+    assert.equal(read(9,0,5),2);
+    assert.equal(read(9,0,6)>>>0,0xffffffff);
+    assert.equal(change(3,0,2,0),9);
+    assert.equal(change(21,0,2,255),0);
+    assert.equal(read(9,0,0),0);
+    assert.equal(change(18,0,0,6),0);
+    assert.equal(read(9,0,6),2);
+});
+test('staff creation and week changes fail atomically for invalid, closed and stale edits',()=>{
+    const {change,read}=camp();
+    for (const mask of [0,256]) assert.notEqual(change(21,1,1,mask),0);
+    assert.equal(change(21,1,2,128),1);
+    assert.equal(read(12,1,0),0);
+    assert.equal(change(21,1,1,128),0);
+    assert.equal(read(12,1,0),0);
+    assert.equal(read(12,1,39),1);
+    assert.equal(read(9,1,39),0);
+    assert.equal(change(13,0,1),0);
+    assert.equal(change(4,1,1),0);
+    assert.equal(change(22,1,0,255),3);
+    assert.equal(read(8,1),1);
+    assert.equal(change(7),0);
+    assert.equal(change(21,2,1,128),2);
+});

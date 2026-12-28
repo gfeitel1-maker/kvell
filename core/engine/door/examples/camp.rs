@@ -102,6 +102,38 @@ impl Camp {
     }
     fn command(&mut self, op: u32, id: usize, value: u32, day: usize) -> Result {
         match op {
+            // One staff edit. The final argument is an eight-week mask here.
+            // Expanding availability never invents daily assignments.
+            21 | 22 => {
+                self.open()?;
+                let mask = u8::try_from(day).map_err(|_| Error::Invalid)?;
+                if mask == 0 || id > self.jobs.len() {
+                    return Err(Error::Invalid);
+                }
+                let mut next = self.clone();
+                if id == next.jobs.len() {
+                    next.command(2, 0, value, 0)?;
+                }
+                next.command(14, id, value, 0)?;
+                let job = &next.jobs[id];
+                if job.stale && job.weeks != mask {
+                    return Err(Error::Refresh);
+                }
+                let removed: Vec<_> = (0..DAYS)
+                    .filter(|d| mask & (1 << (d / 5)) == 0 && job.week[*d] != 0)
+                    .collect();
+                if removed.iter().any(|&d| job.week[d] == OFF) {
+                    return Err(Error::Absent);
+                }
+                if op != 22 && !removed.is_empty() {
+                    return Err(Error::Review);
+                }
+                for d in removed {
+                    next.assign(id, d, 0)?;
+                }
+                next.jobs[id].weeks = mask;
+                *self = next;
+            }
             20 => {
                 if self.targets.is_some()
                     || self.groups != 0

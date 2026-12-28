@@ -176,6 +176,7 @@ export async function verify(out) {
                 await verifyGroups(chrome, waitFor);
                 await verifyIntake(chrome, waitFor, width);
                 await verifyTools(chrome, waitFor);
+                await verifyStaffWeeks(chrome, waitFor, url);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
@@ -595,7 +596,97 @@ async function verifyManualMove(chrome, waitFor) {
     await click('[data-action="confirm-move"]');
     await waitFor('[data-action^="proceed:"]');
     assert.match(await chrome.js("return document.querySelector('#content').textContent"), /Maples would have 1 left/);
-    await click('[data-action="day:0"]');
+    await chrome.js(`deep(document,'[data-action="day:0"]').find(b=>b.textContent==='Keep placement').click()`);
     await waitFor('[data-column="2"]');
     assert(await chrome.js(`return deep(document,'[data-column="2"]')[0].textContent.includes('Zoe Cole')`));
+}
+
+async function verifyStaffWeeks(chrome, waitFor, url) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,'+JSON.stringify(selector)+')[0].click()');
+    };
+    await chrome.send('Page.navigate',{url:url+'camp.html?seasonal'});
+    await waitFor('#summer:not([hidden]) [data-overview]');
+    await click('[data-screen="teachers"]');
+    const choose = async id => {
+        await click('button[aria-pressed][data-id="'+id+'"]');
+        await waitFor('form[data-action="staff:'+(id-1)+'"]');
+    };
+    const toggle = w => click('[data-week-index="'+(w-1)+'"]');
+    const save = () => click('form[data-action^="staff:"] button:not([type])');
+    const note = () => chrome.js("return document.querySelector('[data-week-review]').textContent");
+    await choose(4);
+    await toggle(1);
+    await save();
+    assert.match(await note(), /pending time off/);
+    await choose(2);
+    await toggle(1);
+    await save();
+    assert.match(await note(), /approved time off/);
+    await choose(1);
+    await save();
+    assert.equal(await chrome.js("return document.getElementById('notice').textContent"),'No changes to save.');
+    await toggle(2);
+    await save();
+    assert.match(await note(), /Acorns/);
+    await toggle(2);
+    assert(await chrome.js("return document.querySelector('[data-week-review]').hidden"));
+    await toggle(2);
+    await save();
+    await save();
+    await choose(2);
+    await choose(1);
+    assert.deepEqual(await chrome.js(`
+        const buttons=[...document.querySelectorAll('[data-week-index]')];
+        const widths=buttons.map(b=>b.getBoundingClientRect().width);
+        if(Math.max(...widths)-Math.min(...widths)>1)throw Error('Unequal week controls');
+        for(const b of buttons){
+            if(!b.getClientRects().length || getComputedStyle(b).color===getComputedStyle(b).backgroundColor)
+                throw Error('Week button unavailable');
+        }
+        if(document.documentElement.scrollWidth>innerWidth)throw Error('Staff editor overflow');
+        return buttons.map(b=>b.ariaPressed);
+    `), ['true','false','true','true','true','true','true','true']);
+    await click('[data-bar="add"]');
+    await waitFor('form[data-action="staff:61"]');
+    await chrome.js(`
+        const form=document.querySelector('form[data-action="staff:61"]');
+        form.elements.namedItem('name').value='Jordan Sample';
+        const role=form.elements.namedItem('role');
+        role.value='3';
+        role.dispatchEvent(new Event('input',{bubbles:true}));
+        form.elements.namedItem('activity').value='Weaving';
+    `);
+    await toggle(1);
+    await save();
+    await choose(1);
+    await choose(62);
+    assert.equal(await chrome.js("return document.querySelector('[name=activity]').value"),'Weaving');
+    await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
+    const names = () => chrome.js("return deep(document,'.card-name').map(el=>el.textContent)");
+    await waitFor('[data-column="14"]');
+    assert((await names()).includes('Robin West'));
+    assert(!(await names()).includes('Jordan Sample'));
+    await click('[data-action="day:4"]');
+    await click('[data-nav="next"]');
+    await waitFor('[data-column="14"]');
+    assert(!(await names()).includes('Robin West'));
+    assert((await names()).includes('Jordan Sample'));
+    await click('[data-screen="teachers"]');
+    await choose(62);
+    await chrome.js(`
+        const form=document.querySelector('form[data-action="staff:61"]');
+        const role=form.elements.namedItem('role');
+        role.value='1';
+        role.dispatchEvent(new Event('input',{bubbles:true}));
+        form.elements.namedItem('head').value='2';
+    `);
+    await save();
+    assert.match(await chrome.js("return document.getElementById('notice').textContent"),/Unit head · Trailblazers/);
+    await choose(1);
+    await choose(62);
+    assert(await chrome.js(`return document.querySelector('[name=head]').value==='2' &&
+        document.querySelector('[name=activity]').value==='' && document.querySelector('[data-activity]').hidden`));
 }
