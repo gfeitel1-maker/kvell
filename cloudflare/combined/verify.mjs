@@ -654,6 +654,19 @@ async function verifyManualMove(chrome, waitFor) {
         document.getElementById('room-create').click();
     `);
     await waitFor('#reservations button');
+    assert(await chrome.js(`
+        const controls=['room-leave','room-create','room-join','join-code','refresh-room'].map(id=>document.getElementById(id));
+        const original=window.fetch;
+        let release;
+        try{
+            window.fetch=()=>new Promise(done=>{release=done});
+            document.getElementById('refresh-room').click();
+            const waiting=controls.every(el=>el.disabled) && !document.getElementById('room-close').disabled;
+            release(Response.json(window.sampleRoom));
+            for(let k=0;k<30 && controls.some(el=>el.disabled);k++)await new Promise(done=>setTimeout(done,10));
+            return waiting && controls.every(el=>!el.disabled);
+        }finally{window.fetch=original;}
+    `),'Room controls must reflect a pending refresh and recover together');
     await click('#room-close');
     await waitFor('[data-column="2"]');
     assert(await chrome.js(`
