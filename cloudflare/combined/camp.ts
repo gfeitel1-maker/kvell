@@ -1,3 +1,4 @@
+import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
 import { clock } from 'c/kvellDateTime';
@@ -81,11 +82,14 @@ const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: d
 const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 let recorded=0;
-function remember() {
+const describePlacement=placementHistory();
+function remember(seed=false) {
     while (recorded < get(10)) {
         const i=recorded++;
-        const dest=get(11,i,2);
-        record(dest===off?'Absences':'Schedules',labelDay(get(11,i,1))+' · '+staff[get(11,i)].name+' · '+(dest===off?'Time off':groups[dest-1]?.name??'Unassigned'));
+        const dest=get(11,i,2),person=get(11,i),d=get(11,i,1);
+        const entry=describePlacement(person,d,staff[person].name,labelDay(d),
+            dest===off?null:groups[dest-1]?.name??'Unassigned');
+        if(!seed)record(entry.area,entry.label);
     }
 }
 let day = firstDay,
@@ -141,7 +145,7 @@ const activities = ['Archery', 'Arts and crafts', 'Swimming', 'Music', 'Drama', 
 ['Ari Lane', 'Bea May', 'Reese Chen', 'Ana Brooks', 'Sid Rivers']
     .forEach((name, headOf) => seasonal({ name, role: 'Unit head', headOf }));
 act(3, 1, off, 1);
-recorded=get(10); // Seed absence, not a director action.
+remember(true); // Seed absence, not a director action.
 act(13, 0, 1);
 const sharedHead = staff.findIndex(p => p.headOf === 0);
 act(4, sharedHead, 1);
@@ -689,6 +693,7 @@ function saveLeave(edits:LeaveEdit[]){
     const plan=planLeave(edits,{dates:seasonDates,requests,absences:before,
         available:(i,d)=>Boolean(staff[i] && get(12,i,d))});
     const key=(a:Absence)=>(Number(a.teacherId)-1)+'-'+seasonDates.indexOf(a.date);
+    const previous=new Map(before.map(a=>[key(a),a]));
     const next=new Set(plan.absences.map(key));
     let focus:number|undefined;
     for(const a of before){
@@ -704,7 +709,21 @@ function saveLeave(edits:LeaveEdit[]){
             act(3,i,off,d);
             focus??=d;
         }
+        const old=previous.get(key(a));
+        if(old && (old.reason??'')!==(a.reason??''))
+            record('Absences','Edited time off, '+staff[i].name+' · '+labelDay(d));
         absenceDetails.set(key(a),{id:a.id,reason:a.reason,requestId:a.requestId});
+    }
+    for(const edit of edits){
+        if(edit.kind!=='request')continue;
+        const id=edit.record.id;
+        const current=id?plan.requests.find(r=>r.id===id):plan.requests.at(-1);
+        if(!current)continue;
+        const name=staff[Number(current.teacherId)-1]?.name??'Unmatched';
+        record('Requests',requestHistory(requests.find(r=>r.id===id),current,name,value=>{
+            const d=seasonDates.indexOf(value);
+            return d<0?'Outside season':labelDay(d);
+        }));
     }
     requests.splice(0,requests.length,...plan.requests);
     if(focus!==undefined){
@@ -876,7 +895,8 @@ function present(target: HTMLElement | null) {
                 message = queueAction(change);
                 ok=true;
                 data.absences=absences();
-                record(change.type==='sendMessages'||(change.type==='saveRecords'?change.changes[0]:change).kind==='message'?'Messages':'Requests',message);
+                if(change.type==='sendMessages'||(change.type==='saveRecords'?change.changes[0]:change).kind==='message')
+                    record('Messages',message);
             } catch (error) {
                 message = error instanceof Error ? error.message : 'Check this action.';
             }
