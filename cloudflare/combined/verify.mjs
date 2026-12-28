@@ -115,6 +115,9 @@ export async function verify(out) {
         await chrome.send('Log.disable');
         const fitness = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=fitness]').href");
         const security = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=security]').href");
+        await chrome.send('Page.navigate', { url: fitness });
+        await waitFor('#summer:not([hidden]) c-kvell-home');
+        await verifySeries(chrome, waitFor);
         await chrome.send('Page.navigate', { url: security });
         await waitFor('.day-slot button');
         assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
@@ -1511,4 +1514,56 @@ async function verifySeasonalLeave(chrome, waitFor, url) {
     } finally {
         await chrome.js('window.Date=window.nativeClock;delete window.nativeClock;');
     }
+}
+
+// Use week two so Monday and Wednesday are both editable regardless of today's weekday.
+async function verifySeries(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    const setup = async () => {
+        await click('[data-screen="setup"]');
+        await waitFor('form[data-action="fitness"]');
+        await chrome.js(`document.querySelector('form[data-action="fitness"]').closest('details').open=true`);
+    };
+    await click('[data-nav="next"]');
+    await setup();
+    assert(await chrome.js(`
+        const form=()=>document.querySelector('form[data-action="fitness"]');
+        for(const [i,label] of [[1,'Stretch'],[2,'Cycle']]){
+            form().querySelector('[data-fitness="sessions"]:not([data-remove])').click();
+            const f=form().elements;
+            f['classLabel'+i].value=label;
+            f['sessionStart'+i].value=(11+i)+':00';
+            f['sessionEnd'+i].value=(12+i)+':00';
+            f['sessionDay'+i][0].checked=true;
+        }
+        form().requestSubmit();
+        return document.querySelector('#notice').textContent.includes('updated');
+    `),'Save three recurring classes');
+    await click('[data-screen="home"]');
+    await setup();
+    await click('[data-fitness="sessions"][data-remove="1"]');
+    await chrome.js(`document.querySelector('form[data-action="fitness"]').requestSubmit()`);
+    await click('[data-screen="leave"]');
+    await click('[data-action="day:2"]');
+    await click('[data-action="away:3"]');
+    await waitFor('[data-action="clear:3"]');
+    await setup();
+    assert(await chrome.js(`
+        const form=document.querySelector('form[data-action="fitness"]');
+        const f=form.elements;
+        if(f.classLabel.value!=='Strength class'||f.classLabel1.value!=='Cycle'||f.classLabel2||
+            f.sessionStart1.value!=='13:00'||f.sessionEnd1.value!=='14:00'||!f.sessionDay1[0].checked)return false;
+        f.sessionStart.value='09:30';
+        form.requestSubmit();
+        return document.querySelector('#notice').textContent.includes('Review the instructor');
+    `),'Removing the middle class preserves its neighbors and a later absence blocks rescheduling');
+    await click('[data-screen="leave"]');
+    await click('[data-action="day:0"]');
+    assert.deepEqual(await chrome.js(`
+        return [...document.querySelectorAll('form[data-action^="shift:3:3:5"]')]
+            .map(({elements:f})=>[f.start.value,f.end.value]);
+    `),[['10:00','11:00'],['13:00','14:00']],'Wednesday conflict leaves both Monday shifts intact');
 }

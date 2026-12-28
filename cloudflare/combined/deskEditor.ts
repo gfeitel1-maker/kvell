@@ -36,15 +36,16 @@ export function deskEditor(model: Model): string {
                 : form(`remove:${segment}`, '', 'Remove this shift');
             return expand(esc(person.name), range(person), edit + handoff + extra);
         }).join('');
-        const spares=model.spares(post.id);
+        const spares=post.gaps.length ? model.spares(post.id) : [];
         const options = ['Choose staff', ...spares.map(person => person.name)];
-        const cleared = (choice:number) => !choice || model.eligible(spares[choice-1].id,post.id);
+        const cleared=spares.map(person=>model.eligible(person.id,post.id));
+        const choices=cleared.some(Boolean) ? select('Staff','person',options,0,i=>!i || cleared[i-1]) : '';
         const relief = post.gaps.map((gap, index) => {
             const detail = `${range(gap)} · ${gap.short} short${gap.need === undefined ? '' : ' of ' + gap.need}`;
             if (!spares.length) return row('No unassigned staff', detail);
-            if (!spares.some(person=>model.eligible(person.id,post.id))) return row('No cleared staff available', detail);
+            if (!choices) return row('No cleared staff available', detail);
             return expand('Add relief', detail, form(`relieve:${target}:${index}`,
-                    select('Staff', 'person', options, 0, cleared) + hours(gap), 'Assign relief'));
+                    choices + hours(gap), 'Assign relief'));
         }).join('');
         const needs = post.sessions ? post.sessions.map(item=>row(esc(item.label),item.need+' required · '+range(item))).join('') || row('No class scheduled','') :
             expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(wallTime(post.at))}`,
