@@ -445,6 +445,7 @@ async function verifyMorning(chrome, waitFor) {
     const summary = await chrome.js("return [...document.querySelectorAll('#summary .kv-row')].slice(5).map(row=>row.textContent.split(' · ').slice(1).join(' · '))");
     assert.deepEqual(summary,facts,'Director must see the same actionable gaps as ECLC');
     await click('#close');
+    assert.equal(await chrome.js("return document.querySelector('#school .camp-link').textContent"), 'Camp staff');
     await click('#school .camp-link');
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');

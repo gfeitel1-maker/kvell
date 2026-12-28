@@ -301,7 +301,7 @@ function openSummary() {
 for (const root of [school, summer]) {
     const link = root.querySelector('.camp-link');
     if (!link) continue;
-    if (root === school) link.textContent = campWords.center;
+    if (root === school) link.textContent = campWords.center + ' ' + campWords.teachers;
     link.href = root === school ? '/camp' + location.search : schoolUrl;
     link.onclick = e => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
