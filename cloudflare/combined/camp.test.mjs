@@ -611,3 +611,34 @@ test('break length must fit the day and never implies scheduled relief',async()=
     assert.equal(breakPolicy(2,'09:45','10:14'),undefined);
     assert.ok(breakPolicy(2,'09:45','10:16'));
 });
+
+test('staff requests stay on the saved job and protect existing time off',async()=>{
+    const {staffRequest,planLeave}=await import('./seasonalLeave.ts');
+    const dates=['2027-01-04','2027-01-05','2027-01-06'];
+    const season={dates,requests:[],absences:[],available:(_,d)=>d!==2};
+    const email='staff0@example.invalid';
+    const input={email,kind:'other',wholeDay:true,firstDay:dates[0],lastDay:dates[1],note:'',extra:''};
+    const send=(patch={},data=season)=>staffRequest({...input,...patch},0,email,dates[0],data);
+    for(const change of [{email:'staff1@example.invalid'},{wholeDay:false},{extra:'bot'},{firstDay:'2026-12-01'},{lastDay:dates[2]}])
+        assert.throws(()=>send(change));
+    const record=send();
+    assert.equal(record.teacherId,'1');
+    const saved=planLeave([{type:'saveRecord',kind:'request',record}],season);
+    assert.equal(saved.requests.length,1);
+    assert.equal(saved.absences.length,0);
+    assert.throws(()=>send({}, {...season,...saved}),/overlap/);
+    assert.throws(()=>send({}, {...season,absences:[{teacherId:'1',date:dates[1]}]}),/overlap/);
+});
+
+test('approval includes existing time off without adopting or reviving it',async()=>{
+    const {approvedDays}=await import('./seasonalLeave.ts');
+    const q={id:'q',teacherId:'1',startDate:'2027-01-04',endDate:'2027-01-05'};
+    const manual={id:'manual',date:q.startDate,teacherId:'1'};
+    const owned={id:'owned',date:q.endDate,teacherId:'1',requestId:'q'};
+    const snapshot=approvedDays(q,[manual,owned,{...manual,id:'other',teacherId:'2'},{...owned,date:'2027-01-06'}]);
+    assert.deepEqual([...snapshot],[[q.startDate,'manual'],[q.endDate,'owned']]);
+    assert.equal(manual.requestId,undefined);
+    manual.id='replacement';
+    assert.notEqual(snapshot.get(q.startDate),manual.id);
+    assert.deepEqual([...approvedDays(q,[owned])],[[q.endDate,'owned']]);
+});

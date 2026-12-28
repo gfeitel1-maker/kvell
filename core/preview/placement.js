@@ -6,6 +6,7 @@ import SchoolYear from 'c/kvellSchoolYear';
 import Setup from 'c/kvellSetup';
 import DayLine from 'c/kvellDayLine';
 import ShiftSwitch from 'c/kvellShiftSwitch';
+import TimeOffForm from 'c/kvellTimeOffForm';
 import Leave from 'c/kvellLeave';
 import ToSend from 'c/kvellToSend';
 import App from 'c/kvellApp';
@@ -96,7 +97,7 @@ frame.addEventListener('click', event => {
 
 startWorkspace(
     key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
-    ({ target, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
+    ({ target, submitRequest, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
         if (screen !== 'rooms' || !target) filters.clear();
         let toolbar;
         const bind = view => {
@@ -306,6 +307,21 @@ startWorkspace(
             : createElement('c-kvell-usual-rooms', { is: Placements });
         if (list) {
             view.assignmentEditor = true;
+            const slot=target.querySelector('[data-request-form]');
+            if(slot && submitRequest){
+                const form=createElement('c-kvell-time-off-form',{is:TimeOffForm});
+                form.today=currentDate;
+                form.words=data.words;
+                form.sendRequest=async request=>{
+                    const answer=submitRequest(request);
+                    if(answer.outcome==='sent'){
+                        const badges=frame.department.badges;
+                        frame.department={...frame.department,badges:{...badges,leave:badges.leave+1}};
+                    }
+                    return answer;
+                };
+                slot.append(form);
+            }
             view.addEventListener('bar', event => {
                 if (view.isConnected) frame.department = { ...frame.department, bar: event.detail };
             });

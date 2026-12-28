@@ -114,3 +114,27 @@ export function planLeave(edits:LeaveEdit[],season:Season){
     }
     return {requests,absences};
 }
+
+export type StaffRequest={email:string;kind:string;firstDay:string;lastDay:string;wholeDay:boolean;note:string;extra:string};
+export function staffRequest(r:StaffRequest,person:number,email:string,today:string,season:Season):LeaveRequest{
+    if(r.extra || r.email.trim().toLowerCase()!==email)throw new Error('Use the example address shown for this person.');
+    if(!r.wholeDay)throw new Error('Choose full days for seasonal assignments.');
+    const first=r.firstDay,last=r.lastDay||first,teacherId=String(person+1);
+    if(first<today || last<first || !season.dates.includes(first)||!season.dates.includes(last))
+        throw new Error('Choose working days from today through the end of the season.');
+    const days=season.dates.filter(d=>d>=first&&d<=last);
+    if(days.some(d=>!season.available(person,season.dates.indexOf(d))))throw new Error('Choose dates in your working weeks.');
+    if(season.absences.some(a=>a.teacherId===teacherId && days.includes(a.date)) ||
+        season.requests.some(q=>q.teacherId===teacherId && ['new','setAside'].includes(q.status??'') &&
+        q.startDate && q.startDate<=last && (q.endDate||q.startDate)>=first))
+        throw new Error('These dates overlap existing time off or a pending request.');
+    return {id:'',teacherId,source:'form',from:email,status:'new',kind:r.kind,startDate:first,endDate:last,
+        text:r.note.trim()||'Full-day time off',checked:true};
+}
+
+// Capture what satisfied the decision without transferring cancellation rights.
+export function approvedDays(q:LeaveRequest,absences:readonly Absence[]){
+    const first=q.startDate,last=q.endDate||first;
+    return new Map(absences.filter(a=>a.teacherId===q.teacherId && first && last && a.date>=first && a.date<=last)
+        .map(a=>[a.date,a.id]));
+}
