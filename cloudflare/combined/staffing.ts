@@ -1,4 +1,5 @@
 import {expand,row,field,form,select,esc} from './controls.ts';
+import { fitnessForm, validateFitness, readFitness, type Fitness } from './fitness.ts';
 import { openStorage } from './storage.ts';
 import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Command, type StaffingState } from './staffingState.ts';
 import { departmentCalendar } from './calendar.ts';
@@ -131,8 +132,22 @@ for (const [index, { person, home, weeks }] of seedJobs.entries()) {
     if (person.activity || person.headOf !== undefined) act(23, index, 1);
 }
 const session = posts?.session;
+const everyDay = [...offsets];
+let fitness: Fitness | undefined = session && posts ? saved?.fitness ?? {
+    session:{label:session.label,start:session.start,end:session.end,days:everyDay},
+    away:{person:posts.away.person,start:posts.away.start,end:posts.away.end,days:everyDay},
+} : undefined;
+const instructor = session ? seedJobs.findIndex(job=>job.home===session.post) : -1;
+function training(d:number) {
+    if (!fitness) return posts?.away;
+    return fitness.away.days.includes(dayOf(d)) ? {...fitness.away,label:'Training'} : undefined;
+}
+function classAt(d:number) {
+    return fitness && session && fitness.session.days.includes(dayOf(d)) ? {...session,...fitness.session} : undefined;
+}
+
 if (session) {
-    const instructor = seedJobs.findIndex(job=>job.home===session.post);
+    // Replay always starts from the original fixture, including after schedule edits.
     for (const d of seasonDates.keys()) {
         if (engine.desk_shift(instructor,d,session.post,toMinutes(session.start),toMinutes(session.end),toMinutes(start),toMinutes(end)))
             throw new Error('Check the instructor and session hours.');
@@ -244,7 +259,8 @@ function readSegments(id:number,d:number){
         const group=index ? read(0) : primary;
         if(index && !group)break;
         const hours=posts && group && read(2) ? {start:toTime(read(1)),end:toTime(read(2))} : {start,end};
-        const presence=posts && group ? postPresence(id,hours,posts.away) : undefined;
+        const away=training(d);
+        const presence=away && group ? postPresence(id,hours,away) : undefined;
         const note=presence?.note ?? '';
         const label=posts ? ' · '+clockSpan(hours.start,hours.end)+(note?' · '+note:'') : '';
         result.push({id,index,group,...hours,note,label,spans:presence?.spans ?? []});
@@ -281,7 +297,10 @@ const localStaff = (g:number,d:number) => postStaff(g,d).flatMap(p=>p.spans);
 function calculateCoverage(g:number,d:number){
     const full=reliefNames(g,d),partial=partialFor(g,d);
     const relief=full.concat(partial.map(s=>s.name+' (shared) '+s.window));
-    if (session?.post===g) return {...coverageIntervals(session.start,session.end,0,session.need,localStaff(g,d)),relief};
+    if (session?.post===g) {
+        const block=classAt(d);
+        return {...coverageIntervals(block?.start ?? start,block?.end ?? end,0,block?.need ?? 0,localStaff(g,d)),relief};
+    }
     const need=posts ? requirement(g) : undefined;
     const fixed=posts ? 0 : get(13,g,d);
     const local=posts ? localStaff(g,d) : [];
@@ -328,9 +347,9 @@ function deskSpares(d:number){
 function relief() {
     const d=currentSlot();
     if(posts){
-        const i=posts.away.person;
+        const i=fitness?.away.person ?? posts.away.person;
         const note=segments(i,d).map(s=>s.note).filter(Boolean).join(', ');
-        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),session:session?.post===k+1 ? session : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
+        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),session:session?.post===k+1 ? classAt(d) ?? null : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
         const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
             staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
         return card('Post coverage',clearances+(note?row(person(i),note):'')+
@@ -748,8 +767,9 @@ function view() {
     if (page === 'teachers') return people();
     if (page === 'rooms') return structure();
     if (page === 'import') return sharedPanel(intake());
-    if (page === 'setup') return sharedPanel('<div slot="team" class="kv-actions">'+
-        tab(cap(campWords.rooms),'go:rooms',false)+tab(cap(campWords.teachers),'go:teachers',false)+'</div>');
+    if (page === 'setup') return sharedPanel('<div slot="team" class="kv-form">'+
+        (fitness ? expand('Classes and trainer availability',esc(fitness.session.label),fitnessForm(fitness,staff)) : '')+'<div class="kv-actions">'+
+        tab(cap(campWords.rooms),'go:rooms',false)+tab(cap(campWords.teachers),'go:teachers',false)+'</div></div>');
     if (page === 'leave') return dates()+relief()+sharedPanel()+card('Full-day time off',
         '<label class="kv-label">Find staff <input type="search" class="kv-input" id="find-staff"></label>'+renderList(staff,leaveRow));
     if (page !== 'tosend') return sharedPanel();
@@ -968,9 +988,9 @@ function present(target: HTMLElement | null) {
                 notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
                 return;
             }
-            if(session && (values.start>session.start || closing<session.end)){
-                notice.textContent='Keep the session within opening hours. Changes were not saved.';
-                return;
+            if (fitness) {
+                try { validateFitness(fitness,values.start,closing,staff); }
+                catch (error) { notice.textContent=(error as Error).message; return; }
             }
             if(posts && engine.desk_hours(open,close)){
                 notice.textContent='These hours would cut off a saved shift. Edit the shift first.';
@@ -1002,7 +1022,7 @@ function present(target: HTMLElement | null) {
         today,
         days: summaries,
         blocked: planBlocked(),
-        plan: plans(),
+        plan: page==='home'||page==='day' ? plans() : {all:'',summary:''},
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + weekRange(week),
         async onQueue(change,settle) {
@@ -1175,8 +1195,9 @@ function saveDesk(action:string,val:(key:string)=>string){
         const gap=intervals(g,d).under[Number(z)];
         if(Number(y)!==d || !gap || from>=gap.end || until<=gap.start)
             throw new Error('Choose a shift that covers part or all of this gap.');
-        if(postPresence(i,{start:from,end:until},posts.away).note)
-            throw new Error('Relief overlaps a '+posts.away.label.toLowerCase()+'. Adjust the times or choose another person.');
+        const away=training(d);
+        if(away && postPresence(i,{start:from,end:until},away).note)
+            throw new Error('Relief overlaps a '+away.label.toLowerCase()+'. Adjust the times or choose another person.');
     }
     if(!staff[i] || (!relief && Number(z)!==d))throw new Error(err[1]);
     const before=destination(i,d);
@@ -1204,6 +1225,28 @@ function saveDesk(action:string,val:(key:string)=>string){
     const text=staff[i].name+' · '+labelDay(d)+' · '+itinerary(i,d);
     if(!relief && before.place!==destination(i,d).place)record('Schedules',text);
     return text+(seasonDates[d]>=localToday()?'. Check To send.':'.');
+}
+// Validate the whole series before touching a dated shift. Preserve callouts,
+// split shifts and director changes.
+function updateClasses(before:Fitness['session'],next:Fitness['session']) {
+    if (!session) throw new Error(err[1]);
+    const today=localToday();
+    const changes = seasonDates.flatMap((date,d)=>{
+        const was=before.days.includes(dayOf(d)), active=next.days.includes(dayOf(d));
+        if (date<today || (was===active && (!active || (before.start===next.start && before.end===next.end)))) return [];
+        const group=placed(instructor,d);
+        const shifts=segments(instructor,d);
+        const other=postStaff(session.post,d).some(s=>s.id!==instructor);
+        if (other || group!==(was?session.post:0) || !availableOn(instructor,d) || !eligible(instructor,session.post) ||
+            (was && (shifts.length!==1 || shifts[0].start!==before.start || shifts[0].end!==before.end)))
+            throw new Error('Review the instructor and Studio A assignments on '+labelDay(d)+' before changing the series.');
+        return [{d,active}];
+    });
+    for (const {d,active} of changes) {
+        if (!active) act(3,instructor,0,d);
+        else if(engine.desk_shift(instructor,d,session.post,toMinutes(next.start),toMinutes(next.end),toMinutes(start),toMinutes(end)))
+            throw new Error('Check the class hours and instructor.');
+    }
 }
 function action(a: string, f = new FormData()) {
     const [op, x] = a.split(':');
@@ -1401,10 +1444,20 @@ function action(a: string, f = new FormData()) {
                     absenceDetails.delete(i+'-'+(currentSlot()));
                     message = 'Time off canceled. '+assignment(i)+'.';
                     break;
+                case 'fitness': {
+                    if (!fitness || page!=='setup') throw new Error(err[1]);
+                    const next=validateFitness(readFitness(f),start,end,staff);
+                    updateClasses(fitness.session,next.session);
+                    fitness=next;
+                    message='Fitness schedule updated. Review Coverage.';
+                    record('Setup',message+' '+next.session.label);
+                    break;
+                }
                 case 'staff': {
                     const role=roles[Number(val('role'))], g=Number(val('group')), mask=Number(val('mask'));
                     if(!role || !Number.isInteger(g) || g<0 || g>groups.length) throw new Error(err[1]);
                     if(!mask)throw new Error('Choose at least one working week.');
+                    if (fitness?.away.person===i && role!=='Trainer') throw new Error('Choose another trainer in Setup before changing this role.');
                     const next:Staff={name,role};
                     if(role==='Specialist' && val('activity')) next.activity=val('activity');
                     if(role==='Unit head' && Number(val('head'))){
@@ -1534,7 +1587,7 @@ let printPlan:(text:string)=>void;
 // Save them together, excluding UI state, import drafts and access controls.
 function staffingSnapshot():StaffingState {
     return {
-        version:1, department, first:seasonDates[0], commands, camp, start, end, breaks,
+        version:1, department, fitness, first:seasonDates[0], commands, camp, start, end, breaks,
         units, groups, staff, log, requests, messages, absenceDetails:[...absenceDetails], dutyLog:[...dutyLog],
         approvals:[...approvals].map(([id,days])=>[id,[...days]]),
         conversations:[...conversations.values()].map(({notice,...thread})=>({...thread,notice:notice?.id})),

@@ -234,7 +234,7 @@ test('Front Desk shares real dates and keeps Saturday separate from weekdays',()
     for(const day of [0,5,35,48])assert.equal(book(state,{...desk,day}),400);
     for(const department of [0,1])assert.equal(book(state,{department,day:40}),400);
     assert.equal(book(state,{...desk,place:2}),400);
-    assert.equal(book(state,{...desk,department:3}),400);
+    assert.equal(book(state,{...desk,department:4}),400);
 });
 test('only bounded synthetic shifts enter storage',()=>{
     for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:10,department:1},

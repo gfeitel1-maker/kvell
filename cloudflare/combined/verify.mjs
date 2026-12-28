@@ -128,9 +128,30 @@ export async function verify(out) {
             await chrome.send('Page.navigate', { url: fitness });
             await waitFor('#summer:not([hidden]) c-kvell-home');
             await waitFor('.day-slot button');
-            assert(await chrome.js(`return document.title.includes('Fitness') && !document.querySelector('.picker, #school, #staffing, #loading') &&
+            assert(await chrome.js(`return document.title.includes('Fitness') && document.querySelector('#invite-3') && !document.querySelector('.picker, #school, #loading') &&
                 document.documentElement.scrollWidth <= innerWidth`), 'Fitness must open independently at '+width);
+            await chrome.js(`deep(document,'[data-screen="setup"]')[0].click()`);
+            await waitFor('[data-action="fitness"]');
+            assert(await chrome.js(`
+                const form=document.querySelector('[data-action="fitness"]');
+                form.closest('details').open=true;
+                if (!form.getClientRects().length || document.documentElement.scrollWidth>innerWidth) return false;
+                form.elements.sessionEnd.value='08:30';
+                form.requestSubmit();
+                if(!document.querySelector('#notice').textContent.includes('before')) return false;
+                form.elements.sessionEnd.value='11:00';
+                form.elements.classLabel.value='Morning mobility';
+                form.elements.awayStart.value='08:45';
+                form.requestSubmit();
+                return document.querySelector('#notice').textContent.includes('updated');
+            `),'Fitness setup must reject invalid times and accept corrections at '+width);
+            await chrome.js(`deep(document,'[data-screen="home"]')[0].click()`);
+            await waitFor('.day-slot button');
             await chrome.js(`deep(document,'.day-slot button')[0].click(); deep(document,'[data-screen="leave"]')[0].click()`);
+            await waitFor('[data-action="away:3"]');
+            assert(await chrome.js(`const text=document.querySelector('#content').textContent;
+                return text.includes('Morning mobility') && text.includes('Training 08:45–10:00')`));
+
             await waitFor('[data-action="away:3"]');
             await chrome.js(`document.querySelector('[data-action="away:3"]').click()`);
             await waitFor('[data-action="relieve:3:0:0"]');
