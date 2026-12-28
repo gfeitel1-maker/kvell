@@ -306,3 +306,13 @@ test('only the built-in seed can share identities, and invalid profile data fail
     for (const fields of [{minimum:0},{minimum:1.5},{ideal:1},{ideal:65536},{imports:'yes'},{words:{}},{name:'<script>'}])
         assert.throws(() => assignmentProfile({...campProfile,...fields}));
 });
+
+test('show shared-dependent relief for review without promising an unsafe local move', async () => {
+    const { reliefDecision } = await import('./department.ts');
+    for (const minimum of [1,2,4]) {
+        assert.equal(reliefDecision(minimum,minimum,1),'review');
+        assert.equal(reliefDecision(minimum,minimum,0),'blocked');
+        assert.equal(reliefDecision(minimum,minimum-1,1),'blocked');
+        assert.equal(reliefDecision(minimum,minimum+1,0),'assign');
+    }
+});

@@ -25,3 +25,10 @@ export function assignmentProfile(profile: AssignmentProfile) {
     // The public room service knows only the seeded Camp fixture identities.
     return { minimum, ideal, words, name, canImport: imports === 'allowed', shared: profile === campProfile };
 }
+
+// A shared booking can be released by another director. The local engine
+// only guarantees the minimum for a move using independently available staff.
+export function reliefDecision(minimum: number, local: number, shared: number) {
+    if (local > minimum) return 'assign';
+    return local + shared > minimum ? 'review' : 'blocked';
+}

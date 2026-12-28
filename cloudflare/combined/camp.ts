@@ -1,4 +1,4 @@
-import { assignmentProfile, campProfile } from './department.ts';
+import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
 import type { DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
@@ -246,13 +246,15 @@ function relief() {
     const shortages=missingGroups(day).map(Number).map(g=>{
         const candidates=staff.flatMap((p,i)=>{
             const source=job(i);
-            if(p.role!=='Counselor'||!working(i)||busy(i,d)||source===off||source===g|| (source && get(13,source,d)<=minimum))return [];
+            if(p.role!=='Counselor'||!working(i)||busy(i,d)||source===off||source===g)return [];
+            const decision=source ? reliefDecision(minimum,get(13,source,d),reliefNames(source,d).length) : 'assign';
+            if(decision==='blocked')return [];
             const rank=!source?0:groups[source-1].unit===groups[g-1].unit?1:2;
-            return [{i,rank,source}];
-        }).sort((a,b)=>a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
-        const options=candidates.map(({i,source})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
+            return [{i,rank,source,decision}];
+        }).sort((a,b)=>Number(a.decision==='review')-Number(b.decision==='review') || a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
+        const options=candidates.map(({i,source,decision})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
             staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(reliefNames(source,d)).join(', ')+')':'')+
-            btn('Assign '+person(i),'relief:'+i+':'+g)));
+            (decision==='review' ? 'Refresh shared staffing before moving. '+btn('Review in Coverage','edit:'+day) : btn('Assign '+person(i),'relief:'+i+':'+g))));
         return card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
             (!options.length?'<p>No free counselor or '+campWords.room+' with a spare. Review duties in Coverage.</p>':''));
