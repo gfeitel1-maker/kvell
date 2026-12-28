@@ -648,6 +648,7 @@ async function verifyManualMove(chrome, waitFor) {
             monday:JSON.parse(options.body).create,codes:['owner','camp','school'],department:-1,
             expires:Date.now()+60000,revision:1,
             rows:[{id:1,person:0,department:0,place:1,day:0,start:0,end:9},
+                {id:3,person:2,department:0,place:0,day:0,start:1,end:4},
                 {id:2,person:1,department:0,place:2,day:39,start:0,end:1}]
         },{status:201});
         document.getElementById('room-create').click();
@@ -675,6 +676,11 @@ async function verifyManualMove(chrome, waitFor) {
     assert(await chrome.js(`return deep(document,'[data-column="2"]')[0].textContent.includes('Zoe Cole')`));
     await click('[data-screen="tosend"]');
     await waitFor('#content [data-action="copy"]');
+    assert(await chrome.js("return document.getElementById('content').innerText.includes('Jess Lake (shared) 09:00–12:00')"),'Partial shift missing from daily summary');
+    await click('[data-overview]');
+    await waitFor('#overview[open]');
+    assert(await chrome.js("return document.getElementById('summary').textContent.includes('Jess Lake · 09:00–12:00 · Camp · Acorns')"),'Owner needs exact shared intervals');
+    await click('#close');
     const result=await chrome.js(`
         const descriptor=Object.getOwnPropertyDescriptor(navigator,'clipboard');
         let copied='',checks=0,unexpected=false;

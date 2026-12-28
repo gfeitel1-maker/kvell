@@ -19,7 +19,7 @@ import { rulesReady } from 'c/kvellRules';
 import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
+import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorShifts, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -381,6 +381,19 @@ function openSummary() {
             summary.append(line);
         }
     }
+    const shifts=directorShifts();
+    if(shifts.length){
+        const title=document.createElement('h3');
+        title.className='kv-title';
+        title.textContent='Shared shifts · last refresh';
+        summary.append(title);
+        for(const shift of shifts){
+            const line=document.createElement('div');
+            line.className='kv-row kv-small-muted';
+            line.textContent=[days.find(d=>d.date===shift.date).label,shift.name,shift.hours,shift.department,shift.place].join(' · ');
+            summary.append(line);
+        }
+    }
     overview.showModal();
 }
 for (const root of [school, summer]) {
@@ -403,6 +416,8 @@ for (const root of [school, summer]) {
 }
 document.getElementById('close').onclick = () => overview.close();
 const openRoom = !profile.shared ? () => {} : sharedStaffing(() => seasonStart, () => summer.isConnected ? 0 : 1, () => {
+    if(overview.open)overview.close();
+    summary.replaceChildren();
     refreshSchool({ projectSchool, saveSchool });
     if (summer.isConnected) refreshCamp();
 });

@@ -656,3 +656,13 @@ test('staff decisions separate canceled dates, including replacement records',as
     assert.equal(decisionRanges(days,saved,d=>d).length,1);
     assert.equal(decisionRanges(days,saved,()=>undefined)[0].active,false);
 });
+
+test('a shared handoff closes only its exact staffing gap',async()=>{
+    const {coverageIntervals}=await import('./staffPlan.ts');
+    const morning={start:'09:00',end:'12:00'}, afternoon={start:'12:00',end:'17:00'};
+    const check=shifts=>coverageIntervals('08:30','16:30',1,2,shifts);
+    assert.deepEqual(check([morning]).under,[{start:'08:30',end:'09:00',short:1},{start:'12:00',end:'16:30',short:1}]);
+    assert.deepEqual(check([morning,afternoon]).under,[{start:'08:30',end:'09:00',short:1}]);
+    assert.equal(check([{...morning,start:'08:00'},afternoon]).lowest,2);
+    assert.equal(check([{start:'07:30',end:'08:30'}]).lowest,1);
+});
