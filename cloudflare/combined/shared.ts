@@ -115,6 +115,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
     const access=document.getElementById('room-access')!;
     const code=document.querySelector<HTMLInputElement>('#room-code')!;
     const refresh=document.querySelector<HTMLButtonElement>('#refresh-room')!;
+    const roomControls=[refresh,key,...dialog.querySelectorAll<HTMLButtonElement>('#room-create,#room-join,#room-leave')];
     let room='',state:VisibleSchedule|undefined,pending=false;
     let timer:number|undefined;
     function clearRoom(){
@@ -196,7 +197,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
         state=undefined;
         form.hidden=true;
         list.replaceChildren();
-        refresh.disabled=true;
+        for(const control of roomControls)control.disabled=true;
         status.textContent='Checking shared staffing…';
         try {
             const response=await fetch('/api/staffing',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -228,8 +229,8 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
         } finally {
             currentRoom=state;
             pending=false;
+            for(const control of roomControls)control.disabled=false;
             changed();
-            refresh.disabled=false;
             form.hidden=!state;
             access.hidden=Boolean(room);
             document.getElementById('room-active')!.hidden=!room;
