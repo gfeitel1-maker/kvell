@@ -46,3 +46,7 @@ export function staffPlan(day:Day){
             ...assignments].join('\n'),
     };
 }
+
+export function unbooked(start:string,end:string,bookings:readonly Span[]){
+    return coverageIntervals(start,end,0,1,bookings).under.map(s=>s.start+'–'+s.end);
+}

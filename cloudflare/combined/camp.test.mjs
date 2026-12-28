@@ -666,3 +666,11 @@ test('a shared handoff closes only its exact staffing gap',async()=>{
     assert.equal(check([{...morning,start:'08:00'},afternoon]).lowest,2);
     assert.equal(check([{start:'07:30',end:'08:30'}]).lowest,1);
 });
+
+test('pool windows subtract both departments and never extend beyond opening hours',async()=>{
+    const {unbooked}=await import('./staffPlan.ts');
+    const gaps=rows=>unbooked('08:30','16:30',rows);
+    assert.deepEqual(gaps([]),['08:30–16:30']);
+    assert.deepEqual(gaps([{start:'12:00',end:'16:00'},{start:'09:00',end:'12:00'}]),['08:30–09:00','16:00–16:30']);
+    assert.deepEqual(gaps([{start:'07:00',end:'18:00'}]),[]);
+});

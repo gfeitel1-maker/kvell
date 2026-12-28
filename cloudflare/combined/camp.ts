@@ -8,7 +8,7 @@ import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
-import { sharedWeek, campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
+import { poolWindows, sharedWeek, campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
 type Engine = {
     change(op: number, id: number, v: number, d: number): number;
@@ -322,7 +322,7 @@ function relief() {
             return [{i,rank,source,decision}];
         }).sort((a,b)=>Number(a.decision==='review')-Number(b.decision==='review') || a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
         const options=candidates.map(({i,source,decision})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
-            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(reliefNames(source,d)).join(', ')+')':'')+
+            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(rosterRelief(source,d)).join(', ')+')':'')+
             (decision==='review' ? 'Refresh shared staffing before moving. '+btn('Review in Coverage','edit:'+day) : btn('Assign '+person(i),'relief:'+i+':'+g))));
         return card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
@@ -1525,6 +1525,9 @@ export function startWorkspace(accept: typeof isRoute, render: typeof mount, pri
 }
 
 export const seasonStart=datesOfSeason[0].toISOString().slice(0,10);
+export function directorWindows(){
+    return profile.shared && !get(1) && !get(2)?poolWindows(seasonDates.slice(week*5,week*5+5),start,end):[];
+}
 export function directorShifts(){
     return profile.shared && !get(1) && !get(2)?sharedWeek(seasonDates.slice(week*5,week*5+5),groups.map(g=>g.name)):[];
 }
