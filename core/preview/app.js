@@ -110,6 +110,13 @@ if (center.move) {
     center.read();
 }
 const status = document.getElementById('status');
+let sharedBoard;
+const projected = records => sharedBoard ? sharedBoard.projectSchool(records) : records;
+export function refreshSchool(adapter) {
+    if (!COMBINED || key !== 'demo' || !canCompare()) return;
+    sharedBoard = adapter;
+    app.data = projected(center.data());
+}
 const firstLocation = center.location();
 const named = (h) => (h.byId === FORM_BY ? { ...h, by: FORM_NAME } : h);
 const history = () => [...center.history().map(named), ...(center.location() === firstLocation ? earlier : [])];
@@ -122,7 +129,7 @@ function listen() {
     keepDraftsApart(center.location()); // before any screen can show another's
     app.location = center.location();
     app.locations = center.locations();
-    app.data = center.data();
+    app.data = projected(center.data());
     app.today = TODAY;
     app.addEventListener('switchlocation', (e) => showLocation(e.detail.id));
     app.addEventListener('addlocation', (e) => {
@@ -146,7 +153,7 @@ function listen() {
         const apply = async (change) => door.apply(change);
         const here = { location: center.location(), words: center.data().words, savedAt: new Date().toISOString(), others: center.locations().map((l) => l.name) };
         await fileWork({ ...door.file, apply }, detail, here, (work) => (app.fileWork = work), (e) => e.message);
-        app.data = center.read();
+        app.data = projected(center.read());
         app.locations = center.locations();
     });
     app.addEventListener('needdata', (e) => {
@@ -181,13 +188,13 @@ function listen() {
     });
     app.addEventListener('save', async (e) => {
         const { change } = e.detail;
-        const result = await saver.save(change);
+        const result = await (sharedBoard?.saveSchool(change) ?? saver.save(change));
         // Every change sent with a token is answered, so no screen waits for ever (SHOW-134).
         if (!result || result.asked) {
             if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "That change wasn't saved.", said: null };
             return;
         }
-        app.data = center.data();
+        app.data = projected(center.data());
         if (change.type === 'whoOpens') app.access = door.whoCanOpen(center.location());
         app.undoable = saver.undoable();
         // A refusal with no words says what the Salesforce frame says of one (kvellSalesforceApp's messageOf).
@@ -208,7 +215,7 @@ function listenForPeople() {
     app.addEventListener('peoplework', async ({ detail }) => {
         const answer = await desk(detail);
         if (!answer?.ok || !['change', 'erase'].includes(detail.do) || shown !== app || center.peopleAlone()) return;
-        app.data = center.read();
+        app.data = projected(center.read());
         app.locations = center.locations();
     });
 }
@@ -219,7 +226,7 @@ function listenForPerson() {
     shown.person = NOBODY_YET;
     const again = async () => {
         await center.person.again();
-        if (shown === app) app.data = center.data();
+        if (shown === app) app.data = projected(center.data());
     };
     const desk = personDesk({ ...center.person, again }, (person) => (shown.person = person), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
     app.addEventListener('personwork', ({ detail }) => void desk(detail));
@@ -233,7 +240,7 @@ function listenForMove() {
         const was = shown.move;
         shown.move = move;
         if (!was?.stage || isMoved(was) || !isMoved(move) || shown !== app) return;
-        app.data = center.read();
+        app.data = projected(center.read());
         app.locations = center.locations();
     }, { of: (e) => e.message, isUnknown: () => false, unknown: '' });
     app.addEventListener('movework', ({ detail }) => void desk(detail));
@@ -302,7 +309,7 @@ function showForm() {
         formShown.remove();
         formShown = null;
         for (const child of holder.children) child.hidden = false;
-        app.data = center.read();
+        app.data = projected(center.read());
     }
     if (!wanted) return;
     formShown = document.createElement('div');
@@ -369,7 +376,7 @@ if (!TRIAL && new URLSearchParams(window.location.search).get('other')) {
             door.apply({ ...describeChange(change, held), seen: door.now(), words: held.words ?? {}, steps: toDoorSteps(change, held) }, { by: JORDAN });
         }
         const arrived = center.history().slice(0, door.history.length - made);
-        app.data = center.read();
+        app.data = projected(center.read());
         app.notice = { text: noticeOf(arrived, ME, app.data.words) };
     }, 3000);
 }
@@ -407,7 +414,7 @@ export function canCompare() {
 }
 export function schoolWeek(week) {
     if (!canCompare()) return [];
-    const data = center.data();
+    const data = projected(center.data());
     const now = clockIn(data.center?.timeZone, Date.now());
     return weekPlace({ data, today: TODAY, week, now }).days;
 }

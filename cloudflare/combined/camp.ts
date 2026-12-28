@@ -1,5 +1,6 @@
-import type { Records, Message, LeaveRequest } from 'kvell/types';
-// Synthetic in-tab example. Never persist staff or contact a scheduling service.
+import type { DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
+import { campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
+// Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
 type Engine = {
     change(op: number, id: number, v: number, d: number): number;
     camp_read(key: number, id: number, d: number): number;
@@ -184,7 +185,7 @@ function roster(d: number) {
                     esc(g.name),
                     staff
                         .map((_, i) => (job(i, d) === k + 1 ? person(i) : ''))
-                        .filter(Boolean)
+                        .filter(Boolean).concat(reliefNames(k+1,week*5+d))
                         .join(', ') || '<small>No assignment</small>',
                 ),
             )
@@ -207,14 +208,14 @@ function matrix() {
                             g.unit === k
                                 ? expand(
                                       esc(g.name),
-                                      staff.filter((_, i) => days.some((_, d) => job(i, d) === n + 1)).length + ' staff',
+                                      staff.filter((_, i) => days.some((_, d) => job(i, d) === n + 1)).length + new Set(days.flatMap((_,j)=>reliefNames(n+1,week*5+j))).size + ' staff',
                                       days
                                           .map((d, j) =>
                                               row(
                                                   d,
                                                   staff
                                                       .map((_, i) => (job(i, j) === n + 1 ? person(i) : ''))
-                                                      .filter(Boolean)
+                                                      .filter(Boolean).concat(reliefNames(n+1,week*5+j))
                                                       .join(', ') || 'No assignment',
                                               ),
                                           )
@@ -229,13 +230,15 @@ function matrix() {
 }
 let wholeWeek = false;
 function missingGroups(d: number) {
-    return groups.flatMap((_, k) => get(14, k + 1, week * 5 + d) ? [String(k + 1)] : []);
+    return groups.flatMap((_, k) => count(k+1,week*5+d)<2 ? [String(k + 1)] : []);
 }
 function atGoal(d: number) {
-    return groups.filter((_, k) => get(15, k + 1, week * 5 + d)).length;
+    return groups.filter((_, k) => count(k+1,week*5+d)>=3).length;
 }
 const busy = (i:number,d:number) => get(7,i) || (get(6,i) && d%5===2);
-const count = (g:number,d:number) => get(13,g,d);
+const sharedAt=(d:number)=>campFloats(datesOfSeason[d].toISOString().slice(0,10),start,end);
+const reliefNames=(g:number,d:number)=>sharedAt(d).filter(t=>t.group===g).map(t=>t.name);
+const count = (g:number,d:number) => get(13,g,d)+reliefNames(g,d).length;
 function relief() {
     const d=week*5+day;
     const duties=staff.flatMap((p,i)=>duty(p) && (job(i) || busy(i,d)) ?
@@ -286,20 +289,37 @@ function impact(i:number,target:number,span:boolean) {
     }
     return warnings.join(' ');
 }
+// The common Coverage grid consumes the Camp engine's headcount, never a child ratio.
+function coveragePlan(date:string): DayPlan {
+    const hours={open:start,close:end};
+    return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
+        const have=count(k+1,week*5+day);
+        const need=2;
+        const interval={start,end};
+        return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required:[{...interval,need}],
+            staffing:[{...interval,need,have}],under:have<need?[{...interval,short:need-have}]:[],
+            overrides:[],noLead:[]};
+    })};
+}
+let viewDay=false;
 let review='';
 function board() {
+    const partial=partialCamp(datesOfSeason[week*5+day].toISOString().slice(0,10),start,end);
     const gaps = days.flatMap((label, d) => {
         const missing = missingGroups(d);
         return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
     });
     return (
-        dates() + review + relief() +
+        '<div class="kv-actions">'+tab('Placements','layout:0',!viewDay)+tab('Day','layout:1',viewDay)+'</div>'+
+        dates() + review +
+        (partial.length?card('Shared shifts outside the full-day count',partial.map(t=>row(t.name,esc(groups[t.group].name)+' · '+t.window)).join('')):'') +
+        (viewDay ? '<div id="shared"></div>' : '') + relief() +
         '<p class="kv-label">2 per group · 3 preferred · ' + atGoal(day) + ' of ' + groups.length + ' at goal</p>' +
         (gaps.length ? card('Below two this week', gaps.join('')) : '') +
-        '<div class="kv-actions">' +
+        (viewDay ? '' : '<div class="kv-actions">' +
         tab('This day', 'scope:0', !wholeWeek) +
         tab('Whole week', 'scope:1', wholeWeek) +
-        '</div><div id="shared"></div>' +
+        '</div><div id="shared"></div>') +
         card(
             'Time off',
             staff.map((_, i) => (job(i) === off ? row(person(i), btn('Cancel time off', 'clear:' + i)) : '')).join('') ||
@@ -432,10 +452,15 @@ function owner() {
         )
     );
 }
+function setupTabs(){
+    return '<div class="kv-actions tabs" role="group" aria-label="Setup sections">'+
+        tab('Your Camp','go:Setup',page==='Setup')+nav(['Import','History','Owner review'])+'</div>';
+}
 function view() {
     if (page === 'History')
-        return '<div class="kv-actions">'+btn('Back to Setup','go:Setup')+'</div><div id="shared"></div>';
-    if (page === 'Owner review' || get(1) || get(2)) return owner();
+        return setupTabs()+'<div id="shared"></div>';
+    if(get(1)||get(2))return owner();
+    if(page==='Owner review')return setupTabs()+owner();
     if (page === 'Calendar')
         return card('Open a day in Coverage','<div id="shared"></div>') + matrix() + card(
             'Staff by day',
@@ -454,9 +479,9 @@ function view() {
         staff.map((p, i) => !get(8,i) && !duty(p) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '').join('') ||
             '<p>All staff have home groups.</p>');
     if (page === 'Groups') return structure();
-    if (page === 'Import') return intake();
+    if (page === 'Import') return setupTabs()+intake();
     if (page === 'Setup')
-        return (
+        return setupTabs()+(
             card(
                 'Your Camp',
                 '<p>'+labelDay(0)+' to '+labelDay(39)+' · Monday through Friday</p>' +
@@ -475,7 +500,7 @@ function view() {
             ) +
             card(
                 'Set up your team',
-                '<div class="kv-actions tabs">' + nav(['Groups', 'Staff', 'Import', 'History', 'Owner review']) + '</div>',
+                '<div class="kv-actions tabs">' + nav(['Groups', 'Staff']) + '</div>',
             )
         );
     if (page === 'Time off')
@@ -590,6 +615,7 @@ function queueAction(change: QueueAction) {
 type SharedScreen = {
     target: HTMLElement | null;
     history: Entry[];
+    grid?:DayPlan;
     week: string;
     weekIndex: number;
     name: string;
@@ -615,11 +641,12 @@ function present(target: HTMLElement | null) {
             ? []
             : [{ id: String(i + 1), name: p.name, role: roleName(p), active: true, email: 'staff' + i + '@example.invalid' }],
     );
+    const shared=page==='Coverage'&&!wholeWeek?sharedAt(week*5+day):[];
     const data: Records = {
         words,
         center: { channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
         messages, requests,
-        teachers,
+        teachers: [...teachers,...shared],
         ageGroups: units.map((name, i) => ({ id: String(i + 1), name })),
         rooms: groups.map((g, i) => ({
             id: String(i + 1),
@@ -628,9 +655,9 @@ function present(target: HTMLElement | null) {
             displayOrder: i,
             active: true,
         })),
-        usualBlocks: teachers.flatMap((t) => {
+        usualBlocks: [...teachers,...shared].flatMap((t) => {
             const i = Number(t.id) - 1,
-                group = page === 'Staff' || page === 'Groups' ? get(8, i) : job(i);
+                group = 'group' in t ? t.group : page === 'Staff' || page === 'Groups' ? get(8, i) : job(i);
             return (page === 'Groups' ? [1, 2, 3, 4, 5] : [day + 1]).map(weekday => ({
                 id: 'shift-' + t.id + '-' + weekday,
                 teacherId: t.id,
@@ -663,7 +690,7 @@ function present(target: HTMLElement | null) {
     });
     const closed = Boolean(get(1) || get(2));
     mount({
-        target, history:log,
+        target, history:log, grid:!closed && page==='Coverage' && viewDay ? coveragePlan(today):undefined,
         screen: page,
         data: closed ? { words, teachers: [], rooms: [] } : data,
         today,
@@ -671,8 +698,8 @@ function present(target: HTMLElement | null) {
         blocked: staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))),
         plan: {
             all: [camp, labelDay(week * 5 + day), ...groups.map((g,k) =>
-                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).join(', ') || 'No assignment')), ...onDuty(day).map(p => duty(p) + ': ' + p.name), ...uncovered(day)].join('\n'),
-            summary: [camp, labelDay(week * 5 + day), ...staff.flatMap((p,i)=>working(i) ? [p.name + ' · ' + assignment(i)] : []),...uncovered(day)].join('\n'),
+                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(reliefNames(k+1,week*5+day)).join(', ') || 'No assignment')), ...onDuty(day).map(p => duty(p) + ': ' + p.name), ...uncovered(day)].join('\n'),
+            summary: [camp, labelDay(week * 5 + day), ...sharedAt(week*5+day).filter(t=>t.group).map(t=>t.name+' · '+groups[t.group-1].name), ...staff.flatMap((p,i)=>working(i) ? [p.name + ' · ' + assignment(i)] : []),...uncovered(day)].join('\n'),
         },
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
@@ -688,6 +715,10 @@ function present(target: HTMLElement | null) {
             show();
         },
         onNavigate(key, id) {
+            if(key==='placements' && id){
+                run('layout:0');
+                return;
+            }
             if (key === 'add' && page==='Staff') return run('editstaff:'+staff.length);
             if (key === 'previous' || key === 'next' || key === 'today') {
                 const n = key === 'today' ? 0 : week + (key === 'next' ? 1 : -1);
@@ -725,6 +756,15 @@ function present(target: HTMLElement | null) {
             run('editstaff:' + (Number(id) - 1));
         },
         onMove(id, room) {
+            const person= floatIndex(id);
+            if(person>=0){
+                if(page!=='Coverage'||wholeWeek||get(1)||get(2))return;
+                void placeFloat(person,today,start,end,Number(room)).then(ok=>{
+                    message=ok?(room?'Shared assignment saved.':'Shared assignment released.'):'Open Shared staffing to refresh or release the existing assignment.';
+                    if(document.getElementById('content'))show();
+                });
+                return;
+            }
             const form = new FormData();
             form.set('group', room ?? '0');
             form.set('span', wholeWeek ? '1' : '0');
@@ -732,6 +772,7 @@ function present(target: HTMLElement | null) {
         },
     });
 }
+export function refreshCamp(){show();}
 function show() {
     reconcile();
     remember();
@@ -791,6 +832,7 @@ function action(a: string, f = new FormData()) {
             editingGroup = null;
             break;
         case 'go':
+            viewDay=false;
             editingGroup = null;
             selected = -1;
             wholeWeek = false;
@@ -803,6 +845,10 @@ function action(a: string, f = new FormData()) {
             week = i;
             days = weekDays(i);
             day = i===0 ? firstDay : 0;
+            break;
+        case 'layout':
+            viewDay=i===1;
+            wholeWeek=false;
             break;
         case 'scope':
             wholeWeek = i === 1;

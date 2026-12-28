@@ -358,14 +358,20 @@ async function verifySeason(chrome, waitFor) {
             document.getElementById('room-create').click();
             for(let i=0;i<50 && document.getElementById('refresh-room').disabled;i++)
                 await new Promise(resolve=>setTimeout(resolve,20));
+            const board=()=>deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+            const floats=()=>[...board().querySelectorAll('.card-name')].filter(el=>el.textContent==='Alex River (shared)').length;
+            const joined=floats();
             const length = document.querySelector('#booking [name=day]').options.length;
             document.getElementById('room-leave').click();
             document.getElementById('room-close').click();
-            return {monday,length};
+            await new Promise(resolve=>setTimeout(resolve,30));
+            return {monday,length,joined,left:floats()};
         } finally { window.fetch=original; }
     `);
     assert.equal(requested.monday, new Date(Date.UTC(first.getFullYear(),first.getMonth(),first.getDate())).toISOString().slice(0,10));
     assert.equal(requested.length,40);
+    assert.equal(requested.joined,1,'The real Camp board must show a joined float');
+    assert.equal(requested.left,0,'Leaving removes shared staff');
     await click('[data-nav="today"]');
     await click('[data-screen="home"]');
     await waitFor('[data-count="requests"]');
@@ -422,6 +428,11 @@ async function verifyTools(chrome, waitFor) {
     await click('[data-screen="calendar"]');
     await click('c-kvell-month-days');
     await click('button[data-value][aria-pressed="true"]');
+    await waitFor('c-kvell-usual-rooms');
+    await click('[data-action="layout:1"]');
+    await waitFor('c-kvell-daily-view');
+    await waitFor('[data-room-id="2"]');
+    await click('[data-action="layout:0"]');
     await waitFor('c-kvell-usual-rooms');
     await click('[data-bar="shared-staffing"]');
     await waitFor('#staffing[open]');

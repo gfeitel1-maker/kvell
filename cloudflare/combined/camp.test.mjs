@@ -219,7 +219,7 @@ test('shared staffing checks both departments, boundaries and retries',()=>{
     assert.equal(initial.rows.length,1);
 });
 test('only bounded synthetic shifts enter storage',()=>{
-    for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:5,department:1},
+    for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:10,department:1},
         {day:40},{person:0.1},{person:'0'},{person:3},{note:'extra'}])assert.equal(book(state,patch),400);
 });
 test('two requests see one serialized schedule, a fresh instance reads it, alarm removes it',async()=>{
@@ -258,4 +258,23 @@ test('two requests see one serialized schedule, a fresh instance reads it, alarm
     assert.equal(stored.rows.length,1);
     await room.alarm();
     assert.equal((await call(access)).status,410);
+});
+
+test('Board times retain legacy indices and compare by clock across departments',async()=>{
+    const {times}=await import('./room.ts');
+    const book={person:0,day:0,department:0,place:0,start:times.indexOf('08:30'),end:times.indexOf('16:30')};
+    const next=reserve({revision:0,expires:200,rows:[]},{revision:0,book},1);
+    const school={...book,department:1,place:9,end:9};
+    assert.equal(reserve(next,{revision:1,book:{...school,start:8}},1),409);
+    assert.equal(reserve(next,{revision:1,book:{...school,start:book.end}},1).rows.length,2);
+});
+
+test('A local job with a matching name stays local, detached shared records fail closed',async()=>{
+    const {floatIndex,saveSchool,projectSchool}=await import('./shared.ts');
+    const local={teacherId:'t-001',name:'Alex River',roomId:'room-05'};
+    assert.equal(floatIndex(local.teacherId),-1);
+    assert.equal(saveSchool({type:'addCover',cover:local}),undefined);
+    assert.equal(saveSchool({type:'addCover',cover:{...local,teacherId:'shared-float-0'}}).ok,false);
+    assert.equal(saveSchool({type:'removeRecord',kind:'cover',id:'shared-cover-1'}).ok,false);
+    assert.deepEqual(projectSchool({teachers:[local]}),{teachers:[local]});
 });
