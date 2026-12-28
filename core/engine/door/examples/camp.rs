@@ -20,6 +20,21 @@ struct Need {
     at: u32,
     peak: u32,
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Leg {
+    group: u32,
+    shift: Shift,
+}
+#[derive(Default, Clone, PartialEq, Eq)]
+struct DeskDay {
+    primary: Option<Shift>,
+    extra: Vec<Leg>,
+}
+enum DeskEdit {
+    Single(Leg),
+    Save(Leg),
+    Split { group: u32, at: u32 },
+}
 #[derive(Default, Clone)]
 struct Job {
     has_duty: bool,
@@ -28,7 +43,7 @@ struct Job {
     group: u32,
     week: Vec<u32>,
     // None follows opening hours. Explicit times stay with the person through a move or absence.
-    shifts: Vec<Option<Shift>>,
+    shifts: Vec<DeskDay>,
     linked: bool,
     stale: bool,
     conflict: Option<usize>,
@@ -112,6 +127,7 @@ impl Camp {
         if self.open().is_err()
             || !j.available(d)
             || j.has_duty
+            || !j.shifts[d].extra.is_empty()
             || j.stale
             || j.conflict == Some(d % 5)
             || self.covering(id, d).is_some()
@@ -148,6 +164,9 @@ impl Camp {
         }
     }
     fn assign(&mut self, id: usize, day: usize, group: u32) -> Result {
+        self.place(id, day, group, None)
+    }
+    fn place(&mut self, id: usize, day: usize, group: u32, desk: Option<DeskDay>) -> Result {
         self.open()?;
         if group != OFF && self.covering(id, day).is_some() {
             return Err(Error::Duty);
@@ -169,55 +188,113 @@ impl Camp {
             if job.week[day] == OFF {
                 return Err(Error::Absent);
             }
+            // Restoring an absence starts with an empty placement. Whole-day
+            // moves cannot silently redirect one part of a split assignment.
+            if desk.is_none()
+                && job.week[day] != 0
+                && job.week[day] != group
+                && !job.shifts[day].extra.is_empty()
+            {
+                return Err(Error::Invalid);
+            }
         }
         if job.week[day] != group {
             if group == OFF {
                 job.prior[day] = job.week[day];
             } else if group == 0 {
-                job.shifts[day] = None;
+                job.shifts[day] = DeskDay::default();
             }
             job.week[day] = group;
             self.history.push((id, day, group));
             self.reviewed = false;
         }
-        Ok(())
-    }
-    fn set_shift(
-        &mut self,
-        id: usize,
-        day: usize,
-        group: u32,
-        shift: Shift,
-        open: u32,
-        close: u32,
-    ) -> Result {
-        self.open()?;
-        let current = *self
-            .jobs
-            .get(id)
-            .and_then(|j| j.week.get(day))
-            .ok_or(Error::Invalid)?;
-        if group == 0
-            || group == OFF
-            || !shift.fits(open, close)
-            || (current != 0 && current != OFF && current != group)
+        if let Some(next) = desk
+            && job.shifts[day] != next
         {
-            return Err(Error::Invalid);
-        }
-        // assign checks availability, conflicts and absence before either write.
-        self.assign(id, day, group)?;
-        let saved = (shift
-            != Shift {
-                start: open,
-                end: close,
-            })
-        .then_some(shift);
-        let slot = &mut self.jobs[id].shifts[day];
-        if *slot != saved {
-            *slot = saved;
+            job.shifts[day] = next;
             self.reviewed = false;
         }
         Ok(())
+    }
+    // Stage one date only. A handoff keeps the source index and inserts its
+    // remainder immediately after it. Edits keep indexes even across gaps.
+    fn edit_desk(
+        &mut self,
+        id: usize,
+        day: usize,
+        index: usize,
+        edit: DeskEdit,
+        hours: Shift,
+    ) -> Result {
+        self.open()?;
+        let job = self.jobs.get(id).ok_or(Error::Invalid)?;
+        let saved = job.shifts.get(day).ok_or(Error::Invalid)?;
+        let current = job.week[day];
+        if current == OFF {
+            return Err(Error::Absent);
+        }
+        if job.has_duty || self.covering(id, day).is_some() {
+            return Err(Error::Duty);
+        }
+        let mut legs = vec![Leg {
+            group: current,
+            shift: saved.primary.unwrap_or(hours),
+        }];
+        legs.extend_from_slice(&saved.extra);
+        match edit {
+            DeskEdit::Single(leg) => {
+                if legs.len() != 1 || (current != 0 && current != leg.group) {
+                    return Err(Error::Invalid);
+                }
+                legs[0] = leg;
+            }
+            DeskEdit::Save(leg) => {
+                if leg.group == 0 {
+                    if index == 0 || index >= legs.len() {
+                        return Err(Error::Invalid);
+                    }
+                    legs.remove(index);
+                } else if index == legs.len() {
+                    legs.push(leg);
+                } else {
+                    *legs.get_mut(index).ok_or(Error::Invalid)? = leg;
+                }
+            }
+            DeskEdit::Split { group, at } => {
+                let source = legs.get_mut(index).ok_or(Error::Invalid)?;
+                if group == source.group {
+                    return Err(Error::Invalid);
+                }
+                let end = source.shift.end;
+                source.shift.end = at;
+                legs.insert(
+                    index + 1,
+                    Leg {
+                        group,
+                        shift: Shift { start: at, end },
+                    },
+                );
+            }
+        }
+        for (i, leg) in legs.iter().enumerate() {
+            let shift = leg.shift;
+            if leg.group == 0
+                || leg.group as usize > self.needs.len()
+                || !shift.fits(hours.start, hours.end)
+                || legs[..i]
+                    .iter()
+                    .any(|other| other.shift.start < shift.end && shift.start < other.shift.end)
+            {
+                return Err(Error::Invalid);
+            }
+        }
+        let first = legs.remove(0);
+        let next = DeskDay {
+            primary: (first.shift != hours || !legs.is_empty()).then_some(first.shift),
+            extra: legs,
+        };
+        // All remaining placement checks happen before changing either field.
+        self.place(id, day, first.group, Some(next))
     }
 
     fn set_need(&mut self, group: usize, need: Need) -> Result {
@@ -243,7 +320,8 @@ impl Camp {
             || self
                 .jobs
                 .iter()
-                .flat_map(|j| j.shifts.iter().flatten())
+                .flat_map(|j| &j.shifts)
+                .flat_map(|d| d.primary.into_iter().chain(d.extra.iter().map(|l| l.shift)))
                 .any(|s| !s.fits(open, close))
         {
             return Err(Error::Invalid);
@@ -296,7 +374,11 @@ impl Camp {
                 {
                     return Err(Error::Duty);
                 }
-                self.jobs.get_mut(id).ok_or(Error::Invalid)?.has_duty = value == 1;
+                let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
+                if value == 1 && job.shifts.iter().any(|d| !d.extra.is_empty()) {
+                    return Err(Error::Duty);
+                }
+                job.has_duty = value == 1;
                 self.reviewed = false;
             }
             24 => {
@@ -391,7 +473,7 @@ impl Camp {
                     weeks: u8::MAX,
                     prior: vec![0; DAYS],
                     week: vec![0; DAYS],
-                    shifts: vec![None; DAYS],
+                    shifts: vec![DeskDay::default(); DAYS],
                     group: value,
                     ..Job::default()
                 });
@@ -585,8 +667,97 @@ pub extern "C" fn desk_shift(
     close: u32,
 ) -> u32 {
     CAMP.with_borrow_mut(|c| {
-        c.set_shift(id, day, group, Shift { start, end }, open, close)
-            .map_or_else(|e| e as u32, |_| 0)
+        c.edit_desk(
+            id,
+            day,
+            0,
+            DeskEdit::Single(Leg {
+                group,
+                shift: Shift { start, end },
+            }),
+            Shift {
+                start: open,
+                end: close,
+            },
+        )
+        .map_or_else(|e| e as u32, |_| 0)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn desk_leg(
+    id: usize,
+    day: usize,
+    index: usize,
+    group: u32,
+    start: u32,
+    end: u32,
+    open: u32,
+    close: u32,
+) -> u32 {
+    CAMP.with_borrow_mut(|c| {
+        c.edit_desk(
+            id,
+            day,
+            index,
+            DeskEdit::Save(Leg {
+                group,
+                shift: Shift { start, end },
+            }),
+            Shift {
+                start: open,
+                end: close,
+            },
+        )
+        .map_or_else(|e| e as u32, |_| 0)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn desk_split(
+    id: usize,
+    day: usize,
+    index: usize,
+    group: u32,
+    at: u32,
+    open: u32,
+    close: u32,
+) -> u32 {
+    CAMP.with_borrow_mut(|c| {
+        c.edit_desk(
+            id,
+            day,
+            index,
+            DeskEdit::Split { group, at },
+            Shift {
+                start: open,
+                end: close,
+            },
+        )
+        .map_or_else(|e| e as u32, |_| 0)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn desk_read(id: usize, day: usize, index: usize, key: u32) -> u32 {
+    CAMP.with_borrow(|c| {
+        let Some(job) = c.jobs.get(id) else { return 0 };
+        let Some(saved) = job.shifts.get(day) else {
+            return 0;
+        };
+        if job.week[day] == OFF || c.covering(id, day).is_some() {
+            return 0;
+        }
+        let (group, shift) = if index == 0 {
+            (job.week[day], saved.primary)
+        } else if let Some(leg) = saved.extra.get(index - 1) {
+            (leg.group, Some(leg.shift))
+        } else {
+            return 0;
+        };
+        match key {
+            0 => group,
+            1 => shift.map_or(0, |s| s.start),
+            2 => shift.map_or(0, |s| s.end),
+            _ => 0,
+        }
     })
 }
 #[unsafe(no_mangle)]
@@ -617,8 +788,7 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
         match key {
             30 | 31 => j
                 .and_then(|j| j.shifts.get(day))
-                .copied()
-                .flatten()
+                .and_then(|d| d.primary)
                 .map_or(0, |s| if key == 30 { s.start } else { s.end }),
             32..=34 if day == 0 => id
                 .checked_sub(1)
@@ -678,6 +848,85 @@ mod tests {
         assert_eq!(change(1, 0, 0, 0), 0);
         assert_eq!(change(21, 0, 1, 1), 0);
         assert_eq!(change(13, 0, 1, 0), 0);
+    }
+
+    fn leg(index: usize) -> [u32; 3] {
+        [0, 1, 2].map(|key| desk_read(0, 1, index, key))
+    }
+    #[test]
+    fn handoffs_preserve_both_sides_and_reject_partial_changes() {
+        desk();
+        let split = |i, g, at| desk_split(0, 1, i, g, at, 480, 1080);
+        let save = |i, g, s, e| desk_leg(0, 1, i, g, s, e, 480, 1080);
+        assert_eq!(split(0, 2, 720), 1);
+        assert_eq!(change(3, 0, 1, 1), 0);
+        assert_eq!(leg(0), [1, 0, 0]);
+        for (i, g, t) in [
+            (0, 1, 720),
+            (0, 2, 480),
+            (0, 2, 1080),
+            (0, 3, 720),
+            (usize::MAX, 2, 720),
+        ] {
+            assert_eq!(split(i, g, t), 1);
+            assert_eq!(leg(0), [1, 0, 0]);
+        }
+        assert_eq!(split(0, 2, 720), 0);
+        assert_eq!(split(1, 1, 900), 0);
+        assert_eq!(change(10, 0, 0, 0), 0);
+        assert_eq!(save(0, 2, 500, 721), 1);
+        assert_eq!(save(1, 2, 719, 890), 1);
+        assert_eq!(save(2, 1, 899, 950), 1);
+        assert_eq!(save(4, 2, 500, 550), 1);
+        assert_eq!(save(0, 0, 0, 0), 1);
+        assert_eq!(desk_shift(0, 1, 1, 480, 600, 480, 1080), 1);
+        assert_eq!(change(3, 0, 2, 1), 1);
+        assert_eq!(change(15, 0, 2, 0), 1);
+        assert_eq!(camp_read(9, 0, 0), 0);
+        assert_eq!(camp_read(4, 0, 0), 1);
+        assert_eq!(leg(0), [1, 480, 720]);
+        assert_eq!(leg(1), [2, 720, 900]);
+        assert_eq!(leg(2), [1, 900, 1080]);
+        assert_eq!(save(1, 0, 0, 0), 0);
+        assert_eq!(camp_read(4, 0, 0), 0);
+        assert_eq!(leg(1), [1, 900, 1080]);
+        assert_eq!(leg(2), [0; 3]);
+        assert_eq!(save(2, 2, 750, 900), 0);
+        assert_eq!(save(0, 2, 500, 720), 0);
+        assert_eq!(save(2, 1, 720, 890), 0);
+        assert_eq!(leg(0), [2, 500, 720]);
+        assert_eq!(leg(2), [1, 720, 890]);
+        assert_eq!(change(3, 0, 0, 1), 0);
+        assert_eq!(leg(2), [0; 3]);
+        assert_eq!(desk_hours(600, 700), 0);
+    }
+
+    #[test]
+    fn absence_restores_every_post_and_withdrawal_clears_the_date() {
+        desk();
+        assert_eq!(desk_leg(0, 1, 0, 1, 500, 1000, 480, 1080), 0);
+        assert_eq!(change(23, 0, 1, 0), 0);
+        assert_eq!(desk_split(0, 1, 0, 2, 700, 480, 1080), Error::Duty as u32);
+        assert_eq!(change(23, 0, 0, 0), 0);
+        assert_eq!(desk_split(0, 1, 0, 2, 700, 480, 1080), 0);
+        assert_eq!(change(23, 0, 1, 0), Error::Duty as u32);
+        assert_eq!(change(3, 0, OFF, 1), 0);
+        assert_eq!(leg(0), [0; 3]);
+        assert_eq!(leg(1), [0; 3]);
+        assert_eq!(desk_leg(0, 1, 1, 0, 0, 0, 480, 1080), Error::Absent as u32);
+        assert_eq!(desk_hours(500, 999), 1);
+        assert_eq!(desk_hours(500, 1000), 0);
+        assert_eq!(change(18, 0, 0, 1), 0);
+        assert_eq!(leg(0), [1, 500, 700]);
+        assert_eq!(leg(1), [2, 700, 1000]);
+        assert_eq!(camp_read(31, 0, 1), 700);
+        assert_eq!(change(21, 0, 1, 2), Error::Review as u32);
+        assert_eq!(leg(1), [2, 700, 1000]);
+        assert_eq!(change(22, 0, 1, 2), 0);
+        assert_eq!(change(21, 0, 1, 3), 0);
+        assert_eq!(leg(0), [0; 3]);
+        assert_eq!(leg(1), [0; 3]);
+        assert_eq!(desk_hours(600, 800), 0);
     }
 
     #[test]
