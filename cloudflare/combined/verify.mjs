@@ -810,6 +810,13 @@ async function verifyStaffWeeks(chrome, waitFor, url) {
     const save = () => click('form[data-action^="staff:"] button:not([type])');
     const note = () => chrome.js("return document.querySelector('[data-week-review]').textContent");
     await choose(4);
+    assert(await chrome.js(`
+        const detail=document.querySelector('[data-personal] > details');
+        detail.open=true;
+        return detail.textContent.includes('staff3@example.invalid') &&
+            detail.textContent.includes('Pending') && detail.textContent.includes('Maples') &&
+            detail.querySelectorAll('c-kvell-time-off-form').length===1;
+    `),'Saved staff preview must include that job’s schedule, request status and shared form');
     await toggle(1);
     await save();
     assert.match(await note(), /pending time off/);

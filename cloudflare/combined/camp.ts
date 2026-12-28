@@ -6,7 +6,7 @@ import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/k
 import { clock } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
-import { absenceDetail, planLeave, type LeaveEdit } from './seasonalLeave.ts';
+import { absenceDetail, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
@@ -76,8 +76,8 @@ type Staff = { name: string; role: string; activity?: string; rotation?: number;
 const staff: Staff[] = [];
 type Entry={day:string;id:string;area:string;label:string;at:number;by:string};
 const log:Entry[]=[];
-function record(area:string,label:string){
-    log.unshift({day:localToday(),id:'event-'+log.length,area,label,at:Date.now(),by:get(3)?'Owner':'Director'});
+function record(area:string,label:string,by=get(3)?'Owner':'Director'){
+    log.unshift({day:localToday(),id:'event-'+log.length,area,label,at:Date.now(),by});
 }
 const absenceDetails=new Map<string,Pick<Absence,'id'|'reason'|'requestId'>>();
 const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: datesOfSeason[3].toISOString().slice(0,10), endDate: datesOfSeason[3].toISOString().slice(0,10), status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
@@ -489,6 +489,8 @@ function edit(i: number) {
     )+(p?placementChoices(i):'');
 }
 function staffFields(editor: HTMLFormElement) {
+    const preview=editor.parentElement?.querySelector<HTMLElement>('[data-personal]');
+    if(preview)preview.hidden=true;
     const choices=editor.parentElement?.querySelector<HTMLElement>('[data-fill]');
     if(choices)choices.hidden=true;
     const role=roles[Number(editor.querySelector<HTMLSelectElement>('[name=role]')!.value)];
@@ -540,6 +542,32 @@ function submitStaff(editor: HTMLFormElement, data: FormData) {
     run(editor.dataset['action']!,data);
 }
 let selected = -1;
+const exampleEmail=(i:number)=>'staff'+i+'@example.invalid';
+function personal(i:number){
+    const shifts=seasonWeeks.map(w=>{
+        const list=seasonDates.slice(w*5,w*5+5).map((_,k)=>{
+            const d=w*5+k,g=get(9,i,d);
+            const place=!get(12,i,d)?'Not working':g===off?'Time off':busy(i,d)?'Check availability':destination(i,d).place;
+            return row(labelDay(d),esc(place));
+        }).join('');
+        const title='Week '+(w+1),range=labelDay(w*5)+' – '+labelDay(w*5+4);
+        return w===week?list:expand(title,range,list);
+    }).join('');
+    const decisions=requests.filter(q=>q.teacherId===String(i+1)&&q.startDate).map(q=>{
+        const approved=q.status==='accepted';
+        const status=approved?'Approved':q.status==='notApproved'?'Declined':q.status==='replaced'?'Replaced':'Pending';
+        const dates=seasonDates.filter(d=>d>=q.startDate! && d<=(q.endDate||q.startDate!));
+        const active=dates.filter(d=>{
+            const index=seasonDates.indexOf(d);
+            return get(9,i,index)===off && absenceDetails.get(i+'-'+index)?.requestId===q.id;
+        });
+        return row(esc([q.startDate,q.endDate!==q.startDate?q.endDate:null].filter(Boolean).join(' – ')),
+            approved && active.length!==dates.length ? (active.length?'Partly canceled':'Canceled') : status);
+    }).join('');
+    return '<div data-personal>'+expand('Staff preview','Week '+(week+1),
+        '<p>'+esc(staff[i].name)+' · '+start+'–'+end+' · '+currentBreak()+'</p>'+shifts+decisions+
+        '<p>Full days only · Use '+exampleEmail(i)+' · Fictional data stays in this tab.</p><div data-request-form></div>')+'</div>';
+}
 function people() {
     const editing = selected >= 0 && selected < staff.length;
     return (
@@ -550,7 +578,7 @@ function people() {
         '<div id="shared">' +
         card(
             editing ? person(selected) : selected === staff.length ? 'Add '+campWords.teachers : cap(campWords.teachers)+' details',
-            selected < 0 ? '<p>Select a person to edit their job or home '+campWords.room+'.</p>' : edit(selected),
+            selected < 0 ? '<p>Select a person to edit their job or home '+campWords.room+'.</p>' : edit(selected)+(editing?personal(selected):''),
         ) +
         '</div>'
     );
@@ -773,7 +801,7 @@ function absences():Absence[]{
         return [{teacherId:String(i+1),date,...absenceDetail(absenceDetails,key)}];
     }));
 }
-function saveLeave(edits:LeaveEdit[]){
+function saveLeave(edits:LeaveEdit[],by?:string){
     const before=absences();
     const plan=planLeave(edits,{dates:seasonDates,requests,absences:before,
         available:(i,d)=>Boolean(staff[i] && get(12,i,d))});
@@ -808,7 +836,7 @@ function saveLeave(edits:LeaveEdit[]){
         record('Requests',requestHistory(requests.find(r=>r.id===id),current,name,value=>{
             const d=seasonDates.indexOf(value);
             return d<0?'Outside season':labelDay(d);
-        }));
+        }),by);
     }
     requests.splice(0,requests.length,...plan.requests);
     if(focus!==undefined){
@@ -857,6 +885,7 @@ function queueAction(change: QueueAction) {
 type SharedScreen = {
     target: HTMLElement | null;
     history: Entry[];
+    submitRequest?:(request:StaffRequest)=>{outcome:string;message?:string};
     grid?:DayPlan;
     coverageView:string;
     season:{dates:string[]; title:string};
@@ -887,7 +916,7 @@ function present(target: HTMLElement | null) {
     const teachers = staff.flatMap((p, i) =>
         page === 'day' && (!working(i) || job(i) === off)
             ? []
-            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,week*5+day)>=0 ? dutyLabel(i,week*5+day) : roleName(p), active: true, email: 'staff' + i + '@example.invalid' }],
+            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,week*5+day)>=0 ? dutyLabel(i,week*5+day) : roleName(p), active: true, email: exampleEmail(i) }],
     );
     const shared=page==='day'&&!wholeWeek?sharedAt(week*5+day):[];
     const data: Records = {
@@ -935,7 +964,17 @@ function present(target: HTMLElement | null) {
         };
     });
     const closed = Boolean(get(1) || get(2));
+    const employee=selected;
     mount({
+        submitRequest:page==='teachers'&&staff[employee]&&!closed ? request=>{
+            if(!target?.isConnected || page!=='teachers'||employee!==selected || get(1)||get(2))return {outcome:'closed'};
+            try{
+                const entry=staffRequest(request,employee,exampleEmail(employee),localToday(),{
+                    dates:seasonDates,absences:absences(),requests,available:(i,d)=>Boolean(get(12,i,d))});
+                saveLeave([{type:'saveRecord',kind:'request',record:entry}],'Staff form');
+                return {outcome:'sent'};
+            }catch(error){return {outcome:'refused',message:error instanceof Error?error.message:'Check the request.'};}
+        }:undefined,
         target, breaks,
         onSettings(values){
             if(get(1)||get(2)||page!=='setup')return;
@@ -1346,6 +1385,8 @@ function action(a: string, f = new FormData()) {
                         seasonWeeks.every(w=>Boolean(get(12,i,w*5))===Boolean(mask&(1<<w)))){
                         const choices=el('content').querySelector<HTMLElement>('[data-fill]');
                         if(choices)choices.hidden=false;
+                        const preview=el('content').querySelector<HTMLElement>('[data-personal]');
+                        if(preview)preview.hidden=false;
                         el('notice').textContent='No changes to save.';
                         return;
                     }
