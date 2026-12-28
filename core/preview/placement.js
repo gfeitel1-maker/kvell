@@ -15,7 +15,7 @@ import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
 import { shortDate } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
-import { TODAY, refreshSchool, canCompare, schoolWeek } from './app';
+import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
 import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
@@ -96,7 +96,7 @@ frame.addEventListener('click', event => {
 
 startWorkspace(
     key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
-    ({ target, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
+    ({ target, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
         if (screen !== 'rooms' || !target) filters.clear();
         let toolbar;
         const bind = view => {
@@ -124,7 +124,7 @@ startWorkspace(
         daySummary = key === 'day' && target && !blocked ? plan.summary : undefined;
         const summary = daySummary && profile.shared && needsCampCheck()
             ? 'Use Print day to verify shared staffing before printing.' : daySummary;
-        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView, summary } : undefined;
+        const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, summary } : undefined;
         const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
             key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: ''
         })) : undefined;
@@ -148,7 +148,7 @@ startWorkspace(
                       next: 'Next week',
                       group: 'Choose a week',
                       today: 'Today',
-                      away: weekIndex !== 0,
+                      away: !days.some(d => d.date === initialDay),
                   }
                 : null,
         };
@@ -181,7 +181,7 @@ startWorkspace(
         if (screen === 'calendar') {
             const year = createElement('c-kvell-school-year', { is: SchoolYear });
             year.season = season;
-            year.today = TODAY;
+            year.today = currentDate;
             year.words = data.words;
             year.data = data;
             connect(year);
@@ -196,10 +196,10 @@ startWorkspace(
             view.assignmentPeriod = season.title + ' · Monday through Friday';
             view.breakIndex = breaks;
             view.addEventListener('assignmentsettings', event => onSettings(event.detail));
-            view.today = TODAY;
+            view.today = currentDate;
             view.data = data;
             view.addEventListener('needhistory', ({ detail: { day, area } }) => {
-                view.history = { day, area, entries: day === TODAY ? entries.filter(e => !area || e.area === area) : [] };
+                view.history = { day, area, entries: entries.filter(e => e.day === day && (!area || e.area === area)) };
             });
             view.append(...target.childNodes);
             target.append(view);
@@ -209,7 +209,7 @@ startWorkspace(
             const calendar = createElement('c-kvell-calendar', { is: Calendar });
             calendar.assignmentDays = assignmentDays;
             calendar.data = data;
-            calendar.today = TODAY;
+            calendar.today = currentDate;
             calendar.date = today;
             calendar.kind = coverageView;
             connect(calendar);
@@ -238,16 +238,16 @@ startWorkspace(
         }
         if (screen === 'home') {
             const home = createElement('c-kvell-home', { is: Home });
-            const calendar = days.map(d => ({ ...d, name: shortDate(d.date, TODAY) }));
-            home.assignmentWeek = { data, today: TODAY, days: calendar, blocked, plan };
+            const calendar = days.map(d => ({ ...d, name: shortDate(d.date, currentDate) }));
+            home.assignmentWeek = { data, today: currentDate, days: calendar, blocked, plan };
             connect(home);
             home.addEventListener('printassignment', ({ detail }) => outputPlan(detail.text, 'print'));
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
             // Keep the shared weekly calendar's current and elapsed date treatments.
             home.shadowRoot.querySelectorAll('.day-name').forEach((label,i) => {
-                if (days[i].date === TODAY) label.classList.add('kv-today-name');
-                if (days[i].date < TODAY) label.classList.add('kv-muted');
+                if (days[i].date === currentDate) label.classList.add('kv-today-name');
+                if (days[i].date < currentDate) label.classList.add('kv-muted');
             });
             return;
         }
@@ -293,7 +293,7 @@ startWorkspace(
             // Full-day assignment policy has no hourly switches or early break requests.
             for (const control of [line, corner]) {
                 control.date = today;
-                control.today = TODAY;
+                control.today = currentDate;
             }
             daily.append(corner);
             target.append(line, daily);
