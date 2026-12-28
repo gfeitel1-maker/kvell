@@ -232,7 +232,7 @@ test('Coverage agrees with a minute-by-minute roster at every boundary', async (
     // Fixed examples in minutes after 09:00. Local and shared IDs use opposite signs.
     for (const shifts of [
         [], [[0,0,30]], [[1,5,20]], [[1,0,15],[2,15,30]], [[1,0,15],[1,10,25]],
-        [[0,3,18],[-1,3,18]], [[1,0,30],[2,10,20]], [[0,10,10],[2,25,5]],
+        [[0,3,18],[0,7,16],[-1,3,18]], [[1,0,30],[2,10,20]], [[0,10,10],[2,25,5]],
         [[2,0,5],[3,25,30]], [[2,0,30],[2,10,15],[-3,10,26],[1,16,18]],
     ]) {
         const actual = coverageIntervals(clock(5),clock(25),1,2,
