@@ -26,6 +26,7 @@ const err = [
     'Cancel time off before assigning this person.',
     'Confirm this link first.',
     'Not working this week.',
+    'Check duty coverage. Release the substitute before changing their placement, duty or working week.',
 ];
 function act(op: number, i = 0, v = 0, d = 0) {
     const code = engine.change(op, i, v, d);
@@ -116,6 +117,7 @@ function seasonal(person: Staff, home = 0, weeks = 255) {
     act(2, 0, home);
     staff.push(person);
     act(17, index, weeks);
+    if(person.activity || person.headOf!==undefined)act(23,index,1);
 }
 // A repeating four-week cycle. Each rotating counselor works six of eight weeks.
 function rotation(skip: number) {
@@ -148,8 +150,14 @@ const job = (i: number, d = day) => get(9, i, week * 5 + d);
 const working = (i: number, d = day) => Boolean(get(12, i, week * 5 + d));
 const duty = (p: Staff) => p.activity ?? (p.headOf === undefined ? '' : units[p.headOf]);
 const roleName = (p: Staff) => [p.role, duty(p)].filter(Boolean).join(' · ');
+const coveredBy=(holder:number,d:number)=>get(17,holder,d)-1;
+const covering=(i:number,d:number)=>get(18,i,d)-1;
+function dutyLabel(i:number,d:number){
+    const holder=covering(i,d);
+    return holder<0 ? duty(staff[i]) : duty(staff[holder])+' (cover)';
+}
 const assignment = (i: number, d = day) => !working(i,d) ? 'Not working this week' :
-    job(i,d) === off ? 'Time off' : busy(i,week*5+d) ? 'Check availability' : groups[job(i,d)-1]?.name ?? (duty(staff[i]) || 'Unassigned');
+    job(i,d) === off ? 'Time off' : busy(i,week*5+d) ? 'Check availability' : groups[job(i,d)-1]?.name ?? (dutyLabel(i,week*5+d) || 'Unassigned');
 const card = (title: string, body: string) =>
     `<article class="kv-card kv-panel-card"><h2 class="kv-title">${title}</h2>${body}</article>`;
 const row = (a: string, b = '') => `<div class="kv-row row kv-small-muted"><strong>${a}</strong>${b}</div>`;
@@ -171,10 +179,13 @@ const expand = (title: string, detail: string, body: string) =>
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
 const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
 function uncovered(k:number) {
-    return staff.flatMap((p,i)=>duty(p) && working(i,k) && (job(i,k) || busy(i,week*5+k)) ? [roleName(p)+' · Needs review'] : []);
+    return staff.flatMap((p,i)=>duty(p) && coveredBy(i,week*5+k)<0 && working(i,k) && (job(i,k) || busy(i,week*5+k)) ? [roleName(p)+' · Needs review'] : []);
 }
 function onDuty(d: number) {
-    return staff.filter((p, i) => working(i, d) && !job(i, d) && !busy(i,week*5+d) && duty(p));
+    return staff.flatMap((p,i)=>{
+        const label=dutyLabel(i,week*5+d);
+        return label && working(i,d) && !job(i,d) && !busy(i,week*5+d) ? [{label,name:p.name}] : [];
+    });
 }
 function roster(d: number) {
     const away = staff.map((_, i) => (job(i, d) === off ? person(i) : '')).filter(Boolean);
@@ -189,7 +200,7 @@ function roster(d: number) {
                         .join(', ') || '<small>No assignment</small>',
                 ),
             )
-            .join('') + onDuty(d).map(p => row(esc(duty(p)), esc(p.name))).join('') +
+            .join('') + onDuty(d).map(p => row(esc(p.label), esc(p.name))).join('') +
             uncovered(d).map(label=>row(esc(label))).join('') +
             (away.length ? row('Time off', away.join(', ')) : '')
     );
@@ -239,14 +250,33 @@ const busy = (i:number,d:number) => get(7,i) || (get(6,i) && d%5===2);
 const sharedAt=(d:number)=>!profile.shared ? [] : campFloats(datesOfSeason[d].toISOString().slice(0,10),start,end);
 const reliefNames=(g:number,d:number)=>sharedAt(d).filter(t=>t.group===g).map(t=>t.name);
 const count = (g:number,d:number) => get(13,g,d)+reliefNames(g,d).length;
+function dutyChoices(d:number){
+    return staff.flatMap((p,i)=>{
+        const g=get(9,i,d);
+        if(!get(19,i,d) || p.role==='Counselor in training')return [];
+        return [{i,label:p.name+' · '+p.role+' · '+(g ? groups[g-1].name+' ('+(get(13,g,d)-1)+' left)' : 'Unassigned')}];
+    });
+}
+function dutyRow(i:number,d:number){
+    const cover=coveredBy(i,d);
+    const title=esc(roleName(staff[i]));
+    if(cover>=0)return row(title,person(cover)+' covering for '+person(i)+btn('Release cover','release-duty:'+i));
+    const status=row(title,person(i)+' · '+(busy(i,d)?'Check availability':group(job(i)))+' · Needs review');
+    if(get(7,i))return status;
+    const options=dutyChoices(d);
+    return status+expand('Choose cover',labelDay(d),
+        options.length ? form('duty:'+i,
+            '<label class="kv-field">Confirm suitability for '+esc(duty(staff[i]))+'<select class="kv-select" name="sub" required>'+
+            '<option value="">Choose a person</option>'+options.map(o=>'<option value="'+o.i+'">'+esc(o.label)+'</option>').join('')+
+            '</select></label>', 'Assign for this day') : '<p>No spare staff. Review Coverage before moving anyone.</p>');
+}
 function relief() {
     const d=week*5+day;
-    const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ?
-        [row(esc(roleName(p)), person(i)+' · '+(busy(i,d)?'Check availability':group(job(i)))+' · Needs review')] : []);
+    const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
         const candidates=staff.flatMap((p,i)=>{
             const source=job(i);
-            if(p.role!=='Counselor'||!working(i)||busy(i,d)||source===off||source===g)return [];
+            if(p.role!=='Counselor'||covering(i,d)>=0||!working(i)||busy(i,d)||source===off||source===g)return [];
             const decision=source ? reliefDecision(minimum,get(13,source,d),reliefNames(source,d).length) : 'assign';
             if(decision==='blocked')return [];
             const rank=!source?0:groups[source-1].unit===groups[g-1].unit?1:2;
@@ -259,20 +289,32 @@ function relief() {
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
             (!options.length?'<p>No free counselor or '+campWords.room+' with a spare. Review duties in Coverage.</p>':''));
     });
-    return shortages.join('')+(duties.length?card('Duties to review',duties.join('')):'');
+    return shortages.join('')+(duties.length?card('Duty coverage',duties.join('')):'');
 }
-const changes = new Map<string,{i:number,d:number,g:number,name:string}>();
-function notify(i:number,d:number,g:number) {
-    const id='cover-'+i+'-'+d+'-'+get(10);
-    const body=labelDay(d)+' · Please cover '+groups[g-1].name+'.';
-    changes.set(id,{i,d,g,name:groups[g-1].name});
+type Move={i:number,d:number,g:number,name:string,holder?:number};
+const changes = new Map<string,Move>();
+function currentMove(m:Move){
+    return m.holder===undefined ? get(9,m.i,m.d)===m.g && groups[m.g-1].name===m.name :
+        coveredBy(m.holder,m.d)===m.i && duty(staff[m.holder])===m.name;
+}
+function notify(i:number,d:number,g:number,holder?:number) {
+    const id='cover-'+crypto.randomUUID();
+    const name=holder===undefined?groups[g-1].name:duty(staff[holder]);
+    const body=labelDay(d)+' · Please cover '+name+'.';
+    changes.set(id,{i,d,g,name,holder});
     messages.push({kind:'new',channel:'email',before:'[]',id,teacherId:String(i+1),subject:profile.words.center+' coverage',body,kvellText:body,
         status:'draft',edited:false,changedSinceEdit:false});
 }
+const dutyLog=new Map<string,{holder:number,sub:number,d:number,label:string}>();
 function reconcile(){
+    for(const [key,m] of dutyLog){
+        if(coveredBy(m.holder,m.d)===m.sub)continue;
+        record('Schedules','Released · '+m.label);
+        dutyLog.delete(key);
+    }
     for(let n=messages.length-1;n>=0;n--){
         const m=messages[n], move=changes.get(m.id);
-        if(move && m.status==='draft' && (get(9,move.i,move.d)!==move.g||groups[move.g-1].name!==move.name)){
+        if(move && m.status==='draft' && !currentMove(move)){
             changes.delete(m.id);
             messages.splice(n,1);
         }
@@ -460,6 +502,7 @@ function future() {
             .map((_, d) => {
                 const assigned = staff
                     .map((p, i) => {
+                        if(covering(i,d)>=0)return person(i)+' · '+esc(dutyLabel(i,d));
                         const g = get(9, i, d);
                         return !g || g === off ? '' : person(i) + ' · ' + group(g);
                     })
@@ -617,7 +660,7 @@ function queueAction(change: QueueAction) {
     if (change.type === 'sendMessages') {
         const drafts = change.ids.map(id => messages.find(m => m.id === id && m.status === 'draft'));
         if (!drafts.length || drafts.some(m => !m)) return invalid();
-        if(change.ids.some(id=>{const m=changes.get(id);return m && (busy(m.i,m.d)||get(9,m.i,m.d)!==m.g);})) return invalid();
+        if(change.ids.some(id=>{const m=changes.get(id);return m && (busy(m.i,m.d)||!currentMove(m));})) return invalid();
         drafts.forEach(m => Object.assign(m!, { status: 'sent', result: 'Simulated', sentAt: new Date().toISOString() }));
         return 'Preview only. No messages were sent.';
     }
@@ -690,7 +733,7 @@ function present(target: HTMLElement | null) {
     const teachers = staff.flatMap((p, i) =>
         page === 'day' && (!working(i) || job(i) === off)
             ? []
-            : [{ id: String(i + 1), name: p.name, role: roleName(p), active: true, email: 'staff' + i + '@example.invalid' }],
+            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,week*5+day)>=0 ? dutyLabel(i,week*5+day) : roleName(p), active: true, email: 'staff' + i + '@example.invalid' }],
     );
     const shared=page==='day'&&!wholeWeek?sharedAt(week*5+day):[];
     const data: Records = {
@@ -774,7 +817,7 @@ function present(target: HTMLElement | null) {
         blocked: staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))),
         plan: {
             all: [camp, labelDay(week * 5 + day), ...groups.map((g,k) =>
-                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(reliefNames(k+1,week*5+day)).join(', ') || 'No assignment')), ...onDuty(day).map(p => duty(p) + ': ' + p.name), ...uncovered(day)].join('\n'),
+                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(reliefNames(k+1,week*5+day)).join(', ') || 'No assignment')), ...onDuty(day).map(p => p.label + ': ' + p.name), ...uncovered(day)].join('\n'),
             summary: [camp, labelDay(week * 5 + day), ...sharedAt(week*5+day).filter(t=>t.group).map(t=>t.name+' · '+groups[t.group-1].name), ...staff.flatMap((p,i)=>working(i) ? [p.name + ' · ' + assignment(i)] : []),...uncovered(day)].join('\n'),
         },
         name: camp,
@@ -1044,6 +1087,21 @@ function action(a: string, f = new FormData()) {
                     act(14, i, +val('group'));
                     message = 'Home '+campWords.room+' updated. Daily coverage is unchanged.';
                     break;
+                case 'release-duty':
+                    act(25,i,0,week*5+day);
+                    message='Cover released. Review this duty.';
+                    break;
+                case 'duty': {
+                    const d=week*5+day,sub=Number(val('sub'));
+                    if(!val('sub') || !dutyChoices(d).some(o=>o.i===sub))throw new Error(err[10]);
+                    act(24,i,sub,d);
+                    const label=labelDay(d)+' · '+staff[sub].name+' covering '+duty(staff[i])+' for '+staff[i].name;
+                    record('Schedules',label);
+                    dutyLog.set(i+':'+d,{holder:i,sub,d,label});
+                    notify(sub,d,0,i);
+                    message=label+'. Draft ready in To send.';
+                    break;
+                }
                 case 'relief': {
                     const g=Number(a.split(':')[2]), d=week*5+day;
                     if(staff[i].role!=='Counselor')throw new Error(err[1]);
@@ -1098,7 +1156,11 @@ function action(a: string, f = new FormData()) {
                         el('notice').textContent='No changes to save.';
                         return;
                     }
+                    const changedDuty=(prior?duty(prior):'')!==duty(next) || prior?.headOf!==next.headOf;
+                    if(prior && (changedDuty || prior.role!==role) &&
+                        seasonDates.some((_,d)=>coveredBy(i,d)>=0 || covering(i,d)>=0)) throw new Error(err[10]);
                     act(val('confirmed')==='yes'?22:21,i,g,mask);
+                    if(changedDuty)act(23,i,Number(Boolean(duty(next))));
                     staff[i]=next;
                     message=cap(campWords.teachers)+' saved. '+roleName(next)+' · Weeks '+seasonWeeks.filter(w=>mask&(1<<w)).map(w=>w+1).join(', ');
                     break;
@@ -1106,6 +1168,7 @@ function action(a: string, f = new FormData()) {
                 case 'unit':
                     if (units.some((u, k) => k !== i && u.toLowerCase() === name.toLowerCase()))
                         throw new Error('That '+campWords.ageGroup+' already exists.');
+                    if(staff.some((p,n)=>p.headOf===i && seasonDates.some((_,d)=>coveredBy(n,d)>=0)))throw new Error(err[10]);
                     units[i] = name;
                     editingGroup = null;
                     message = cap(campWords.ageGroup)+' saved.';
