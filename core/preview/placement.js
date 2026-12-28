@@ -57,7 +57,7 @@ startWorkspace(
         rooms = null;
         const key = Object.hasOwn(sectionsOfSetup, screen) ? 'setup' : screen;
         if (!Object.hasOwn(pages, key)) throw new Error('Unknown department screen');
-        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView, summary: blocked ? undefined : plan.all } : undefined;
+        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView, summary: blocked ? undefined : plan.summary } : undefined;
         const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
             key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: ''
         })) : undefined;
@@ -179,9 +179,14 @@ startWorkspace(
                 print.title = 'Daily plan';
                 document.body.append(print);
                 const doc = print.contentDocument;
-                const lines = doc.createElement('pre');
-                lines.textContent = detail.text;
-                doc.body.append(lines);
+                // Inherit the same page margins, tokens and type as Coverage.
+                doc.head.append(document.head.querySelector('style').cloneNode(true));
+                for (const text of detail.text.split('\n')) {
+                    const line = doc.createElement('div');
+                    line.className = 'kv-label';
+                    line.textContent = text;
+                    doc.body.append(line);
+                }
                 try { print.contentWindow.print(); } finally { print.remove(); }
             });
             home.addEventListener('daychange', (e) => onDay(e.detail.date));

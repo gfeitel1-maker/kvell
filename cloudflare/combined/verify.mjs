@@ -502,6 +502,9 @@ async function verifyTools(chrome, waitFor) {
             return text;
         } finally {window.print=before;}
     `);
+    assert.match(printed,/Day summary · /);
+    assert.match(printed,/Absent: /);
+    assert.match(printed,/short of 2/);
     assert.match(printed,/Maples/);
     assert.match(printed,/Mika Green/);
     await click('button[data-room-id="2"]');
@@ -731,6 +734,37 @@ async function verifyDutyCover(chrome, waitFor, url) {
     await move();
     const dayOfWeek=await chrome.js('return new Date().getDay()');
     assert.equal(await counts(),dayOfWeek>=2 && dayOfWeek<=5?'1':'2');
+    await waitFor('[data-plan="summary"]');
+    const sheets=await chrome.js(`
+        const home=deep(document,'c-kvell-home')[0].shadowRoot;
+        const captured=[];
+        const append=document.body.append;
+        try {
+            document.body.append=function(frame){
+                append.call(this,frame);
+                if(frame.tagName==='IFRAME')frame.contentWindow.print=()=>{
+                    const doc=frame.contentDocument;
+                    const rows=[...doc.querySelectorAll('.kv-label')];
+                    if(!rows.length||!frame.contentWindow.getComputedStyle(rows[0]).getPropertyValue('--kv-text-xs'))
+                        throw Error('Print lost the shared type scale');
+                    captured.push(rows.map(row=>row.textContent));
+                };
+            };
+            for(const key of ['all','summary']){
+                home.querySelector('[data-plan="'+key+'"]').click();
+                await Promise.resolve();
+                home.querySelector('[data-action="print"]').click();
+            }
+        } finally {document.body.append=append;}
+        return captured;
+    `);
+    assert.equal(sheets.length,2);
+    assert(!sheets[0].join(' ').includes('Jo Park'));
+    assert(sheets[1].includes('Absent: Jo Park'));
+    for(const rows of sheets){
+        assert(rows.includes('Archery (cover): Mika Green'));
+        assert.equal(rows.filter(row=>row.includes('Mika Green')).length,1);
+    }
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="1"]');
