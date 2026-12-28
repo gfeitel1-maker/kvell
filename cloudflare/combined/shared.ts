@@ -32,6 +32,12 @@ export function campFloats(date:string,start:string,end:string){
             [{...teacher,group:r.place+1}]:[];
     });
 }
+export function campBookings(){
+    if(!allowed(0))return [];
+    const calendar=dates();
+    return shifts(0).map(r=>({date:calendar[r.day],name:people[r.person]+' (shared)',
+        group:r.place,hours:times[r.start]+'–'+times[r.end]}));
+}
 export function partialCamp(date:string,start:string,end:string){
     const day=dates().indexOf(date);
     if(!allowed(0))return [];

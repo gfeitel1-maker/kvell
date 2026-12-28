@@ -589,3 +589,12 @@ test('daily plan shares assignments but limits absence names to the summary',asy
     }
     assert.match(staffPlan({...day,minimum:2}).summary,/Blue · 1 short of 2 · 08:00–15:00/);
 });
+
+test('future review skips elapsed and empty days without shifting the week',async()=>{
+    const {futureWork}=await import('./futureWork.ts');
+    const dates=['2026-07-06','2026-07-07','2026-07-08','2026-07-09','2026-07-10','2026-07-13'];
+    const placements=day=>day===4?[]:[{name:'Pat',assignment:'Art'}];
+    const work=futureWork(dates,dates[3],placements);
+    assert.deepEqual(work.map(w=>[w.week,w.days.map(d=>d.day)]),[[1,[3]],[2,[5]]]);
+    assert.deepEqual(futureWork(dates,'2026-07-14',placements),[]);
+});
