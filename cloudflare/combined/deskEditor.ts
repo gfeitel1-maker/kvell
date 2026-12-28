@@ -9,13 +9,13 @@ type Post = {
     people: (Person & Times & { index: number })[];
     gaps: (Times & { short: number; need?: number })[];
 };
-type Model = { day: number; open: string; close: string; posts: Post[]; spares: Person[] };
+type Model = { day: number; open: string; close: string; posts: Post[]; spares: Person[]; eligible(id:number,post:number):boolean };
 type Controls = {
     expand(title: string, detail: string, body: string): string;
     row(title: string, detail: string): string;
     field(label: string, key: string, value: string, type: string): string;
     form(action: string, body: string, label: string): string;
-    select(label: string, key: string, options: string[], value: number): string;
+    select(label: string, key: string, options: string[], value: number, allowed?: (option:number)=>boolean): string;
     esc(value: string): string;
 };
 
@@ -23,7 +23,7 @@ export function deskEditor(model: Model, ui: Controls): string {
     const { expand, row, field, form, select, esc } = ui;
     const options = ['Choose staff', ...model.spares.map(person => person.name)];
     const posts = ['Choose post', ...model.posts.map(post => post.name)];
-    const destination = select('Post', 'post', posts, 0);
+
     const range = ({ start, end }: Times) => esc(start) + '–' + esc(end);
     const hours = ({ start, end }: Times) =>
         field('Start', 'start', start, 'time') + field('End', 'end', end, 'time');
@@ -31,6 +31,7 @@ export function deskEditor(model: Model, ui: Controls): string {
     return model.posts.map(post => {
         const target = `${post.id}:${model.day}`;
         const shifts = post.people.map(person => {
+            const destination = select('Post', 'post', posts, 0, id => model.eligible(person.id, id));
             const assignment = `${person.id}:${target}`;
             const segment = `${assignment}:${person.index}`;
             const primary = person.index === 0;
@@ -43,11 +44,13 @@ export function deskEditor(model: Model, ui: Controls): string {
                 : form(`remove:${segment}`, '', 'Remove this shift');
             return expand(esc(person.name), range(person), edit + handoff + extra);
         }).join('');
+        const cleared = (choice:number) => !choice || model.eligible(model.spares[choice-1].id,post.id);
         const relief = post.gaps.map((gap, index) => {
             const detail = `${range(gap)} · ${gap.short} short${gap.need === undefined ? '' : ' of ' + gap.need}`;
             if (!model.spares.length) return row('No unassigned staff', detail);
+            if (!model.spares.some(person=>model.eligible(person.id,post.id))) return row('No cleared staff available', detail);
             return expand('Add relief', detail, form(`relieve:${target}:${index}`,
-                    select('Staff', 'person', options, 0) + hours(gap), 'Assign relief'));
+                    select('Staff', 'person', options, 0, cleared) + hours(gap), 'Assign relief'));
         }).join('');
         const needs = expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(post.at)}`,
             form(`need:${post.id}`,
