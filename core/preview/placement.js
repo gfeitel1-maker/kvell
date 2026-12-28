@@ -240,7 +240,7 @@ startWorkspace(
         if (coverage) {
             const shared = document.querySelector('[data-action="room"]');
             if (shared) {
-                shared.hidden = !canCompare();
+                shared.hidden = !edition && !canCompare();
                 shared.onclick = event => {
                     event.stopPropagation();
                     openRoom();
@@ -371,6 +371,7 @@ startWorkspace(
 
 let openRoom;
 if (edition) {
+    if (profile.shared) openRoom = sharedStaffing(() => roomMonday(0), () => profile.room, refreshCamp);
     document.title = campWords.center + ' · Kvell';
     document.getElementById('summer').hidden = false;
     document.getElementById('loading').remove();

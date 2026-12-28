@@ -618,6 +618,8 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** Twelve months from the year's first: each day a button (or, on a day the center never opens, a quiet number), and its special days in words. */
     get months() {
+        // The opening pattern is identical for every cell in this render.
+        const openDays = this.openDays;
         const byDate = this.byDate;
         const programDates = this.programsByDate;
         const stop = this.tabStop;
@@ -634,7 +636,7 @@ export default class KvellSchoolYear extends LightningElement {
             for (let d = first; d.slice(5, 7) === pad(m); d = plusDays(d, 1)) {
                 const days = byDate.get(d) ?? [];
                 const placed = programDates.get(d) ?? [];
-                const centerOpen = this.openDays.includes(weekdayOf(d));
+                const centerOpen = openDays.includes(weekdayOf(d));
                 // SETUP-88: a day a special program runs on can be chosen, even one the center never opens.
                 const open = this.season ? this.season.dates.includes(d) : centerOpen || placed.length > 0;
                 const mark = centerOpen ? markOf(days) : '';

@@ -135,11 +135,14 @@ an older page can still open during rollout. Check a fresh page and an older
 page before retiring the last copy. If startup stalls, reload the page.
 
 Fitness at `/fitness/` uses the same post editor. Its example has a desk, a gym
-floor and a weekday strength class from 10 to 11. In the example data in
-`department.ts`, the session sets Studio A's coverage window. The trainer's
-9 to 10 training block affects availability only. Keep client bookings out of
-Kvell. The owner grants instructor clearance separately from changing a role.
-Use Coverage to test a one-day substitute without changing future classes.
+floor and a weekday strength class from 10 to 11. In Setup, expand Classes and
+trainer availability to change the class name, hours and weekdays or choose a
+trainer and a recurring unavailable window. Clear all weekdays to disable either
+block. Resolve conflicting dated changes before moving the series. Use Coverage
+for a one-day substitute. Keep client bookings outside Kvell. Instructor clearance
+is separate from a role. In the combined preview, join Shared staffing from
+Coverage to borrow a fictional float for desk or floor coverage. Studio A remains
+local. Independent installations never connect to the preview room service.
 
 Security is an independent synthetic example at `/security/`. In Setup, use a later
 opening than closing time for overnight coverage (for example 22:00 to 06:00).

@@ -5,7 +5,7 @@ type Times = { start: string; end: string };
 type Post = {
     id: number;
     name: string;
-    session?: Times & {label:string;need:number};
+    session?: (Times & {label:string;need:number}) | null;
     base: number;
     at: string;
     peak: number;
@@ -45,7 +45,7 @@ export function deskEditor(model: Model): string {
             return expand('Add relief', detail, form(`relieve:${target}:${index}`,
                     select('Staff', 'person', options, 0, cleared) + hours(gap), 'Assign relief'));
         }).join('');
-        const needs = post.session ? row(esc(post.session.label),post.session.need+' required · '+range(post.session)) :
+        const needs = post.session===null ? row('No class scheduled','') : post.session ? row(esc(post.session.label),post.session.need+' required · '+range(post.session)) :
             expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(wallTime(post.at))}`,
             form(`need:${post.id}`,
                 field('At opening', 'base', String(post.base), 'number') +

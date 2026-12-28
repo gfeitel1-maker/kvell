@@ -2,6 +2,7 @@
 // operations on a fresh engine so transient memory and access never become data.
 import type { Absence, LeaveRequest, Message } from 'kvell/types';
 import type { Assignment } from './assignmentMessages.ts';
+import { validateFitness, type Fitness } from './fitness.ts';
 import { breakPolicy } from './staffPlan.ts';
 
 export type Staff = { name:string; role:string; activity?:string; rotation?:number; headOf?:number };
@@ -11,6 +12,7 @@ const arity = {change:4,desk_hours:2,desk_need:4,desk_leg:8,desk_shift:7,desk_sp
 type Operation = keyof typeof arity;
 export type Command = [Operation,...number[]];
 export type StaffingState = {
+    fitness?: Fitness;
     version:1; department:string; first:string; commands:Command[];
     camp:string; start:string; end:string; breaks:number;
     units:string[]; groups:{name:string;unit:number}[]; staff:Staff[]; log:Entry[];
@@ -43,6 +45,10 @@ export function readState(value:unknown, department:string):StaffingState {
     check(Array.isArray(s.groups) && s.groups.length && s.groups.every(g=>text(g.name)&&unit(g.unit)));
     check(Array.isArray(s.staff) && s.staff.length && s.staff.every(p=>text(p.name)&&text(p.role)&&
         (p.activity===undefined||text(p.activity)) && (p.headOf===undefined||unit(p.headOf))));
+    if (s.fitness !== undefined) {
+        check(department==='fitness');
+        validateFitness(s.fitness, s.start, s.end, s.staff);
+    }
     rows(s.log);
     check(s.log.every(e=>date(e.day)&&[e.area,e.label,e.by].every(text)&&Number.isSafeInteger(e.at)));
     rows(s.requests);

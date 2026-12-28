@@ -143,3 +143,47 @@ test('Only successful staffing mutations replay, and restoration never opens as 
         assert.throws(()=>trackEngine(raw,[invalid]));
     }
 });
+
+import { defaults, fitnessForm, readFitness, validateFitness } from './fitness.ts';
+
+const fitnessTeam = [{name:'A', role:'Attendant'}, {name:'B', role:'Trainer'}, {name:'C', role:'Trainer'}];
+const checkedFitness = value => validateFitness(value, '08:00', '18:00', fitnessTeam);
+
+test('Fitness keeps class days independent of training days and can turn training off', () => {
+    const data = new FormData();
+    for (const [key,value] of Object.entries({
+        classLabel:' Ride & Stretch ', sessionStart:'08:00', sessionEnd:'08:45',
+        trainer:'2', awayStart:'17:00', awayEnd:'18:00',
+    })) data.set(key,value);
+    data.append('sessionDay','0');
+    data.append('sessionDay','4');
+    data.append('awayDay','2');
+    const saved = checkedFitness(readFitness(data));
+    assert.deepEqual(saved, {
+        session:{label:'Ride & Stretch', start:'08:00', end:'08:45', days:[0,4]},
+        away:{person:2, start:'17:00', end:'18:00', days:[2]},
+    });
+    const html = fitnessForm(saved, fitnessTeam);
+    assert.match(html,/Ride &amp; Stretch/);
+    assert.equal(html.match(/ checked/g)?.length,3);
+    data.delete('awayDay');
+    assert.deepEqual(checkedFitness(readFitness(data)), {...saved,away:{...saved.away,days:[]}});
+});
+
+test('Fitness rejects invalid times, weekdays and trainer choices without changing defaults', () => {
+    for (const patch of [{start:'07:59'}, {end:'18:01'}, {start:'10:60'}, {end:'10:00'},
+        {days:[1,1]}, {days:[5]}, {days:['0']}, {label:' '}]) {
+        assert.throws(() => checkedFitness({...defaults,session:{...defaults.session,...patch}}));
+    }
+    for (const person of [0,3,'1']) {
+        assert.throws(() => checkedFitness({...defaults,away:{...defaults.away,person}}));
+    }
+    assert.deepEqual(checkedFitness(defaults),defaults);
+});
+
+test('a former trainer may have a disabled block but cannot be scheduled', () => {
+    const migrated = {...defaults,away:{...defaults.away,days:[]}};
+    const staff = [{name:'A',role:'Attendant'},{name:'B',role:'Attendant'}];
+    assert.deepEqual(validateFitness(migrated,'10:00','16:00',staff),migrated);
+    assert.throws(()=>validateFitness(defaults,'08:00','16:00',staff),/trainer/);
+});

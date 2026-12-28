@@ -40,7 +40,15 @@ export class StaffingRoom {
             if(!current||current.expires<=now)return reply(410);
             const role=current.keys.indexOf(input.access??'');
             if(role<0)return reply(403);
-            if(!input.command)return present(current,role,input.room);
+            if(!input.command){
+                // An owner refresh can extend an unexpired room without rotating
+                // existing invitations, changing the schedule or extending its life.
+                if(role===0 && current.keys.length<departments.length+1){
+                    while(current.keys.length<departments.length+1)current.keys.push(crypto.randomUUID());
+                    await db.put('schedule',current);
+                }
+                return present(current,role,input.room);
+            }
             const command=input.command;
             const fields=Object.keys(command).sort().join();
             if(fields!=='book,revision' && fields!=='release,revision')return reply(400);
