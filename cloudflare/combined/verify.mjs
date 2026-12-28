@@ -1096,6 +1096,16 @@ async function verifyRecipient(chrome, waitFor, url) {
     await leave();
     assert.match(await open(),/Archery/);
     await click('[data-action="send"]:enabled');
+    await click('[data-screen="teachers"]');
+    await click('button[aria-pressed][data-id="3"]');
+    await waitFor('[data-received]');
+    assert(await chrome.js(`
+        const messages=document.querySelectorAll('[data-received]');
+        return messages.length===1 && messages[0].textContent.includes('Hi Mika') && messages[0].textContent.includes('Archery');
+    `),'A simulated send reaches only the intended staff preview');
+    await click('button[aria-pressed][data-id="1"]');
+    await waitFor('form[data-action="staff:0"]');
+    assert(!await chrome.js("return !!document.querySelector('[data-received]')"),'Another employee must not receive the message');
     await leave();
     await click('[data-action="release-duty:42"]');
     assert.match(await open(),/Another change[\s\S]*Previous plan: .*Archery[\s\S]*Current plan: .*Acorns/);

@@ -138,3 +138,15 @@ export function approvedDays(q:LeaveRequest,absences:readonly Absence[]){
     return new Map(absences.filter(a=>a.teacherId===q.teacherId && first && last && a.date>=first && a.date<=last)
         .map(a=>[a.date,a.id]));
 }
+
+// Consecutive working dates share one line, even across a weekend.
+export function decisionRanges(dates:readonly string[],approved:ReadonlyMap<string,string>,current:(date:string)=>string|undefined){
+    const ranges:{first:string;last:string;active:boolean}[]=[];
+    for(const date of dates){
+        const active=approved.has(date)&&current(date)===approved.get(date);
+        const prior=ranges.at(-1);
+        if(prior?.active===active)prior.last=date;
+        else ranges.push({first:date,last:date,active});
+    }
+    return ranges;
+}

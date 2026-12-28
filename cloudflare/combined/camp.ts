@@ -6,7 +6,7 @@ import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/k
 import { clock } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
-import { absenceDetail, approvedDays, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
+import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
@@ -558,16 +558,29 @@ function personal(i:number){
         const approved=q.status==='accepted';
         const status=approved?'Approved':q.status==='notApproved'?'Declined':q.status==='replaced'?'Replaced':'Pending';
         const dates=seasonDates.filter(d=>d>=q.startDate! && d<=(q.endDate||q.startDate!));
-        const active=dates.filter(d=>{
+        const snapshot=approvals.get(q.id);
+        const period=esc([q.startDate,q.endDate!==q.startDate?q.endDate:null].filter(Boolean).join(' – '));
+        if(!approved||!snapshot||!dates.length)return row(period,status);
+        const ranges=decisionRanges(dates,snapshot,d=>{
             const index=seasonDates.indexOf(d);
-            const id=approvals.get(q.id)?.get(d);
-            return id && get(9,i,index)===off && absenceDetails.get(i+'-'+index)?.id===id;
+            return get(9,i,index)===off?absenceDetails.get(i+'-'+index)?.id:undefined;
         });
-        return row(esc([q.startDate,q.endDate!==q.startDate?q.endDate:null].filter(Boolean).join(' – ')),
-            approved && active.length!==dates.length ? (active.length?'Partly canceled':'Canceled') : status);
+        if(ranges.length===1)return row(period,ranges[0].active?'Approved':'Canceled');
+        const label=(d:string)=>labelDay(seasonDates.indexOf(d));
+        return '<div data-decision>'+row(period,'Partly canceled')+ranges.map(r=>
+            '<p class="kv-small-muted">'+(r.active?'Approved':'Canceled')+' · '+label(r.first)+
+                (r.first===r.last?'':' – '+label(r.last))+'</p>').join('')+'</div>';
     }).join('');
+    const notices=messages.filter(m=>m.teacherId===String(i+1)&&m.status==='sent'&&m.result==='Simulated')
+        .reverse().map(m=>{
+            const d=seasonDates.indexOf(m.date??'');
+            const body=esc(m.body??'').split('\n').join('<br>');
+            return '<div data-received>'+expand(esc(m.subject||'Message'),d<0?'Sent':labelDay(d),
+                '<p>'+body+'</p>')+'</div>';
+        }).join('');
     return '<div data-personal>'+expand('Staff preview','Week '+(week+1),
         '<p>'+esc(staff[i].name)+' · '+start+'–'+end+' · '+currentBreak()+'</p>'+shifts+decisions+
+        (notices?'<h3 class="kv-title">Messages</h3>'+notices:'')+
         '<p>Full days only · Use '+exampleEmail(i)+' · Fictional data stays in this tab.</p><div data-request-form></div>')+'</div>';
 }
 function people() {
