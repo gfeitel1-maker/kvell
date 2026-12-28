@@ -457,3 +457,16 @@ test('no stale cover instructions when a substitute goes off or the director edi
     assert.equal(nextNotice(b,{...b,hours:'9–5'},{...first,edited:true}).action,'review');
     assert.equal(nextNotice(b,a,{...first,status:'discarded'}).action,'draft');
 });
+
+test('canceling a second absence does not invent a message for a duty that was never sent',async()=>{
+    const {nextNotice}=await import('./assignmentMessages.ts');
+    const regular={place:'Acorns',hours:'8–4'}, duty={...regular,place:'Archery'}, off={place:'Time off',hours:'',away:true};
+    const initial=nextNotice(regular,duty);
+    const away=nextNotice(duty,off,initial);
+    assert.equal(away.action,'discard');
+    const back=nextNotice(off,regular,{...away,status:'discarded'});
+    assert.equal(back.action,'discard');
+    const again=nextNotice(regular,duty,{...away,status:'discarded'});
+    assert.equal(again.action,'draft');
+    assert.equal(nextNotice(duty,regular,again).action,'discard');
+});

@@ -742,6 +742,12 @@ async function verifyDutyCover(chrome, waitFor, url) {
     await leave();
     await monday();
     await move();
+    await click('[data-action="away:2"]');
+    await click('[data-action="clear:2"]');
+    assert.equal(await counts(),'1','No notification for a withdrawn unsent duty after a second absence');
+    await leave();
+    await monday();
+    await move();
     await click('[data-action="clear:42"]');
     assert.equal(await counts(),'1');
     await click('[data-screen="day"]');

@@ -8,7 +8,10 @@ const same = (a: Assignment, b: Assignment) =>
 export function nextNotice(was: Assignment, now: Assignment, prior?: Previous) {
     const sent = prior?.status === 'sent';
     const open = prior && !sent && prior.status !== 'discarded';
-    const baseline = open ? prior.baseline : was;
+    // An unsent substitution withdrawn on absence never reached the recipient.
+    // Compare their return with the plan they knew, not the temporary absence.
+    const returning = was.away && prior?.status === 'discarded' && prior.kind === 'new';
+    const baseline = open || returning ? prior.baseline : was;
     const kind = sent || prior?.kind === 'update' ? 'update' : 'new';
     const back = same(baseline, now);
     const action = same(was,now) ? 'same' :
