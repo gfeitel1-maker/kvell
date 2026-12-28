@@ -1,8 +1,9 @@
 // Only IDs from this closed synthetic fixture can enter the shared service.
-export const departments = ['Camp', 'ECLC'] as const;
+export const departments = ['Camp', 'ECLC', 'Front Desk'] as const;
 export const locations = [
     ['Acorns','Maples','Willows','Oaks','Cedars','Pines','Otters','Herons','Foxes','Hawks','Falcons','Eagles','Orion','Polaris'],
-    ['Ones 2','Twos 1','Threes 1','Infants 1','Infants 2','Infants 3','Ones 1','Twos 2','Threes 2','Pre-K']
+    ['Ones 2','Twos 1','Threes 1','Infants 1','Infants 2','Infants 3','Ones 1','Twos 2','Threes 2','Pre-K'],
+    ['Welcome desk','Check-in']
 ];
 export const people = ['Alex River','Cam Harper','Jess Lake'];
 export const times = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'];
@@ -17,10 +18,14 @@ export type Reservation = Shift & { id:number };
 export type Schedule = { expires:number; monday:string; revision:number; rows:Reservation[] };
 export type Command = { revision:number } & ({ book:Shift } | { release:number });
 const index = (n:number,limit:number)=>Number.isInteger(n)&&n>=0&&n<limit;
+// Room IDs 0–39 remain Monday through Friday. The eight Saturdays follow.
+export function openDay(department:number,day:number){
+    return index(day,48) && (department===2 ? day>=40 || day%5!==0 : day<40);
+}
 export function valid(s:Shift) {
     return s && Object.keys(s).sort().join() === 'day,department,end,person,place,start' &&
         index(s.department,departments.length)&&index(s.place,locations[s.department].length)&&
-        index(s.person,people.length)&&index(s.day,40)&&index(s.start,times.length)&&
+        index(s.person,people.length)&&openDay(s.department,s.day)&&index(s.start,times.length)&&
         index(s.end,times.length)&&times[s.start]<times[s.end];
 }
 // Compare and commit inside the room's storage transaction. A stale retry never mutates.

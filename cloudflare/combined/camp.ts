@@ -10,7 +10,7 @@ import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, deskProfile, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
-import { poolWindows, sharedWeek, campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
+import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
 type Engine = {
     desk_read(id:number,day:number,index:number,key:number):number;
@@ -81,7 +81,7 @@ const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: s
 const messages: Message[] = posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 let recorded=0;
-let paint:{coverage:typeof calculateCoverage;segments:typeof readSegments}|undefined;
+let paint:{pool:typeof readPool;coverage:typeof calculateCoverage;segments:typeof readSegments}|undefined;
 const describePlacement=placementHistory();
 function remember(seed=false) {
     while (recorded < get(10)) {
@@ -153,7 +153,7 @@ act(3, 1, off, 1);
 remember(true); // Seed absence, not a director action.
 // These are the local rehearsal's original counterparts. The WASM job
 // indexes are append-only. Later jobs never acquire a counterpart by name.
-const exampleJobs=profile.shared ? staff.map(({name},id)=>({id,name})) : [];
+const exampleJobs=profile.room===0 ? staff.map(({name},id)=>({id,name})) : [];
 if(exampleJobs.length){
     // An already reconciled example for the Wednesday conflict scenario.
     act(13, 0, 1);
@@ -276,12 +276,11 @@ function atGoal(d: number) {
     return groups.filter((_, k) => count(k+1,slot(week, d))>=ideal).length;
 }
 const busy = (i:number,d:number) => get(7,i) || (get(6,i) && dayOf(d)===2);
-const sharedAt=(d:number)=>!profile.shared ? [] : campFloats(seasonDates[d],start,end);
-const reliefNames=(g:number,d:number)=>sharedAt(d).filter(t=>t.group===g).map(t=>t.name);
-const partialFor=(g:number,d:number)=>profile.shared?partialCamp(seasonDates[d],start,end).filter(s=>s.group===g-1):[];
-
-const rosterRelief=(g:number,d:number,full=reliefNames(g,d),partial=partialFor(g,d))=>
-    full.concat(partial.map(s=>s.name+' (shared) '+s.window));
+function readPool(d:number){return poolDay(profile.room,seasonDates[d],start,end);}
+function pool(d:number){return (paint?.pool??readPool)(d);}
+const reliefNames=(g:number,d:number)=>pool(d).staff.filter(t=>t.group===g).map(t=>t.name);
+const partialFor=(g:number,d:number)=>pool(d).partial.filter(s=>s.group===g-1);
+const rosterRelief=(g:number,d:number)=>intervals(g,d).relief;
 function readSegments(id:number,d:number){
     const primary=placed(id,d);
     if(primary===off)return [];
@@ -325,18 +324,20 @@ function postStaff(g:number,d:number){
         segments(i,d).filter(s=>s.group===g).map(s=>({...s,name:p.name})):[]);
 }
 function calculateCoverage(g:number,d:number){
-    if(posts){
-        const {base,at,peak}=requirement(g);
-        const shifts=postStaff(g,d).flatMap(p=>p.spans);
-        return {...coverageIntervals(start,end,0,base,shifts,{start:at,need:peak}),relief:[] as string[]};
-    }
     const full=reliefNames(g,d),partial=partialFor(g,d);
-    return {...coverageIntervals(start,end,get(13,g,d)+full.length,minimum,partial),relief:rosterRelief(g,d,full,partial)};
+    const relief=full.concat(partial.map(s=>s.name+' (shared) '+s.window));
+    const need=posts ? requirement(g) : undefined;
+    const fixed=posts ? 0 : get(13,g,d);
+    const local=posts ? postStaff(g,d).flatMap(p=>p.spans) : [];
+    // Local and pool IDs both start at zero. Never deduplicate one against the other.
+    const shifts=[...local,...partial.map(s=>({...s,person:-1-s.person}))];
+    const peak=need && {start:need.at,need:need.peak};
+    return {...coverageIntervals(start,end,fixed+full.length,need?.base??minimum,shifts,peak),relief};
 }
 // Share results only during a synchronous paint. Actions and outbound plans always read current data.
 function snapshot<T>(read:(id:number,d:number)=>T){
     const values=new Map<string,T>();
-    return (id:number,d:number)=>{
+    return (id:number,d=0)=>{
         const key=id+':'+d;
         if(!values.has(key))values.set(key,read(id,d));
         return values.get(key)!;
@@ -499,7 +500,7 @@ let viewDay=true;
 let review='';
 function board() {
     if(coverageView!=='rooms')return '<div id="shared"></div>';
-    const partial=!profile.shared ? [] : partialCamp(seasonDates[slot(week, day)],start,end);
+    const {partial}=pool(slot(week,day));
     const gaps = days.flatMap((label, d) => {
         const missing = missingGroups(d);
         return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
@@ -713,7 +714,7 @@ function currentOpenDay(){
 }
 function upcoming(){
     const today=localToday();
-    const bookings=profile.shared?campBookings():[];
+    const bookings=poolBookings(profile.room);
     return futureWork(seasonDates,today,d=>{
         const entries=staff.flatMap((p,i)=>{
             const g=placed(i,d);
@@ -1008,7 +1009,7 @@ function present(target: HTMLElement | null) {
             ? []
             : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,slot(week, day))>=0 ? dutyLabel(i,slot(week, day)) : roleName(p), active: true, email: exampleEmail(i) }],
     );
-    const shared=page==='day'&&!wholeWeek?sharedAt(slot(week, day)):[];
+    const shared=page==='day'&&!wholeWeek?pool(slot(week,day)).staff:[];
     const data: Records = {
         words,
         center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [...profile.weekdays], openTime: start, closeTime: end },
@@ -1025,7 +1026,7 @@ function present(target: HTMLElement | null) {
         usualBlocks: [...teachers,...shared].flatMap((t) => {
             const i = Number(t.id) - 1,
                 group = 'group' in t ? t.group : page === 'teachers' || page === 'rooms' ? get(8, i) : job(i);
-            const shifts=page==='day' && posts ? segments(i,slot(week,day)) : [{group,start,end,index:0}];
+            const shifts=page==='day' && posts && !('group' in t) ? segments(i,slot(week,day)) : [{group,start,end,index:0}];
             const weekdays=page==='rooms' ? profile.weekdays : [profile.weekdays[day]];
             return weekdays.flatMap(weekday=>shifts.map(s=>({
                 id:'shift-'+t.id+'-'+weekday+(s.index?'-'+s.index:''),
@@ -1196,8 +1197,8 @@ function present(target: HTMLElement | null) {
         onMove(id, room) {
             const person= profile.shared ? floatIndex(id) : -1;
             if(person>=0){
-                if(page!=='day'||wholeWeek||get(1)||get(2))return;
-                void placeFloat(person,today,start,end,Number(room)).then(ok=>{
+                if(profile.room===undefined||page!=='day'||wholeWeek||get(1)||get(2))return;
+                void placeFloat(profile.room,person,today,start,end,Number(room)).then(ok=>{
                     message=ok?(room?'Shared assignment saved.':'Shared assignment released.'):'Open Shared staffing to refresh or release the existing assignment.';
                     if(document.getElementById('content'))show();
                 });
@@ -1216,7 +1217,7 @@ function show() {
     remember();
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
     el('notice').textContent = message || (week===weekOf(currentOpenDay()) && seasonDates[currentOpenDay()]!==localToday() ? 'Not open today. Showing the next working week.' : '');
-    paint={coverage:snapshot(calculateCoverage),segments:snapshot(readSegments)};
+    paint={pool:snapshot(readPool),coverage:snapshot(calculateCoverage),segments:snapshot(readSegments)};
     try {
         el('content').innerHTML = view();
         present(document.getElementById('shared'));
@@ -1670,15 +1671,14 @@ export function startWorkspace(accept: typeof isRoute, render: typeof mount, pri
     show();
 }
 
-export const seasonStart=seasonDates[0];
-export function directorWindows(){
-    return profile.shared && !get(1) && !get(2)?poolWindows(weekDates(week),start,end):[];
+// Room day IDs are anchored to Monday even for a Tuesday opening.
+export function roomMonday(w:number){
+    return new Date(Date.parse(seasonDates[slot(w)])-(profile.weekdays[0]-1)*86400000).toISOString().slice(0,10);
 }
-export function directorShifts(){
-    return profile.shared && !get(1) && !get(2)?sharedWeek(weekDates(week),groups.map(g=>g.name)):[];
-}
-export function campSummary() {
-    return days.map((label,k)=>{
+export function directorWeek(){
+    const monday=roomMonday(week);
+    const pool=poolWeek(profile.room,monday,weekDates(week),groups,start,end);
+    const summary=days.map((label,k)=>{
         const d=slot(week, k);
         const out=staff.filter((_,i)=>job(i,k)===off).length;
         const conflicts=staff.filter((_,i)=>working(i,k)&&job(i,k)!==off&&busy(i,d)).length;
@@ -1686,4 +1686,5 @@ export function campSummary() {
             text:get(1)||get(2)?'Closed for review':
             missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' duties to review'};
     });
+    return {days:summary,monday,...(get(1)||get(2)?{windows:[],shifts:[]}:pool)};
 }

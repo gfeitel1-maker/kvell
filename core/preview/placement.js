@@ -19,7 +19,7 @@ import { rulesReady } from 'c/kvellRules';
 import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWindows, directorShifts, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
+import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWeek, profile, campWords, roomMonday } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -173,6 +173,13 @@ startWorkspace(
             view.addEventListener('openday', ({ detail }) => {
                 const gap = detail.view === 'week' && days.find(d => d.missing.length);
                 onNavigate('day', gap ? gap.date : detail.date);
+                if (!detail.roomId) return;
+                const daily = document.querySelector('c-kvell-daily-view');
+                if (!daily) return;
+                const { roomId } = detail;
+                daily.focusRoom = roomId;
+                const first = daily.plan.rooms.find(r => r.roomId === roomId)?.under[0];
+                queueMicrotask(() => daily.focusStretch({ roomId, ...first }));
             });
             view.addEventListener('navigate', ({ detail }) => {
                 if (detail.screen === 'teacher') onNavigate('teachers', detail.teacherId);
@@ -366,57 +373,32 @@ function visit(url) {
 }
 function openSummary() {
     summary.replaceChildren();
-    const days = campSummary();
-    const schoolDays = schoolWeek(days[0].date);
-    for (const [name,url] of [['Camp','/camp' + location.search],['ECLC',schoolUrl]]) {
-        const open = document.createElement('button');
-        open.className = 'kv-button kv-button_secondary';
-        open.textContent = 'Open ' + name;
+    const { days, monday, shifts, windows } = directorWeek();
+    const label = date => days.find(d => d.date === date)?.label ?? shortDate(date, monday);
+    const element = (tag, style, text) => {
+        const node = document.createElement(tag);
+        node.className = style;
+        node.textContent = text;
+        return node;
+    };
+    const row = (...values) => element('div', 'kv-row kv-small-muted', values.join(' · '));
+    const schoolDays = schoolWeek(monday).map(d => ({ label: label(d.date), text: d.line }));
+    for (const [name,url,week] of [[campWords.center,assignmentPath + location.search,days],['ECLC',schoolUrl,schoolDays]]) {
+        const open = element('button', 'kv-button kv-button_secondary', 'Open ' + name);
         open.onclick = () => visit(url);
-        summary.append(open);
-        for (const {label,date,text} of days) {
-            const line = document.createElement('div');
-            line.className = 'kv-row kv-small-muted';
-            const schoolDay = schoolDays.find(d => d.date === date);
-            line.textContent = label + ' · ' + (name === 'Camp' ? text : schoolDay?.line ?? 'Unavailable');
-            summary.append(line);
-        }
+        summary.append(open, ...week.map(day => row(day.label, day.text)));
     }
-    const shifts=directorShifts();
-    if(shifts.length){
-        const title=document.createElement('h3');
-        title.className='kv-title';
-        title.textContent='Shared shifts · last refresh';
-        summary.append(title);
-        for(const shift of shifts){
-            const line=document.createElement('div');
-            line.className='kv-row kv-small-muted';
-            line.textContent=[days.find(d=>d.date===shift.date).label,shift.name,shift.hours,shift.department,shift.place].join(' · ');
-            summary.append(line);
-        }
+    if (shifts.length) {
+        summary.append(element('h3', 'kv-title', 'Shared shifts · last refresh'));
+        for (const s of shifts) summary.append(row(label(s.date), s.name, s.hours, s.department, s.place));
     }
-    const windows=directorWindows();
-    if(windows.length){
-        const title=document.createElement('h3');
-        title.className='kv-title';
-        title.textContent='Shared pool · unbooked during Camp hours';
-        const hint=document.createElement('p');
-        hint.className='kv-small-muted';
-        hint.textContent='Room bookings at last refresh. Check Shared staffing before assigning.';
-        summary.append(title,hint);
-        for(const item of windows){
-            const fold=document.createElement('details');
-            fold.className='kv-fold';
-            const heading=document.createElement('summary');
-            heading.className='kv-fold-head';
-            heading.textContent=days.find(d=>d.date===item.date).label;
-            fold.append(heading);
-            for(const person of item.staff){
-                const line=document.createElement('div');
-                line.className='kv-row kv-small-muted';
-                line.textContent=person.name+' · '+(person.windows.join(', ')||'Fully booked');
-                fold.append(line);
-            }
+    if (windows.length) {
+        summary.append(element('h3', 'kv-title', 'Shared pool · unbooked during ' + campWords.center + ' hours'),
+            element('p', 'kv-small-muted', 'Room bookings at last refresh. Check Shared staffing before assigning.'));
+        for (const item of windows) {
+            const fold = element('details', 'kv-fold', '');
+            fold.append(element('summary', 'kv-fold-head', label(item.date)));
+            for (const person of item.staff) fold.append(row(person.name, person.windows.join(', ') || 'Fully booked'));
             summary.append(fold);
         }
     }
@@ -428,7 +410,7 @@ for (const root of [school, summer]) {
     if (root === school) link.textContent = campWords.center + ' ' + campWords.teachers;
     link.href = root === school ? assignmentPath + location.search : schoolUrl;
     // A separate tab keeps each in-memory assignment workspace intact.
-    if (profile.shared || profile.posts) {
+    if (profile.shared) {
         const other = document.createElement('a');
         other.className = 'camp-link';
         other.href = profile.posts ? '/camp' : '/front-desk';
@@ -452,7 +434,7 @@ for (const root of [school, summer]) {
     link.after(both);
 }
 document.getElementById('close').onclick = () => overview.close();
-const openRoom = !profile.shared ? () => {} : sharedStaffing(() => seasonStart, () => summer.isConnected ? 0 : 1, () => {
+const openRoom = !profile.shared ? () => {} : sharedStaffing(() => roomMonday(0), () => summer.isConnected ? profile.room : 1, () => {
     if(overview.open)overview.close();
     summary.replaceChildren();
     refreshSchool({ projectSchool, saveSchool });

@@ -220,6 +220,21 @@ test('shared staffing checks both departments, boundaries and retries',()=>{
     assert.equal(book(free,{department:1}).rows.length,1);
     assert.equal(initial.rows.length,1);
 });
+test('Front Desk shares real dates and keeps Saturday separate from weekdays',()=>{
+    const desk={department:2,day:1};
+    const saved=book(state,desk);
+    assert.equal(saved.rows.length,1);
+    for(const department of [0,1,2]){
+        assert.equal(book(saved,{department,day:1}),409);
+        assert.equal(book(saved,{department,day:1,start:4,end:6}).rows.length,2);
+    }
+    assert.equal(book(saved,{...desk,day:40}).rows.length,2);
+    assert.equal(book(saved,{...desk,day:47}).rows.length,2);
+    for(const day of [0,5,35,48])assert.equal(book(state,{...desk,day}),400);
+    for(const department of [0,1])assert.equal(book(state,{department,day:40}),400);
+    assert.equal(book(state,{...desk,place:2}),400);
+    assert.equal(book(state,{...desk,department:3}),400);
+});
 test('only bounded synthetic shifts enter storage',()=>{
     for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:10,department:1},
         {day:40},{person:0.1},{person:'0'},{person:3},{note:'extra'}])assert.equal(book(state,patch),400);
@@ -243,6 +258,7 @@ test('two requests see one serialized schedule, a fresh instance reads it, alarm
     const create={create:monday.toISOString().slice(0,10)};
     assert.equal((await call(create,'https://outside.invalid')).status,403);
     const {codes}=await (await call(create)).json();
+    assert.equal(codes.length,4);
     const access={room:codes[0]};
     const outcomes=await Promise.all([0,1].map(department=>call({...access,command:{revision:0,book:{...shift,department}}})));
     assert.deepEqual(outcomes.map(r=>r.status).sort(),[200,409]);
@@ -258,6 +274,16 @@ test('two requests see one serialized schedule, a fresh instance reads it, alarm
     const mixed={revision:1,release:1,book:{...shift,department:other-1}};
     assert.equal((await call({...restricted,command:mixed})).status,400);
     assert.equal(stored.rows.length,1);
+    const desk={room:codes[3]};
+    const held=await (await call(desk)).json();
+    assert.equal(held.department,2);
+    assert.deepEqual(Object.keys(held.rows[0]).sort(),['day','end','person','start']);
+    assert.equal((await call({...desk,command:{revision:1,release:1}})).status,403);
+    assert.equal((await call({...desk,command:{revision:1,book:shift}})).status,403);
+    const tuesday={...shift,day:1};
+    const race=await Promise.all([2,1,0].map(department=>call({room:codes[department+1],command:{revision:1,book:{...tuesday,department}}})));
+    assert.deepEqual(race.map(r=>r.status).sort(),[200,409,409]);
+    assert.equal(stored.rows.length,2);
     await room.alarm();
     assert.equal((await call(access)).status,410);
 });
