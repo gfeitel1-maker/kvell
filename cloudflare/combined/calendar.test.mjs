@@ -84,17 +84,14 @@ test('Overnight shifts count patrol only where it overlaps each date', async () 
 
 test('The shift editor shows the next day and submits ordinary wall times for handoffs and relief', async () => {
     const { deskEditor } = await import('./deskEditor.ts');
-    const fields=[];
     const html=deskEditor({
         day:4,open:'22:00',close:'30:00',spares:[{id:6,name:'Ivy'}],eligible:()=>true,
         posts:[{id:2,name:'Gate',base:1,at:'25:00',peak:2,
             people:[{id:3,index:1,name:'Kai',start:'24:30',end:'30:00'}],
             gaps:[{start:'25:00',end:'26:30',short:1}]}],
-    },{
-        row:(label,value)=>label+value, expand:(title,detail,body)=>title+detail+body,
-        field:(_,key,value)=>{fields.push([key,value]);return '';},
-        select:()=>'',form:(action,body)=>action+body,esc:s=>s,
     });
+    const fields=Array.from(html.matchAll(/<input [^>]*name="([^"]+)" value="([^"]*)"/g), ([,key,value])=>[key,value]);
+    assert.match(html,/class="kv-field"/);
     assert.match(html,/00:30–06:00 next day/);
     assert.match(html,/01:00–02:30 next day/);
     assert.ok(fields.some(([key,value])=>key==='at'&&value==='01:00'));

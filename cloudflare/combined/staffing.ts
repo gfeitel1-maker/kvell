@@ -1,3 +1,4 @@
+import {expand,row,field,form,select,esc} from './controls.ts';
 import { openStorage } from './storage.ts';
 import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Command, type StaffingState } from './staffingState.ts';
 import { departmentCalendar } from './calendar.ts';
@@ -46,6 +47,7 @@ const {posts}=profile;
 const { minimum, ideal, canImport } = profile;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
 const get = (key: number, i = 0, d = 0) => engine.camp_read(key, i, d) >>> 0;
+const isClosed = () => Boolean(get(1) || get(2));
 const el = (id: string) => document.getElementById(id)!;
 // Command and field IDs follow the tiny Camp ABI in door/examples/camp.rs.
 const err = [
@@ -60,7 +62,7 @@ const err = [
     'Confirm this link first.',
     'Not working this week.',
     'Check duty coverage. Release the substitute before changing their placement, duty or working week.',
-    'This post requires clearance. Choose a cleared officer or another post.',
+    'This post requires clearance. Choose a qualified staff member or another post.',
 ];
 function act(op: number, i = 0, v = 0, d = 0) {
     const code = engine.change(op, i, v, d);
@@ -103,9 +105,9 @@ function remember(seed=false) {
 let day = initial<0 ? offsets.length-1 : dayOf(initial),
     page = 'home',
     message = '',
-    draft = '',
     pasted = '',
     pending = -1;
+const currentSlot = () => slot(week, day);
 function add(name: string, role: string, g: number) {
     act(2, 0, g);
     staff.push({ name, role });
@@ -128,6 +130,14 @@ for (const [index, { person, home, weeks }] of seedJobs.entries()) {
     act(17, index, weeks);
     if (person.activity || person.headOf !== undefined) act(23, index, 1);
 }
+const session = posts?.session;
+if (session) {
+    const instructor = seedJobs.findIndex(job=>job.home===session.post);
+    for (const d of seasonDates.keys()) {
+        if (engine.desk_shift(instructor,d,session.post,toMinutes(session.start),toMinutes(session.end),toMinutes(start),toMinutes(end)))
+            throw new Error('Check the instructor and session hours.');
+    }
+}
 if (!posts) act(3, 1, off, 1);
 remember(true); // Seed absence, not a director action.
 // These are the local rehearsal's original counterparts. The WASM job
@@ -141,8 +151,6 @@ if(exampleJobs.length){
     act(6, head);
     act(13);
 }
-const esc = (v: string) =>
-    v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const person = (i: number) => esc(staff[i].name);
 const group = (g: number) => (g === off ? 'Time off' : g ? esc(groups[g - 1].name) : 'Unassigned');
 function placed(i:number,d:number){return get(9,i,d);}
@@ -159,9 +167,10 @@ function dutyLabel(i:number,d:number){
 }
 const assignment = (i: number, d = day) => !working(i,d) ? 'Not working this week' :
     job(i,d) === off ? 'Time off' : busy(i,slot(week, d)) ? 'Check availability' : job(i,d) ? itinerary(i,slot(week,d)) : (dutyLabel(i,slot(week, d)) || 'Unassigned');
+const sharedPanel = (body = '') => '<div id="shared">' + body + '</div>';
+const renderList = <T>(items: readonly T[], render: (item:T, index:number)=>string) => items.map(render).join('');
 const card = (title: string, body: string) =>
     `<article class="kv-card kv-panel-card"><h2 class="kv-title">${title}</h2>${body}</article>`;
-const row = (a: string, b = '') => `<div class="kv-row row kv-small-muted"><strong>${a}</strong>${b}</div>`;
 const btn = (label: string, action: string, cls = 'kv-button kv-button_secondary') =>
     `<button class="${cls}" data-action="${action}">${label}</button>`;
 const minimumLabel = posts ? 'target' : minimum === 2 ? 'two' : String(minimum);
@@ -169,14 +178,6 @@ const cap = (word: string) => word.charAt(0).toUpperCase()+word.slice(1);
 const tab = (s: string, a: string, current: boolean) =>
     `<button class="kv-button kv-button_text kv-focus ${current ? 'kv-selected' : ''}" aria-current="${current}" data-action="${a}">${s}</button>`;
 
-const select = (label: string, key: string, opts: string[], value: number, allowed?: (option:number)=>boolean) =>
-    `<label class="kv-field">${label}<select class="kv-select" name="${key}">${opts.map((s, i) => `<option value="${i}" ${allowed && !allowed(i) ? 'disabled' : ''} ${i === value ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
-const field = (label: string, key: string, value = '', type = 'text', required = true) =>
-    `<label class="kv-field">${label}<input class="kv-input" ${required ? 'required' : ''} maxlength="75" type="${type}" name="${key}" value="${esc(value)}"></label>`;
-const form = (a: string, body: string, label = 'Save') =>
-    `<form class="kv-actions" data-action="${a}">${body}<button class="kv-button">${label}</button></form>`;
-const expand = (title: string, detail: string, body: string) =>
-    `<details class="kv-fold"><summary class="kv-fold-head"><b>${title}</b><span>${detail}</span></summary>${body}</details>`;
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
 const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
 function uncovered(k:number) {
@@ -189,13 +190,13 @@ function onDuty(d: number) {
     });
 }
 function planBlocked(){
-    return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,slot(week, day)));
+    return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,currentSlot()));
 }
 function currentBreak(){
     return breakPolicy(breaks,start,end) ?? 'Check break length';
 }
 function plans(){
-    const d=slot(week, day);
+    const d=currentSlot();
     return staffPlan({
         center:camp,date:labelDay(d),hours:clockSpan(start,end),breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
         groups:groups.map((g,k)=>{
@@ -209,43 +210,17 @@ function plans(){
     });
 }
 function roster(d: number) {
-    const away = staff.map((_, i) => (job(i, d) === off ? person(i) : '')).filter(Boolean);
-    return (
-        groups
-            .map((g, k) =>
-                row(
-                    esc(g.name),
-                    rosterLine(k+1,slot(week,d)) || '<small>No assignment</small>',
-                ),
-            )
-            .join('') + onDuty(d).map(p => row(esc(p.label), esc(p.name))).join('') +
-            uncovered(d).map(label=>row(esc(label))).join('') +
-            (away.length ? row('Time off', away.join(', ')) : '')
-    );
+    const away = staff.flatMap((_, i) => job(i, d) === off ? [person(i)] : []);
+    return renderList(groups, (g,k) => row(esc(g.name), rosterLine(k+1,slot(week,d)) || '<small>No assignment</small>')) +
+        renderList(onDuty(d), p => row(esc(p.label), esc(p.name))) +
+        renderList(uncovered(d), label => row(esc(label))) +
+        (away.length ? row('Time off', away.join(', ')) : '');
 }
 function matrix() {
-    return card(
-        'Who is where this week',
-        units
-            .map(
-                (u, k) =>
-                    '<h3 class="kv-title">' +
-                    esc(u) +
-                    '</h3>' +
-                    groups
-                        .map((g, n) =>
-                            g.unit === k
-                                ? expand(
-                                      esc(g.name),
-                                      weeklyCount(n+1)+' staff',
-                                      days.map((label,j)=>row(label,rosterLine(n+1,slot(week,j))||'No assignment')).join(''),
-                                  )
-                                : '',
-                        )
-                        .join(''),
-            )
-            .join(''),
-    );
+    const groupWeek = (g:number) => renderList(days, (label,j) => row(label, rosterLine(g,slot(week,j)) || 'No assignment'));
+    return card('Who is where this week', renderList(units, (unit,k) =>
+        '<h3 class="kv-title">' + esc(unit) + '</h3>' + renderList(groups, (g,n) =>
+            g.unit === k ? expand(esc(g.name), weeklyCount(n+1)+' staff', groupWeek(n+1)) : '')));
 }
 let wholeWeek = false;
 function missingGroups(d: number) {
@@ -302,12 +277,14 @@ function postStaff(g:number,d:number){
     return staff.flatMap((p,i)=>availableOn(i,d) && !busy(i,d) ?
         segments(i,d).filter(s=>s.group===g).map(s=>({...s,name:p.name})):[]);
 }
+const localStaff = (g:number,d:number) => postStaff(g,d).flatMap(p=>p.spans);
 function calculateCoverage(g:number,d:number){
     const full=reliefNames(g,d),partial=partialFor(g,d);
     const relief=full.concat(partial.map(s=>s.name+' (shared) '+s.window));
+    if (session?.post===g) return {...coverageIntervals(session.start,session.end,0,session.need,localStaff(g,d)),relief};
     const need=posts ? requirement(g) : undefined;
     const fixed=posts ? 0 : get(13,g,d);
-    const local=posts ? postStaff(g,d).flatMap(p=>p.spans) : [];
+    const local=posts ? localStaff(g,d) : [];
     // Local and pool IDs both start at zero. Never deduplicate one against the other.
     const shifts=[...local,...partial.map(s=>({...s,person:-1-s.person}))];
     const peak=need && {start:need.at,need:need.peak};
@@ -349,15 +326,15 @@ function deskSpares(d:number){
     return postStaff(0,d).filter(p=>covering(p.id,d)<0);
 }
 function relief() {
-    const d=slot(week,day);
+    const d=currentSlot();
     if(posts){
         const i=posts.away.person;
         const note=segments(i,d).map(s=>s.note).filter(Boolean).join(', ');
-        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
+        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),session:session?.post===k+1 ? session : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
         const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
-            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No cleared officers')).join('');
+            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
         return card('Post coverage',clearances+(note?row(person(i),note):'')+
-            deskEditor({day:d,open:start,close:end,posts:model,spares:deskSpares(d),eligible},{expand,row,field,form,select,esc}));
+            deskEditor({day:d,open:start,close:end,posts:model,spares:deskSpares(d),eligible}));
     }
     const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
@@ -469,7 +446,7 @@ function impact(i:number,target:number,span:boolean) {
 function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
     const hours={open:wallTime(window.start),close:window.end==='24:00'?window.end:wallTime(window.end)};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
-        const shifts=intervals(k+1,slot(week,day));
+        const shifts=intervals(k+1,currentSlot());
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
@@ -482,31 +459,23 @@ let coverageView='rooms';
 let viewDay=true;
 let review='';
 function board() {
-    if(coverageView!=='rooms')return '<div id="shared"></div>';
-    const {partial}=pool(slot(week,day));
-    const gaps = days.flatMap((label, d) => {
+    if(coverageView!=='rooms')return sharedPanel();
+    const {partial}=pool(currentSlot());
+    const gaps = renderList(days, (label,d) => {
         const missing = missingGroups(d);
-        return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
+        return missing.length ? row(missing.map(id => group(Number(id))).join(', '), btn('View '+label,'edit:'+d)) : '';
     });
-    return (
-        (viewDay ? '' : dates()) +
-        '<div class="kv-actions"><span class="kv-small-strong" data-day-summary>'+ (groups.length-missingGroups(day).length) +
-        ' of '+groups.length+' '+campWords.rooms+' covered'+(posts?'':' · '+atGoal(day)+' with '+ideal+'+')+'</span>'+(viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1'))+
-        (profile.shared ? btn('Shared staffing','room') : '')+'</div>'+review+
-        (viewDay ? '<div id="shared"></div>' : '')+
-        (partial.length?card('Shared shifts by time',partial.map(t=>row(t.name,esc(groups[t.group].name)+' · '+t.window)).join('')):'') +
-        (viewDay ? '' : '<div class="kv-actions">' +
-        tab('This day', 'scope:0', !wholeWeek) +
-        tab('Whole week', 'scope:1', wholeWeek) +
-        '</div><div id="shared"></div>') +
-        relief() +
-        (gaps.length ? card('Below '+minimumLabel+' this week', gaps.join('')) : '') +
-        card(
-            'Time off',
-            staff.map((_, i) => (job(i) === off ? row(person(i), btn('Cancel time off', 'clear:' + i)) : '')).join('') ||
-                '<p>No one is off.</p>',
-        )
-    );
+    const counts = (groups.length-missingGroups(day).length)+' of '+groups.length+' '+campWords.rooms+' covered';
+    const status = counts + (posts ? '' : ' · '+atGoal(day)+' with '+ideal+'+');
+    const switchView = viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1');
+    const tools = '<div class="kv-actions"><span class="kv-small-strong" data-day-summary>'+status+'</span>'+
+        switchView+(profile.shared ? btn('Shared staffing','room') : '')+'</div>';
+    const scope = '<div class="kv-actions">'+tab('This day','scope:0',!wholeWeek)+tab('Whole week','scope:1',wholeWeek)+'</div>';
+    const shifts = renderList(partial, t => row(t.name,esc(groups[t.group].name)+' · '+t.window));
+    const away = renderList(staff, (_,i) => job(i)===off ? row(person(i),btn('Cancel time off','clear:'+i)) : '');
+    return (viewDay ? '' : dates()) + tools + review + (viewDay ? sharedPanel() : '') +
+        (shifts ? card('Shared shifts by time',shifts) : '') + (viewDay ? '' : scope+sharedPanel()) +
+        relief() + (gaps ? card('Below '+minimumLabel+' this week',gaps) : '') + card('Time off',away || '<p>No one is off.</p>');
 }
 function placementDays(i:number,w:number){
     const today=localToday();
@@ -643,58 +612,43 @@ function personal(i:number){
 }
 function people() {
     const editing = selected >= 0 && selected < staff.length;
-    return (
-        '<div class="kv-actions">' +
-
-        (canImport ? btn('Import '+campWords.teachers, 'go:import') : '') +
-        '</div>' +
-        '<div id="shared">' +
-        card(
-            editing ? person(selected) : selected === staff.length ? 'Add '+campWords.teachers : cap(campWords.teachers)+' details',
-            selected < 0 ? '<p>Select a person to edit their job or home '+campWords.room+'.</p>' : edit(selected)+(editing?personal(selected):''),
-        ) +
-        '</div>'
-    );
+    const title = editing ? person(selected) : selected === staff.length ? 'Add '+campWords.teachers : cap(campWords.teachers)+' details';
+    const details = selected < 0 ? '<p>Select a person to edit their job or home '+campWords.room+'.</p>' :
+        edit(selected) + (editing ? personal(selected) : '');
+    const unplaced = renderList(staff, (p,i) => !get(8,i) && !duty(p) ? row(person(i), btn('Edit staff','editstaff:'+i)) : '');
+    const actions = canImport ? btn('Import '+campWords.teachers,'go:import') : '';
+    return '<div class="kv-actions">'+actions+'</div>' + sharedPanel(card(title, details)) +
+        card('Without a home '+campWords.room, unplaced || '<p>All '+campWords.teachers+' have home '+campWords.rooms+'.</p>');
 }
 let editingGroup: { kind: 'group' | 'unit'; index: number; unit: number } | null = null;
 function structure() {
-    if (!editingGroup) return '<div id="shared"></div>';
+    if (!editingGroup) return sharedPanel();
     const { kind, index } = editingGroup;
     const unit = kind === 'unit';
     const name = unit ? units[index] : groups[index]?.name;
     const noun = unit ? campWords.ageGroup : campWords.room;
     const title = name ? esc(name) : 'New ' + noun;
-    const fields = unit ? field(cap(campWords.ageGroup), 'name', name) :
-        field(cap(campWords.room), 'name', name) + select(cap(campWords.ageGroup), 'unit', units, groups[index]?.unit ?? editingGroup.unit);
-    return '<div id="shared">' + card(title, form(kind + ':' + index, fields, name ? 'Save' : 'Add ' + noun) +
-        btn('Close', 'closegroup')) + '</div>';
+    const fields = field(cap(noun), 'name', name) + (unit ? '' :
+        select(cap(campWords.ageGroup), 'unit', units, groups[index]?.unit ?? editingGroup.unit));
+    return sharedPanel(card(title, form(kind + ':' + index, fields, name ? 'Save' : 'Add ' + noun) + btn('Close', 'closegroup')));
 }
 function intake() {
-    return card(
-        'Import '+campWords.teachers,
-        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Include headings to change the column order. Each row creates a separate job '+(storage?'in this installation.':'in this tab. Imported jobs stay out of Shared staffing.')+'</p>' +
-            '<div class="kv-actions tabs">' +
-            btn('Use example', 'example') +
-            '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09'+encodeURIComponent(cap(campWords.room))+'%0A">Download template</a></div>' +
-            form(
-                'paste',
-                '<label class="kv-field">'+cap(campWords.teachers)+' rows<textarea class="kv-textarea" name="rows" required>' +
-                    esc(pasted) +
-                    '</textarea></label>',
-                'Check rows',
-            ) +
-            (draft ? form('commit', draft, 'Add to '+campWords.teachers) : ''),
-    );
+    const room = cap(campWords.room);
+    const instructions = storage ? 'in this installation.' : 'in this tab. Imported jobs stay out of Shared staffing.';
+    const rows = '<label class="kv-field">'+cap(campWords.teachers)+' rows<textarea class="kv-textarea" name="rows" required>'+esc(pasted)+'</textarea></label>';
+    return card('Import '+campWords.teachers,
+        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+room+
+        ', separated by tabs. Include headings to change the column order. Each row creates a separate job '+instructions+'</p>'+
+        '<div class="kv-actions tabs">'+btn('Use example','example')+
+        '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09'+encodeURIComponent(room)+'%0A">Download template</a></div>'+
+        form('paste',rows,'Check rows')+(batch.length ? form('commit',importFields(),'Add to '+campWords.teachers) : ''));
 }
 let reviewedWork='';
 function localToday(){
     const now=new Date();
     return new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
 }
-function currentOpenDay(){
-    const now=localToday();
-    return seasonDates.findIndex(d=>d>=now);
-}
+function currentOpenDay(now=localToday()){ return seasonDates.findIndex(d=>d>=now); }
 function upcoming(){
     const today=localToday();
     const bookings=poolBookings(profile.room);
@@ -744,50 +698,30 @@ async function disableDepartment(button:HTMLButtonElement){
     show();
     window.scrollTo(0,0);
 }
+function jobLinks() {
+    if (!exampleJobs.length) return '';
+    const links = renderList(exampleJobs, ({id:i,name}) => {
+        const choice = pending === i ? 'ECLC example · '+esc(name)+' '+btn('Confirm link','link:'+i)+btn('Keep separate','decline') :
+            btn('Review match','match:'+i);
+        const availability = get(7,i) ? btn('Refresh availability','refresh:'+i) : btn('Simulate stale availability','stale:'+i);
+        return row(person(i)+' · #'+(i+1), get(6,i) ? availability : choice);
+    });
+    return card('Review job links',
+        '<p>Practice confirming a second job in ECLC. These examples block Wednesdays in this tab only. Shared staffing uses separate sample jobs.</p>'+links) +
+        card('Recovery rehearsal','<p>Close scheduling and reconcile the current sample links. This exercise uses the active roster in this tab.</p>'+
+            btn('Start reconciliation','recover'));
+}
 function owner() {
-    if (!get(3))
-        return card(
-            get(1) ? 'Scheduling closed for recovery' : get(2) ? profile.words.center+' disabled' : 'Owner review',
-            '<p>Switch to the owner example to manage '+(exampleJobs.length?'links, recovery and departments':'this department')+'.</p>',
-        );
-    if (get(1))
-        return card(
-            'Reconcile before reopening',
-            '<p>Scheduling is closed. Verify each restored link.</p>' +
-                exampleJobs
-                    .map(({id:i,name}) =>
-                        get(5, i)
-                            ? row(person(i) + ' ↔ ECLC example · ' + esc(name), btn('Confirm restored link', 'restore:' + i))
-                            : '',
-                    )
-                    .join('') +
-                btn('Reopen '+profile.words.center, 'reopen'),
-        );
-    if (get(2)) return card(profile.words.center+' is disabled', btn('Enable '+profile.words.center, 'enable'));
-    return (
-        (exampleJobs.length ? card(
-            'Review job links',
-            '<p>Practice confirming a second job in ECLC. These examples block Wednesdays in this tab only. Shared staffing uses separate sample jobs.</p>' +
-                exampleJobs
-                    .map(({id:i,name}) =>
-                        row(
-                            person(i) + ' · #' + (i + 1),
-                            get(6, i)
-                                ? get(7, i)
-                                    ? btn('Refresh availability', 'refresh:' + i)
-                                    : btn('Simulate stale availability', 'stale:' + i)
-                                : pending === i
-                                  ? 'ECLC example · '+esc(name)+' '+btn('Confirm link', 'link:' + i) + btn('Keep separate', 'decline')
-                                  : btn('Review match', 'match:' + i),
-                        ),
-                    )
-                    .join(''),
-        ) : '') +
-        (exampleJobs.length ? card(
-            'Recovery rehearsal',
-            '<p>Close scheduling and reconcile the current sample links. This exercise uses the active roster in this tab.</p>' +
-                btn('Start reconciliation', 'recover'),
-        ) : '') +
+    const center = profile.words.center;
+    if (!get(3)) return card(get(1) ? 'Scheduling closed for recovery' : get(2) ? center+' disabled' : 'Owner review',
+        '<p>Switch to the owner example to manage '+(exampleJobs.length?'links, recovery and departments':'this department')+'.</p>');
+    if (get(1)) return card('Reconcile before reopening',
+        '<p>Scheduling is closed. Verify each restored link.</p>' +
+        renderList(exampleJobs, ({id:i,name}) => get(5,i) ?
+            row(person(i)+' ↔ ECLC example · '+esc(name),btn('Confirm restored link','restore:'+i)) : '') +
+        btn('Reopen '+center,'reopen'));
+    if (get(2)) return card(center+' is disabled', btn('Enable '+center,'enable'));
+    return (jobLinks() +
         profile.restrictions.map(({post})=>card(esc(groups[post-1].name)+' · Qualifications',
             '<p>Example clearances only. Remove assignments and the home post before revoking clearance.</p>'+
             staff.map((_,id)=>{
@@ -797,76 +731,33 @@ function owner() {
         future()
     );
 }
+function leaveRow(_: Staff, i:number) {
+    const action = !working(i) ? '<span data-away>Not working this week</span>' :
+        job(i) === off ? btn('Cancel time off','clear:'+i) : btn('Mark off','away:'+i);
+    return row(person(i)+' · '+esc(assignment(i)), action);
+}
 function view() {
-    if (page === 'history')
-        return '<div id="shared"></div>';
-    if(get(1)||get(2))return owner();
-    if(page==='people')return owner();
-    if (page === 'calendar')
-        return '<div id="shared">'+matrix() + card(
-            cap(campWords.teachers)+' by day',
-            staff
-                .map((p, i) =>
-                    expand(
-                        person(i),
-                        esc(roleName(p)),
-                        days.map((d, k) => row(d, esc(assignment(i, k)) + btn('Edit', 'edit:' + k))).join(''),
-                    ),
-                )
-                .join(''),
-        )+'</div>';
+    if (page === 'history') return sharedPanel();
+    if (isClosed() || page === 'people') return owner();
+    if (page === 'calendar') {
+        const byPerson = renderList(staff, (p,i) => expand(person(i), esc(roleName(p)),
+            renderList(days, (d,k) => row(d,esc(assignment(i,k))+btn('Edit','edit:'+k)))));
+        return sharedPanel(matrix()+card(cap(campWords.teachers)+' by day', byPerson));
+    }
     if (page === 'day') return board();
-    if (page === 'teachers') return people() + card('Without a home '+campWords.room,
-        staff.map((p, i) => !get(8,i) && !duty(p) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '').join('') ||
-            '<p>All '+campWords.teachers+' have home '+campWords.rooms+'.</p>');
+    if (page === 'teachers') return people();
     if (page === 'rooms') return structure();
-    if (page === 'import') return '<div id="shared">'+intake()+'</div>';
-    if (page === 'setup')
-        return '<div id="shared"><div slot="team" class="kv-actions">'+tab(cap(campWords.rooms),'go:rooms',false)+tab(cap(campWords.teachers),'go:teachers',false)+'</div></div>';
-    if (page === 'leave')
-        return (
-            dates() + relief() + '<div id="shared"></div>' +
-            card(
-                'Full-day time off',
-                '<label class="kv-label">Find staff <input type="search" class="kv-input" id="find-staff"></label>' +
-                staff
-                    .map((_, i) =>
-                        row(
-                            person(i)+' · '+esc(assignment(i)),
-                            !working(i) ? '<span data-away>Not working this week</span>' : job(i) === off ? btn('Cancel time off', 'clear:' + i) : btn('Mark off', 'away:' + i),
-                        ),
-                    )
-                    .join(''),
-            )
-        );
-    if (page === 'tosend' && planBlocked())
-        return (
-            dates() +
-            card(
-                'Check availability',
-                '<p>Refresh availability and resolve conflicts before sharing this day.</p>' +
-                    btn('Check coverage', 'go:day'),
-            )
-        );
-    if (page === 'tosend')
-        return (
-            '<div id="shared"></div>' + dates() +
-            card(
-                'Daily staffing summary',
-                '<p>' +
-                    esc(camp) +
-                    ' · ' +
-                    labelDay(slot(week, day)) +
-                    ' · ' +
-                    clockSpan(start,end) + ' · ' + currentBreak() +
-                    '</p>' +
-                    roster(day) +
-                    btn('Print', 'print') +
-                    btn('Copy summary', 'copy') +
-                    '<p>Preview only. No messages are sent.</p>',
-            )
-        );
-    return '<div id="shared"></div>';
+    if (page === 'import') return sharedPanel(intake());
+    if (page === 'setup') return sharedPanel('<div slot="team" class="kv-actions">'+
+        tab(cap(campWords.rooms),'go:rooms',false)+tab(cap(campWords.teachers),'go:teachers',false)+'</div>');
+    if (page === 'leave') return dates()+relief()+sharedPanel()+card('Full-day time off',
+        '<label class="kv-label">Find staff <input type="search" class="kv-input" id="find-staff"></label>'+renderList(staff,leaveRow));
+    if (page !== 'tosend') return sharedPanel();
+    if (planBlocked()) return dates()+card('Check availability',
+        '<p>Refresh availability and resolve conflicts before sharing this day.</p>'+btn('Check coverage','go:day'));
+    const heading = [esc(camp), labelDay(currentSlot()), clockSpan(start,end), currentBreak()].join(' · ');
+    return sharedPanel()+dates()+card('Daily staffing summary', '<p>'+heading+'</p>'+roster(day)+
+        btn('Print','print')+btn('Copy summary','copy')+'<p>Preview only. No messages are sent.</p>');
 }
 type Edit = LeaveEdit | {type:'saveRecord';kind:'message';record:Message};
 type QueueAction = Edit | {type:'saveRecords';changes:Edit[]} | {type:'sendMessages';ids:string[]};
@@ -917,11 +808,7 @@ function saveLeave(edits:LeaveEdit[],by?:string){
         }),by);
     }
     requests.splice(0,requests.length,...plan.requests);
-    if(focus!==undefined){
-        week=weekOf(focus);
-        days=weekDays(week);
-        day=dayOf(focus);
-    }
+    if (focus!==undefined) focusDay(focus);
     const answer=edits.find(e=>e.kind==='request' && e.record.status==='accepted');
     if(answer?.kind==='request')return answer.record.startDate?'Request accepted.':'Earlier request canceled.';
     if(edits[0].type==='removeRecord')return 'Time off canceled.';
@@ -932,7 +819,7 @@ function saveLeave(edits:LeaveEdit[],by?:string){
 // No transport. Validate a whole request before changing any assignment.
 function queueAction(change: QueueAction) {
     const invalid = () => { throw new Error('Check this action. '+campWords.center+' supports full days in the current season.'); };
-    if (get(1) || get(2)) return invalid();
+    if (isClosed()) return invalid();
     if (change.type === 'sendMessages') {
         const drafts = change.ids.map(id => messages.find(m => m.id === id && m.status === 'draft'));
         if (!drafts.length || drafts.some(m => !m)) return invalid();
@@ -979,7 +866,7 @@ type SharedScreen = {
     screen: string;
     data: Records;
     today: string;
-    days: { date: string; name: string; line: string; chosen: boolean; missing: string[]; absent: string[] }[];
+    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[] }[];
     blocked: boolean;
     plan: { all: string; summary: string };
     onDay(date: string): void;
@@ -987,6 +874,16 @@ type SharedScreen = {
     onMove(id: string, room: string | null): void;
 };
 let mount: (screen: SharedScreen) => void;
+function focusDay(index:number) {
+    week=weekOf(index);
+    days=weekDays(week);
+    day=dayOf(index);
+}
+function selectDate(index:number, error:string, openCoverage=false) {
+    if (!seasonDates[index]) { el('notice').textContent=error; return; }
+    focusDay(index);
+    run(openCoverage ? 'go:day' : 'day:'+day);
+}
 function present(target: HTMLElement | null) {
     const date = (i: number) => seasonDates[slot(week, i)];
     const today = date(day);
@@ -994,14 +891,15 @@ function present(target: HTMLElement | null) {
     const teachers = staff.flatMap((p, i) =>
         page === 'day' && (!working(i) || job(i) === off)
             ? []
-            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,slot(week, day))>=0 ? dutyLabel(i,slot(week, day)) : roleName(p), active: true, email: exampleEmail(i) }],
+            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,currentSlot())>=0 ? dutyLabel(i,currentSlot()) : roleName(p), active: true, email: exampleEmail(i) }],
     );
-    const shared=page==='day'&&!wholeWeek?pool(slot(week,day)).staff:[];
+    const shared=page==='day'&&!wholeWeek?pool(currentSlot()).staff:[];
+    const roster = [...teachers,...shared];
     const data: Records = {
         words,
         center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [...profile.weekdays], openTime: start, closeTime: wallTime(end) },
         messages, requests,
-        teachers: [...teachers,...shared],
+        teachers: roster,
         ageGroups: units.map((name, i) => ({ id: String(i + 1), name })),
         rooms: groups.map((g, i) => ({
             id: String(i + 1),
@@ -1010,10 +908,10 @@ function present(target: HTMLElement | null) {
             displayOrder: i,
             active: true,
         })),
-        usualBlocks: [...teachers,...shared].flatMap((t) => {
+        usualBlocks: roster.flatMap((t) => {
             const i = Number(t.id) - 1,
                 group = 'group' in t ? t.group : page === 'teachers' || page === 'rooms' ? get(8, i) : job(i);
-            const shifts=page==='day' && posts && !('group' in t) ? segments(i,slot(week,day)) : [{group,start,end,index:0}];
+            const shifts=page==='day' && posts && !('group' in t) ? segments(i,currentSlot()) : [{group,start,end,index:0}];
             const weekdays=page==='rooms' ? profile.weekdays : [profile.weekdays[day]];
             return weekdays.flatMap(weekday=>shifts.map(s=>({
                 id:'shift-'+t.id+'-'+weekday+(s.index?'-'+s.index:''),
@@ -1034,17 +932,16 @@ function present(target: HTMLElement | null) {
         const away = absent.length;
         return {
             date: date(d),
-            name: labelDay(slot(week, d)),
             missing, absent,
             line: (missing.length ? missing.length + ' below '+(posts?'target':minimum) : posts?'All posts covered':minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(uncovered(d).length?' · Review duties':''),
             chosen: d === day,
         };
     });
-    const closed = Boolean(get(1) || get(2));
+    const closed = isClosed();
     const employee=selected;
     mount({
         submitRequest:page==='teachers'&&staff[employee]&&!closed ? async request=>{
-            if(!target?.isConnected || page!=='teachers'||employee!==selected || get(1)||get(2))return {outcome:'closed'};
+            if(!target?.isConnected || page!=='teachers'||employee!==selected || isClosed())return {outcome:'closed'};
             try{
                 const entry=staffRequest(request,employee,exampleEmail(employee),localToday(),{
                     dates:seasonDates,absences:absences(),requests,available:availableOn});
@@ -1056,7 +953,7 @@ function present(target: HTMLElement | null) {
         }:undefined,
         target, breaks,
         async onSettings(values){
-            if(get(1)||get(2)||page!=='setup')return;
+            if(isClosed()||page!=='setup')return;
             const edit=++settingsEdit;
             const name=values.name.trim();
             const notice=el('notice');
@@ -1069,6 +966,10 @@ function present(target: HTMLElement | null) {
             const closing=toTime(close);
             if(!breakPolicy(values.breaks,values.start,closing)){
                 notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
+                return;
+            }
+            if(session && (values.start>session.start || closing<session.end)){
+                notice.textContent='Keep the session within opening hours. Changes were not saved.';
                 return;
             }
             if(posts && engine.desk_hours(open,close)){
@@ -1133,53 +1034,28 @@ function present(target: HTMLElement | null) {
                 run('layout:1');
                 return;
             }
-            if(key==='pick' && id){
-                const selected=seasonDates.indexOf(id);
-                if(selected<0){el('notice').textContent='Choose an open day in this season.';return;}
-                week=weekOf(selected);
-                days=weekDays(week);
-                run('day:'+dayOf(selected));
-                return;
-            }
-            if(key==='placements' && id){
-                run('layout:0');
-                return;
-            }
+            if (key==='pick' && id) return selectDate(seasonDates.indexOf(id),'Choose an open day in this season.');
+            if (key==='placements' && id) return run('layout:0');
             if (key === 'add' && page==='teachers') return run('editstaff:'+staff.length);
             if (key === 'previous' || key === 'next' || key === 'today') {
                 if(page==='day'){
                     const dir=key==='next'?1:-1;
-                    let next=slot(week, day)+dir*(coverageView==='week'?offsets.length:1);
+                    let next=currentSlot()+dir*(coverageView==='week'?offsets.length:1);
                     if(coverageView==='month'){
                         const month=today.slice(0,7);
                         const choices=seasonDates.filter(d=>dir>0?d.slice(0,7)>month:d.slice(0,7)<month);
                         next=seasonDates.indexOf(choices[dir>0?0:choices.length-1]);
                     }
                     if(key==='today')next=currentOpenDay();
-                    if(!seasonDates[next]){el('notice').textContent='Outside the season.';return;}
-                    week=weekOf(next);
-                    days=weekDays(week);
-                    run('day:'+dayOf(next));
-                    return;
+                    return selectDate(next,'Outside the season.');
                 }
                 const n = key === 'today' ? weekOf(currentOpenDay()) : week + (key === 'next' ? 1 : -1);
-                if (n < 0 || n >= seasonWeeks.length) {
-                    el('notice').textContent = 'Outside the season.';
-                    return;
-                }
-                run('week:' + n);
+                if (seasonWeeks.includes(n)) run('week:'+n);
+                else el('notice').textContent='Outside the season.';
                 return;
             }
-            if (key === 'day' && id) {
-                const selectedDay = seasonDates.indexOf(id);
-                if (selectedDay < 0) {
-                    el('notice').textContent='Choose an open day from '+labelDay(0)+' to '+labelDay(seasonDates.length-1)+'.';
-                    return;
-                }
-                week=weekOf(selectedDay);
-                days=weekDays(week);
-                day=dayOf(selectedDay);
-            }
+            if (key === 'day' && id) return selectDate(seasonDates.indexOf(id),
+                'Choose an open day from '+labelDay(0)+' to '+labelDay(seasonDates.length-1)+'.', true);
             if (key === 'rooms' && id) return run('editgroup:' + (Number(id) - 1));
             if (key === 'add-room') return run('editgroup:' + groups.length + ':' + (id || '1'));
             if (key === 'add-age-group') return run('editunit:' + units.length);
@@ -1188,18 +1064,14 @@ function present(target: HTMLElement | null) {
             else run('go:' + key);
         },
         onDay(value) {
-            const d = summaries.findIndex((x) => x.date === value);
-            if (d >= 0) {
-                run('day:' + d);
-            }
+            const d = summaries.findIndex(x => x.date === value);
+            if (d >= 0) run('day:'+d);
         },
-        onSelect(id) {
-            run('editstaff:' + (Number(id) - 1));
-        },
+        onSelect: id => run('editstaff:'+(Number(id)-1)),
         onMove(id, room) {
             const person= profile.shared ? floatIndex(id) : -1;
             if(person>=0){
-                if(profile.room===undefined||page!=='day'||wholeWeek||get(1)||get(2))return;
+                if(profile.room===undefined||page!=='day'||wholeWeek||isClosed())return;
                 void placeFloat(profile.room,person,today,start,end,Number(room)).then(ok=>{
                     message=ok?(room?'Shared assignment saved.':'Shared assignment released.'):'Open Shared staffing to refresh or release the existing assignment.';
                     if(document.getElementById('content'))show();
@@ -1218,7 +1090,8 @@ function show() {
     reconcile();
     remember();
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
-    el('notice').textContent = message || (week===weekOf(currentOpenDay()) && seasonDates[currentOpenDay()]!==localToday() ? 'Not open today. Showing the next working week.' : '');
+    const today=localToday(), open=currentOpenDay(today);
+    el('notice').textContent = message || (week===weekOf(open) && seasonDates[open]!==today ? 'Not open today. Showing the next working week.' : '');
     paint={pool:snapshot(readPool),coverage:snapshot(calculateCoverage),segments:snapshot(readSegments)};
     try {
         el('content').innerHTML = view();
@@ -1226,32 +1099,20 @@ function show() {
         checkpoint();
     } finally { paint=undefined; }
 }
-let batch: { name: string; role: string; group: number }[] = [];
-function checkRows() {
-    draft = '';
-    batch = [];
-    batch = staffRows(pasted,{room:campWords.room,roles,groups:picks()});
-    draft = batch
-        .map(
-            (b, i) =>
-                '<div class="row intake"><strong>' +
-                esc(b.name) +
-                '</strong>' +
-                select(
-                    'Job / role',
-                    'role' + i,
-                    [...roles, 'Check ' + b.role],
-                    roles.includes(b.role) ? roles.indexOf(b.role) : roles.length,
-                ) +
-                select(cap(campWords.room), 'group' + i, [...picks(), 'Check '+campWords.room], b.group < 0 ? picks().length : b.group) +
-                '</div>',
-        )
-        .join('');
+let batch: ReturnType<typeof staffRows> = [];
+function importFields() {
+    const homes = picks();
+    return renderList(batch, ({name,role,group},i) => {
+        const job = roles.indexOf(role);
+        return '<div class="row intake"><strong>'+esc(name)+'</strong>' +
+            select('Job / role','role'+i,[...roles, 'Check '+role],job < 0 ? roles.length : job) +
+            select(cap(campWords.room),'group'+i,[...homes,'Check '+campWords.room],group < 0 ? homes.length : group)+'</div>';
+    });
 }
 let checking:HTMLElement|undefined;
 export async function withVerifiedPlan(proceed:()=>void){
     const source=el('shared');
-    if(!source || checking===source || get(1) || get(2) || planBlocked())return;
+    if(!source || checking===source || isClosed() || planBlocked())return;
     const check=profile.shared && checkCampPlan();
     if(check){
         checking=source;
@@ -1283,11 +1144,12 @@ async function copySummary(summary:string){
 }
 function saveDesk(action:string,val:(key:string)=>string){
     const [op,x,y,z,key='0']=action.split(':');
-    const g=Number(op==='need'||op==='relieve'?x:y),d=slot(week,day);
+    const g=Number(op==='need'||op==='relieve'?x:y),d=currentSlot();
     const post=groups[g-1];
     if(!posts || !post || !['leave','day'].includes(page))throw new Error(err[1]);
     const time=(key:string)=>validClock(val(key))?serviceTime(val(key)):'';
     if(op==='need'){
+        if (session?.post===g) throw new Error('This post follows its session hours.');
         const base=Number(val('base')),peak=Number(val('peak')),at=time('at');
         if(![base,peak].every(n=>Number.isInteger(n)&&n>=1&&n<=99))
             throw new Error('Enter 1 to 99 staff for each part of the day.');
@@ -1357,9 +1219,7 @@ function action(a: string, f = new FormData()) {
             editingGroup = { kind: op === 'editgroup' ? 'group' : 'unit', index: i, unit: Number(a.split(':')[2] ?? 1) - 1 };
             page = 'rooms';
             break;
-        case 'closegroup':
-            editingGroup = null;
-            break;
+        case 'closegroup': editingGroup = null; break;
         case 'go':
             if (!isRoute(x)) return;
             coverageView='rooms';
@@ -1369,33 +1229,30 @@ function action(a: string, f = new FormData()) {
             wholeWeek = false;
             page = x;
             pending = -1;
-            draft = '';
             batch = [];
             break;
-        case 'week':
-            week = i;
-            days = weekDays(i);
-            day = i===weekOf(currentOpenDay()) ? dayOf(currentOpenDay()) : 0;
+        case 'week': {
+            const today = currentOpenDay();
+            focusDay(i===weekOf(today) ? today : slot(i));
             break;
+        }
         case 'layout':
             viewDay=i===1;
             wholeWeek=false;
             break;
-        case 'scope':
-            wholeWeek = i === 1;
-            break;
+        case 'scope': wholeWeek = i === 1; break;
         case 'editstaff':
             selected = i;
             page = 'teachers';
             break;
         case 'day':
-            day = i;
-            break;
         case 'edit':
-            coverageView='rooms';
-            viewDay=true;
+            if (op==='edit') {
+                coverageView='rooms';
+                viewDay=true;
+                page='day';
+            }
             day = i;
-            page = 'day';
             break;
         case 'access':
             act(13, 0, 1 - get(3));
@@ -1407,12 +1264,10 @@ function action(a: string, f = new FormData()) {
             return;
         }
         case 'match':
-            if(page!=='people' || !get(3) || get(1) || get(2) || !exampleJobs[i] || get(6,i))throw new Error(err[8]);
+            if(page!=='people' || !get(3) || isClosed() || !exampleJobs[i] || get(6,i))throw new Error(err[8]);
             pending = i;
             break;
-        case 'decline':
-            pending = -1;
-            break;
+        case 'decline': pending = -1; break;
         case 'link':
             if (page!=='people' || !exampleJobs[i] || pending !== i) throw new Error(err[8]);
             act(4, i, 1);
@@ -1455,7 +1310,7 @@ function action(a: string, f = new FormData()) {
             record('Setup',profile.words.center+' enabled');
             break;
         default:
-            if (get(1) || get(2)) throw new Error(err[2]);
+            if (isClosed()) throw new Error(err[2]);
             if (['group', 'unit', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
             switch (op) {
                 case 'clearance': {
@@ -1494,11 +1349,11 @@ function action(a: string, f = new FormData()) {
                     message = 'Home '+campWords.room+' updated. Daily coverage is unchanged.';
                     break;
                 case 'release-duty':
-                    act(25,i,0,slot(week, day));
+                    act(25,i,0,currentSlot());
                     message='Cover released. Review this duty.';
                     break;
                 case 'duty': {
-                    const d=slot(week, day),sub=Number(val('sub'));
+                    const d=currentSlot(),sub=Number(val('sub'));
                     if(!val('sub') || !dutyChoices(d).some(o=>o.i===sub))throw new Error(err[10]);
                     const before=destination(sub,d);
                     act(24,i,sub,d);
@@ -1510,7 +1365,7 @@ function action(a: string, f = new FormData()) {
                     break;
                 }
                 case 'relief': {
-                    const g=Number(a.split(':')[2]), d=slot(week, day);
+                    const g=Number(a.split(':')[2]), d=currentSlot();
                     if(staff[i].role!=='Counselor')throw new Error(err[1]);
                     const before=destination(i,d);
                     act(19,i,g,d);
@@ -1532,18 +1387,18 @@ function action(a: string, f = new FormData()) {
                     const moved=(span?offsets:[day]).filter(k=>job(i,k)!==g);
                     const prior=moved.map(k=>destination(i,slot(week, k)));
                     if(span)act(15,i,g,slot(week));
-                    else act(3,i,g,slot(week, day));
+                    else act(3,i,g,currentSlot());
                     moved.forEach((k,n)=>trackDay(i,slot(week, k),prior[n]));
                     message = 'Assignment updated.'+(moved.some(k=>seasonDates[slot(week, k)]>=localToday())?' Check To send.':'');
                     break;
                 }
                 case 'away':
-                    act(3, i, off, slot(week, day));
-                    message = staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,slot(week, day))-1]?.name ?? roleName(staff[i]));
+                    act(3, i, off, currentSlot());
+                    message = staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,currentSlot())-1]?.name ?? roleName(staff[i]));
                     break;
                 case 'clear':
-                    act(busy(i,slot(week, day)) ? 16 : 18, i, 0, slot(week, day));
-                    absenceDetails.delete(i+'-'+(slot(week, day)));
+                    act(busy(i,currentSlot()) ? 16 : 18, i, 0, currentSlot());
+                    absenceDetails.delete(i+'-'+(currentSlot()));
                     message = 'Time off canceled. '+assignment(i)+'.';
                     break;
                 case 'staff': {
@@ -1599,12 +1454,10 @@ function action(a: string, f = new FormData()) {
                     message = cap(campWords.room)+' saved.';
                     break;
                 case 'example':
-                    pasted = 'Alex Reed\tUnit head\t' + groups[0].name + '\nSam Lee\tCounselor';
-                    checkRows();
-                    break;
                 case 'paste':
-                    pasted = String(f.get('rows') ?? '');
-                    checkRows();
+                    pasted = op==='example' ? 'Alex Reed\tUnit head\t'+groups[0].name+'\nSam Lee\tCounselor' : String(f.get('rows') ?? '');
+                    batch = [];
+                    batch = staffRows(pasted,{room:campWords.room,roles,groups:picks()});
                     break;
                 case 'commit': {
                     if (!batch.length) throw new Error('Check the rows first.');
@@ -1617,7 +1470,7 @@ function action(a: string, f = new FormData()) {
                     });
                     accepted.forEach((b) => add(b.name, b.role, b.group));
                     message = batch.length + ' jobs added. No links created.';
-                    draft = pasted = '';
+                    pasted = '';
                     batch = [];
                     page = 'teachers';
                     break;
@@ -1670,7 +1523,6 @@ el('workspace').addEventListener('input', (e) => {
     }
     if (e.target instanceof HTMLTextAreaElement && e.target.name === 'rows') {
         pasted = e.target.value;
-        draft = '';
         batch = [];
         document.querySelector('form[data-action="commit"]')?.remove();
     }
@@ -1738,7 +1590,7 @@ export function roomMonday(w:number){
 }
 export function directorWeek(){
     const monday=roomMonday(week);
-    const closed=get(1)||get(2);
+    const closed=isClosed();
     const summary=days.map((label,k)=>{
         const d=slot(week,k), date=seasonDates[d];
         if(closed)return {label,date,text:'Closed for review'};

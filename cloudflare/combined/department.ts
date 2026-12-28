@@ -41,14 +41,18 @@ function groupsFor(areas: string[][]) {
     return areas.flatMap((names, unit) => names.map(name => ({ name, unit })));
 }
 
-function example(posts?:typeof deskExample) {
+type PostExample = typeof deskExample & {
+    jobRoles?:string[];
+    session?:{post:number;start:string;end:string;need:number;label:string};
+};
+function example(posts?:PostExample) {
     const jobs: { person: Staff; home: number; weeks: number }[] = [];
     function add(person: Staff, home = 0, weeks = 255) {
         jobs.push({ person, home, weeks });
     }
     if (posts) {
-        posts.teams.forEach((team,k)=>team.forEach(name=>add({name,role:posts.roles[0]},k+1)));
-        posts.relief.forEach(name=>add({name,role:'On call'}));
+        posts.teams.forEach((team,k)=>team.forEach(name=>add({name,role:posts.jobRoles?.[jobs.length] ?? posts.roles[0]},k+1)));
+        posts.relief.forEach(name=>add({name,role:posts.jobRoles?.[jobs.length] ?? 'On call'}));
         return { jobs, roles: posts.roles, units: [...posts.units],
             groups: groupsFor(posts.posts) };
     }
@@ -105,8 +109,22 @@ const securityExample = {
     ...deskExample, roles:['Officer','Supervisor','On call'], units:['Campus'],
     posts:[['Main entrance','Visitor gate']], away:{...deskExample.away,label:'Patrol'},
 };
+const fitnessProfile: AssignmentProfile = {
+    ...deskProfile, name:'Community Fitness', weekdays:[1,2,3,4,5], minimum:1, ideal:2,
+    words:{...deskProfile.words,center:'Fitness',teacher:'team member'},
+};
+const fitnessExample: PostExample = {
+    roles:['Attendant','Trainer','Instructor','On call'], units:['Fitness center','Group exercise'],
+    posts:[['Fitness desk','Gym floor'],['Studio A']],
+    teams:[['Maya Lake'],['Sam Reed','Jules Park'],['Tess Gray']], relief:['Ivy Hart','Kai Bell'],
+    jobRoles:['Attendant','Trainer','Attendant','Instructor','On call','Instructor'],
+    away:{person:1,start:'09:00',end:'10:00',label:'Training'},
+    peak:{start:'16:00',need:2},
+    session:{post:3,start:'10:00',end:'11:00',need:1,label:'Strength class'},
+};
 export function localProfile(id:string) {
-    const selected = id==='security' ? securityProfile : id==='camp' ? campProfile : id==='front-desk' ? deskProfile : undefined;
+    const profiles = new Map([['fitness',fitnessProfile],['security',securityProfile],['camp',campProfile],['front-desk',deskProfile]]);
+    const selected = profiles.get(id);
     if (!selected) throw new Error('Unknown department');
     return {...assignmentProfile(selected), room:undefined, shared:false};
 }
@@ -120,13 +138,13 @@ export function assignmentProfile(profile: AssignmentProfile) {
         )) throw new Error('Invalid assignment profile');
     // Only explicit fixtures have a shared pool. Job links remain a separate capability.
     const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
-    const posts = profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : undefined;
+    const posts: PostExample | undefined = profile===fitnessProfile ? fitnessExample : profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : undefined;
     return {
         example: example(posts),
         overnight: profile===securityProfile,
         // Only these seeded jobs hold the visitor gate clearance in the example.
-        restrictions: profile===securityProfile ? [{post:2, jobs:[4,5,6,7]}] : [],
-        posts: posts && { peak: posts.peak, away: posts.away },
+        restrictions: profile===fitnessProfile ? [{post:3, jobs:[4,6]}] : profile===securityProfile ? [{post:2, jobs:[4,5,6,7]}] : [],
+        posts: posts && { peak: posts.peak, away: posts.away, session: posts.session },
         minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays),
         canImport: imports === 'allowed', room, shared: room!==undefined,
     };

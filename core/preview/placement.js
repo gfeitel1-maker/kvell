@@ -443,7 +443,7 @@ for (const root of [school, summer]) {
     link.href = root === school ? assignmentPath + location.search : schoolUrl;
     // A separate tab keeps each in-memory assignment workspace intact.
     if (profile.shared) {
-        for (const [path, label] of [[profile.posts ? '/camp' : '/front-desk', profile.posts ? 'Camp' : 'Front Desk'], ['/security/', 'Security']]) {
+        for (const [path, label] of [[profile.posts ? '/camp' : '/front-desk', profile.posts ? 'Camp' : 'Front Desk'], ['/security/', 'Security'], ['/fitness/', 'Fitness']]) {
             const other = document.createElement('a');
             other.className = 'camp-link';
             other.href = path;

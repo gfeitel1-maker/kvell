@@ -113,6 +113,7 @@ export async function verify(out) {
             assert(await chrome.js("return deep(document,'.day-slot button').some(b => b.getClientRects().length) && !document.querySelector('#loading')"));
         }
         await chrome.send('Log.disable');
+        const fitness = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=fitness]').href");
         const security = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=security]').href");
         await chrome.send('Page.navigate', { url: security });
         await waitFor('.day-slot button');
@@ -124,6 +125,38 @@ export async function verify(out) {
                 deviceScaleFactor: 1,
                 mobile: false,
             });
+            await chrome.send('Page.navigate', { url: fitness });
+            await waitFor('#summer:not([hidden]) c-kvell-home');
+            await waitFor('.day-slot button');
+            assert(await chrome.js(`return document.title.includes('Fitness') && !document.querySelector('.picker, #school, #staffing, #loading') &&
+                document.documentElement.scrollWidth <= innerWidth`), 'Fitness must open independently at '+width);
+            await chrome.js(`deep(document,'.day-slot button')[0].click(); deep(document,'[data-screen="leave"]')[0].click()`);
+            await waitFor('[data-action="away:3"]');
+            await chrome.js(`document.querySelector('[data-action="away:3"]').click()`);
+            await waitFor('[data-action="relieve:3:0:0"]');
+            assert(await chrome.js(`
+                const relief=document.querySelector('[data-action="relieve:3:0:0"]');
+                const {person,start,end}=relief.elements;
+                if (!person.options[1].disabled || person.options[2].disabled ||
+                    start.value!=='10:00' || end.value!=='11:00') return false;
+                // Removing a disabled attribute must never grant instructor clearance.
+                person.options[1].disabled=false;
+                person.value='1';
+                relief.requestSubmit();
+                if(!document.getElementById('notice').textContent.includes('clearance')) return false;
+                person.value='2';
+                start.value='11:00';
+                end.value='12:00';
+                relief.requestSubmit();
+                if(!document.getElementById('notice').textContent.includes('gap')) return false;
+                start.value='10:00';
+                end.value='11:00';
+                relief.requestSubmit();
+                return true;
+            `),'Only a qualified substitute can take the class');
+            await waitFor('[data-action="shift:5:3:0"]');
+            assert(await chrome.js(`return !document.querySelector('[data-action="relieve:3:0:0"]') &&
+                document.documentElement.scrollWidth<=innerWidth`),'Confirmed class relief must close the gap');
             let reference, rooms, screens;
             for (const route of ['index.html', 'camp.html','front-desk.html']) {
                 const desk=route==='front-desk.html';

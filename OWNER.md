@@ -45,7 +45,7 @@ destination and sign-in separately. Record gaps and remove temporary access with
 ## Choose independent departments
 
 Run `node cloudflare/combined/build.mjs ../my-site --only security front-desk` with one or more
-of `eclc`, `camp`, `front-desk`, `security` in display order. Use a fresh directory and serve
+of `eclc`, `camp`, `front-desk`, `security`, `fitness` in display order. Use a fresh directory and serve
 its root over HTTP with directory indexes. A single selection opens directly. Multiple
 selections share a department menu. Leaving a department resets its fictional data.
 Open departments in separate tabs to keep work visible. No shared staffing or persistence
@@ -120,7 +120,7 @@ not establish that a department can save or that a host supports it.
 
 With the pinned toolchain and dependencies installed, run
 `node cloudflare/combined/build.mjs ../my-preview camp` from the repository root.
-Use an unused output directory. Replace `camp` with `front-desk` or `security`
+Use an unused output directory. Replace `camp` with `front-desk`, `fitness` or `security`
 for a post-based example. Omitting the department builds the combined preview.
 Serve only the selected output on a separate static origin. No room worker,
 API bindings or other department pages are needed. Never overlay an older output.
@@ -133,6 +133,13 @@ Publish the complete new directory together. Each combined page uses one version
 folder for its script and both engines. The update retains one previous set so
 an older page can still open during rollout. Check a fresh page and an older
 page before retiring the last copy. If startup stalls, reload the page.
+
+Fitness at `/fitness/` uses the same post editor. Its example has a desk, a gym
+floor and a weekday strength class from 10 to 11. In the example data in
+`department.ts`, the session sets Studio A's coverage window. The trainer's
+9 to 10 training block affects availability only. Keep client bookings out of
+Kvell. The owner grants instructor clearance separately from changing a role.
+Use Coverage to test a one-day substitute without changing future classes.
 
 Security is an independent synthetic example at `/security/`. In Setup, use a later
 opening than closing time for overnight coverage (for example 22:00 to 06:00).

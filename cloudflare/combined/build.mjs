@@ -54,7 +54,7 @@ function checkLocal(file, edition) {
     assert.doesNotMatch(js, /\/api\/staffing|\/front-desk|mountCombined|sharedStaffing\(/);
     const html = readdirSync(file('.')).filter(name => name.endsWith('.html'));
     assert.deepEqual(html,['index.html']);
-    for (const [id, fixture] of [['camp','Willow Day Camp'],['camp','Woodworking'],['camp','Liv Moss'],['camp','Pathfinders'],['front-desk','Welcome Center'],['security','Campus Security']]) {
+    for (const [id, fixture] of [['camp','Willow Day Camp'],['camp','Woodworking'],['camp','Liv Moss'],['camp','Pathfinders'],['front-desk','Welcome Center'],['security','Campus Security'],['fitness','Community Fitness'],['fitness','Strength class']]) {
         assert.equal(js.includes(fixture), id === edition, fixture);
     }
 }
@@ -65,10 +65,10 @@ const integrity = hash => 'sha256-' + hash.toString('base64');
 const folder = hashes => 'v-' + digest(Buffer.concat(hashes)).toString('hex') + '/';
 
 // Keep exactly the last document's files, never a recursive copy of the last build.
-function retain(out, previous, current, security) {
+function retain(out, previous, current, edition) {
     const html = read(join(previous, 'index.html'), 'utf8');
-    const match = html.match(/<script type="module" integrity="([^"]+)" data-engine="([^"]+)" src="\/(?:security\/)?(v-[a-f0-9]{64}\/)?camp\.js">/);
-    assert(match && (security ? html.includes('data-edition="security"') : html.includes('id="staffing"')), 'Expected a previous combined preview');
+    const match = html.match(/<script type="module" integrity="([^"]+)" data-engine="([^"]+)" src="\/(?:(?:security|fitness)\/)?(v-[a-f0-9]{64}\/)?camp\.js">/);
+    assert(match && (edition ? html.includes('data-edition="'+edition+'"') && html.includes('src="/'+edition+'/') : html.includes('id="staffing"')), 'Expected a previous combined preview');
     const [, script, engine, dir = ''] = match;
     assert(lstatSync(join(previous, dir.slice(0, -1))).isDirectory(), 'Expected a previous release directory');
     const assets = files.map(name => {
@@ -85,17 +85,17 @@ function retain(out, previous, current, security) {
 }
 
 // Both engines load beside the script. Any byte change gives all three a new URL.
-export function publish(out, template, standalone, previous, security = false) {
+export function publish(out, template, standalone, previous, edition = '') {
     const hashes = files.map(name => digest(read(join(out, name))));
     const dir = standalone ? '' : folder(hashes);
     if (dir) {
         mkdirSync(join(out, dir));
         for (const name of files) renameSync(join(out, name), join(out, dir, name));
-        if (previous) retain(out, previous, dir, security);
+        if (previous) retain(out, previous, dir, edition);
     }
     return template.replace('SCRIPT_HASH', integrity(hashes[0]))
         .replace('ENGINE_HASH', integrity(hashes[1]))
-        .replace('src="/camp.js"', 'src="/' + (security ? 'security/' : '') + dir + 'camp.js"');
+        .replace('src="/camp.js"', 'src="/' + (edition ? edition+'/' : '') + dir + 'camp.js"');
 }
 
 const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
@@ -180,11 +180,13 @@ async function build(destination, edition, previous, installed = false) {
         copyFileSync(file('camp.html'), file('index.html'));
         write(file('front-desk.html'),page.replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
         // The independent post host contains neither the school mount nor room services.
-        const security = file('security');
-        await build(security, 'security');
-        const prior = previous && join(previous, 'security');
-        const entry = join(security, 'index.html');
-        write(entry, publish(security, read(entry, 'utf8'), false, prior && existsSync(prior) ? prior : undefined, true));
+        for (const id of ['security','fitness']) {
+            const dir = file(id);
+            await build(dir, id);
+            const prior = previous && join(previous, id);
+            const entry = join(dir, 'index.html');
+            write(entry, publish(dir, read(entry, 'utf8'), false, prior && existsSync(prior) ? prior : undefined, id));
+        }
         await verify(out);
     }
 }
