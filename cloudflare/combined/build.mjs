@@ -22,9 +22,9 @@ const localOnly = {
         if (id.endsWith('/shared.ts') && resolve(from, '..', id) === resolve('cloudflare/combined/shared.ts')) return '\0rooms-off';
     },
     load(id) {
-        if (id === '\0school-off') return 'const refreshSchool=null,canCompare=null,schoolWeek=null;';
+        if (id === '\0school-off') return 'export const refreshSchool=null,canCompare=null,schoolWeek=null;';
         if (id === '\0rooms-off') return `
-            const poolDay=()=>({staff:[],partial:[]}), bookings=()=>[], needsCampCheck=()=>false,
+            export const poolDay=()=>({staff:[],partial:[]}), bookings=()=>[], needsCampCheck=()=>false,
               checkCampPlan=null, floatIndex=null, placeFloat=null, poolWeek=null,
               projectSchool=null, saveSchool=null, sharedStaffing=null;`;
     },
