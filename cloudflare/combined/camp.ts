@@ -251,7 +251,7 @@ function relief() {
             return [{i,rank,source}];
         }).sort((a,b)=>a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
         const options=candidates.map(({i,source})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
-            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).join(', ')+')':'')+
+            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(reliefNames(source,d)).join(', ')+')':'')+
             btn('Assign '+person(i),'relief:'+i+':'+g)));
         return card(group(g)+' · '+count(g,d)+' of 2 · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
