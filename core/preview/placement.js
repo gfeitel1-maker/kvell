@@ -96,7 +96,9 @@ startWorkspace(
             view.addEventListener('save', ({detail:{change}}) => {
                 onQueue(change, (ok,said) => {
                     if (!change.token || !view.isConnected) return;
-                    if (ok && screen === 'tosend') view.data = {...data, messages:[...data.messages]};
+                    if (ok && (screen === 'tosend' || screen === 'leave')) {
+                        view.data = {...data, messages:[...data.messages], requests:[...data.requests]};
+                    }
                     view.saved = {token:change.token,ok,error:ok ? null : said,said:ok ? said : null};
                 });
             });

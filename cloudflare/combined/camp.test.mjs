@@ -470,3 +470,70 @@ test('canceling a second absence does not invent a message for a duty that was n
     assert.equal(again.action,'draft');
     assert.equal(nextNotice(duty,regular,again).action,'discard');
 });
+
+const dates=['2026-07-09','2026-07-10','2026-07-13'];
+const pending={id:'r',teacherId:'1',status:'new'};
+const accepted={...pending,status:'accepted',startDate:dates[0],endDate:dates[2]};
+const request=record=>({type:'saveRecord',kind:'request',record});
+const absence=date=>({type:'saveRecord',kind:'absence',record:{date,teacherId:'1',requestId:'r'}});
+const leaveState={dates,requests:[pending],absences:[],available:(i,d)=>i===0&&d>=0&&d<3};
+test('full-day request batches validate every day before saving and preserve overlapping records',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const batch=[...dates.map(absence),request(accepted)];
+    assert.throws(()=>planLeave(batch,{...leaveState,available:(_,d)=>d<2}),/working week/i);
+    assert.throws(()=>planLeave([...batch,absence(dates[0])],leaveState));
+    assert.throws(()=>planLeave([absence(dates[0]),request(accepted)],leaveState));
+    assert.throws(()=>planLeave([request({...accepted,startDate:'2025-12-31'})],leaveState),/season/i);
+    assert.throws(()=>planLeave([request({...accepted,start:'08:00'})],leaveState),/full day/i);
+    const existing={id:'old',teacherId:'1',date:dates[0]};
+    const plan=planLeave(batch.slice(1),{...leaveState,absences:[existing]});
+    assert.equal(plan.absences.length,3);
+    assert.deepEqual(plan.absences[0],existing);
+    assert.equal(plan.requests[0].status,'accepted');
+    assert.equal(leaveState.requests[0].status,'new');
+    assert.deepEqual(leaveState.absences,[]);
+    assert.equal(planLeave([request(accepted)],{...leaveState,absences:plan.absences}).absences.length,3);
+});
+test('a replacement or cancellation only removes the earlier request’s own dates',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const old={...accepted,id:'old'};
+    const current={...pending,replacesId:'old'};
+    const linked={id:'linked',teacherId:'1',date:dates[0],requestId:'old'};
+    const separate={id:'separate',teacherId:'1',date:dates[1]};
+    const before={...leaveState,requests:[old,current],absences:[linked,separate]};
+    const cancel=[{type:'removeRecord',kind:'absence',id:'linked'},request({id:'old',status:'replaced'}),request({...current,status:'accepted'})];
+    assert.throws(()=>planLeave([{...cancel[0],id:'separate'},...cancel.slice(1)],before));
+    assert.throws(()=>planLeave(cancel.slice(1),before));
+    const plan=planLeave(cancel,before);
+    assert.deepEqual(plan.absences,[separate]);
+    assert.deepEqual(plan.requests.map(r=>r.status),['replaced','accepted']);
+    const revised=planLeave([cancel[1],request({...current,status:'accepted',startDate:dates[0]})],before);
+    assert.equal(revised.absences[0].requestId,'r');
+});
+
+test('moving time off and marking the original day off again preserves both identities',async()=>{
+    const {planLeave,absenceDetail}=await import('./seasonalLeave.ts');
+    const map=new Map();
+    const seeded=absenceDetail(map,'0-0');
+    assert.equal(absenceDetail(map,'0-0').id,seeded.id);
+    const first={teacherId:'1',date:dates[0],...seeded};
+    const move={type:'saveRecord',kind:'absence',record:{...first,date:dates[1]}};
+    const moved=planLeave([move],{...leaveState,absences:[first]});
+    map.delete('0-0');
+    const fresh={teacherId:'1',date:dates[0],...absenceDetail(map,'0-0')};
+    assert.notEqual(first.id,fresh.id);
+    const result=planLeave([{type:'removeRecord',kind:'absence',id:first.id}],
+        {...leaveState,absences:[fresh,...moved.absences]});
+    assert.deepEqual(result.absences,[fresh]);
+});
+test('a request cannot remove another person’s leave after reassignment',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const linked={teacherId:'1',date:dates[0],requestId:'old',id:'a'};
+    const before={...leaveState,available:()=>true,absences:[linked],
+        requests:[{...accepted,id:'old'},{...pending,replacesId:'old'}]};
+    assert.throws(()=>planLeave([{type:'saveRecord',kind:'absence',
+        record:{id:'a',teacherId:'2',date:dates[0]}}],before));
+    assert.throws(()=>planLeave([{type:'removeRecord',kind:'absence',id:'a'},
+        request({id:'old',status:'replaced'}),request({...pending,status:'accepted'})],
+        {...before,absences:[{...linked,teacherId:'2'}]}));
+});
