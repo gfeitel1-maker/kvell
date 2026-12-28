@@ -832,6 +832,39 @@ async function verifyRecipient(chrome, waitFor, url) {
     const initial=await open();
     assert.match(initial,/Hi Mika,[\s\S]*Previous plan: .*Acorns[\s\S]*Current plan: .*Archery/);
     assert.doesNotMatch(initial,/Jo Park/);
+    const output=await chrome.js(`
+        const original=window.print,append=document.body.append;
+        const clipboard=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+        let printed='',copied='';
+        try{
+            window.print=()=>{printed='Whole workspace'};
+            document.body.append=function(frame){
+                append.call(this,frame);
+                if(frame.tagName==='IFRAME')frame.contentWindow.print=()=>{
+                    printed=frame.contentDocument.body.innerText;
+                };
+            };
+            Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied=text}}});
+            document.querySelector('#content [data-action="copy"]').click();
+            await Promise.resolve();
+            document.querySelector('#content [data-action="print"]').click();
+            Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined});
+            document.querySelector('#content [data-action="copy"]').click();
+            await Promise.resolve();
+            return {printed,copied,warning:document.querySelector('#notice').textContent,
+                leaked:!!document.querySelector('iframe[title="Daily plan"]')};
+        }finally{
+            window.print=original;
+            document.body.append=append;
+            if(clipboard)Object.defineProperty(navigator,'clipboard',clipboard);
+            else delete navigator.clipboard;
+        }
+    `);
+    assert.equal(output.printed,output.copied,'To send must print only the chosen summary');
+    assert.match(output.printed,/Archery \(cover\): Mika Green/);
+    assert.doesNotMatch(output.printed,/Hi Mika|example\.invalid|Previous plan|To send/);
+    assert.match(output.warning,/Clipboard unavailable/);
+    assert.equal(output.leaked,false);
     await click('[data-action="send"]:enabled');
     await leave();
     await click('[data-action="release-duty:42"]');

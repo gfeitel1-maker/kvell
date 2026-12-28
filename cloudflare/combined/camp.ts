@@ -197,6 +197,9 @@ function onDuty(d: number) {
         return label && working(i,d) && !job(i,d) && !busy(i,week*5+d) ? [{label,name:p.name}] : [];
     });
 }
+function planBlocked(){
+    return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,week*5+day));
+}
 function plans(){
     const d=week*5+day;
     return staffPlan({
@@ -661,7 +664,7 @@ function view() {
                     .join(''),
             )
         );
-    if (page === 'tosend' && staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))))
+    if (page === 'tosend' && planBlocked())
         return (
             dates() +
             card(
@@ -893,7 +896,7 @@ function present(target: HTMLElement | null) {
         data: closed ? { words, teachers: [], rooms: [] } : data,
         today,
         days: summaries,
-        blocked: staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))),
+        blocked: planBlocked(),
         plan: plans(),
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
@@ -1034,6 +1037,16 @@ function checkRows() {
         )
         .join('');
 }
+async function copySummary(summary:string){
+    const button=el('content').querySelector('[data-action="copy"]');
+    let notice='Summary copied.';
+    try{
+        await navigator.clipboard.writeText(summary);
+    }catch{
+        notice='Clipboard unavailable. Use Print.';
+    }
+    if(button?.isConnected)el('notice').textContent=notice;
+}
 function action(a: string, f = new FormData()) {
     const [op, x] = a.split(':');
     if (!canImport && ['example','paste','commit'].includes(op)) return;
@@ -1093,18 +1106,13 @@ function action(a: string, f = new FormData()) {
             pending = -1;
             break;
         case 'print':
-            window.print();
+        case 'copy': {
+            if(page!=='tosend' || get(1) || get(2) || planBlocked())return;
+            const summary=plans().summary;
+            if(op==='print')printPlan(summary);
+            else void copySummary(summary);
             return;
-        case 'copy':
-            navigator.clipboard
-                .writeText(plans().summary)
-                .then(() => {
-                    el('notice').textContent = 'Summary copied.';
-                })
-                .catch(() => {
-                    el('notice').textContent = 'Clipboard unavailable. Use Print.';
-                });
-            return;
+        }
         case 'match':
             pending = i;
             break;
@@ -1334,7 +1342,9 @@ el('workspace').addEventListener('input', (e) => {
 });
 el('access').onclick = () => run('access');
 let isRoute: (key: string) => boolean;
-export function startWorkspace(accept: typeof isRoute, render: typeof mount) {
+let printPlan:(text:string)=>void;
+export function startWorkspace(accept: typeof isRoute, render: typeof mount, print:typeof printPlan) {
+    printPlan = print;
     isRoute = accept;
     mount = render;
     show();
