@@ -580,7 +580,7 @@ async function verifyManualMove(chrome, waitFor) {
     await click('#summer [data-overview]');
     await click('#open-room');
     await chrome.js(`
-        window.fetch=async (_,options)=>Response.json({
+        window.fetch=async (_,options)=>Response.json(window.sampleRoom={
             monday:JSON.parse(options.body).create,codes:['owner','camp','school'],department:-1,
             expires:Date.now()+60000,revision:1,
             rows:[{id:1,person:0,department:0,place:1,day:0,start:0,end:9}]
@@ -608,6 +608,40 @@ async function verifyManualMove(chrome, waitFor) {
     await chrome.js(`deep(document,'[data-action="day:0"]').find(b=>b.textContent==='Keep placement').click()`);
     await waitFor('[data-column="2"]');
     assert(await chrome.js(`return deep(document,'[data-column="2"]')[0].textContent.includes('Zoe Cole')`));
+    await click('[data-screen="tosend"]');
+    await waitFor('#content [data-action="copy"]');
+    const result=await chrome.js(`
+        const descriptor=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+        let copied='',checks=0,unexpected=false;
+        try{
+            Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{copied=value}}});
+            window.fetch=async (url,options)=>{
+                checks++;
+                if(url!=='/api/staffing'||options.body!==JSON.stringify({room:'owner'}))unexpected=true;
+                return Response.json({...window.sampleRoom,revision:2,rows:[]});
+            };
+            const copy=document.querySelector('#content [data-action="copy"]');
+            copy.click();
+            await new Promise(resolve=>setTimeout(resolve,50));
+            const notice=document.querySelector('#notice').textContent;
+            let resolve;
+            const delayed=new Promise(done=>{resolve=done});
+            window.fetch=()=>{checks++;return delayed};
+            copy.click();
+            copy.click();
+            document.querySelector('[data-action="day:1"]').click();
+            resolve(Response.json(window.sampleRoom));
+            await new Promise(done=>setTimeout(done,50));
+            return {copied,checks,unexpected,notice};
+        }finally{
+            if(descriptor)Object.defineProperty(navigator,'clipboard',descriptor);
+            else delete navigator.clipboard;
+        }
+    `);
+    assert.equal(result.copied,'','Do not copy a booking released by another director');
+    assert.equal(result.checks,2,'One verification per pending action');
+    assert(!result.unexpected);
+    assert.match(result.notice,/Refresh shared staffing/i);
 }
 
 async function verifyStaffWeeks(chrome, waitFor, url) {
