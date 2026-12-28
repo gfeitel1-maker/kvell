@@ -1,0 +1,106 @@
+import type { Absence, LeaveRequest } from 'kvell/types';
+
+export type LeaveEdit =
+    | { type:'removeRecord'; kind:'absence'; id:string }
+    | { type:'saveRecord'; kind:'request'; record:LeaveRequest }
+    | { type:'saveRecord'; kind:'absence'; record:Omit<Absence,'id'> & {id?:string} };
+
+type Season = {
+    dates:readonly string[];
+    requests:readonly LeaveRequest[];
+    absences:readonly Absence[];
+    available:(person:number,day:number)=>boolean;
+};
+
+const invalid=():never=>{throw new Error('The request has changed. Check the dates and try again.');};
+const whole=(record:LeaveRequest | Partial<Absence>)=>{
+    if(record.start || record.end)throw new Error('Choose a full day. Partial days are unavailable for seasonal assignments.');
+};
+
+// The shared editor plans the request. Validate its complete result against
+// the seasonal roster before the first change to the assignment engine.
+export function planLeave(edits:LeaveEdit[],season:Season){
+    const {dates,available}=season;
+    const requests=season.requests.map(r=>({...r}));
+    const absences=season.absences.map(a=>({...a}));
+    const decisions=edits.flatMap(e=>e.kind==='request' && e.record.status==='accepted'?[e.record]:[]);
+    if(!edits.length || decisions.length>1)invalid();
+    const decision=decisions[0];
+    const original=requests.find(r=>r.id===decision?.id);
+    const earlier=original?.replacesId;
+    const days=new Set<string>();
+    const check=(teacher:string,date:string)=>{
+        const d=dates.indexOf(date);
+        if(d<0)throw new Error('Choose a weekday in the current season.');
+        const person=Number(teacher)-1;
+        if(String(person+1)!==teacher||!Number.isInteger(person)||person<0||!available(person,d))
+            throw new Error(date+' is outside this person’s working weeks. Check Staff or change the dates.');
+    };
+    if(decision){
+        whole(decision);
+        const first=decision.startDate, last=decision.endDate||first;
+        if(!original || !decision.teacherId)invalid();
+        if(first && last){
+            if(first<dates[0] || last>dates[dates.length-1] || last<first)
+                throw new Error('Choose dates within this season.');
+            for(const date of dates)if(date>=first && date<=last){
+                check(decision.teacherId!,date);
+                days.add(date);
+            }
+            if(!days.size)invalid();
+        }else if(!earlier || last)invalid();
+        if(earlier && !requests.some(r=>r.id===earlier && r.status==='accepted' && r.teacherId===decision.teacherId))invalid();
+    }
+    const touched=new Set<string>();
+    for(const e of edits){
+        if(e.kind==='request'){
+            const r=e.record;
+            if(!r.id && r.status==='new' && r.text?.trim()){
+                if(edits.length!==1)invalid();
+                requests.push({...r,id:'request'+(requests.length+1)});
+                continue;
+            }
+            const old=requests.find(item=>item.id===r.id)??invalid();
+            if(touched.has(old.id))invalid();
+            touched.add(old.id);
+            if(r.status==='replaced'){
+                if(!earlier||old.id!==earlier)invalid();
+            }else{
+                if(!['new','setAside'].includes(old.status??''))invalid();
+                if(r.status && !['new','setAside','accepted','notApproved'].includes(r.status))invalid();
+                if(edits.length>1 && r!==decision)invalid();
+            }
+            Object.assign(old,r);
+            continue;
+        }
+        if(e.type==='removeRecord'){
+            const n=absences.findIndex(a=>a.id===e.id);
+            if(n<0 || (edits.length>1 && (!earlier || absences[n].requestId!==earlier || days.has(absences[n].date))))invalid();
+            absences.splice(n,1);
+            continue;
+        }
+        const a=e.record;
+        whole(a);
+        check(a.teacherId,a.date);
+        if(decision){
+            if(a.id || a.teacherId!==decision.teacherId || !days.has(a.date) || a.requestId!==decision.id)invalid();
+        }else if(a.requestId || edits.length!==1)invalid();
+        const n=a.id?absences.findIndex(old=>old.id===a.id):-1;
+        if(a.id && n<0)invalid();
+        if(absences.some((old,k)=>n!==k && old.teacherId===a.teacherId && old.date===a.date))
+            throw new Error('Time off is already recorded for '+a.date+'.');
+        if(n>=0)Object.assign(absences[n],a);
+        else absences.push({...a,id:'leave-'+crypto.randomUUID()});
+    }
+    if(decision){
+        if(earlier){
+            if(!touched.has(earlier))invalid();
+            for(const a of absences)if(a.requestId===earlier){
+                if(!days.has(a.date))invalid();
+                a.requestId=decision.id;
+            }
+        }
+        for(const date of days)if(!absences.some(a=>a.teacherId===decision.teacherId && a.date===date))invalid();
+    }
+    return {requests,absences};
+}

@@ -179,6 +179,7 @@ export async function verify(out) {
                 await verifyStaffWeeks(chrome, waitFor, url);
                 await verifyDutyCover(chrome, waitFor, url);
                 await verifyRecipient(chrome, waitFor, url);
+                await verifySeasonalLeave(chrome, waitFor, url);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
@@ -816,4 +817,33 @@ async function verifyRecipient(chrome, waitFor, url) {
     await click('[data-action="discard"]');
     await click('[data-action="discard-yes"]');
     assert.equal(await chrome.js(`return deep(document,'button[data-id^="cover-"]').length`),0);
+}
+
+async function verifySeasonalLeave(chrome, waitFor, url) {
+    const click=async selector=>{
+        await waitFor(selector);
+        await chrome.js('deep(document,'+JSON.stringify(selector)+')[0].click()');
+    };
+    await chrome.send('Page.navigate',{url:url+'camp.html?leave'});
+    await waitFor('#summer:not([hidden]) [data-overview]');
+    await click('[data-screen="leave"]');
+    await click('.kv-row');
+    const field='c-kvell-date-field[data-field="endDate"]';
+    for(const offset of [60,4]){
+        await waitFor(field);
+        await chrome.js(`
+            const input=deep(document,'${field}')[0].shadowRoot.querySelector('input');
+            const date=new Date();
+            date.setDate(date.getDate()+(date.getDay()===6?2:1-date.getDay())+${offset});
+            input.value=date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+            for(const name of ['input','change'])input.dispatchEvent(new Event(name,{bubbles:true}));
+        `);
+        await click('[data-action="accept"]:enabled');
+        assert.match(await chrome.js("return document.querySelector('#notice').textContent"),offset===60?/season/i:/accepted/i);
+    }
+    await click('[data-action="day:3"]');
+    await click('[data-action="clear:3"]');
+    await waitFor('[data-action="away:3"]');
+    await click('[data-action="day:4"]');
+    await waitFor('[data-action="clear:3"]');
 }

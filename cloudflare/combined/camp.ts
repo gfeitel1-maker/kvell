@@ -2,7 +2,8 @@ import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/k
 import { clock } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
-import type { DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
+import { planLeave, type LeaveEdit } from './seasonalLeave.ts';
+import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
 type Engine = {
@@ -74,7 +75,7 @@ const log:Entry[]=[];
 function record(area:string,label:string){
     log.unshift({id:'event-'+log.length,area,label,at:Date.now(),by:get(3)?'Owner':'Director'});
 }
-const absenceDetails=new Map<string,{reason?:string;requestId?:string}>();
+const absenceDetails=new Map<string,Pick<Absence,'id'|'reason'|'requestId'>>();
 const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: datesOfSeason[3].toISOString().slice(0,10), endDate: datesOfSeason[3].toISOString().slice(0,10), status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
 const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
@@ -672,25 +673,55 @@ function view() {
         );
     return '<div id="shared"></div>';
 }
-type Edit =
-    | { type: 'saveRecord'; kind: 'request'; record: LeaveRequest }
-    | { type: 'saveRecord'; kind: 'message'; record: Message }
-    | { type: 'saveRecord'; kind: 'absence'; record: { teacherId: string; date: string; id?:string; reason?:string; requestId?: string; start?: string; end?: string } };
-type QueueAction = {type:'removeRecord'; kind:'absence'; id:string} | Edit | { type: 'saveRecords'; changes: Edit[] } | { type: 'sendMessages'; ids: string[] };
+type Edit = LeaveEdit | {type:'saveRecord';kind:'message';record:Message};
+type QueueAction = Edit | {type:'saveRecords';changes:Edit[]} | {type:'sendMessages';ids:string[]};
+
+function absences():Absence[]{
+    return staff.flatMap((_,i)=>seasonDates.flatMap((date,d)=>{
+        if(get(9,i,d)!==off)return [];
+        const key=i+'-'+d;
+        return [{teacherId:String(i+1),date,...(absenceDetails.get(key)??{id:'absence-'+key})}];
+    }));
+}
+function saveLeave(edits:LeaveEdit[]){
+    const before=absences();
+    const plan=planLeave(edits,{dates:seasonDates,requests,absences:before,
+        available:(i,d)=>Boolean(staff[i] && get(12,i,d))});
+    const key=(a:Absence)=>(Number(a.teacherId)-1)+'-'+seasonDates.indexOf(a.date);
+    const next=new Set(plan.absences.map(key));
+    let focus:number|undefined;
+    for(const a of before){
+        if(next.has(key(a)))continue;
+        const i=Number(a.teacherId)-1,d=seasonDates.indexOf(a.date);
+        act(busy(i,d)?16:18,i,0,d);
+        absenceDetails.delete(key(a));
+        focus??=d;
+    }
+    for(const a of plan.absences){
+        const i=Number(a.teacherId)-1,d=seasonDates.indexOf(a.date);
+        if(get(9,i,d)!==off){
+            act(3,i,off,d);
+            focus??=d;
+        }
+        absenceDetails.set(key(a),{id:a.id,reason:a.reason,requestId:a.requestId});
+    }
+    requests.splice(0,requests.length,...plan.requests);
+    if(focus!==undefined){
+        week=Math.floor(focus/5);
+        days=weekDays(week);
+        day=focus%5;
+    }
+    const answer=edits.find(e=>e.kind==='request' && e.record.status==='accepted');
+    if(answer?.kind==='request')return answer.record.startDate?'Request accepted.':'Earlier request canceled.';
+    if(edits[0].type==='removeRecord')return 'Time off canceled.';
+    if(edits[0].kind==='absence')return 'Full-day time off saved.';
+    return 'Request saved.';
+}
 
 // No transport. Validate a whole request before changing any assignment.
 function queueAction(change: QueueAction) {
     const invalid = () => { throw new Error('Check this action. '+campWords.center+' supports full days in the current season.'); };
     if (get(1) || get(2)) return invalid();
-    if(change.type==='removeRecord'){
-        const match=/^absence-(\d+)-(\d+)$/.exec(change.id);
-        if(!match)return invalid();
-        const i=Number(match[1]), d=Number(match[2]);
-        if(get(9,i,d)!==off)return invalid();
-        act(busy(i,d)?16:18,i,0,d);
-        absenceDetails.delete(i+'-'+d);
-        return 'Time off canceled.';
-    }
     if (change.type === 'sendMessages') {
         const drafts = change.ids.map(id => messages.find(m => m.id === id && m.status === 'draft'));
         if (!drafts.length || drafts.some(m => !m)) return invalid();
@@ -699,27 +730,10 @@ function queueAction(change: QueueAction) {
         return 'Preview only. No messages were sent.';
     }
     const edits = change.type === 'saveRecords' ? change.changes : [change];
+    if(!edits.length)return invalid();
+    const leave=edits.filter((edit):edit is LeaveEdit=>edit.kind!=='message');
+    if(leave.length)return leave.length===edits.length?saveLeave(leave):invalid();
     const apply = edits.map(edit => {
-        if (edit.kind === 'absence') {
-            const a = edit.record;
-            const d = datesOfSeason.findIndex(date => date.toISOString().slice(0,10) === a.date);
-            const i = Number(a.teacherId) - 1;
-            if (!staff[i] || d < 0 || !get(12, i, d) || a.start || a.end || a.requestId && !edits.some(e => e.kind === 'request' &&
-                e.record.id === a.requestId && e.record.status === 'accepted' && e.record.teacherId === a.teacherId)) return invalid();
-            if(a.id){
-                if(a.id!=='absence-'+i+'-'+d || get(9,i,d)!==off)return invalid();
-                return ()=>absenceDetails.set(i+'-'+d,{reason:a.reason,requestId:a.requestId});
-            }
-            if(get(9,i,d)===off)return invalid();
-            return () => { act(3,i,off,d); absenceDetails.set(i+'-'+d,{reason:a.reason,requestId:a.requestId}); week=Math.floor(d/5); days=weekDays(week); day=d%5; };
-        }
-        if (edit.kind === 'request') {
-            if(!edit.record.id && edit.record.status==='new' && edit.record.text?.trim())
-                return ()=>requests.push({...edit.record,id:'request'+(requests.length+1)});
-            const old = requests.find(r => r.id === edit.record.id && ['new','aside','setAside'].includes(r.status??''));
-            if (!old || (edit.record.status === 'accepted' && !edits.some(e => e.kind === 'absence' && e.record.requestId === old.id))) return invalid();
-            return () => Object.assign(old, edit.record);
-        }
         if (edit.kind === 'message') {
             if(!edit.record.id && edit.record.body?.trim() && staff[Number(edit.record.teacherId)-1])
                 return ()=>messages.push({...edit.record,id:'written-'+crypto.randomUUID(),status:'draft'});
@@ -730,8 +744,7 @@ function queueAction(change: QueueAction) {
         return invalid();
     });
     apply.forEach(save => save());
-    return edits.some(e=>e.kind==='message')?'Message saved in the preview.':
-        edits.some(e=>e.kind==='absence')?'Full-day time off saved.':'Request saved.';
+    return 'Message saved in the preview.';
 }
 
 type SharedScreen = {
@@ -796,9 +809,7 @@ function present(target: HTMLElement | null) {
                 kind: group ? 'room' : 'onShift',
             }));
         }),
-        absences:staff.flatMap((_,i)=>datesOfSeason.flatMap((dt,d)=>get(9,i,d)===off?[{
-            id:'absence-'+i+'-'+d,teacherId:String(i+1),date:dt.toISOString().slice(0,10),...absenceDetails.get(i+'-'+d)
-        }]:[])),
+        absences:absences(),
         covers: [],
         dayChanges: [],
         meetings: [],
@@ -863,13 +874,16 @@ function present(target: HTMLElement | null) {
             try {
                 message = queueAction(change);
                 ok=true;
+                data.absences=absences();
                 record(change.type==='sendMessages'||(change.type==='saveRecords'?change.changes[0]:change).kind==='message'?'Messages':'Requests',message);
             } catch (error) {
                 message = error instanceof Error ? error.message : 'Check this action.';
             }
             el('notice').textContent=message;
             settle(ok,message);
-            const editing=change.type==='saveRecord' && change.kind==='message' && change.record.id && !change.record.status;
+            const editing=change.type==='saveRecord' && change.record.id && (
+                change.kind==='message' && !change.record.status ||
+                change.kind==='request' && (!change.record.status || change.record.checked));
             if(!editing && ok)show();
         },
         onNavigate(key, id) {
