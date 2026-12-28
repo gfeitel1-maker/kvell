@@ -4,6 +4,22 @@
 use std::cell::RefCell;
 const DAYS: usize = 8 * 5;
 const OFF: u32 = u32::MAX;
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Shift {
+    start: u32,
+    end: u32,
+}
+impl Shift {
+    fn fits(self, open: u32, close: u32) -> bool {
+        open <= self.start && self.start < self.end && self.end <= close && close <= 1440
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Need {
+    base: u32,
+    at: u32,
+    peak: u32,
+}
 #[derive(Default, Clone)]
 struct Job {
     has_duty: bool,
@@ -11,6 +27,8 @@ struct Job {
     weeks: u8,
     group: u32,
     week: Vec<u32>,
+    // None follows opening hours. Explicit times stay with the person through a move or absence.
+    shifts: Vec<Option<Shift>>,
     linked: bool,
     stale: bool,
     conflict: Option<usize>,
@@ -26,7 +44,7 @@ struct Camp {
     covers: Vec<Cover>,
     targets: Option<(u32, u32)>,
     jobs: Vec<Job>,
-    groups: u32,
+    needs: Vec<Option<Need>>,
     recovering: bool,
     pending: Vec<usize>,
     disabled: bool,
@@ -135,7 +153,7 @@ impl Camp {
             return Err(Error::Duty);
         }
         let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
-        if day >= DAYS || (group != OFF && group > self.groups) {
+        if day >= DAYS || (group != OFF && group > self.needs.len() as u32) {
             return Err(Error::Invalid);
         }
         if !job.available(day) {
@@ -155,6 +173,8 @@ impl Camp {
         if job.week[day] != group {
             if group == OFF {
                 job.prior[day] = job.week[day];
+            } else if group == 0 {
+                job.shifts[day] = None;
             }
             job.week[day] = group;
             self.history.push((id, day, group));
@@ -162,6 +182,75 @@ impl Camp {
         }
         Ok(())
     }
+    fn set_shift(
+        &mut self,
+        id: usize,
+        day: usize,
+        group: u32,
+        shift: Shift,
+        open: u32,
+        close: u32,
+    ) -> Result {
+        self.open()?;
+        let current = *self
+            .jobs
+            .get(id)
+            .and_then(|j| j.week.get(day))
+            .ok_or(Error::Invalid)?;
+        if group == 0
+            || group == OFF
+            || !shift.fits(open, close)
+            || (current != 0 && current != OFF && current != group)
+        {
+            return Err(Error::Invalid);
+        }
+        // assign checks availability, conflicts and absence before either write.
+        self.assign(id, day, group)?;
+        let saved = (shift
+            != Shift {
+                start: open,
+                end: close,
+            })
+        .then_some(shift);
+        let slot = &mut self.jobs[id].shifts[day];
+        if *slot != saved {
+            *slot = saved;
+            self.reviewed = false;
+        }
+        Ok(())
+    }
+
+    fn set_need(&mut self, group: usize, need: Need) -> Result {
+        self.open()?;
+        if !(1..=99).contains(&need.base) || !(1..=99).contains(&need.peak) || need.at >= 1440 {
+            return Err(Error::Invalid);
+        }
+        let slot = group
+            .checked_sub(1)
+            .and_then(|i| self.needs.get_mut(i))
+            .ok_or(Error::Invalid)?;
+        if *slot != Some(need) {
+            *slot = Some(need);
+            self.reviewed = false;
+        }
+        Ok(())
+    }
+
+    fn check_hours(&self, open: u32, close: u32) -> Result {
+        self.open()?;
+        if open >= close
+            || close > 1440
+            || self
+                .jobs
+                .iter()
+                .flat_map(|j| j.shifts.iter().flatten())
+                .any(|s| !s.fits(open, close))
+        {
+            return Err(Error::Invalid);
+        }
+        Ok(())
+    }
+
     // Preview and commit use the same eligible weekdays, beginning no earlier than today.
     fn open_days(&self, id: usize, first: usize) -> u32 {
         let Some(job) = self.jobs.get(id) else {
@@ -277,7 +366,7 @@ impl Camp {
             }
             20 => {
                 if self.targets.is_some()
-                    || self.groups != 0
+                    || !self.needs.is_empty()
                     || !self.jobs.is_empty()
                     || id == 0
                     || id > value as usize
@@ -290,11 +379,11 @@ impl Camp {
             1 => {
                 self.open()?;
                 self.reviewed = false;
-                self.groups += 1;
+                self.needs.push(None);
             }
             2 => {
                 self.open()?;
-                if value > self.groups {
+                if value > self.needs.len() as u32 {
                     return Err(Error::Invalid);
                 }
                 self.reviewed = false;
@@ -302,6 +391,7 @@ impl Camp {
                     weeks: u8::MAX,
                     prior: vec![0; DAYS],
                     week: vec![0; DAYS],
+                    shifts: vec![None; DAYS],
                     group: value,
                     ..Job::default()
                 });
@@ -347,7 +437,7 @@ impl Camp {
                     .and_then(|j| j.week.get(day))
                     .ok_or(Error::Invalid)?;
                 if value == 0
-                    || value > self.groups
+                    || value > self.needs.len() as u32
                     || source == value
                     || source == OFF
                     || self.count(value, day) >= self.targets().0
@@ -453,7 +543,7 @@ impl Camp {
             }
             14 => {
                 self.open()?;
-                if value > self.groups {
+                if value > self.needs.len() as u32 {
                     return Err(Error::Invalid);
                 }
                 let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
@@ -485,6 +575,32 @@ impl Camp {
 }
 thread_local! {static CAMP:RefCell<Camp>=RefCell::new(Camp::default());}
 #[unsafe(no_mangle)]
+pub extern "C" fn desk_shift(
+    id: usize,
+    day: usize,
+    group: u32,
+    start: u32,
+    end: u32,
+    open: u32,
+    close: u32,
+) -> u32 {
+    CAMP.with_borrow_mut(|c| {
+        c.set_shift(id, day, group, Shift { start, end }, open, close)
+            .map_or_else(|e| e as u32, |_| 0)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn desk_need(group: usize, base: u32, at: u32, peak: u32) -> u32 {
+    CAMP.with_borrow_mut(|c| {
+        c.set_need(group, Need { base, at, peak })
+            .map_or_else(|e| e as u32, |_| 0)
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn desk_hours(open: u32, close: u32) -> u32 {
+    CAMP.with_borrow(|c| c.check_hours(open, close).map_or_else(|e| e as u32, |_| 0))
+}
+#[unsafe(no_mangle)]
 pub extern "C" fn change(op: u32, id: usize, value: u32, day: usize) -> u32 {
     CAMP.with_borrow_mut(|c| {
         if let Err(e) = c.command(op, id, value, day) {
@@ -499,6 +615,21 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
     CAMP.with_borrow(|c| {
         let j = c.jobs.get(id);
         match key {
+            30 | 31 => j
+                .and_then(|j| j.shifts.get(day))
+                .copied()
+                .flatten()
+                .map_or(0, |s| if key == 30 { s.start } else { s.end }),
+            32..=34 if day == 0 => id
+                .checked_sub(1)
+                .and_then(|i| c.needs.get(i))
+                .copied()
+                .flatten()
+                .map_or(0, |n| match key {
+                    32 => n.base,
+                    33 => n.at,
+                    _ => n.peak,
+                }),
             20 => c.open_days(id, day),
             19 => c.can_spare(id, day) as u32,
             1 => c.recovering as u32,
@@ -519,7 +650,7 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
                 .unwrap_or_default(),
             10 => c.history.len() as u32,
             12 => j.is_some_and(|job| job.available(day)) as u32,
-            13..=15 if day < DAYS && id > 0 && id <= c.groups as usize => {
+            13..=15 if day < DAYS && id > 0 && id <= c.needs.len() => {
                 let assigned = c.count(id as u32, day);
                 match key {
                     13 => assigned,
@@ -541,6 +672,88 @@ fn main() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn desk() {
+        CAMP.with_borrow_mut(|c| *c = Camp::default());
+        assert_eq!(change(1, 0, 0, 0), 0);
+        assert_eq!(change(1, 0, 0, 0), 0);
+        assert_eq!(change(21, 0, 1, 1), 0);
+        assert_eq!(change(13, 0, 1, 0), 0);
+    }
+
+    #[test]
+    fn timed_relief_moves_and_restores_with_the_assignment() {
+        desk();
+        let read = || [9, 30, 31].map(|k| camp_read(k, 0, 1));
+        let save = |g, s, e| desk_shift(0, 1, g, s, e, 480, 1080);
+        assert_eq!(save(1, 700, 700), 1);
+        assert_eq!(read(), [0, 0, 0]);
+        assert_eq!(save(1, 690, 750), 0);
+        assert_eq!(change(10, 0, 0, 0), 0);
+        assert_eq!(save(2, 600, 800), 1);
+        assert_eq!(read(), [1, 690, 750]);
+        assert_eq!(camp_read(4, 0, 0), 1);
+        assert_eq!(save(1, 690, 780), 0);
+        assert_eq!(camp_read(4, 0, 0), 0);
+        assert_eq!(change(3, 0, 2, 1), 0);
+        assert_eq!(read(), [2, 690, 780]);
+        assert_eq!(change(3, 0, OFF, 1), 0);
+        assert_eq!(save(2, 500, 600), Error::Absent as u32);
+        assert_eq!(desk_hours(691, 1080), 1);
+        assert_eq!(desk_hours(480, 779), 1);
+        assert_eq!(desk_hours(690, 780), 0);
+        assert_eq!(change(18, 0, 0, 1), 0);
+        assert_eq!(read(), [2, 690, 780]);
+        assert_eq!(save(2, 480, 1080), 0);
+        assert_eq!(read(), [2, 0, 0]);
+        assert_eq!(save(2, 480, 700), 0);
+        assert_eq!(change(15, 0, 0, 0), 0);
+        assert_eq!(read(), [0, 0, 0]);
+        assert_eq!(desk_hours(720, 900), 0);
+    }
+
+    #[test]
+    fn desk_rejects_invalid_and_closed_changes() {
+        desk();
+        let needs = |g| [32, 33, 34].map(|k| camp_read(k, g, 0));
+        assert_eq!(change(10, 0, 0, 0), 0);
+        assert_eq!(desk_need(2, 1, 720, 3), 0);
+        assert_eq!(camp_read(4, 0, 0), 0);
+        for (g, b, t, p) in [
+            (0, 1, 720, 2),
+            (3, 1, 720, 2),
+            (2, 0, 720, 2),
+            (2, 99, 1440, 2),
+            (2, 1, 720, 100),
+        ] {
+            assert_eq!(desk_need(g, b, t, p), 1);
+        }
+        assert_eq!(needs(1), [0, 0, 0]);
+        assert_eq!(needs(2), [1, 720, 3]);
+        assert_eq!(desk_hours(480, 480), 1);
+        assert_eq!(desk_hours(0, u32::MAX), 1);
+        for (i, d, g, s, e) in [
+            (usize::MAX, 0, 1, 500, 700),
+            (0, DAYS, 1, 500, 700),
+            (0, 0, OFF, 500, 700),
+            (0, 0, 0, 500, 700),
+            (0, 0, 1, 479, 600),
+            (0, 0, 1, 600, 1081),
+        ] {
+            assert_eq!(desk_shift(i, d, g, s, e, 480, 1080), 1);
+        }
+        assert_eq!(
+            desk_shift(0, 5, 1, 500, 700, 480, 1080),
+            Error::OutsideWeek as u32
+        );
+        assert_eq!(camp_read(10, 0, 0), 0);
+        assert_eq!(change(10, 0, 0, 0), 0);
+        assert_eq!(change(11, 0, 0, 0), 0);
+        assert_eq!(desk_shift(0, 0, 1, 500, 700, 480, 1080), 2);
+        assert_eq!(desk_need(2, 2, 600, 4), 2);
+        assert_eq!(desk_hours(480, 1080), 2);
+        assert_eq!(needs(2), [1, 720, 3]);
+    }
+
     #[test]
     fn fill_only_the_reviewed_open_days() {
         let mut c = Camp::default();
