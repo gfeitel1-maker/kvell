@@ -98,59 +98,53 @@ export function publish(out, template, standalone, previous, security = false) {
         .replace('src="/camp.js"', 'src="/' + (security ? 'security/' : '') + dir + 'camp.js"');
 }
 
+const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
+
+async function bundle({ output, ...options }, file = output.file) {
+    const app = await rollup(options);
+    try {
+        await app.write({ ...output, file });
+    } finally {
+        await app.close();
+    }
+}
+
+let engine;
 async function build(destination, edition, previous) {
     const out = resolve(destination);
     mkdirSync(out);
-    const file = (name) => join(out, name);
-    const input = combinedPreview();
-    for (const [name, source] of Object.entries({
-        'kvell-mark.svg': 'core/brand/kvell-mark.svg',
-        'kvell-logo.svg': 'core/brand/kvell-logo.svg',
-        'favicon.ico': 'core/brand/kvell.ico',
-        _headers: 'cloudflare/trial/_headers',
-    }))
-        copyFileSync(source, file(name));
-    appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
+    const file = name => join(out, name);
+    const trial = name => copyFileSync('cloudflare/trial/' + name, file(name));
+    trial('_headers');
+    copyFileSync('core/brand/kvell-mark.svg', file('kvell-mark.svg'));
+    copyFileSync('core/brand/kvell.ico', file('favicon.ico'));
     run(process.execPath, ['core/build/page.mjs', '--css', file('kvell-page.css')]);
+    if (edition === 'eclc') {
+        trial('index.html');
+        return bundle(school, file('app.js'));
+    }
+    copyFileSync('core/brand/kvell-logo.svg', file('kvell-logo.svg'));
+    appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
     appendFileSync(
         file('kvell-page.css'),
         '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar{height:auto;position:static;min-height:var(--kv-target-touch)}.bar header{flex-wrap:wrap;row-gap:var(--kv-space-1)}.bar ~ :is(#app,#camp-app){--kv-host-top:0}.bar #status{display:none}.picker select{max-width:35vw}}',
     );
-    const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
-    // The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
-    const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
+    await bundle(screens('core/preview/placement.js', file('camp.js'), {
         part: 'core/preview/part.js',
         first: [
             replace({preventAssignment:true, 'import.meta.kvellEdition': String(Boolean(edition)), 'import.meta.kvellProfile': edition ? JSON.stringify(localProfile(edition)) : 'undefined'}),
             ...(edition ? [localOnly] : []),
-            input.plugins[0],
+            combinedPreview().plugins[0],
         ],
-    });
-    const workspace = await rollup(options);
-    try {
-        await workspace.write(target);
-    } finally {
-        await workspace.close();
-    }
-    run(
-        'rustc',
-        [
-            '--edition',
-            '2024',
-            '--crate-type',
-            'cdylib',
-            '--target',
-            'wasm32-unknown-unknown',
-            '-C',
-            'opt-level=s',
-            '-C',
-            'strip=symbols',
-            'door/examples/camp.rs',
-            '-o',
-            file('camp.wasm'),
-        ],
-        { cwd: 'core/engine', stdio: 'inherit' },
-    );
+    }));
+    // All selected staffing departments run the same engine. Compile it once per build.
+    if (!engine) {
+        run('rustc', [
+            '--edition', '2024', '--crate-type', 'cdylib', '--target', 'wasm32-unknown-unknown',
+            '-C', 'opt-level=s', '-C', 'strip=symbols', 'door/examples/camp.rs', '-o', file('camp.wasm'),
+        ], { cwd: 'core/engine', stdio: 'inherit' });
+        engine = read(file('camp.wasm'));
+    } else write(file('camp.wasm'), engine);
 
     const page = publish(out, read('cloudflare/combined/camp.html', 'utf8'), Boolean(edition), previous)
         .replace(
@@ -163,7 +157,7 @@ async function build(destination, edition, previous) {
     } else {
         write(file('camp.html'), page);
         copyFileSync(file('camp.html'), file('index.html'));
-        write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
+        write(file('front-desk.html'),page.replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
         // The independent post host contains neither the school mount nor room services.
         const security = file('security');
         await build(security, 'security');
@@ -183,22 +177,7 @@ async function independent(destination, ids) {
     if (multi) mkdirSync(root);
     for (const [id, label] of selected) {
         const dir = multi ? join(root, id) : root;
-        if (id === 'eclc') {
-            mkdirSync(dir);
-            const { output, ...options } = school;
-            const bundle = await rollup(options);
-            try {
-                await bundle.write({ ...output, file: join(dir, 'app.js') });
-            } finally {
-                await bundle.close();
-            }
-            for (const file of ['index.html', '_headers']) copyFileSync('cloudflare/trial/' + file, join(dir, file));
-            copyFileSync('core/brand/kvell-mark.svg', join(dir, 'kvell-mark.svg'));
-            copyFileSync('core/brand/kvell.ico', join(dir, 'favicon.ico'));
-            run(process.execPath, ['core/build/page.mjs', '--css', join(dir, 'kvell-page.css')]);
-        } else {
-            await build(dir, id);
-        }
+        await build(dir, id);
         if (multi) {
             const page = join(dir, 'index.html');
             const html = read(page, 'utf8').replace('src="/camp.js"', 'src="./camp.js"')
@@ -210,7 +189,7 @@ async function independent(destination, ids) {
     if (multi) {
         const first = ids[0] + '/';
         for (const file of ['_headers', 'kvell-page.css', 'favicon.ico', 'kvell-mark.svg']) copy(join(root, first, file), file);
-        appendFileSync(join(root, 'kvell-page.css'), read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root'));
+        appendFileSync(join(root, 'kvell-page.css'), shared);
         const links = [...selected].map(([id, label]) => '<a class="kv-button kv-button_secondary" href="./' + id + '/">' + label + '</a>');
         const html = read('cloudflare/trial/index.html', 'utf8')
             .replace(/<div id="app">[\s\S]*?<\/script>/, '<main class="kv-card"><h2>Departments</h2><p>Fictional data only. Leaving a department resets its changes.</p><nav class="kv-actions">' + links.join('') + '</nav></main>');
