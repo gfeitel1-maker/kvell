@@ -19,7 +19,7 @@ import { rulesReady } from 'c/kvellRules';
 import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { edition, withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWeek, profile, campWords, roomMonday } from '../../cloudflare/combined/camp.ts';
+import { edition, withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWeek, profile, campWords, roomMonday } from '../../cloudflare/combined/staffing.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });

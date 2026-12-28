@@ -1,5 +1,5 @@
 import { openStorage } from './storage.ts';
-import { readState, restoreThreads, trackEngine, type Command, type StaffingState } from './staffingState.ts';
+import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Command, type StaffingState } from './staffingState.ts';
 import { departmentCalendar } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
@@ -73,23 +73,13 @@ const { seasonWeeks, offsets, slot, weekOf, dayOf, firstDay, seasonDates, weekDa
 const initial = saved ? currentOpenDay() : firstDay;
 let week = weekOf(initial<0 ? seasonDates.length-1 : initial);
 let days = weekDays(week);
-const roles = posts?.roles ?? ['Counselor', 'Unit head', 'Director', 'Specialist', 'Counselor in training'];
+const { roles, units, groups, jobs: seedJobs } = profile.example;
 let camp = profile.name,
     start = '08:30',
     end = '16:30',
     breaks = 0;
 export const campWords = profile.words;
-const units = posts?.units ?? ['Sprouts', 'Trailblazers', 'Explorers', 'Pathfinders', 'Voyagers'];
-const groups = (posts?.posts ?? [
-    ['Acorns', 'Maples', 'Willows'],
-    ['Oaks', 'Cedars', 'Pines'],
-    ['Otters', 'Herons', 'Foxes'],
-    ['Hawks', 'Falcons', 'Eagles'],
-    ['Orion', 'Polaris'],
-]).flatMap((names, unit) => names.map(name => ({ name, unit })));
-type Staff = { name: string; role: string; activity?: string; rotation?: number; headOf?: number };
 const staff: Staff[] = [];
-type Entry={day:string;id:string;area:string;label:string;at:number;by:string};
 const log:Entry[]=[];
 function record(area:string,label:string,by=get(3)?'Owner':'Director'){
     log.unshift({day:localToday(),id:'event-'+log.length,area,label,at:Date.now(),by});
@@ -126,59 +116,19 @@ const minutes=(time:string)=>serviceMinute(toMinutes(wallTime(time)),toMinutes(s
 if(profile.overnight)act(28,toMinutes(start),toMinutes(end));
 groups.forEach(() => act(1));
 for (const {post,jobs} of profile.restrictions) {
-    const total = posts ? posts.teams.flat().length + posts.relief.length : 0;
+    const total = seedJobs.length;
     if (jobs.some(id=>!Number.isInteger(id)||id<1||id>total)) throw new Error('Check the example clearance list.');
     act(27,post,0);
     for (const id of jobs) act(27,post,id);
 }
 const eligible = (id:number, post:number) => !post || Boolean(get(35,id,post));
-// Each group has a consistent lead and two rotating counselors. Complementary
-// weeks overlap for a third person in half the groups.
-const teams = [
-    ['Robin West', 'Drew Fox', 'Mika Green'],
-    ['Kai Bell', 'Zoe Cole', 'Leo Price'],
-    ['Ivy Hart', 'Jules Park', 'Devin King'],
-    ['Nia Hall', 'Theo Lake', 'Mira Young'],
-    ['Avery Moss', 'Eli Lowe', 'Tess Gray'],
-    ['Noah Hill', 'Remy Shaw', 'Lila Dean'],
-    ['Eden Stone', 'Mae Cruz', 'Jesse Roy'],
-    ['Bo Lane', 'June Lin', 'Luca Day'],
-    ['Isa Wood', 'Sam Park', 'Alex Moon'],
-    ['Maya Wells', 'Ezra Fox', 'Kit Boyd'],
-    ['Rory Finch', 'Ella Rice', 'Owen Ray'],
-    ['Toby Hunt', 'Nora Page', 'Quinn Hart'],
-    ['Evan Reed', 'Jade Grant', 'Rosa Dale'],
-    ['Ben Ross', 'Skye Diaz', 'Nico Kim'],
-];
-function seasonal(person: Staff, home = 0, weeks = 255) {
-    const index = staff.length;
+for (const [index, { person, home, weeks }] of seedJobs.entries()) {
     act(2, 0, home);
     staff.push(person);
     act(17, index, weeks);
-    if(person.activity || person.headOf!==undefined)act(23,index,1);
+    if (person.activity || person.headOf !== undefined) act(23, index, 1);
 }
-// A repeating four-week cycle. Each rotating counselor works six of eight weeks.
-function rotation(skip: number) {
-    return 255 ^ (1 << skip) ^ (1 << (skip + 4));
-}
-if(posts){
-    posts.teams.forEach((team,k)=>team.forEach(name=>seasonal({name,role:roles[0]},k+1)));
-    posts.relief.forEach(name=>seasonal({name,role:'On call'}));
-} else {
-teams.forEach(([lead, second, third], k) => {
-    seasonal({ name: lead, rotation: 2, role: 'Counselor' }, k + 1);
-    seasonal({ name: second, rotation: 1, role: 'Counselor' }, k + 1, rotation(3 - (k % 4)));
-    seasonal({ name: third, role: 'Counselor' }, k + 1, rotation(3 - ((k + 2) % 4)));
-});
-const activities = ['Archery', 'Arts and crafts', 'Swimming', 'Music', 'Drama', 'Dance', 'Nature',
-    'Soccer', 'Basketball', 'Pottery', 'Photography', 'Cooking', 'Woodworking', 'Outdoor skills'];
-['Jo Park', 'Pia Knox', 'Max Bloom', 'Sage Tan', 'Lee Stone', 'Iris West', 'Cam Ellis',
-    'Eden Frost', 'Ty Hill', 'Jin Moon', 'Tara Dean', 'Finn Noble', 'Omar Reed', 'Liv Moss']
-    .forEach((name, i) => seasonal({ name, role: 'Specialist', activity: activities[i] }));
-['Ari Lane', 'Bea May', 'Reese Chen', 'Ana Brooks', 'Sid Rivers']
-    .forEach((name, headOf) => seasonal({ name, role: 'Unit head', headOf }));
-act(3, 1, off, 1);
-}
+if (!posts) act(3, 1, off, 1);
 remember(true); // Seed absence, not a director action.
 // These are the local rehearsal's original counterparts. The WASM job
 // indexes are append-only. Later jobs never acquire a counterpart by name.
@@ -1135,8 +1085,7 @@ function present(target: HTMLElement | null) {
             }
             if(storage){
                 notice.textContent='Saving…';
-                await storage.flush();
-                if(edit!==settingsEdit || page!=='setup')return;
+                if (!await storage.confirmed() || edit!==settingsEdit || page!=='setup') return;
             }
             notice.textContent=profile.words.center+' settings saved.'+(profile.overnight?' '+clockSpan(start,end):'');
         },

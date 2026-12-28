@@ -54,7 +54,7 @@ function checkLocal(file, edition) {
     assert.doesNotMatch(js, /\/api\/staffing|\/front-desk|mountCombined|sharedStaffing\(/);
     const html = readdirSync(file('.')).filter(name => name.endsWith('.html'));
     assert.deepEqual(html,['index.html']);
-    for (const [id, fixture] of [['camp','Willow Day Camp'],['front-desk','Welcome Center'],['security','Campus Security']]) {
+    for (const [id, fixture] of [['camp','Willow Day Camp'],['camp','Woodworking'],['camp','Liv Moss'],['camp','Pathfinders'],['front-desk','Welcome Center'],['security','Campus Security']]) {
         assert.equal(js.includes(fixture), id === edition, fixture);
     }
 }

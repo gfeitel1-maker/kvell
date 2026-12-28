@@ -976,3 +976,57 @@ test('owner review survives an intervening hours check before disable and restar
     assert.equal(reopened.camp_read(2,0,0),1);
     assert.equal(reopened.camp_read(3,0,0),0);
 });
+
+test('a losing editor sees recovery once and never reports queued saves as successful', async t => {
+    const { openStorage } = await import('./storage.ts');
+    const status = {}, warnings = [];
+    const original = globalThis.fetch;
+    t.after(() => {
+        globalThis.fetch = original;
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+    globalThis.window = { addEventListener() {} };
+    globalThis.document = {
+        getElementById: id => id === 'installation-status' ? status : null,
+        createElement: () => ({setAttribute() {}, append() {}}),
+        body: { replaceChildren: warning => warnings.push(warning) }
+    };
+    let writes = 0;
+    globalThis.fetch = async (_, options) => {
+        if (!options.body) return Response.json({revision:0,value:null});
+        writes++;
+        return writes === 1 ? Response.json({revision:1}) : new Response(null,{status:409});
+    };
+    const editor = await openStorage('camp');
+    editor.save({name:'First'});
+    assert.equal(await editor.confirmed(), true);
+    editor.save({name:'Stale'});
+    editor.save({name:'Queued'});
+    assert.equal(await editor.confirmed(), false);
+    assert.equal(writes, 2);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0].textContent, /Another session saved first/);
+    assert.throws(() => editor.save({name:'Retry'}), /Reload required/);
+});
+
+test('department examples keep stable job order, weekly rotations and independent editable lists', async () => {
+    const {localProfile} = await import('./department.ts');
+    const {jobs, groups} = localProfile('camp').example;
+    assert.equal(groups.length, 14);
+    assert.equal(jobs.length, 61);
+    assert.deepEqual(jobs.slice(0,3).map(j=>j.weeks), [255,119,221]);
+    for (let i=0; i<14; i++) {
+        const team = jobs.slice(i*3,i*3+3);
+        assert.ok(team.every(j => j.home === i+1));
+        for (let w=0; w<8; w++) assert.ok(team.filter(j => j.weeks & (1<<w)).length >= 2);
+        assert.ok(jobs[42+i].person.activity);
+    }
+    assert.deepEqual(jobs.slice(56).map(j=>j.person.headOf), [0,1,2,3,4]);
+    for (const id of ['front-desk','security']) {
+        const example = localProfile(id).example;
+        assert.deepEqual(example.jobs.map(j=>j.home), [1,1,1,2,2,2,0]);
+        example.groups[0].name = 'Edited';
+        assert.notEqual(localProfile(id).example.groups[0].name, 'Edited');
+    }
+});
