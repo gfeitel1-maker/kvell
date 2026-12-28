@@ -178,6 +178,7 @@ export async function verify(out) {
                 await verifyTools(chrome, waitFor);
                 await verifyStaffWeeks(chrome, waitFor, url);
                 await verifyDutyCover(chrome, waitFor, url);
+                await verifyRecipient(chrome, waitFor, url);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
@@ -724,7 +725,8 @@ async function verifyDutyCover(chrome, waitFor, url) {
     await monday();
     await click('[data-action="away:42"]');
     await move();
-    assert.equal(await counts(),'2');
+    const dayOfWeek=await chrome.js('return new Date().getDay()');
+    assert.equal(await counts(),dayOfWeek>=2 && dayOfWeek<=5?'1':'2');
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="1"]');
@@ -740,10 +742,78 @@ async function verifyDutyCover(chrome, waitFor, url) {
     await leave();
     await monday();
     await move();
+    await click('[data-action="away:2"]');
+    await click('[data-action="clear:2"]');
+    assert.equal(await counts(),'1','No notification for a withdrawn unsent duty after a second absence');
+    await leave();
+    await monday();
+    await move();
     await click('[data-action="clear:42"]');
     assert.equal(await counts(),'1');
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="1"]');
     assert.deepEqual(await acorns(),['Drew Fox','Mika Green','Robin West']);
+}
+
+// Read the assignment as its recipient. One unsent draft can change, a sent one cannot.
+async function verifyRecipient(chrome, waitFor, url) {
+    const click=async selector=>{
+        await waitFor(selector);
+        await chrome.js('deep(document,'+JSON.stringify(selector)+')[0].click()');
+    };
+    const leave=()=>click('[data-screen="leave"]');
+    const assign=async()=>{
+        await waitFor('form[data-action="duty:42"]');
+        await chrome.js(`
+            const form=document.querySelector('form[data-action="duty:42"]');
+            form.closest('details').open=true;
+            form.elements.namedItem('sub').value='2';
+            form.requestSubmit();
+        `);
+        await waitFor('[data-action="release-duty:42"]');
+    };
+    const draft='button[data-id^="cover-"]';
+    const open=async()=>{
+        await click('[data-screen="tosend"]');
+        await click(draft);
+        await waitFor('textarea[data-field="body"]');
+        return chrome.js(`
+            if(deep(document,'button[data-id^="cover-"]').length!==1)throw Error('Duplicate assignment notice');
+            return deep(document,'textarea[data-field="body"]')[0].value;
+        `);
+    };
+    await chrome.send('Page.navigate',{url:url+'camp.html?recipient'});
+    await waitFor('#summer:not([hidden]) [data-overview]');
+    // Week five repeats the opening rotation, and its Monday is never in the past.
+    for(let i=0;i<4;i++)await click('[data-nav="next"]');
+    await leave();
+    await click('[data-action="day:0"]');
+    await click('[data-action="away:42"]');
+    await assign();
+    const initial=await open();
+    assert.match(initial,/Hi Mika,[\s\S]*Previous plan: .*Acorns[\s\S]*Current plan: .*Archery/);
+    assert.doesNotMatch(initial,/Jo Park/);
+    await click('[data-action="send"]:enabled');
+    await leave();
+    await click('[data-action="release-duty:42"]');
+    assert.match(await open(),/Another change[\s\S]*Previous plan: .*Archery[\s\S]*Current plan: .*Acorns/);
+    await chrome.js(`
+        const input=deep(document,'textarea[data-field="body"]')[0];
+        input.value='Director edit';
+        for(const event of ['input','change'])input.dispatchEvent(new Event(event,{bubbles:true}));
+    `);
+    await leave();
+    await assign();
+    assert.equal(await open(),'Director edit');
+    await waitFor('[data-action="send"][aria-disabled="true"]');
+    assert.match(await chrome.js(`return deep(document,'[data-field="kvell-text"]')[0].textContent`),/back to how it was/);
+    await click('[data-action="use-kvell"]:enabled');
+    await waitFor('[data-action="send"]:not([aria-disabled=true])');
+    await leave();
+    await click('[data-action="clear:42"]');
+    assert.match(await open(),/Current plan: .*Acorns/);
+    await click('[data-action="discard"]');
+    await click('[data-action="discard-yes"]');
+    assert.equal(await chrome.js(`return deep(document,'button[data-id^="cover-"]').length`),0);
 }

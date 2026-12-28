@@ -430,3 +430,43 @@ test('the duty picker and command use the same current local minimum',()=>{
     assert.equal(read(19,3,1),0);
     assert.notEqual(change(24,0,3,1),0);
 });
+
+test('a recipient has one pending change per day and a new update after sending',async()=>{
+    const { nextNotice }=await import('./assignmentMessages.ts');
+    const a={place:'Acorns',hours:'08:30–16:30'}, b={...a,place:'Maples'}, c={...a,place:'Archery'};
+    const first=nextNotice(a,b);
+    assert.equal(first.kind,'new');
+    const second=nextNotice(b,c,first);
+    assert.deepEqual(second.baseline,a);
+    assert.equal(second.kind,'new');
+    assert.equal(nextNotice(c,a,second).action,'discard');
+    assert.equal(nextNotice(c,a,{...second,edited:true}).action,'review');
+    const sent=nextNotice(c,a,{...second,status:'sent'});
+    assert.equal(sent.kind,'update');
+    assert.deepEqual(sent.baseline,c);
+    assert.equal(nextNotice(a,c,sent).action,'discard');
+    assert.equal(nextNotice(a,a,sent).action,'same');
+});
+test('no stale cover instructions when a substitute goes off or the director edited the draft',async()=>{
+    const {nextNotice}=await import('./assignmentMessages.ts');
+    const a={place:'Acorns',hours:'8–4'}, b={...a,place:'Maples'}, off={place:'Time off',hours:'',away:true};
+    const first=nextNotice(a,b);
+    assert.equal(nextNotice(b,off,first).action,'discard');
+    assert.equal(nextNotice(b,off,{...first,edited:true}).action,'review');
+    assert.equal(nextNotice(b,off,{...first,status:'sent'}).kind,'update');
+    assert.equal(nextNotice(b,{...b,hours:'9–5'},{...first,edited:true}).action,'review');
+    assert.equal(nextNotice(b,a,{...first,status:'discarded'}).action,'draft');
+});
+
+test('canceling a second absence does not invent a message for a duty that was never sent',async()=>{
+    const {nextNotice}=await import('./assignmentMessages.ts');
+    const regular={place:'Acorns',hours:'8–4'}, duty={...regular,place:'Archery'}, off={place:'Time off',hours:'',away:true};
+    const initial=nextNotice(regular,duty);
+    const away=nextNotice(duty,off,initial);
+    assert.equal(away.action,'discard');
+    const back=nextNotice(off,regular,{...away,status:'discarded'});
+    assert.equal(back.action,'discard');
+    const again=nextNotice(regular,duty,{...away,status:'discarded'});
+    assert.equal(again.action,'draft');
+    assert.equal(nextNotice(duty,regular,again).action,'discard');
+});

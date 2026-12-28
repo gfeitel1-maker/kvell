@@ -1,3 +1,6 @@
+import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
+import { clock } from 'c/kvellDateTime';
+import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
 import type { DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
@@ -291,19 +294,56 @@ function relief() {
     });
     return shortages.join('')+(duties.length?card('Duty coverage',duties.join('')):'');
 }
-type Move={i:number,d:number,g:number,name:string,holder?:number};
-const changes = new Map<string,Move>();
-function currentMove(m:Move){
-    return m.holder===undefined ? get(9,m.i,m.d)===m.g && groups[m.g-1].name===m.name :
-        coveredBy(m.holder,m.d)===m.i && duty(staff[m.holder])===m.name;
+// Only successful local coverage moves start a thread. One person, one calendar day.
+type Conversation={i:number,d:number,last:Assignment,baseline:Assignment,notice?:Message};
+const conversations=new Map<string,Conversation>();
+function destination(i:number,d:number):Assignment {
+    const g=get(9,i,d);
+    if(!get(12,i,d) || g===off) return {place:g===off?'Time off':'Not working',hours:'',away:true};
+    return {place:groups[g-1]?.name ?? (dutyLabel(i,d)||'Unassigned'),hours:clock(start)+'–'+clock(end)};
 }
-function notify(i:number,d:number,g:number,holder?:number) {
-    const id='cover-'+crypto.randomUUID();
-    const name=holder===undefined?groups[g-1].name:duty(staff[holder]);
-    const body=labelDay(d)+' · Please cover '+name+'.';
-    changes.set(id,{i,d,g,name,holder});
-    messages.push({kind:'new',channel:'email',before:'[]',id,teacherId:String(i+1),subject:profile.words.center+' coverage',body,kvellText:body,
-        status:'draft',edited:false,changedSinceEdit:false});
+function trackDay(i:number,d:number,before:Assignment){
+    if(d<firstDay)return;
+    const key=i+':'+d;
+    if(!conversations.has(key))conversations.set(key,{i,d,last:before,baseline:before});
+}
+function refreshNotice(thread:Conversation){
+    const {i,d,last,notice}=thread;
+    const now=destination(i,d);
+    const result=nextNotice(last,now,notice && {baseline:thread.baseline,status:notice.status,edited:notice.edited,kind:notice.kind});
+    if(result.action==='same')return;
+    thread.last=now;
+    const open=notice?.status==='draft' ? notice : undefined;
+    if(result.action==='discard'){
+        if(open)open.status='discarded';
+        return;
+    }
+    const date=seasonDates[d];
+    const data:Records={center:{name:camp},words:campWords};
+    const wording=wordingFor(data,result.back?'back':result.kind==='update'?'update':'change');
+    const line=(a:Assignment)=>a.hours ? a.hours+' · '+a.place : a.place;
+    const values={...standardValues(data,staff[i],date),
+        [FIELDS.changes]:'Previous plan: '+line(result.baseline),
+        [FIELDS.where]:'Current plan: '+line(now)};
+    const text=fill(wording.body,values);
+    const subject=oneLine(fillLine(wording.subject,values));
+    if(open){
+        open.kvellText=text;
+        if(!result.back)open.subject=subject;
+        if(result.action==='review')open.changedSinceEdit=true;
+        else open.body=text;
+        return;
+    }
+    thread.baseline=result.baseline;
+    thread.notice={id:'cover-'+crypto.randomUUID(),teacherId:String(i+1),date,kind:result.kind,
+        channel:'email',status:'draft',subject,body:text,kvellText:text,before:JSON.stringify(result.baseline),
+        edited:false,changedSinceEdit:false};
+    messages.push(thread.notice);
+}
+function canSimulate(m:Message){
+    if(m.status!=='draft'||m.changedSinceEdit)return false;
+    const thread=conversations.get((Number(m.teacherId)-1)+':'+seasonDates.indexOf(m.date??''));
+    return thread?.notice!==m || !busy(thread.i,thread.d);
 }
 const dutyLog=new Map<string,{holder:number,sub:number,d:number,label:string}>();
 function reconcile(){
@@ -312,13 +352,7 @@ function reconcile(){
         record('Schedules','Released · '+m.label);
         dutyLog.delete(key);
     }
-    for(let n=messages.length-1;n>=0;n--){
-        const m=messages[n], move=changes.get(m.id);
-        if(move && m.status==='draft' && !currentMove(move)){
-            changes.delete(m.id);
-            messages.splice(n,1);
-        }
-    }
+    conversations.forEach(refreshNotice);
 }
 function impact(i:number,target:number,span:boolean) {
     const warnings:string[]=[];
@@ -660,7 +694,7 @@ function queueAction(change: QueueAction) {
     if (change.type === 'sendMessages') {
         const drafts = change.ids.map(id => messages.find(m => m.id === id && m.status === 'draft'));
         if (!drafts.length || drafts.some(m => !m)) return invalid();
-        if(change.ids.some(id=>{const m=changes.get(id);return m && (busy(m.i,m.d)||!currentMove(m));})) return invalid();
+        if(new Set(change.ids).size!==change.ids.length || drafts.some(m=>!canSimulate(m!)))return invalid();
         drafts.forEach(m => Object.assign(m!, { status: 'sent', result: 'Simulated', sentAt: new Date().toISOString() }));
         return 'Preview only. No messages were sent.';
     }
@@ -713,7 +747,7 @@ type SharedScreen = {
     name: string;
     breaks:number;
     onSettings(values:{name:string;start:string;end:string;breaks:number}):void;
-    onQueue(change: QueueAction): void;
+    onQueue(change: QueueAction, settle:(ok:boolean,said:string)=>void): void;
     onNavigate(key: string, id?: string): void;
     screen: string;
     data: Records;
@@ -824,14 +858,19 @@ function present(target: HTMLElement | null) {
         week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
             { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '–' + datesOfSeason[week * 5 + 4].toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),
         weekIndex: week,
-        onQueue(change) {
+        onQueue(change,settle) {
+            let ok=false;
             try {
                 message = queueAction(change);
+                ok=true;
                 record(change.type==='sendMessages'||(change.type==='saveRecords'?change.changes[0]:change).kind==='message'?'Messages':'Requests',message);
             } catch (error) {
                 message = error instanceof Error ? error.message : 'Check this action.';
             }
-            show();
+            el('notice').textContent=message;
+            settle(ok,message);
+            const editing=change.type==='saveRecord' && change.kind==='message' && change.record.id && !change.record.status;
+            if(!editing && ok)show();
         },
         onNavigate(key, id) {
             if(key==='view' && id && ['rooms','week','month'].includes(id)){
@@ -1094,20 +1133,22 @@ function action(a: string, f = new FormData()) {
                 case 'duty': {
                     const d=week*5+day,sub=Number(val('sub'));
                     if(!val('sub') || !dutyChoices(d).some(o=>o.i===sub))throw new Error(err[10]);
+                    const before=destination(sub,d);
                     act(24,i,sub,d);
                     const label=labelDay(d)+' · '+staff[sub].name+' covering '+duty(staff[i])+' for '+staff[i].name;
                     record('Schedules',label);
                     dutyLog.set(i+':'+d,{holder:i,sub,d,label});
-                    notify(sub,d,0,i);
-                    message=label+'. Draft ready in To send.';
+                    trackDay(sub,d,before);
+                    message=label+'.'+(d>=firstDay?' Check To send.':'');
                     break;
                 }
                 case 'relief': {
                     const g=Number(a.split(':')[2]), d=week*5+day;
                     if(staff[i].role!=='Counselor')throw new Error(err[1]);
+                    const before=destination(i,d);
                     act(19,i,g,d);
-                    notify(i,d,g);
-                    message=staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'. Draft ready in To send.';
+                    trackDay(i,d,before);
+                    message=staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(d>=firstDay?' Check To send.':'');
                     break;
                 }
                 case 'proceed':
@@ -1122,10 +1163,11 @@ function action(a: string, f = new FormData()) {
                         break;
                     }
                     const moved=(span?[0,1,2,3,4]:[day]).filter(k=>job(i,k)!==g);
+                    const prior=moved.map(k=>destination(i,week*5+k));
                     if(span)act(15,i,g,week*5);
                     else act(3,i,g,week*5+day);
-                    if(g)for(const k of moved)notify(i,week*5+k,g);
-                    message = 'Assignment updated.'+(g && moved.length?' Review drafts in To send.':'');
+                    moved.forEach((k,n)=>trackDay(i,week*5+k,prior[n]));
+                    message = 'Assignment updated.'+(moved.some(k=>week*5+k>=firstDay)?' Check To send.':'');
                     break;
                 }
                 case 'away':
