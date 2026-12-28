@@ -284,8 +284,12 @@ function impact(i:number,target:number,span:boolean) {
         const source=job(i,k), d=week*5+k;
         if(target && (busy(i,d)||source===off)) return ''; // engine refuses the entire move
         if(source===target || source===off)continue;
-        if(source && !busy(i,d) && count(source,d)<=minimum)
-            warnings.push(days[k]+': '+group(source)+' would have '+(count(source,d)-1)+' left.');
+        if(source && !busy(i,d)) {
+            const local=get(13,source,d);
+            const decision=reliefDecision(minimum,local,reliefNames(source,d).length);
+            if(decision!=='assign') warnings.push(days[k]+': '+group(source)+' would have '+(local-1)+' left.'+
+                (decision==='review'?' Shared bookings may change and are excluded.':''));
+        }
         if(!source && target && duty(staff[i]))
             warnings.push(days[k]+': '+esc(roleName(staff[i]))+' would need cover.');
     }

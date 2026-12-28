@@ -179,6 +179,9 @@ export async function verify(out) {
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
+        await chrome.send('Page.navigate', { url: url + 'camp.html?manual' });
+        await waitFor('#summer:not([hidden]) [data-overview]');
+        await verifyManualMove(chrome, waitFor);
         await chrome.send('Page.navigate', { url: url + 'camp.html?fixture' });
         await waitFor('meta[name="assignment-profile"]');
         await waitFor('c-kvell-home');
@@ -552,4 +555,47 @@ async function screenContract(chrome, waitFor) {
     await click('[data-screen="home"]');
     await waitFor('c-kvell-home');
     return results;
+}
+
+// Simulate a director whose last room snapshot still shows a full-day booking.
+// A local move must show the independent floor even if the booking has been released elsewhere.
+async function verifyManualMove(chrome, waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
+    await click('[data-action="day:0"]');
+    await click('#summer [data-overview]');
+    await click('#open-room');
+    await chrome.js(`
+        window.fetch=async (_,options)=>Response.json({
+            monday:JSON.parse(options.body).create,codes:['owner','camp','school'],department:-1,
+            expires:Date.now()+60000,revision:1,
+            rows:[{id:1,person:0,department:0,place:1,day:0,start:0,end:9}]
+        },{status:201});
+        document.getElementById('room-create').click();
+    `);
+    await waitFor('#reservations button');
+    await click('#room-close');
+    await waitFor('[data-column="2"]');
+    assert(await chrome.js(`
+        const col=deep(document,'[data-column="2"]')[0];
+        if(!col.textContent.includes('Alex River (shared)'))return false;
+        col.querySelector('button[aria-label="Move Zoe Cole to another group"]').click();
+        return true;
+    `));
+    await waitFor('select[data-field="to"]');
+    await chrome.js(`
+        const field=deep(document,'select[data-field="to"]')[0];
+        field.value=[...field.options].find(o=>o.textContent.includes('Acorns')).value;
+        field.dispatchEvent(new Event('change'));
+    `);
+    await click('[data-action="confirm-move"]');
+    await waitFor('[data-action^="proceed:"]');
+    assert.match(await chrome.js("return document.querySelector('#content').textContent"), /Maples would have 1 left/);
+    await click('[data-action="day:0"]');
+    await waitFor('[data-column="2"]');
+    assert(await chrome.js(`return deep(document,'[data-column="2"]')[0].textContent.includes('Zoe Cole')`));
 }
