@@ -642,3 +642,17 @@ test('approval includes existing time off without adopting or reviving it',async
     assert.notEqual(snapshot.get(q.startDate),manual.id);
     assert.deepEqual([...approvedDays(q,[owned])],[[q.endDate,'owned']]);
 });
+
+test('staff decisions separate canceled dates, including replacement records',async()=>{
+    const {decisionRanges}=await import('./seasonalLeave.ts');
+    const days=['2027-01-08','2027-01-11','2027-01-12','2027-01-13'];
+    const saved=new Map(days.map(d=>[d,d]));
+    const current=new Map(saved);
+    current.delete(days[2]);
+    current.set(days[3],'replacement');
+    assert.deepEqual(decisionRanges(days,saved,d=>current.get(d)),[
+        {first:days[0],last:days[1],active:true},{first:days[2],last:days[3],active:false},
+    ]);
+    assert.equal(decisionRanges(days,saved,d=>d).length,1);
+    assert.equal(decisionRanges(days,saved,()=>undefined)[0].active,false);
+});
