@@ -363,6 +363,16 @@ function deskSpares(d:number,g:number){
     // A cleared substitute may cover more than one class without covering the gap between.
     return session?.post===g ? spare.concat(postStaff(g,d).filter(p=>p.index===0)) : spare;
 }
+// A fold owns its fields until the next render, even if closed and reopened.
+const pendingShifts=new Map<string,()=>string>();
+el('workspace').addEventListener('toggle', event=>{
+    const fold=event.target;
+    if(!(fold instanceof HTMLDetailsElement) || !fold.open)return;
+    const slot=fold.querySelector<HTMLTemplateElement>(':scope > template[data-shift]');
+    if(!slot)return;
+    const build=pendingShifts.get(slot.dataset['shift']!);
+    if(build)slot.outerHTML=build();
+},true);
 function relief() {
     const d=currentSlot();
     if(posts){
@@ -374,7 +384,7 @@ function relief() {
         const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
             staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
         return card('Post coverage',clearances+notes+
-            deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible}));
+            deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible},pendingShifts));
     }
     const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
@@ -1133,6 +1143,7 @@ function show() {
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
     const today=localToday(), open=currentOpenDay(today);
     el('notice').textContent = message || (week===weekOf(open) && seasonDates[open]!==today ? 'Not open today. Showing the next working week.' : '');
+    pendingShifts.clear();
     paint=renderReads();
     try {
         el('content').innerHTML = view();
