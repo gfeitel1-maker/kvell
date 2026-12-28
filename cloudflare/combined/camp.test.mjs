@@ -629,3 +629,16 @@ test('staff requests stay on the saved job and protect existing time off',async(
     assert.throws(()=>send({}, {...season,...saved}),/overlap/);
     assert.throws(()=>send({}, {...season,absences:[{teacherId:'1',date:dates[1]}]}),/overlap/);
 });
+
+test('approval includes existing time off without adopting or reviving it',async()=>{
+    const {approvedDays}=await import('./seasonalLeave.ts');
+    const q={id:'q',teacherId:'1',startDate:'2027-01-04',endDate:'2027-01-05'};
+    const manual={id:'manual',date:q.startDate,teacherId:'1'};
+    const owned={id:'owned',date:q.endDate,teacherId:'1',requestId:'q'};
+    const snapshot=approvedDays(q,[manual,owned,{...manual,id:'other',teacherId:'2'},{...owned,date:'2027-01-06'}]);
+    assert.deepEqual([...snapshot],[[q.startDate,'manual'],[q.endDate,'owned']]);
+    assert.equal(manual.requestId,undefined);
+    manual.id='replacement';
+    assert.notEqual(snapshot.get(q.startDate),manual.id);
+    assert.deepEqual([...approvedDays(q,[owned])],[[q.endDate,'owned']]);
+});

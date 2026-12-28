@@ -131,3 +131,10 @@ export function staffRequest(r:StaffRequest,person:number,email:string,today:str
     return {id:'',teacherId,source:'form',from:email,status:'new',kind:r.kind,startDate:first,endDate:last,
         text:r.note.trim()||'Full-day time off',checked:true};
 }
+
+// Capture what satisfied the decision without transferring cancellation rights.
+export function approvedDays(q:LeaveRequest,absences:readonly Absence[]){
+    const first=q.startDate,last=q.endDate||first;
+    return new Map(absences.filter(a=>a.teacherId===q.teacherId && first && last && a.date>=first && a.date<=last)
+        .map(a=>[a.date,a.id]));
+}

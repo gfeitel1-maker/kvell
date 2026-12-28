@@ -6,7 +6,7 @@ import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/k
 import { clock } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
-import { absenceDetail, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
+import { absenceDetail, approvedDays, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
@@ -542,6 +542,7 @@ function submitStaff(editor: HTMLFormElement, data: FormData) {
     run(editor.dataset['action']!,data);
 }
 let selected = -1;
+const approvals=new Map<string,Map<string,string>>();
 const exampleEmail=(i:number)=>'staff'+i+'@example.invalid';
 function personal(i:number){
     const shifts=seasonWeeks.map(w=>{
@@ -559,7 +560,8 @@ function personal(i:number){
         const dates=seasonDates.filter(d=>d>=q.startDate! && d<=(q.endDate||q.startDate!));
         const active=dates.filter(d=>{
             const index=seasonDates.indexOf(d);
-            return get(9,i,index)===off && absenceDetails.get(i+'-'+index)?.requestId===q.id;
+            const id=approvals.get(q.id)?.get(d);
+            return id && get(9,i,index)===off && absenceDetails.get(i+'-'+index)?.id===id;
         });
         return row(esc([q.startDate,q.endDate!==q.startDate?q.endDate:null].filter(Boolean).join(' – ')),
             approved && active.length!==dates.length ? (active.length?'Partly canceled':'Canceled') : status);
@@ -832,6 +834,7 @@ function saveLeave(edits:LeaveEdit[],by?:string){
         const id=edit.record.id;
         const current=id?plan.requests.find(r=>r.id===id):plan.requests.at(-1);
         if(!current)continue;
+        if(current.status==='accepted')approvals.set(current.id,approvedDays(current,plan.absences));
         const name=staff[Number(current.teacherId)-1]?.name??'Unmatched';
         record('Requests',requestHistory(requests.find(r=>r.id===id),current,name,value=>{
             const d=seasonDates.indexOf(value);
