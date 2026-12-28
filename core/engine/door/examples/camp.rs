@@ -6,6 +6,7 @@ const DAYS: usize = 8 * 5;
 const OFF: u32 = u32::MAX;
 #[derive(Default, Clone)]
 struct Job {
+    has_duty: bool,
     prior: Vec<u32>,
     weeks: u8,
     group: u32,
@@ -14,8 +15,15 @@ struct Job {
     stale: bool,
     conflict: Option<usize>,
 }
+#[derive(Clone, Copy)]
+struct Cover {
+    holder: usize,
+    substitute: usize,
+    day: usize,
+}
 #[derive(Clone, Default)]
 struct Camp {
+    covers: Vec<Cover>,
     targets: Option<(u32, u32)>,
     jobs: Vec<Job>,
     groups: u32,
@@ -38,6 +46,7 @@ enum Error {
     Absent,
     Confirm,
     OutsideWeek,
+    Duty,
 }
 type Result = std::result::Result<(), Error>;
 impl Job {
@@ -50,10 +59,60 @@ impl Camp {
         self.targets.unwrap_or((2, 3))
     }
 
+    fn covering(&self, id: usize, day: usize) -> Option<usize> {
+        self.covers
+            .iter()
+            .find(|c| c.substitute == id && c.day == day)
+            .map(|c| c.holder)
+    }
+    fn substitute(&self, id: usize, day: usize) -> Option<usize> {
+        self.covers
+            .iter()
+            .find(|c| c.holder == id && c.day == day)
+            .map(|c| c.substitute)
+    }
+    // A substitution overlays a single day. Keep the original placement for release.
+    fn valid_cover(jobs: &[Job], c: Cover) -> bool {
+        let (Some(holder), Some(sub)) = (jobs.get(c.holder), jobs.get(c.substitute)) else {
+            return false;
+        };
+        let d = c.day;
+        holder.available(d)
+            && holder.has_duty
+            && !holder.stale
+            && (holder.week[d] != 0 || holder.conflict == Some(d % 5))
+            && sub.available(d)
+            && !sub.has_duty
+            && !sub.stale
+            && sub.conflict != Some(d % 5)
+            && sub.week[d] != OFF
+    }
+    fn can_spare(&self, id: usize, d: usize) -> bool {
+        let Some(j) = self.jobs.get(id) else {
+            return false;
+        };
+        if self.open().is_err()
+            || !j.available(d)
+            || j.has_duty
+            || j.stale
+            || j.conflict == Some(d % 5)
+            || self.covering(id, d).is_some()
+        {
+            return false;
+        }
+        let g = j.week[d];
+        g == 0 || (g != OFF && self.count(g, d) > self.targets().0)
+    }
     fn count(&self, group: u32, d: usize) -> u32 {
         self.jobs
             .iter()
-            .filter(|j| j.week[d] == group && !j.stale && j.conflict != Some(d % 5))
+            .enumerate()
+            .filter(|(id, j)| {
+                j.week[d] == group
+                    && !j.stale
+                    && j.conflict != Some(d % 5)
+                    && self.covering(*id, d).is_none()
+            })
             .count() as u32
     }
     fn open(&self) -> Result {
@@ -72,6 +131,9 @@ impl Camp {
     }
     fn assign(&mut self, id: usize, day: usize, group: u32) -> Result {
         self.open()?;
+        if group != OFF && self.covering(id, day).is_some() {
+            return Err(Error::Duty);
+        }
         let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
         if day >= DAYS || (group != OFF && group > self.groups) {
             return Err(Error::Invalid);
@@ -102,6 +164,47 @@ impl Camp {
     }
     fn command(&mut self, op: u32, id: usize, value: u32, day: usize) -> Result {
         match op {
+            23 => {
+                self.open()?;
+                if value > 1
+                    || self
+                        .covers
+                        .iter()
+                        .any(|c| c.holder == id || c.substitute == id)
+                {
+                    return Err(Error::Duty);
+                }
+                self.jobs.get_mut(id).ok_or(Error::Invalid)?.has_duty = value == 1;
+                self.reviewed = false;
+            }
+            24 => {
+                self.open()?;
+                let substitute = value as usize;
+                let cover = Cover {
+                    holder: id,
+                    substitute,
+                    day,
+                };
+                if !Self::valid_cover(&self.jobs, cover)
+                    || self.substitute(id, day).is_some()
+                    || !self.can_spare(substitute, day)
+                {
+                    return Err(Error::Duty);
+                }
+                self.covers.push(cover);
+                self.reviewed = false;
+            }
+            25 => {
+                self.open()?;
+                let index = self
+                    .covers
+                    .iter()
+                    .position(|c| c.holder == id && c.day == day)
+                    .ok_or(Error::Invalid)?;
+                self.covers.remove(index);
+                self.reviewed = false;
+            }
+
             // One staff edit. The final argument is an eight-week mask here.
             // Expanding availability never invents daily assignments.
             21 | 22 => {
@@ -109,6 +212,11 @@ impl Camp {
                 let mask = u8::try_from(day).map_err(|_| Error::Invalid)?;
                 if mask == 0 || id > self.jobs.len() {
                     return Err(Error::Invalid);
+                }
+                if self.covers.iter().any(|c| {
+                    (c.holder == id || c.substitute == id) && mask & (1 << (c.day / 5)) == 0
+                }) {
+                    return Err(Error::Duty);
                 }
                 let mut next = self.clone();
                 if id == next.jobs.len() {
@@ -169,6 +277,13 @@ impl Camp {
             // Initial placements are starting data, not edits in the director's activity log.
             17 => {
                 self.open()?;
+                if self
+                    .covers
+                    .iter()
+                    .any(|c| c.holder == id || c.substitute == id)
+                {
+                    return Err(Error::Duty);
+                }
                 let job = self.jobs.get_mut(id).ok_or(Error::Invalid)?;
                 if job.linked
                     || job.week.iter().any(|&g| g != 0)
@@ -338,13 +453,20 @@ impl Camp {
 thread_local! {static CAMP:RefCell<Camp>=RefCell::new(Camp::default());}
 #[unsafe(no_mangle)]
 pub extern "C" fn change(op: u32, id: usize, value: u32, day: usize) -> u32 {
-    CAMP.with_borrow_mut(|c| c.command(op, id, value, day).err().map_or(0, |e| e as u32))
+    CAMP.with_borrow_mut(|c| {
+        if let Err(e) = c.command(op, id, value, day) {
+            return e as u32;
+        }
+        c.covers.retain(|cover| Camp::valid_cover(&c.jobs, *cover));
+        0
+    })
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
     CAMP.with_borrow(|c| {
         let j = c.jobs.get(id);
         match key {
+            19 => c.can_spare(id, day) as u32,
             1 => c.recovering as u32,
             2 => c.disabled as u32,
             3 => c.owner as u32,
@@ -353,6 +475,9 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
             6 => j.is_some_and(|j| j.linked) as u32,
             7 => j.is_some_and(|j| j.stale) as u32,
             8 => j.map_or(0, |j| j.group),
+            17 => c.substitute(id, day).map_or(0, |i| i as u32 + 1),
+            18 => c.covering(id, day).map_or(0, |i| i as u32 + 1),
+            9 if c.covering(id, day).is_some() => 0,
             9 => j.and_then(|j| j.week.get(day)).copied().unwrap_or_default(),
             16 => j
                 .and_then(|j| j.prior.get(day))

@@ -359,3 +359,74 @@ test('staff creation and week changes fail atomically for invalid, closed and st
     assert.equal(change(7),0);
     assert.equal(change(21,2,1,128),2);
 });
+
+function dutyFixture(){
+    const {change,read}=camp();
+    for(let i=1;i<6;i++)assert.equal(change(2),0);
+    for(const i of [0,1]){
+        assert.equal(change(23,i,1),0);
+        assert.equal(change(3,i,0xffffffff,1),0);
+    }
+    for(const i of [2,3,4]) assert.equal(change(3,i,1,1),0);
+    return {change,read};
+}
+test('one-day duty withdraws a spare exactly once and cancellation restores the original team',()=>{
+    const {change,read}=dutyFixture();
+    assert.notEqual(change(24,0,2,0),0);
+    assert.equal(change(24,0,2,1),0);
+    assert.equal(read(17,0,1),3);
+    assert.equal(read(18,2,1),1);
+    assert.equal(read(9,2,1),0);
+    assert.equal(read(13,1,1),2);
+    assert.equal(read(17,0,2),0);
+    assert.notEqual(change(24,1,3,1),0);
+    assert.notEqual(change(24,1,2,1),0);
+    assert.notEqual(change(24,0,5,1),0);
+    assert.notEqual(change(15,2,1,0),0);
+    assert.equal(read(9,2,0),0);
+    assert.notEqual(change(21,2,0,254),0);
+    assert.equal(change(18,0,0,1),0);
+    assert.equal(read(17,0,1),0);
+    assert.equal(read(9,2,1),1);
+    assert.equal(read(13,1,1),3);
+});
+test('a second absence, unavailable week or stale link cannot silently supply duty cover',()=>{
+    const {change,read}=dutyFixture();
+    assert.equal(change(24,0,2,1),0);
+    assert.equal(change(3,2,0xffffffff,1),0);
+    assert.equal(read(17,0,1),0);
+    assert.equal(change(18,2,0,1),0);
+    assert.equal(read(9,2,1),1);
+    assert.equal(change(21,5,0,254),0);
+    assert.notEqual(change(24,0,5,1),0);
+    assert.equal(change(21,5,0,255),0);
+    assert.equal(change(24,0,5,1),0);
+    assert.equal(change(25,0,0,1),0);
+    assert.equal(read(18,5,1),0);
+    assert.equal(change(24,0,5,1),0);
+    assert.equal(change(13,0,1),0);
+    assert.equal(change(4,5,1),0);
+    assert.equal(read(17,0,1),0);
+    assert.notEqual(change(24,0,5,1),0);
+    assert.notEqual(change(24,0,5,40),0);
+});
+
+test('the duty picker and command use the same current local minimum',()=>{
+    const {change,read}=dutyFixture();
+    assert.equal(read(19,2,1),1);
+    assert.equal(change(24,0,2,1),0);
+    for(const i of [0,1,2,3,4]) {
+        assert.equal(read(19,i,1),0);
+        assert.notEqual(change(24,1,i,1),0);
+    }
+    assert.equal(read(19,5,1),1);
+    assert.equal(change(24,1,5,1),0);
+    assert.notEqual(change(17,5,1),0);
+    assert.equal(change(25,0,0,1),0);
+    assert.equal(read(19,3,1),1);
+    assert.equal(read(19,3,40),0);
+    assert.equal(change(13,0,1),0);
+    assert.equal(change(7),0);
+    assert.equal(read(19,3,1),0);
+    assert.notEqual(change(24,0,3,1),0);
+});

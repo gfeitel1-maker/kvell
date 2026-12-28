@@ -177,6 +177,7 @@ export async function verify(out) {
                 await verifyIntake(chrome, waitFor, width);
                 await verifyTools(chrome, waitFor);
                 await verifyStaffWeeks(chrome, waitFor, url);
+                await verifyDutyCover(chrome, waitFor, url);
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
@@ -689,4 +690,60 @@ async function verifyStaffWeeks(chrome, waitFor, url) {
     await choose(62);
     assert(await chrome.js(`return document.querySelector('[name=head]').value==='2' &&
         document.querySelector('[name=activity]').value==='' && document.querySelector('[data-activity]').hidden`));
+}
+
+// Check actual Monday cells, draft counts and the next day independently of the engine.
+async function verifyDutyCover(chrome, waitFor, url) {
+    const click=async selector=>{
+        await waitFor(selector);
+        await chrome.js('deep(document,'+JSON.stringify(selector)+')[0].click()');
+    };
+    const leave=()=>click('[data-screen="leave"]');
+    const monday=()=>click('[data-action="day:0"]');
+    const move=async()=>{
+        await waitFor('form[data-action="duty:42"]');
+        await chrome.js(`
+            const form=document.querySelector('form[data-action="duty:42"]');
+            form.closest('details').open=true;
+            const select=form.elements.namedItem('sub');
+            if(![...select.options].some(o=>o.textContent.includes('Mika Green')&&o.textContent.includes('2 left')))throw Error('Missing local spare');
+            if([...select.options].some(o=>/Kai Bell|Jo Park/.test(o.textContent)))throw Error('Insufficient staff or self-cover offered');
+            select.value='2';
+            form.requestSubmit();
+        `);
+        await waitFor('[data-action="release-duty:42"]');
+    };
+    const counts=async()=>{
+        await click('[data-screen="home"]');
+        await waitFor('[data-count="messages"]');
+        return chrome.js(`return deep(document,'[data-count="messages"]')[0].querySelector('.kv-figure').textContent`);
+    };
+    await chrome.send('Page.navigate',{url:url+'camp.html?duty'});
+    await waitFor('#summer:not([hidden]) [data-overview]');
+    await leave();
+    await monday();
+    await click('[data-action="away:42"]');
+    await move();
+    assert.equal(await counts(),'2');
+    await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
+    await waitFor('[data-column="1"]');
+    const acorns=()=>chrome.js(`return [...deep(document,'[data-column="1"]')[0].querySelectorAll('.card-name')].map(c=>c.textContent).sort()`);
+    assert.deepEqual(await acorns(),['Drew Fox','Robin West']);
+    await click('[data-action="day:1"]');
+    await waitFor('[data-column="1"]');
+    assert.deepEqual(await acorns(),['Mika Green','Robin West']);
+    await leave();
+    await monday();
+    await click('[data-action="release-duty:42"]');
+    assert.equal(await counts(),'1');
+    await leave();
+    await monday();
+    await move();
+    await click('[data-action="clear:42"]');
+    assert.equal(await counts(),'1');
+    await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
+    await waitFor('[data-column="1"]');
+    assert.deepEqual(await acorns(),['Drew Fox','Mika Green','Robin West']);
 }
