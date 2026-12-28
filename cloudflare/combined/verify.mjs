@@ -188,6 +188,7 @@ export async function verify(out) {
         await verifyManualMove(chrome, waitFor);
         await chrome.send('Page.navigate', { url: url + 'camp.html?fixture' });
         await waitFor('meta[name="assignment-profile"]');
+        await waitFor('#summer:not([hidden]) c-kvell-home');
         await waitFor('c-kvell-home');
         for (const [key, component] of [
             ['rooms','rooms'], ['day','daily-view'], ['teachers','teachers'], ['calendar','school-year'],
@@ -613,7 +614,8 @@ async function verifyManualMove(chrome, waitFor) {
         window.fetch=async (_,options)=>Response.json(window.sampleRoom={
             monday:JSON.parse(options.body).create,codes:['owner','camp','school'],department:-1,
             expires:Date.now()+60000,revision:1,
-            rows:[{id:1,person:0,department:0,place:1,day:0,start:0,end:9}]
+            rows:[{id:1,person:0,department:0,place:1,day:0,start:0,end:9},
+                {id:2,person:1,department:0,place:2,day:39,start:0,end:1}]
         },{status:201});
         document.getElementById('room-create').click();
     `);
@@ -741,6 +743,22 @@ async function verifyManualMove(chrome, waitFor) {
         window.dispatchEvent(new Event('afterprint'));
         return shared && protectedPage && !app.hidden;
     `),'Native print must hide blocked Coverage and restore it afterwards');
+    await click('[data-screen="people"]');
+    await waitFor('[data-action="review"]');
+    assert(await chrome.js(`
+        const panel=document.querySelector('[data-action="review"]').closest('article');
+        return [...panel.querySelectorAll('.row')].some(r=>r.textContent.includes('Cam Harper (shared)') &&
+            r.textContent.includes('08:00–09:00'));
+    `),'Include partial shared bookings even on the last day');
+    await click('[data-action="review"]');
+    await click('[data-action="disable"]');
+    await waitFor('[data-action="review"]');
+    assert(await chrome.js(`
+        for(let i=0;i<30 && document.querySelector('[data-action=disable]');i++)
+            await new Promise(resolve=>setTimeout(resolve,20));
+        return !document.querySelector('[data-action=enable],[data-action=disable]') &&
+            document.getElementById('notice').textContent.includes('Refresh Shared staffing');
+    `),'Stale shared work must invalidate the review before disabling');
 }
 
 async function verifyStaffWeeks(chrome, waitFor, url) {
@@ -925,6 +943,33 @@ async function verifyDutyCover(chrome, waitFor, url) {
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="1"]');
     assert.deepEqual(await acorns(),['Drew Fox','Mika Green','Robin West']);
+    await click('[data-screen="people"]');
+    await click('#access');
+    await waitFor('[data-action="review"]');
+    assert(await chrome.js(`
+        const panel=document.querySelector('[data-action="review"]').closest('article');
+        return panel.textContent.includes('Pia Knox') && panel.textContent.includes('Bea May') &&
+            panel.querySelectorAll(':scope > details').length===8;
+    `),'Review all remaining weeks including specialist and unit duties');
+    await click('[data-action="review"]');
+    await waitFor('[data-action="disable"]');
+    await leave();
+    await click('[data-action="day:4"]');
+    await click('[data-action="away:42"]');
+    await click('[data-screen="people"]');
+    await waitFor('[data-action="review"]');
+    assert(!await chrome.js("return !!document.querySelector('[data-action=disable]')"));
+    await click('[data-action="review"]');
+    await click('[data-action="disable"]');
+    await waitFor('[data-action="enable"]');
+    await click('[data-tool="history"]');
+    await waitFor('c-kvell-history');
+    assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Camp disabled')"));
+    await click('[data-screen="people"]');
+    await click('[data-action="enable"]');
+    await leave();
+    await click('[data-action="day:4"]');
+    await waitFor('[data-action="clear:42"]');
 }
 
 // Read the assignment as its recipient. One unsent draft can change, a sent one cannot.

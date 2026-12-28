@@ -1,3 +1,4 @@
+import { futureWork } from './futureWork.ts';
 import { staffPlan } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffRows } from './staffRows.ts';
@@ -7,7 +8,7 @@ import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
 import { absenceDetail, planLeave, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
-import { checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
+import { campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
 type Engine = {
     change(op: number, id: number, v: number, d: number): number;
@@ -559,21 +560,56 @@ function intake() {
             (draft ? form('commit', draft, 'Add to '+campWords.teachers) : ''),
     );
 }
-function future() {
-    return (
-        datesOfSeason
-            .map((_, d) => {
-                const assigned = staff
-                    .map((p, i) => {
-                        if(covering(i,d)>=0)return person(i)+' · '+esc(dutyLabel(i,d));
-                        const g = get(9, i, d);
-                        return !g || g === off ? '' : person(i) + ' · ' + group(g);
-                    })
-                    .filter(Boolean);
-                return assigned.length ? row(labelDay(d), assigned.join(', ')) : '';
-            })
-            .join('') || '<p>No future assignments.</p>'
-    );
+let reviewedWork='';
+function upcoming(){
+    const now=new Date();
+    const today=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
+    const bookings=profile.shared?campBookings():[];
+    return futureWork(seasonDates,today,d=>{
+        const entries=staff.flatMap((p,i)=>{
+            const g=get(9,i,d);
+            if(g===off || !get(12,i,d))return [];
+            const assignment=g?groups[g-1].name:dutyLabel(i,d);
+            return assignment?[{name:p.name,assignment:assignment+(busy(i,d)?' · Check availability':'')}]:[];
+        });
+        for(const shift of bookings)if(shift.date===seasonDates[d]){
+            entries.push({name:shift.name,assignment:groups[shift.group].name+' · '+shift.hours});
+        }
+        return entries;
+    });
+}
+function workKey(weeks:ReturnType<typeof upcoming>){
+    return JSON.stringify([camp,start,end,breaks,weeks]);
+}
+function future(){
+    const weeks=upcoming();
+    const ready=get(4) && reviewedWork===workKey(weeks);
+    return card('Disable '+profile.words.center,
+        '<p>Review today and the remaining season · '+start+'–'+end+'. Disabling affects this tab only. Assignments and history stay available when you reopen.</p>'+
+        (profile.shared?'<p>Shared bookings are shown for reference. Manage them in Shared staffing.</p>':'')+
+        (weeks.map(({week,days})=>expand('Week '+week,days.length+(days.length===1?' day':' days'),
+            days.map(({day,entries})=>expand(labelDay(day),entries.length+' to review',
+                entries.map(({assignment,name})=>row(esc(assignment),esc(name))).join(''))).join(''))).join('')||
+            '<p>No future assignments.</p>')+
+        btn('I reviewed future work','review')+(ready?btn('Disable '+profile.words.center,'disable'):''));
+}
+async function disableDepartment(button:HTMLButtonElement){
+    if(button.disabled)return;
+    button.disabled=true;
+    const check=profile.shared && checkCampPlan();
+    const current=!check || await check;
+    if(!button.isConnected)return;
+    if(!current || reviewedWork!==workKey(upcoming()) || !get(4)){
+        reviewedWork='';
+        message=current?'Assignments changed. Review future work again.':'Refresh Shared staffing and review future work again.';
+    }else{
+        act(11);
+        pending=-1;
+        reviewedWork='';
+        record('Setup',profile.words.center+' disabled after review');
+    }
+    show();
+    window.scrollTo(0,0);
 }
 function owner() {
     if (!get(3))
@@ -619,13 +655,7 @@ function owner() {
             '<p>Close scheduling and reconcile the current sample links. This exercise uses the active roster in this tab.</p>' +
                 btn('Start reconciliation', 'recover'),
         ) : '') +
-        card(
-            'Disable '+profile.words.center,
-            '<p>Review assignments across the season. Disabling preserves assignments and history.</p>' +
-                future() +
-                btn('I reviewed future work', 'review') +
-                (get(4) ? btn('Disable '+profile.words.center, 'disable') : ''),
-        )
+        future()
     );
 }
 function view() {
@@ -1012,7 +1042,7 @@ function present(target: HTMLElement | null) {
         },
     });
 }
-export function refreshCamp(){show();}
+export function refreshCamp(){reviewedWork='';show();}
 function show() {
     reconcile();
     remember();
@@ -1175,13 +1205,14 @@ function action(a: string, f = new FormData()) {
             break;
         case 'review':
             act(10);
+            reviewedWork=workKey(upcoming());
             message = 'Review complete. Disable below or continue scheduling.';
             break;
-        case 'disable':
-            act(11);
-            pending = -1;
-            record('Setup',profile.words.center+' disabled after review');
-            break;
+        case 'disable': {
+            const button=el('content').querySelector<HTMLButtonElement>('[data-action="disable"]');
+            if(button)void disableDepartment(button);
+            return;
+        }
         case 'enable':
             act(12);
             record('Setup',profile.words.center+' enabled');
@@ -1325,7 +1356,9 @@ function action(a: string, f = new FormData()) {
     if(message && ['staff','home','group','unit','setup','commit'].includes(op))
         record(['group','unit'].includes(op)?'Rooms':'Teachers',message+(name?' · '+name:''));
     show();
-    if (message || op === 'go' || op === 'edit') window.scrollTo(0, 0);
+    if(op==='review'){
+        el('content').querySelector<HTMLButtonElement>('[data-action="disable"]')?.focus();
+    }else if (message || op === 'go' || op === 'edit') window.scrollTo(0, 0);
 }
 function run(a: string, f?: FormData) {
     try {
