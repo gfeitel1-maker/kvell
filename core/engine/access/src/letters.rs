@@ -1,4 +1,4 @@
-//! The character classes an erasure matches by (HIST-30, HIST-32), as JavaScript regular expressions with
+//! The letters an erasure (HIST-30, HIST-32) and a check on a title match by. The character classes, as JavaScript regular expressions with
 //! the `u` flag read them, so the keeper in Rust tells a letter, a mark and a digit exactly as memoryDoor does:
 //! `\p{L}` or `\p{N}`, `\p{M}`, and `\p{Nd}`, each as ranges of code points, first to last (Unicode 17.0,
 //! as Node v26.11.1 has it). Made by running, in Node:
@@ -250,16 +250,69 @@ fn within(ranges: &[u32], c: char) -> bool {
 }
 
 /// `[\p{L}\p{N}]`: a letter or a number.
-pub(crate) fn letter_or_number(c: char) -> bool {
+pub fn letter_or_number(c: char) -> bool {
     within(LETTER_OR_NUMBER, c)
 }
 
 /// `\p{M}`: a mark.
-pub(crate) fn mark(c: char) -> bool {
+pub fn mark(c: char) -> bool {
     within(MARK, c)
 }
 
 /// `\p{Nd}`: a decimal digit.
-pub(crate) fn decimal_digit(c: char) -> bool {
+pub fn decimal_digit(c: char) -> bool {
     within(DECIMAL_DIGIT, c)
+}
+
+/// A character as a regular expression with the `iu` flags compares it: by Unicode's simple case
+/// folding, here its lower case when that is one character, and the few folds lower case doesn't make.
+pub fn fold(c: char) -> char {
+    match c {
+        'ſ' => 's',
+        'ς' => 'σ',
+        '\u{345}' | '\u{1fbe}' => 'ι',
+        'ϐ' => 'β',
+        'ϑ' => 'θ',
+        'ϕ' => 'φ',
+        'ϖ' => 'π',
+        'ϰ' => 'κ',
+        'ϱ' => 'ρ',
+        'ϵ' => 'ε',
+        'ẛ' => 'ṡ',
+        '\u{b5}' => 'μ',
+        '\u{1c80}' => 'в',
+        '\u{1c81}' => 'д',
+        '\u{1c82}' => 'о',
+        '\u{1c83}' => 'с',
+        '\u{1c84}' | '\u{1c85}' => 'т',
+        '\u{1c86}' => 'ъ',
+        '\u{1c87}' => 'ѣ',
+        '\u{1c88}' => 'ꙋ',
+        _ => {
+            let mut lower = c.to_lowercase();
+            match (lower.next(), lower.next()) {
+                (Some(x), None) => x,
+                _ => c,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fold;
+
+    #[test]
+    fn letters_fold_as_a_javascript_regular_expression_ignoring_case_has_them() {
+        for (one, other) in [
+            ('K', 'k'),
+            ('ς', 'Σ'),
+            ('\u{b5}', 'Μ'),
+            ('\u{1c80}', 'В'),
+            ('\u{1c88}', 'Ꙋ'),
+        ] {
+            assert_eq!(fold(one), fold(other), "{one} {other}");
+        }
+        assert_ne!(fold('İ'), fold('i'));
+    }
 }

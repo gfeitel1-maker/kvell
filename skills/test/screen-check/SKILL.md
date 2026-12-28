@@ -1,6 +1,6 @@
 ---
 name: screen-check
-description: The screen check (D164). It takes pictures of each main screen in Kvell's preview at computer, laptop and phone sizes and under a Salesforce-like header, scrolled top, middle and bottom where long, and compares them with the approved pictures kept in the repository. Use to run the check, to read a failure, or to accept new pictures after a change that is meant to look different. GitHub runs it on every pull request (D168).
+description: The screen check (D164). It takes pictures of each main screen in Kvell's preview at computer, laptop and phone sizes and under a Salesforce-like header, scrolled top, middle and bottom where long, and compares them with the approved pictures kept in the repository; and the words check, which reads every screen on a made-up department's sheet for words that don't ask the sheet. Use to run the check, to read a failure, or to accept new pictures after a change that is meant to look different. GitHub runs it on every pull request (D168).
 ---
 
 # The screen check
@@ -23,6 +23,14 @@ What it takes is listed in `screens.mjs`:
 - Teachers with a person open, and a teacher's week
 - Time off and To send
 - Setup, Setup's History (the day's changes, then Back up or move, D262), and Setup's New school year
+- People and access, in a made-up center whose access Kvell keeps itself (`access`): a super admin's whole screen, and at 1440 and
+  on a phone one request to decide, a removal, an ending and a stepping down before their yes, and what someone in charge of one department sees (`access-casey`);
+  and the same with something done from the account that waits to be seen (`access-named`)
+- Someone who isn't available (SHOW-820), in a made-up center where three people have a job in two departments (`joined`), at 1440
+  and on a phone: Coverage's day, a room's pop-up with one of them chosen, its week, the stand-in list, Time off's pop-up, a
+  teacher's card and week, the hours for payroll, and (`joined-both`) the line that times may have changed; and the Daily summary printed
+- The move to People and access, in made-up centers (`core/preview/centers/move.js`), at 1440 and on a phone: an ordinary one, one with
+  everything to answer, the same ready for the yes, the check after it, and Setup's two quiet lines (the move's, and "Let someone else use Kvell" in a center one person runs)
 - The first setup in the empty center: its box, and its four cards after "Start by hand"
 - Coverage with the menu folded to icons, its counts as badges on them (D206), at 1440 only
 - In the center whose schedules repeat over several weeks (`cycle`): Coverage's day, Teachers with a person open, and the Calendar with a meeting open
@@ -34,7 +42,7 @@ taking its pictures: the top bar's left edge and the leftmost card's under it mu
 cycle and the views' controls, side by side, must be at least the house spacing (8px) apart, never touching. A screen out of line stops the run ("could not finish"), naming the screen and both edges: fix the
 frame or the screen, never the pictures.
 
-All of them are taken with the demo center (the 10-room school, D274; the split-shift one with the split-shift center, the cycle ones with the cycle center, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:
+All of them are taken with the demo center (the 10-room school, D274; the split-shift one with the split-shift center, the cycle ones with the cycle center, People and access with the access one, the move with its own, the first setup with the empty one), This week chosen first (Kvell opens on it), at three sizes:
 - 1440 by 900 (a computer);
 - 1280 by 720 (a short laptop);
 - 375 by 812 (a phone).
@@ -71,10 +79,12 @@ drawn in that machine's own fonts, so a picture taken on a Mac or Windows never 
 
 ## 1. Run it
 
-**On GitHub, the run that counts.** Every pull request's "Screen check" job (`.github/workflows/ci.yml`)
-installs that Chrome on GitHub's Linux machine and runs `npm run screens`. It must pass before the pull request
-merges. When it fails, the job keeps this run's `.screen-check/` folder as the artifact `screen-check` for
-seven days: go to section 2.
+**On GitHub, the run that counts.** Every pull request's two "Screens" jobs (`.github/workflows/ci.yml`)
+install that Chrome on GitHub's Linux machine and run `npm run screens -- --part 1/2` and `--part 2/2` side by
+side, about five minutes each: every picture belongs to exactly one half (`parts.mjs`). The check named
+"Screen check", which a merge needs, passes only when both did. When one fails, it keeps its `.screen-check/` folder as the artifact `screen-check-1` or
+`screen-check-2` for seven days: go to section 2. When a half comes near ten minutes, make it three parts, in the
+workflow and the tests that read it (`scripts/skills.test.js`).
 
 **On your own computer, before and after.** Your computer draws text in its own fonts, so its pictures
 never match the approved ones: compared with `approved/`, every picture would show as changed. Compare
@@ -88,14 +98,15 @@ in Docker or a virtual machine, would match, but is too heavy for a shared compu
    didn't take.
 2. **After**, with your change: `npm run preview:build`, then `npm run screens -- --against <the same folder>`.
    Each run starts one headless Chrome (Google Chrome, or the one the `KVELL_CHROME` variable names) and
-   serves the preview itself, so nothing else needs to be running. It takes about two and a half
-   minutes. On a shared computer, run it alone, never beside another heavy job.
+   serves the preview itself, so nothing else needs to be running. It takes ten
+   minutes or more. On a shared computer, run it alone, never beside another heavy job.
 3. It ends with one of three results, then the Chrome version it used:
    - "all N pictures match": nothing on the screens changed.
    - "N of M pictures changed", then a list: go to step 2 below.
    - "could not finish", and why. For example, the preview didn't load, the page reported an error, or
      Chrome stopped answering. Nothing was compared; fix the cause and run it again. A run never waits
-     forever: each step to Chrome gives up after 30 seconds, and the whole run after 10 minutes. Stopping it
+     forever: each step to Chrome gives up after 30 seconds, and the whole run after 20 minutes (a part of
+     it after 10). Stopping it
      with Ctrl-C closes Chrome and cleans up.
 
    Use the same Chrome for both runs: another version draws text a pixel differently. What it lists
@@ -109,8 +120,8 @@ start so.
 
 1. Get the failed run's pictures into an empty folder outside the repository: the run's ID is in its
    address (`…/actions/runs/<id>`), then
-   `gh run download <id> --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --name screen-check --dir <empty folder>`,
-   from Kvell's folder.
+   `gh run download <id> --repo "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" --name screen-check-1 --dir <empty folder>`,
+   from Kvell's folder: `screen-check-1` or `screen-check-2`, whichever half failed, each into a folder of its own.
    Below, `.screen-check/` means that folder (or, for a run on your own computer, the one in the repository).
 2. Open `.screen-check/report.txt`. It lists each changed picture and why:
    - **pixels differ**: the screen looks different.
@@ -207,3 +218,30 @@ won't match its own computer's. Pick one, and write the choice in the copy's `OU
 4. To take it on paper too, add a line to `PRINTS`: its `name`, the `steps` that open it at a computer's size, and
    `pages` only if it must print to that many Letter pages (with `spare` for the room left at the foot), `text` for
    words that must show on paper. Push, and accept its `print-letter-` picture the same way.
+
+## 5. The words check (a strange sheet)
+
+A screen can read right for early childhood and still not ask the department's sheet for its words. This check
+finds that (KIND-15). It builds its own copy of the preview over a made-up department whose every word is
+nonsense (`scripts/lib/strangeSheet.js`), retells the example centers in made-up words (`retell.js`), opens
+every screen of `screens.mjs` and its printed pages, with the further pop-ups and forms of `words-screens.mjs`,
+and reads what each shows or has read out. It takes no pictures, and the copy it builds is under `.screen-check/`,
+never in any part's build.
+
+1. Run `npm run words` (about five and a half minutes; GitHub runs it on every pull request, and "Screen check" needs it).
+   On a shared computer run it alone. `-- --only more-write,rooms` opens only those; `--all` goes on past a
+   screen that fails to open.
+2. It prints each text still holding an early childhood word, with the component and where it was opened, and
+   how many screens, pop-ups and printed pages it opened (also in `.screen-check/strange/report.txt`).
+3. For each: ask the sheet for the word (`kvellWords`). Only where that word must stay, add it to
+   `words-left.json` with why and, in `in`, the components that show it (and, in `openings`, the only openings it
+   may stand in, where the same component says it rightly elsewhere). A listed text ends where its words
+   end. An entry no longer found in one of its components fails, so the list only gets shorter.
+4. A new screen in `screens.mjs` needs a line in `SHOWS` (`words-screens.mjs`): what the opening itself
+   brings (`component >> selector`), never the screen that holds it; the check fails if it was showing
+   before the last click. One that is the screen already there goes in `ALREADY_THERE`. Count it in `OPENED`. A new component with words that nothing opens fails until an opening is added, or it is listed in
+   `NOT_OPENED` with why. Steps find a screen by its key, and ask the sheet for a word (`sheetSaid`) or a
+   made-up name (`named`), never writing either in English.
+
+Door answers, connector answers and messages Kvell words are held to the same by Jest
+(`scripts/strangeAnswers.test.js`).

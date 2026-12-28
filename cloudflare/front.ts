@@ -7,9 +7,12 @@
  * CLOUD-551, CLOUD-552), and the place alone says whether it opens a form: without one that does, the
  * form's addresses are answered as any other unknown address. `/robots.txt` asks search engines to list nothing.
  */
-import type { Env, Person } from 'kvell/cloudflare';
+import type { Env } from 'kvell/cloudflare';
 import { whoIs } from './signin.ts';
+import { personOf } from './person.ts';
 import { keyShaped } from './place.ts';
+
+export { personOf };
 
 const LIMIT = 10 * 1024 * 1024; // a Kvell file's largest part comes in one call; the place has 128 MB to read it in
 const HEADERS = {
@@ -91,14 +94,6 @@ const SIGN_IN = 'Sign in to Kvell to go on. If you did, ask whoever looks after 
 
 function reply(status: number, type: string, body: BodyInit | null): Response {
     return new Response(body, { status, headers: { 'Content-Type': type, ...HEADERS } });
-}
-
-/** An admin as Kvell knows them: an id made from their email that never changes, and a first name. */
-export async function personOf(email: string): Promise<Person> {
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)));
-    const id = `cf-${[...digest.slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
-    const first = email.split('@')[0].split(/[._+-]/)[0].replace(/[^\p{L}\p{N}]/gu, '');
-    return { id, email, name: first ? first.charAt(0).toUpperCase() + first.slice(1) : 'Admin' };
 }
 
 /** CLOUD-550: the most a form request may be (a note of 1000 characters, each escaped, is under 7 KB). */

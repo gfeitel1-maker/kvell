@@ -1,7 +1,7 @@
 <template>
     <div class="new-year">
         <!-- SETUP-109 (D153): the first day, then what it means, said once; nothing before it changes. -->
-        <c-kvell-date-field data-field="from" label="First day of the new school year" hint="Today or later" value={fieldValue} today={today} min={today}
+        <c-kvell-date-field data-field="from" label={dayLabel} hint="Today or later" value={fieldValue} today={today} min={today}
             error={dateError} onchange={chooseDate}></c-kvell-date-field>
 
         <template lwc:if={hasFrom}>

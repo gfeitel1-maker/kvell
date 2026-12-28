@@ -1,4 +1,4 @@
-import { whereWords, whereKind, toTeacher, groupHeading, factLines, WHERE_KINDS } from 'c/kvellWhere';
+import { whereWords, whereKind, toTeacher, groupHeading, factLines, absentText, plannedAwayText, WHERE_KINDS } from 'c/kvellWhere';
 
 // Invented rooms only.
 const NAMES = { 'r-1': 'Twos 2', 'r-2': 'Infants 1', 'r-3': 'Threes 1', 'p-gym': 'Saturday Family Gym' };
@@ -109,5 +109,20 @@ describe('R44 the away group with someone in a meeting', () => {
     test('R44 SHOW-294 the away heading names a meeting only when someone in the group is in one', () => {
         expect(groupHeading('away', undefined)).toBe('On a break or planning time then');
         expect(groupHeading('away', undefined, undefined, true)).toBe('On a break, planning time or in a meeting then');
+    });
+});
+
+describe('SHOW-820 a time someone can\'t be here is said as not available, and never why', () => {
+    test('SHOW-820 the same two words for a stretch and a fact, quiet, whatever the center calls an absence', () => {
+        expect(whereWords({ place: 'notHere' }, RENAMED, places)).toEqual({ kind: 'notHere', mark: 'kv-mark-away', label: 'Not available', text: 'Not available', said: 'not available' });
+        expect(whereWords({ status: 'notHere' }, RENAMED, places).text).toBe('Not available');
+        expect(WHERE_KINDS).toContain('notHere');
+        expect(absentText([{ status: 'notHere' }], RENAMED)).toBe("Not available then, so this won't count");
+    });
+
+    test('SHOW-820 planned then, it says the times and the room it doesn\'t count in, and no more', () => {
+        const at = (roomIds) => plannedAwayText({ teacherId: 't', roomIds, coverIds: [], start: '13:00', end: '16:00' }, places.name);
+        expect(at(['r-1'])).toBe("Not available 1:00 PM to 4:00 PM, so their time in Twos 2 then doesn't count.");
+        expect(at([])).not.toContain('(no name)');
     });
 });

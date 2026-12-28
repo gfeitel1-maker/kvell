@@ -5,7 +5,7 @@ import { smallCenter, leadCenter, MONDAY } from 'kvell-test/testCenters';
 import { needUnknownWords } from 'c/kvellGrid';
 import { NEED_UNKNOWN_REASONS } from 'kvell-test/testRules';
 
-describe('R6 R12 R28 why a need is unknown: the plan says, the screens only word it', () => {
+describe('R6 R12 R28 R65 why a need is unknown: the plan says, the screens only word it', () => {
     test.each([
         ['badCount', "the child count can't be worked out", 'the child count needs fixing'],
         ['badStaffCount', "the staff it needs can't be worked out", 'the number of staff it needs must be a whole number'],
@@ -13,6 +13,7 @@ describe('R6 R12 R28 why a need is unknown: the plan says, the screens only word
         ['invalidRatio', "the ratio can't be worked out", 'the ratio needs fixing'],
         ['noAgeGroup', 'it has no age group', 'it has no age group; choose its age group'],
         ['missingAgeGroup', "its age group isn't on the list", "its age group isn't on the list; choose another"],
+        ['badNeedLine', "the staff it needs can't be worked out", 'one of the lines saying what it needs must be fixed'],
         [undefined, "it can't be worked out", 'check its setup']
     ])('%s is worded for Coverage and for Today', (reason, why, fix) => {
         expect(needUnknownWords({ needUnknown: reason }, {})).toEqual({ why, fix });

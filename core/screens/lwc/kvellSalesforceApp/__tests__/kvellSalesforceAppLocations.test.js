@@ -433,6 +433,19 @@ describe('several locations', () => {
         expect(inApp(el, '[data-note="frame"]').textContent).toBe("Maple Example is no longer available.");
     });
 
+    test('SHOW-137 a refusal still said where a read finds the location gone goes along to the one shown instead', async () => {
+        const el = await opened();
+        await choose(el, 'maple');
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Name is too long.' });
+        save(el, childCount('maple-room-01', 3));
+        await settle();
+        door.records.centers = door.records.centers.filter((c) => c.Id !== 'maple');
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-03-01' } }));
+        await settle();
+        expect(app(el).data.center.name).toBe('Birch Example');
+        expect(inApp(el, '[data-note="frame"]').textContent).toBe('Maple Example is no longer available. Maple Example: Name is too long.');
+    });
+
     test('DATA-39 SHOW-137 a location gone mid-save: its screens go first, and no message is drafted from another\'s records', async () => {
         const el = await opened();
         await choose(el, 'maple');
@@ -1191,7 +1204,7 @@ describe('SETUP-98 adding a location', () => {
         await add(el, 'Cedar Example');
         loadCenter.mockImplementationOnce(offline);
         await add(el, 'Cedar Example');
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe("Nothing was added. Please try again.");
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe("Nothing was added. Please try again. Kvell didn't answer. Check the internet connection.");
         await add(el, 'Cedar Example');
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('There is already a location called Cedar Example.');
         expect(applyChange).toHaveBeenCalledTimes(1);

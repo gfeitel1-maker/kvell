@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { openWeekdays as openWeekdaysOf, cycleWeeks } from 'c/kvellRules';
-import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey } from 'c/kvellWords';
+import { DEFAULT_WORDS, word, Word, aWord, Plural, singularKey, wordsFor } from 'c/kvellWords';
+import { sheetOf, hasPiece, ROLES } from 'c/kvellKinds';
 import { ALL_CHANNELS, BUILT_CHANNELS, channelName, EMAIL_IN, markedNotAvailable, notAvailableLine, notAvailableNow, wayLabel } from 'c/kvellMessages';
 import { PART } from 'c/kvellPart';
 import { timeProblem } from 'c/kvellCalendarRules';
@@ -14,6 +15,8 @@ import { NO_ERRORS, hasErrors, summaryWords, emailError, lengthOf } from 'c/kvel
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { takeBack } from 'c/kvellSpecialDayEditor';
 import type { Records, Id, DateText, Room, Center } from 'kvell/types';
+import type { CenterWords } from 'c/kvellWords';
+import type { Sheet } from 'c/kvellKinds';
 import type { Editor, Checked, Kept } from 'c/kvellAutosave';
 import type { Saves, Answer, About } from 'c/kvellSaveTracker';
 import type { Session } from 'c/kvellEditorSession';
@@ -33,35 +36,49 @@ const CONTACT_LENGTH = 255; // the center's Center_Contact__c is Text(255)
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
 // one would change nothing. No screen says more than one center (D265); its plural is made from the word.
-const UNUSED_WORDS = ['timeOff', 'request', 'requests', 'centers'];
+// Child, children, school year and school are the sheet's alone (SETUP-3).
+const UNUSED_WORDS = ['timeOff', 'request', 'requests', 'centers', 'child', 'children', 'schoolYear', 'school'];
 const LOCATION_WORDS = ['location', 'locations'];
 // Object.keys gives DEFAULT_WORDS's own keys, each a word of Kvell's (the cast).
 const SHOWN_WORDS = (Object.keys(DEFAULT_WORDS) as WordKey[]).filter((k) => !UNUSED_WORDS.includes(k));
 
-// What some of Kvell's words mean, so the admin knows what they are renaming.
-// Looked up only by a key of DEFAULT_WORDS (SHOWN_WORDS), never by a name every object has.
-const WORD_HINTS: Readonly<Record<string, string>> = {
-    center: 'what Kvell calls your whole organization, as in "the center is closed"',
-    rooms: 'more than one',
-    teachers: 'more than one',
-    reasons: 'more than one',
-    float: 'a teacher who moves between rooms',
-    substitute: 'a teacher called in to cover, with no usual week',
-    substitutes: 'more than one',
-    admin: 'someone from the office put in a room when needed, with no usual week',
-    admins: 'more than one',
-    usualSchedule: "a teacher's regular week",
-    absent: 'as in "2 teachers absent"',
-    covering: 'as in "Ana covering Pre-K"',
-    under: 'as in "1 under"',
-    closedDay: 'a day the center is closed',
-    meeting: 'people out of their rooms together for a time',
-    message: 'what Kvell drafts for a teacher about a change',
-    messages: 'more than one',
-    location: 'a site with its own rooms and teachers',
-    locations: 'more than one',
-    problem: 'something to look at'
-};
+/** The words a sheet has a use for: none for a role it hasn't, nor for a nap where there is none. */
+function wordsOffered(sheet: Sheet): WordKey[] {
+    const without = ROLES.filter((value) => !sheet.roles.some((r) => r.value === value)).flatMap((value) => [value, `${value}s`]);
+    if (!hasPiece(sheet, 'nap')) without.push('nap');
+    return SHOWN_WORDS.filter((k) => !without.includes(k));
+}
+
+/**
+ * What some of Kvell's words mean, so the admin knows what they are renaming. `kvells`: the sheet's words, not
+ * the center's own, as a hint says what Kvell's word is (SETUP-191).
+ * Looked up only by a key of DEFAULT_WORDS (SHOWN_WORDS), never by a name every object has.
+ */
+function wordHints(kvells: CenterWords, sheet: Sheet): Readonly<Record<string, string>> {
+    const w: (key: string) => string = (key) => word(key, kvells);
+    return {
+        center: `what Kvell calls your whole organization, as in "the ${w('center')} is closed"`,
+        rooms: 'more than one',
+        teachers: 'more than one',
+        reasons: 'more than one',
+        float: `${aWord('teacher', kvells)} who moves between ${w('rooms')}`,
+        substitute: `${aWord('teacher', kvells)} called in to cover, with no usual week`,
+        substitutes: 'more than one',
+        admin: `someone from the office put in ${aWord('room', kvells)} when needed, with no usual week`,
+        admins: 'more than one',
+        usualSchedule: `${aWord('teacher', kvells)}'s regular week`,
+        absent: `as in "2 ${w('teachers')} absent"`,
+        covering: `as in "Ana covering ${sheet.examples.ageGroups[1]}"`,
+        under: 'as in "1 under"',
+        closedDay: `a day the ${w('center')} is closed`,
+        meeting: `people out of their ${w('rooms')} together for a time`,
+        message: `what Kvell drafts for ${aWord('teacher', kvells)} about a change`,
+        messages: 'more than one',
+        location: `a site with its own ${w('rooms')} and ${w('teachers')}`,
+        locations: 'more than one',
+        problem: 'something to look at'
+    };
+}
 
 /**
  * The time zone's full name as the browser (and so Kvell's "today") knows it, such as
@@ -97,6 +114,12 @@ function otherTimeZones(): string[] {
 
 const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
 
+/**
+ * What the center typed as its own words, the only ones its boxes show and a save keeps (KIND-4). Records
+ * built by hand (a test's) have them in `words`.
+ */
+const typedWords: (data: Records | null | undefined) => Readonly<Record<string, string>> | undefined = (data) => data?.ownWords ?? data?.words;
+
 /** What each section's draft is, from the records. A reasons list keeps its order, so it is held as one text. */
 function storedOf(section: SectionKey, data: Records | null | undefined): CenterValues | WordsValues | ReasonsValues | ChannelsValues {
     const center: Center = data?.center ?? {};
@@ -126,7 +149,7 @@ function storedOf(section: SectionKey, data: Records | null | undefined): Center
             breaksInTotals: Boolean(center.breaksInTotals)
         };
     }
-    if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, data?.words?.[k] ?? '']));
+    if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, typedWords(data)?.[k] ?? '']));
     if (section === 'reasons') return { reasons: JSON.stringify(center.absenceReasons ?? []) };
     return { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '', drafts: !center.draftsOff, tellRoom: Boolean(center.tellRoom) };
 }
@@ -203,6 +226,33 @@ export type Errors = FieldErrors & { openWeekdays?: string };
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellSetup extends LightningElement {
+    @api assignmentSection?: string;
+    @api assignmentPeriod = '';
+    @api breakIndex = 0;
+    assignmentDraft?: CenterValues;
+    assignmentBreak?: number;
+
+    get assignmentSubpage() {
+        return this.assignmentSection && this.assignmentSection !== 'setup';
+    }
+
+    get breakOptions() {
+        return [0, 15, 30, 45, 60].map((minutes, value) => ({
+            value, label: minutes ? minutes + ' minutes' : 'No breaks', selected: value === (this.assignmentBreak ?? this.breakIndex)
+        }));
+    }
+
+    chooseBreak(event: { target: { value: string } }) {
+        this.assignmentBreak = Number(event.target.value);
+        this.saveAssignment();
+    }
+
+    saveAssignment() {
+        const { name, openTime, closeTime } = this.centerDraft;
+        this.dispatchEvent(new CustomEvent('assignmentsettings', { detail: {
+            name, start: openTime, end: closeTime, breaks: this.assignmentBreak ?? this.breakIndex
+        } }));
+    }
     @api today: DateText | undefined;
     @api from: DateText | '' = ''; // SETUP-109: the first day of a new school year being prepared (the frame holds it), or ''
     @api history: unknown; // Setup's History section's entries, from whatever holds the records (R16, D151)
@@ -287,7 +337,7 @@ export default class KvellSetup extends LightningElement {
     }
     set data(value: Records | undefined) {
         this.source = value;
-        this.takeRecords();
+        if (!this.assignmentSection) this.takeRecords();
     }
 
     /**
@@ -409,6 +459,16 @@ export default class KvellSetup extends LightningElement {
         return this.source?.words;
     }
 
+    /** The department's sheet (kvellKinds). */
+    get sheet() {
+        return sheetOf(this.source?.center);
+    }
+
+    /** Kvell's own words here: the sheet's, before the center renames any. */
+    get kvellsWords() {
+        return wordsFor(null, this.sheet);
+    }
+
     get hasData() {
         return Boolean(this.source);
     }
@@ -423,6 +483,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get centerDraft(): CenterValues {
+        if (this.assignmentSection) return this.assignmentDraft ?? storedOf('center', this.source) as CenterValues;
         // The center's editor holds a draft in storedOf's shape (the cast).
         return this.draftOf('center') as CenterValues;
     }
@@ -448,6 +509,35 @@ export default class KvellSetup extends LightningElement {
         return `The page is online only where it has been set up for the ${word('center', this.words)}. Unticked, it takes no requests; ticked again, the same link works.`;
     }
 
+    // The teacher form's settings, in the center's word for a teacher.
+    get formOnLabel() {
+        return `${Word('teachers', this.words)} can send requests on the form page`;
+    }
+
+    get teachersEmailLabel() {
+        return `${Word('teachers', this.words)} may also email time-off requests here, from their own address`;
+    }
+
+    get noticeHint() {
+        return `For time off other than sick time. The ${word('teacher', this.words)} form turns away a request with less.`;
+    }
+
+    get formWordsLabel() {
+        return `When the ${word('teacher', this.words)} form can't take a request, it says`;
+    }
+
+    get noteRoomOutLabel() {
+        return `On Time off, note when another ${word('teacher', this.words)} in the ${word('room', this.words)} is already out then`;
+    }
+
+    get tellTeacherLabel() {
+        return `When time off is accepted or not approved, draft a message to the ${word('teacher', this.words)}`;
+    }
+
+    get centerContactLabel() {
+        return `${Word('teachers', this.words)} talk to, about time off`;
+    }
+
     get wordsIntro() {
         return `Use your ${word('center', this.words)}'s own words.`;
     }
@@ -471,7 +561,8 @@ export default class KvellSetup extends LightningElement {
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' },
             // SETUP-109 (D153): next year prepared ahead of time, from a chosen first day.
             // D267: a tab's name is capitalized ("New Year"); the section's heading stays a heading.
-            { key: 'newYear', label: 'New school year', short: 'New Year' },
+            // KIND-7: only where the sheet has a school year.
+            ...(hasPiece(this.sheet, 'schoolYear') ? [{ key: 'newYear', label: `New ${word('schoolYear', this.words)}`, short: 'New Year' }] : []),
             // D151: History, moved here from the list of screens, last; D262: it holds Back up or move too.
             { key: 'history', label: 'History' }
         ].map((s) => {
@@ -497,8 +588,12 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** D151: History, Setup's last section (HIST-12); D262: the day's changes, then Back up or move (FILE-9). */
+    get showBackup() {
+        return !this.assignmentSection;
+    }
+
     get isHistory() {
-        return this.section === 'history';
+        return (this.assignmentSection ?? this.section) === 'history';
     }
 
     /**
@@ -567,7 +662,40 @@ export default class KvellSetup extends LightningElement {
 
     /** Once open it stays, though the only location has just been opened to every admin there. */
     get hasWhoOpens() {
-        return this.hasLocations || this.section === 'whoOpens' || Boolean(this.locations?.[0]?.limited);
+        return (this.isMovedOver && !this.isOneAdmin) || this.hasLocations || this.section === 'whoOpens' || Boolean(this.locations?.[0]?.limited);
+    }
+
+    /** Whether Kvell itself keeps who opens what here: only then does the door's load say what of People and access is theirs. */
+    get isMovedOver() {
+        return this.data?.['peopleAndAccess'] !== undefined;
+    }
+
+    get opensPeople() {
+        return this.data?.['peopleAndAccess'] === 'all' || this.data?.['peopleAndAccess'] === 'ask' || this.isOneAdmin;
+    }
+
+    /** One person who runs everything and opens everything: People and access is out of the list of screens, and reached from here. */
+    get isOneAdmin() {
+        return this.data?.['peopleAndAccess'] === 'one';
+    }
+
+    /** While a move to People and access is open, for whoever runs it (docs/engineering/access-move.md). */
+    get opensMove() {
+        return this.data?.['move'] === true;
+    }
+
+    openMove() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'move' } }));
+    }
+
+    get whoOpensNow() {
+        return this.opensPeople
+            ? `Who can open this ${word('location', this.words)} is in People and access.`
+            : `Whoever is in charge of this ${word('location', this.words)}, or a super admin, can tell you who opens it and ask for someone to get in.`;
+    }
+
+    openPeople() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'people' } }));
     }
 
     get isWhoOpens() {
@@ -651,6 +779,7 @@ export default class KvellSetup extends LightningElement {
      * waiting goes to the frame, which answers it (SHOW-134): nothing is lost with the screen.
      */
     disconnectedCallback() {
+        if (this.assignmentSection) return;
         let away = this.saves;
         for (const key of this.keys) {
             const st = this.edits[key];
@@ -669,6 +798,7 @@ export default class KvellSetup extends LightningElement {
      * section takes its own back and nothing is sent twice (SHOW-134).
      */
     connectedCallback() {
+        if (this.assignmentSection) return;
         this.takeSaves();
         // Setup may be closing in this same step, and hands over what it held only once it has gone:
         // look again then.
@@ -815,6 +945,7 @@ export default class KvellSetup extends LightningElement {
 
     /** Enter in a box finishes the section's change at once, focus going to anything left to fix. */
     sectionKey(event: KeyboardEvent & { target: HTMLElement | null }) {
+        if (this.assignmentSection) return;
         const target = event.target;
         if (target?.classList?.contains('new-location')) return;
         // One of SECTIONS, checked here (the casts).
@@ -850,6 +981,10 @@ export default class KvellSetup extends LightningElement {
      * @param event a box of the center's (data-field)
      */
     typeCenter(event: { target: { dataset: { field: string }, value: string } }) {
+        if (this.assignmentSection) {
+            this.assignmentDraft = { ...this.centerDraft, [event.target.dataset.field]: event.target.value };
+            return;
+        }
         this.typeIn('center', event.target.dataset.field, event.target.value);
     }
 
@@ -859,6 +994,11 @@ export default class KvellSetup extends LightningElement {
      */
     finishCenter(event: { target: { dataset: { field: keyof CenterValues }, value: string } }) {
         const { field } = event.target.dataset;
+        if (this.assignmentSection) {
+            this.assignmentDraft = { ...this.centerDraft, [field]: event.target.value };
+            this.saveAssignment();
+            return;
+        }
         if (event.target.value !== this.centerDraft[field]) this.typeIn('center', field, event.target.value);
         this.finishSection('center');
     }
@@ -1186,22 +1326,24 @@ export default class KvellSetup extends LightningElement {
     madePlural(key: WordKey, value: string): string {
         const one = singularKey(key);
         if (!one || value.trim()) return '';
-        const made = word(key, this.wordsDraft);
-        return made === DEFAULT_WORDS[key] ? '' : `Shown as "${made}"`;
+        const made = word(key, wordsFor(this.wordsDraft, this.sheet));
+        return made === word(key, this.kvellsWords) ? '' : `Shown as "${made}"`;
     }
 
     get wordRows() {
+        const kvells = this.kvellsWords;
+        const hints = wordHints(kvells, this.sheet);
         // A center with one location never meets the word for it (SHOW-136).
-        return SHOWN_WORDS.filter((key) => this.hasLocations || !LOCATION_WORDS.includes(key)).map((key) => {
+        return wordsOffered(this.sheet).filter((key) => this.hasLocations || !LOCATION_WORDS.includes(key)).map((key) => {
             const value = this.wordsDraft[key] ?? '';
             // Marked when the center's word is in use, so the admin sees at a glance what differs from Kvell's.
-            const changed = Boolean(value.trim()) && value.trim() !== DEFAULT_WORDS[key];
+            const changed = Boolean(value.trim()) && value.trim() !== word(key, kvells);
             // What the word means, where its label alone doesn't say, and the plural made for a blank box.
-            const meaning = WORD_HINTS[key] ? WORD_HINTS[key].charAt(0).toUpperCase() + WORD_HINTS[key].slice(1) : '';
+            const meaning = hints[key] ? hints[key].charAt(0).toUpperCase() + hints[key].slice(1) : '';
             const hint = [meaning, this.madePlural(key, value)].filter(Boolean).join('. ');
             return {
                 key,
-                label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
+                label: Word(key, kvells),
                 hint,
                 inputId: `${key}-word`,
                 hintId: `${key}-hint`,
@@ -1288,17 +1430,19 @@ export default class KvellSetup extends LightningElement {
         if (missing) return missing;
         const errors: Record<string, string> = {};
         const words: Record<string, string> = {};
+        const kvells = this.kvellsWords;
         // Object.keys gives DEFAULT_WORDS's own keys (the cast).
         for (const key of (Object.keys(DEFAULT_WORDS) as WordKey[])) {
             const value = (this.wordsDraft[key] ?? '').trim();
             if (lengthOf(value) > WORD_MAX) errors[key] = `Use ${WORD_MAX} characters or fewer.`;
-            else if (value && value !== DEFAULT_WORDS[key]) words[key] = value;
+            else if (value && value !== word(key, kvells)) words[key] = value;
         }
         if (hasErrors(errors)) return { errors, record: null };
-        // Object.keys gives DEFAULT_WORDS's own keys; a word just found a string is one (the casts).
+        // Object.keys gives DEFAULT_WORDS's own keys (the cast).
         const matches: (data: Records) => boolean = (data) => (Object.keys(DEFAULT_WORDS) as WordKey[]).every((key) => {
-            const now = typeof data.words?.[key] === 'string' ? ((data.words as Record<string, string>)[key] as string).trim() : '';
-            return (now === DEFAULT_WORDS[key] ? '' : now) === (words[key] ?? '');
+            const held = typedWords(data)?.[key];
+            const now = typeof held === 'string' ? held.trim() : '';
+            return (now === word(key, kvells) ? '' : now) === (words[key] ?? '');
         });
         return { errors: NO_ERRORS, record: { id: this.centerId, words }, matches };
     }
@@ -1740,6 +1884,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get sectionTitle() {
+        if (this.assignmentSection) return 'Your ' + word('center', this.words);
         return this.sections.find((s) => s.key === this.section)?.label;
     }
 
@@ -1752,6 +1897,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.assignmentSection) return;
         // D226: the frame draws the sections as tabs in Setup's top bar, told again whenever they change.
         const told = JSON.stringify(this.sections);
         if (told !== this.sectionsTold) {

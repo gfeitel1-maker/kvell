@@ -16,6 +16,7 @@ it, and a check fails the build when one doesn't.
 | TEACH | The teachers screen and one teacher's week | [teachers.md](teachers.md) |
 | LEAVE | Time off: time-off requests and absences | [leave.md](leave.md) |
 | SETUP | Center settings, words, special days, the printed plan | [setup.md](setup.md) |
+| KIND | The department sheets: what one kind of department calls things and which of Kvell's choices it uses | [kinds.md](kinds.md) |
 | MSG | Messages to teachers: drafted, reviewed and sent by the admin | [messages.md](messages.md) |
 | HIST | One door for every change: all or nothing, never over a change made unseen, the history, Undo, support codes | [history.md](history.md) |
 | IMPORT | Loading a center from a spreadsheet: the template, reading .xlsx and .csv, what it will do, questions, saving in order | [import.md](import.md) |
@@ -25,7 +26,7 @@ it, and a check fails the build when one doesn't.
 | FORM | The teacher's public time-off form: what it asks, what it saves, and how it is kept safe | [form.md](form.md) |
 | PRINT | Kvell on paper: what prints from any screen and how a printed page is set out | [print.md](print.md) |
 | API | The AI connector: an assistant or a command line operating Kvell as the admin, through the same door, with the admin's yes enforced by Kvell | [api.md](api.md) |
-| COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R47, and R60) |
+| COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R47, and R60 to R63) |
 
 COVER keeps its rule numbers as they are (`R6`, `R13a`).
 

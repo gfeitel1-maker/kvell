@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Redo__c</fullName>
+    <description>The day, as YYYY-MM-DD, from which when this job takes them is to be worked out again, after a change that may move it. Blank when what is kept stands (DATA-76).</description>
+    <externalId>false</externalId>
+    <inlineHelpText>From which day it is to be worked out again. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Redo</label>
+    <length>10</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

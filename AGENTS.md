@@ -1,0 +1,12 @@
+# Kvell engineering requirements
+
+**Maintaining a delivered installation?** Start with [the owner guide](OWNER.md). The builder procedures below apply only to the original development project. For an independent copy follow the owner guide and local safeguards. If ownership is unclear, stay read-only.
+
+Both editors use this file. Read CLAUDE.md for the product rules, tests and platform procedures. Keep private records outside public Git. Read the authorized private project handoff before writing. If instructions, writer ownership or required checks are unavailable, stay read-only.
+
+1. Apply project-learning (Brainmaxxing). Read the current index, decisions, glossary and related tests. Reconcile the actual checkout with paused work and maintain confirmed project lessons privately.
+2. Check Noodle status and dependencies. Claim one writer per working copy through the coordinator. Preserve paused changes, private records, existing hooks and shared resources. Transfer only after explicit release and verification of the same files, branch and revision.
+3. Use improve-codebase-architecture and codebase-design for design and acceptance. Trace callers, ownership, alternatives and failure modes. Record findings and disposition. Apply change-impact, workflow-verification and pstack-engineering where relevant.
+4. Keep rules in Rust, verify the WebAssembly artifacts and use erasable TypeScript for screens and connections. Preserve adapter boundaries. Run the existing type, lint, engine, build, workflow and screen checks on synthetic data. Follow skills/design/styling-conventions/locked-look.md. Exercise keyboard access, responsive layouts and recovery. Review intentional visual changes against the approved design.
+5. For a focused local check use npm run types and npm test -- --runTestsByPath scripts/{engineeringContract,frontendContract,lockedLook,styles,types,typescript,pageStyles}.test.js in Bash. CI runs the full suite. Do not loosen snapshots or exceptions to pass.
+6. Require independent read-only review of the exact commit, including its tests and architecture evidence. Record results in Noodle and the private engineering-report. Recheck after changes. On departments require the Kvell independent review status on the PR head plus all CI and applicable platform checks. Use an up-to-date PR and match its head when merging. Approval to merge grants no release authority.

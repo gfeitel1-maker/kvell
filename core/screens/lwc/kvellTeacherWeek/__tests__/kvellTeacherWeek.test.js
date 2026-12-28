@@ -689,3 +689,28 @@ describe('TEACH-664 D216 their card beside their week', () => {
         expect($(el, '.kv-main .status').textContent).toBe('');
     });
 });
+
+describe('TEACH-672 a teacher\'s week for one whose first day is still to come', () => {
+    const later = (more = {}, data = {}) => smallCenter({ ...data, teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay: '2026-12-08', ...more } : t)) });
+
+    test('TEACH-672 TEACH-17 the day is said beside their role, never "Inactive", with no Record absence until it comes', () => {
+        const el = render(later(), 't-ben');
+        expect([el.barSaid.kind, barButton(el, 'absence')]).toEqual(['Assistant · Starts Tue, Dec 8', null]);
+        clearPage();
+        expect(render(later({ inactiveFrom: '2027-01-04' }), 't-ben').barSaid.kind).toBe('Assistant · Starts Tue, Dec 8 · Inactive from Mon, Jan 4, 2027');
+        clearPage();
+        const here = render(later({ firstDay: MONDAY }), 't-ben');
+        expect([here.barSaid.kind, Boolean(barButton(here, 'absence'))]).toEqual(['Assistant', true]);
+    });
+
+    test('R5 R12 a cover before it is said in words under its day; their usual schedule before it is not', () => {
+        const cover = { id: 'c1', teacherId: 't-ben', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' };
+        const text = (el) => el.shadowRoot.textContent;
+        const said = 'They haven\'t started by then, so their cover doesn\'t count.';
+        expect(text(render(later({}, { covers: [cover] }), 't-ben'))).toContain(said);
+        clearPage();
+        const quiet = text(render(later(), 't-ben'));
+        expect(quiet).not.toContain(said);
+        expect(quiet).not.toContain('inactive');
+    });
+});

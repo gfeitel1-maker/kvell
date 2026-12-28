@@ -70,6 +70,9 @@ the Kvell already there would open on its first setup.
    Kvell Admin too. Give both to the user Kvell's email address runs as, if there is more than one
    location. Take it from the logged-in user if they shouldn't keep it (Setup, **Users**, their name,
    **Permission Set Assignments**, **Del**).
+   Write down who got it only for this setup (the email's user, whoever deployed): when the center is moved over to People and access
+   ([move-over](../move-over/SKILL.md)), whoever holds it is asked about as a super admin, and those two shouldn't be one. In a center already
+   moved over, skip this step: super admins decide there, and nobody is given it.
 7. **Check by eye, then switch forwarded mail back on** (step 1, ticking **Active**). Someone with
    Kvell Admin and not Kvell Overseer opens Kvell: their locations are there. With several locations,
    Setup lists "Who can open this location".

@@ -47,6 +47,7 @@
                                         </div>
                                         <p class="summary kv-muted" id={row.summaryId} data-fact="summary">{row.summary}<span lwc:if={row.affects} class="when">{row.affects}</span></p>
                                         <p lwc:if={row.note} class="summary kv-warning" id={row.noteId} data-fact="uncovered">{row.note}</p>
+                                        <p lwc:if={row.older} class="summary kv-muted" id={row.olderId} data-fact="older">{row.older}</p>
                                         <div lwc:if={row.open} id={row.detailsId} class="details" data-details={row.teacherId}>
                                             <ul class="facts kv-muted">
                                                 <template for:each={row.lines} for:item="line">

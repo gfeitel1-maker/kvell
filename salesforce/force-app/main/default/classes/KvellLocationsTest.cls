@@ -81,11 +81,14 @@ private class KvellLocationsTest {
         Map<String, Object> strangers;
         Id mapleId = maple();
         Id birchId = birch();
-        System.runAs(admin()) {
+        User someone = admin();
+        Test.startTest(); // three loads have a count of queries of their own, apart from the look-ups below
+        System.runAs(someone) {
             maples = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), mapleId, null);
             firsts = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), null, null);
             strangers = KvellController.loadCenter(MONDAY, MONDAY.addDays(6), 'not a location', null);
         }
+        Test.stopTest();
         Assert.areEqual(mapleId, maples.get('location'));
         Assert.areEqual(birchId, firsts.get('location'), 'the first by name, not by Id');
         Assert.areEqual(birchId, strangers.get('location'), 'one that can\'t be opened falls back to the first');

@@ -71,6 +71,7 @@ On Salesforce (`<alias>` is the center's org):
    (`LocalPart` is the short name only; the random part that keeps the address secret is not selected.)
 6. Who oversees, by name only:
    `sf data query --target-org <alias> --query "SELECT Assignee.Name FROM PermissionSetAssignment WHERE PermissionSet.Name = 'Kvell_Overseer'"`.
+   In a center moved over to People and access it should list nobody.
 7. Whether the form's site exists, and is on:
    `sf data query --target-org <alias> --query "SELECT Name, Status FROM Site WHERE Name = 'Kvell_Time_Off'"`.
 
@@ -83,6 +84,10 @@ account):
    can't be read back from Cloudflare: ask the center's person who they set.
 
 ## 2. Who oversees [person decides, agent sets]
+
+**Skip this section, and check 4 of the checks, in a center moved over to People and access:** super admins decide there, in Kvell, and this permission
+opens nothing in Kvell. On Salesforce never give it there, to the account Kvell's email runs as either: it shows its holder every location in Salesforce's own pages, and
+lets them change it there. Ask the center whether it was moved over. Moving one over is a job of its own: `salesforce/skills/move-over` or `cloudflare/skills/move-over-cloudflare`.
 
 1. **[person]** The center names the overseers: each one's own email, in full. Never `everyone`,
    `*`, or a domain such as `@example.org` (CLOUD-8: that makes nobody an overseer).
@@ -109,7 +114,8 @@ deploy; its addresses don't.
    `RunAsUserId` and `IsActive`. If any is `false`, or the command fails, step 3 is the person's
    (deploy-to-org step 4a, sub-steps 1 to 5); skip to step 4.
 2. **[person]** Name the Context User: someone who holds Kvell Admin and, with more than one
-   location, Kvell Overseer (deploy-to-org 4a, sub-step 4, says why).
+   location, Kvell Overseer (deploy-to-org 4a, sub-step 4, says why). In a center moved over to People
+   and access, Kvell Admin only, never `Kvell_Overseer`.
 3. **[agent, after a yes for each location]** Find the service and the user:
    `sf data query --target-org <alias> --query "SELECT Id FROM EmailServicesFunction WHERE FunctionName = 'Kvell_Requests'"` and
    `sf data query --target-org <alias> --query "SELECT Id FROM User WHERE Username = '<context user>'"`.

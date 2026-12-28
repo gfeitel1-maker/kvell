@@ -1,8 +1,9 @@
 //! DATA-62 (D234): the validation rules of Salesforce's every keeper holds, in their own words, as
-//! memoryDoor's SALESFORCE_REFUSES: times on 5-minute marks, an end after its start, and a ratio of at
-//! least 1 child per teacher. A record is held to them as it would be saved (a change's fields over what it
+//! memoryDoor's SALESFORCE_REFUSES: times on 5-minute marks, an end after its start, a ratio of at least 1
+//! child per teacher, and a teacher's first day before the day they are inactive from (DATA-68). A record is held to them as it would be saved (a change's fields over what it
 //! held), and the first rule it breaks, in the order of the rules' names, is what the change is refused with.
 
+use crate::fields::is_date;
 use kvell_rules::Value;
 use kvell_rules::value::Object;
 
@@ -13,12 +14,13 @@ const OPEN: (&str, &str) = ("Open_Time__c", "Close_Time__c");
 const NAP: (&str, &str) = ("Nap_Start__c", "Nap_End__c");
 const USUAL: (&str, &str) = ("Usual_Start_Time__c", "Usual_End_Time__c");
 
-/// One rule: the pairs whose end must be after their start, the times that must be on 5-minute marks, or
-/// the numbers that must be at least 1; and its words.
+/// One rule: the pairs whose end must be after their start, the times that must be on 5-minute marks, the
+/// numbers that must be at least 1, or the dates the second of which must be after the first; and its words.
 struct Rule {
     after: &'static [(&'static str, &'static str)],
     five: &'static [&'static str],
     at_least_one: &'static [&'static str],
+    later: &'static [(&'static str, &'static str)],
     message: &'static str,
 }
 
@@ -27,6 +29,7 @@ const fn after(pairs: &'static [(&'static str, &'static str)], message: &'static
         after: pairs,
         five: &[],
         at_least_one: &[],
+        later: &[],
         message,
     }
 }
@@ -36,6 +39,7 @@ const fn five(fields: &'static [&'static str]) -> Rule {
         after: &[],
         five: fields,
         at_least_one: &[],
+        later: &[],
         message: FIVE,
     }
 }
@@ -54,6 +58,7 @@ fn rules(o: &str) -> &'static [Rule] {
         after: &[],
         five: &[],
         at_least_one: &["Children_Per_Teacher__c", "Nap_Children_Per_Teacher__c"],
+        later: &[],
         message: "A ratio must be at least 1 child per teacher.",
     }];
     const DAY_CHANGE: [Rule; 2] = [
@@ -75,6 +80,13 @@ fn rules(o: &str) -> &'static [Rule] {
         after(&[OPEN], "Closing must be after opening."),
         five(&["Open_Time__c", "Close_Time__c"]),
     ];
+    const TEACHER: [Rule; 1] = [Rule {
+        after: &[],
+        five: &[],
+        at_least_one: &[],
+        later: &[("First_Day__c", "Inactive_From__c")],
+        message: "The first day must be before the day they are inactive from.",
+    }];
     match o {
         "Kvell_Absence__c"
         | "Kvell_Cover__c"
@@ -88,6 +100,7 @@ fn rules(o: &str) -> &'static [Rule] {
         "Kvell_Day_Change__c" => &DAY_CHANGE,
         "Kvell_Room__c" => &ROOM,
         "Kvell_Special_Day__c" => &SPECIAL_DAY,
+        "Kvell_Teacher__c" => &TEACHER,
         _ => &[],
     }
 }
@@ -136,7 +149,11 @@ pub(crate) fn refuses(o: &str, r: &Object) -> Option<&'static str> {
             .at_least_one
             .iter()
             .any(|f| number_in(&field(f)).is_some_and(|n| n < 1.0));
-        if ends_first || off_five || under_one {
+        let not_later = rule.later.iter().any(|(first, then)| {
+            let (first, then) = (field(first), field(then));
+            matches!((first.as_str(), then.as_str()), (Some(f), Some(t)) if is_date(f) && is_date(t) && t <= f)
+        });
+        if ends_first || off_five || under_one || not_later {
             return Some(rule.message);
         }
     }

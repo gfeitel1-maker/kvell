@@ -5,7 +5,7 @@
  * change only what is new or different is written, in one transaction, so what is kept is always a
  * whole save, never half of one (DESK-2, CLOUD-2).
  *
- * keptIn(sql) -> { read(), write(door), recall(key), remember(key, value), note(problem) }, where `sql` is
+ * keptIn(sql) -> { read(), write(door, beside), recall(key), remember(key, value), note(problem) }, where `sql` is
  * { all(query, ...values) -> rows, run(query, ...values), transaction(fn) }: `transaction` runs `fn`
  * all or nothing, and throws when it can't. Plain TypeScript with only type imports (erased).
  *
@@ -16,6 +16,18 @@
  * (their rows and pieces), and once that is saved `sql.compact()`, when the place has one, takes the old bytes out of
  * the file itself (Windows: the file is vacuumed and its journal emptied; Cloudflare has none, and says so).
  *
+ * A center moved over (its state holds `access`, docs/engineering/access-door.md) keeps the access record a row an
+ * entry (the `access` table, made only there), only ever added to but when a person is erased (an entry then keeps its
+ * place, without their name), and an empty list in its place in the state; and a state without `access` is never written over one with it, which would open the center as before.
+ *
+ * That state is kept under a name of its own, `state over`, and the old name is left with words that aren't JSON
+ * (docs/engineering/access-move.md, "Going back to an older version of Kvell"): an older Kvell, which would drop `access` and write
+ * the rest back, can't read it, says so, and writes nothing. The save that moves a center over reads `access` back before it is done.
+ *
+ * Once two teachers were joined as one person (the state holds `joined`, docs/engineering/access-one-person.md) it moves again in the
+ * same way, to `state joined`, with those words under both older names: a Kvell that knows `access` and not `joined` would drop who
+ * has several jobs. A state without `joined` is never written over one with it, and the first save with it reads it back.
+ *
  * A history entry or the state can outgrow what one SQLite value may hold on Cloudflare (2 MB): one
  * longer than PIECE is kept in pieces (the `pieces` table), and its own row says so (CLOUD-2).
  */
@@ -23,6 +35,11 @@ import type { Door, DoorState, HistoryEntry, Problem, Row, Sql } from 'kvell/doo
 
 export const PIECE = 400000; // characters: at most 1.2 MB of UTF-8 each, under Cloudflare's 2 MB a value
 const IN_PIECES = '@pieces';
+/** Where the state is kept, where it is once a center is moved over, and where once anyone there has several jobs; and what is left in the older places then. */
+const STATE = 'state';
+const STATE_OVER = 'state over';
+const STATE_JOINED = 'state joined';
+const NEWER = 'Moved over to People and access. This needs a newer Kvell.';
 /** HIST-10: at most this many problems a person an hour are kept, as KvellAnswers.LOGS_PER_HOUR. */
 export const PROBLEMS_PER_HOUR = 50;
 /** HIST-10: how long a kept problem stays in the file. */
@@ -33,6 +50,7 @@ const SHAPE = [
     'CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS pieces (owner TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (owner, n))'
 ];
+const ACCESS_SHAPE = 'CREATE TABLE IF NOT EXISTS access (seq INTEGER PRIMARY KEY, data TEXT NOT NULL)';
 const UPSERT = 'INSERT INTO records (list, id, data) VALUES (?, ?, ?) ON CONFLICT (list, id) DO UPDATE SET data = excluded.data';
 const DROP = 'DELETE FROM records WHERE list = ? AND id = ?';
 const ADD_CHANGE = 'INSERT INTO changes (seq, id, data) VALUES (?, ?, ?)';
@@ -50,6 +68,14 @@ function cut(text: string): string[] {
     }
     return out;
 }
+
+/** The access record in a state, when it is a list (kept a row an entry); null when it is anything else, kept as it is. */
+function accessRecordOf(state: DoorState | null): unknown[] | null {
+    const record = (state?.access as { record?: unknown } | null | undefined)?.record;
+    return Array.isArray(record) ? record : null;
+}
+/** `state` with `record` as its access record. */
+const withRecord = (state: DoorState, record: unknown[]): DoorState => ({ ...state, access: { ...(state.access as object), record } });
 
 /** What is kept, as the door takes it. */
 export interface Kept {
@@ -72,6 +98,9 @@ export function keptIn(sql: Sql) {
     const whole = (owner: string, text: string): string => (text === IN_PIECES ? sql.all('SELECT data FROM pieces WHERE owner = ? ORDER BY n', owner).map((r) => r.data).join('') : text);
     let written = new Map<string, string>(); // JSON [list, id] -> the JSON last written
     let changesWritten = 0;
+    let accessKept: boolean | null = null; // whether the state kept holds `access`; null until it is known
+    let joinedKept: boolean | null = null; // whether it holds `joined`, likewise
+    let accessWritten = 0; // how many entries of the access record are kept
     let lastSeq = 0; // the seq of the last entry kept (entries of a removed location leave gaps)
 
     /** What was remembered under `key`: anything JSON holds, as whatever remembered it wrote it. */
@@ -79,7 +108,51 @@ export function keptIn(sql: Sql) {
         const row = sql.all('SELECT value FROM kept WHERE key = ?', key)[0];
         return row ? JSON.parse(whole(`kept ${key}`, row.value as string)) : null;
     };
-    const remember = (key: string, value: unknown) => sql.run(KEEP, key, stored(`kept ${key}`, JSON.stringify(value)));
+    /** `value` put under `key`, inside a save. */
+    const put = (key: string, value: unknown) => sql.run(KEEP, key, stored(`kept ${key}`, JSON.stringify(value)));
+    /** `value` kept under `key` in a save of its own: with its pieces, or not at all. */
+    const remember = (key: string, value: unknown): void => sql.transaction(() => put(key, value));
+
+    /** The state as it is kept: its access record apart. */
+    const stateKept = () => (recall(STATE_JOINED) ?? recall(STATE_OVER) ?? recall(STATE)) as DoorState | null; // what write() put there
+
+    /** The state kept, with its access record put back, and how many entries of that are kept a row each. */
+    function wholeState(): { state: DoorState | null; entries: number } {
+        const state = stateKept();
+        const held = accessRecordOf(state);
+        if (!state || !held) return { state, entries: 0 };
+        sql.run(ACCESS_SHAPE);
+        const rows = sql.all('SELECT seq, data FROM access ORDER BY seq');
+        return { state: withRecord(state, [...held, ...rows.map((r) => JSON.parse(whole(`access ${r.seq}`, r.data as string)) as unknown)]), entries: rows.length };
+    }
+
+    function readState(): DoorState | null {
+        const { state, entries } = wholeState();
+        accessKept = state?.access !== undefined;
+        joinedKept = state?.joined !== undefined;
+        accessWritten = entries;
+        return state;
+    }
+
+    /** `state` kept: its access record's new entries a row each, the rest whole; `erased`, the entries a person's name was taken out of too, where they are. */
+    function keepState(state: DoorState, erased: boolean): void {
+        const record = accessRecordOf(state);
+        if (record) {
+            sql.run(ACCESS_SHAPE);
+            for (const { seq, data } of erased ? sql.all('SELECT seq, data FROM access ORDER BY seq') : []) {
+                const entry = JSON.stringify(record[Number(seq) - 1]);
+                if (whole(`access ${seq}`, data as string) !== entry) sql.run('UPDATE access SET data = ? WHERE seq = ?', stored(`access ${seq}`, entry), seq);
+            }
+            for (let i = accessWritten; i < record.length; i++) sql.run('INSERT INTO access (seq, data) VALUES (?, ?)', i + 1, stored(`access ${i + 1}`, JSON.stringify(record[i])));
+        }
+        const older = state.joined !== undefined ? [STATE, STATE_OVER] : state.access !== undefined ? [STATE] : [];
+        put([STATE, STATE_OVER, STATE_JOINED][older.length], record ? withRecord(state, []) : state);
+        for (const name of older) sql.run(KEEP, name, stored(`kept ${name}`, NEWER));
+        // The save that moves a center over, and the one that first joins two teachers: what was kept is what was made, or nothing is.
+        const isAsMade = (part: 'access' | 'joined') => JSON.stringify(wholeState().state?.[part]) === JSON.stringify(state[part]);
+        if (state.access !== undefined && !accessKept && !isAsMade('access')) throw new Error('Who has access was not kept as it was made.');
+        if (state.joined !== undefined && !joinedKept && !isAsMade('joined')) throw new Error('Who has several jobs was not kept as it was made.');
+    }
 
     /** Everything kept, as the door takes it: { records, history, state }. */
     function read(): Kept {
@@ -96,7 +169,7 @@ export function keptIn(sql: Sql) {
         // DESK-8: a clean-up the file couldn't finish last time is tried again now.
         compactPending = recall('compactPending') === true;
         if (compactPending) compact();
-        return { records, history, state: recall('state') as DoorState | null }; // what write() put there: `remember('state', door.state())`
+        return { records, history, state: readState() };
     }
 
     /** ACCESS-48: the kept entries at `location` dropped, with their pieces; how many. */
@@ -111,13 +184,21 @@ export function keptIn(sql: Sql) {
         return plain.length + pieced.length;
     }
 
-    /** What the door holds now that isn't kept yet, written all at once or not at all. */
-    function write(door: Door): void {
+    /** What the door holds now that isn't kept yet, and each of `beside` under its key, written all at once or not at all. */
+    function write(door: Door, beside: Record<string, unknown> = {}): void {
         let rewrittenNow = false;
         let markedNow = false;
         const now = new Map();
         let added: HistoryEntry[] = [];
         let dropped = 0;
+        const state = door.state();
+        if (accessKept === null || joinedKept === null) {
+            const kept = stateKept();
+            accessKept = kept?.access !== undefined;
+            joinedKept = kept?.joined !== undefined;
+        }
+        if (accessKept && state.access === undefined) throw new Error('What was given to keep has lost who has access.');
+        if (joinedKept && state.joined === undefined) throw new Error('What was given to keep has lost who has several jobs.');
         for (const [list, rows] of Object.entries(door.records)) {
             for (const r of rows) now.set(JSON.stringify([list, r.Id]), JSON.stringify(r));
         }
@@ -146,11 +227,12 @@ export function keptIn(sql: Sql) {
                 const row = sql.all('SELECT seq FROM changes WHERE id = ?', entry.id)[0];
                 if (row) sql.run('UPDATE changes SET data = ? WHERE seq = ?', stored(`change ${row.seq}`, JSON.stringify(entry)), row.seq);
             }
-            remember('state', door.state());
+            keepState(state, added.some((e) => e.group === 'erase'));
+            for (const [key, value] of Object.entries(beside)) put(key, value);
             // DESK-8: the mark "still to clean" goes in with the erasure itself, so a sudden stop between the save
             // and the clean-up is cleaned at the next open.
             if (sql.compact && !compactPending && (added.some((e) => e.group === 'erase') || rewrittenNow)) {
-                remember('compactPending', true);
+                put('compactPending', true);
                 markedNow = true;
             }
         });
@@ -158,6 +240,9 @@ export function keptIn(sql: Sql) {
         const erased = added.some((e) => e.group === 'erase') || rewrittenNow;
         door.keptRewritten?.();
         written = now;
+        accessKept = state.access !== undefined;
+        joinedKept = state.joined !== undefined;
+        accessWritten = accessRecordOf(state)?.length ?? accessWritten;
         changesWritten += added.length - dropped;
         lastSeq += added.length;
         // DESK-8: what the erasure replaced is taken out of the file itself. The change is saved either way: a

@@ -122,6 +122,24 @@ describe('SETUP-110 who isn\'t returning', () => {
         expect([$(el, '.kv-ask'), sent.mock.calls.length]).toEqual([null, 0]);
     });
 
+    test('SETUP-110 DATA-68 someone who would only start after that day is taken with the others in one save, and Undo puts them all back', async () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay: '2027-02-01' } : t));
+        const el = render({ data });
+        const host = testHost(el, data);
+        await tick(el, 't-ana');
+        await tick(el, 't-ben');
+        await press(el, 'leavers');
+        await press(el, 'leavers-yes');
+        await host.settle();
+        const of = (id) => host.data().teachers.find((t) => t.id === id);
+        expect([of('t-ana').inactiveFrom, of('t-ben').active, of('t-ben').firstDay]).toEqual([FIRST, false, '2027-02-01']);
+        expect($(el, '.status').textContent).toContain('Ana Example and Ben Sample are on no usual schedule');
+        el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
+        await host.settle();
+        expect([of('t-ana').inactiveFrom ?? null, of('t-ben').active]).toEqual([null, true]);
+    });
+
     test('SETUP-110 HIST-6 confirmed for a later day: one change ends their week the day before and makes them inactive from the first day, is in the history, and Undo takes it all back', async () => {
         const el = render();
         const host = testHost(el, smallCenter());

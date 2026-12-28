@@ -93,6 +93,7 @@ describe('SETUP-76 the day on one page', () => {
         expect(sheet).toEqual({
             closed: false,
             out: ['Ben Sample', 'Dov Test'],
+            away: [],
             covers: [{ key: 'c0', text: 'Cara Float in Pre-K, 7:00 AM to 2:00 PM' }, { key: 'c1', text: 'Cara Float in Toddlers, 3:00 PM to 4:00 PM' }],
             under: [{ key: 'r-tod', text: 'Toddlers: 1 of 2 (1 under), 9:00 AM to 11:00 AM' }],
             rooms: [
@@ -114,7 +115,7 @@ describe('SETUP-76 the day on one page', () => {
             ['Mystery', 'Needs ?', "Need can't be worked out", true]
         ]);
         expect([sheet.under, sheet.out, sheet.covers]).toEqual([[], [], []]);
-        expect(daySheet(smallCenter(), SATURDAY)).toEqual({ closed: true, out: [], covers: [], under: [], rooms: [] });
+        expect(daySheet(smallCenter(), SATURDAY)).toEqual({ closed: true, out: [], away: [], covers: [], under: [], rooms: [] });
         expect(daySheet({ ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY)).toBeNull();
         expect([daySheet(null, MONDAY), daySheet(smallCenter(), null)]).toEqual([null, null]);
     });

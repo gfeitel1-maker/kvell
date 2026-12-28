@@ -4,3 +4,4 @@
  * the preview's tools for builders are left out of what it builds, not only hidden.
  */
 export const TRIAL = false;
+export const COMBINED = false;

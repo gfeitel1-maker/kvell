@@ -11,7 +11,7 @@
  */
 import { LightningElement, api } from 'lwc';
 import { holdsAll } from 'c/coverageHeld';
-import { payPeriods, hoursFor, hoursSheets, hoursCsv, hoursWords } from 'c/kvellHours';
+import { payPeriods, hoursFor, hoursSheets, hoursCsv, hoursWords, AWAY_HEAD } from 'c/kvellHours';
 import { writeWorkbook, toBase64 } from 'c/kvellSheets';
 import { shortDate, weekLabel } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
@@ -125,6 +125,11 @@ export default class KvellPayrollHours extends LightningElement {
         return (this.hours?.reasons ?? []).map((r) => ({ key: r, label: `Time out: ${r}` }));
     }
 
+    /** LEAVE-820: time planned while not available has a column only when someone has some; '' is no column. */
+    get awayHead() {
+        return this.hours?.anyAway ? AWAY_HEAD : '';
+    }
+
     /** Time out by each of the period's reasons, in order. */
     outCells(timeOut: Record<string, number>) {
         return (this.hours?.reasons ?? []).map((r) => ({ key: r, value: hoursWords(timeOut[r] ?? 0) }));
@@ -141,6 +146,7 @@ export default class KvellPayrollHours extends LightningElement {
             out: this.outCells(t.timeOut),
             beyond: hoursWords(t.beyond),
             asNeeded: hoursWords(t.asNeeded),
+            away: hoursWords(t.plannedAway),
             days: String(t.days)
         }));
     }
@@ -160,6 +166,7 @@ export default class KvellPayrollHours extends LightningElement {
                 usual: hoursWords(d.usual),
                 beyond: hoursWords(d.beyond),
                 asNeeded: hoursWords(d.asNeeded),
+                away: hoursWords(d.plannedAway),
                 note: d.breakLost ? `Break lost (${hoursWords(d.breakLostMinutes)}) to ${d.breakLostTo.map((w) => (w === 'meeting' ? 'a meeting' : 'a cover')).join(' and ')}` : ''
             }))
         };

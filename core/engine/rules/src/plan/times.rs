@@ -144,13 +144,26 @@ pub fn without_absences(
             Counted::Times(from, to) | Counted::OneTime { from, to, .. } => (from, to),
             Counted::Unusable(_) => continue,
         };
-        left = left
-            .into_iter()
-            .flat_map(|(from, to)| [(from, to.min(out)), (from.max(back), to)])
-            .filter(|(s, e)| e > s)
-            .collect();
+        left = less(left, out, back);
     }
     left
+}
+
+/// Stretches less the time from `out` to `back`.
+fn less(stretches: Vec<(i32, i32)>, out: i32, back: i32) -> Vec<(i32, i32)> {
+    stretches
+        .into_iter()
+        .flat_map(|(from, to)| [(from, to.min(out)), (from.max(back), to)])
+        .filter(|(s, e)| e > s)
+        .collect()
+}
+
+/// `without_absences`, less any time the teacher can't be here (R61) too.
+pub fn when_here(ctx: &Ctx, teacher_id: &Value, stretches: &[(i32, i32)]) -> Vec<(i32, i32)> {
+    ctx.not_here.iter().filter(|n| n.0.same(teacher_id)).fold(
+        without_absences(ctx, teacher_id, stretches),
+        |left, &(_, out, back)| less(left, out, back),
+    )
 }
 
 /// How an absence counts that day (R3, R11, R39), in minutes.

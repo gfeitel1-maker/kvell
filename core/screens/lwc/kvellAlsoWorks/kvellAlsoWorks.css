@@ -1,0 +1,10 @@
+@import 'c/kvellStyles';
+
+.also p {
+    margin: 0;
+}
+
+/* A button is as wide as its words, never the whole panel. */
+.also > .kv-button {
+    justify-self: start;
+}

@@ -37,13 +37,13 @@ global with sharing class KvellApi {
 
     // ---------- the two doors ----------
 
-    /** Reads: /kvell/v1/center?from=&to=&location= and /kvell/v1/history?day=&area=&location=. */
+    /** Reads: /kvell/v1/center?from=&to=&location= and /kvell/v1/history?day=&area=&location=&since=. */
     @HttpGet
     global static void read() {
         respond(handleGet(RestContext.request));
     }
 
-    /** Changes: { action: 'change', location?, change, confirm? } or { action: 'send', location?, ids, confirm? }. */
+    /** Changes: { action: 'change', location?, change, confirm? }, { action: 'send', location?, ids, confirm? } or { action: 'taken', location?, taken, seen }. */
     @HttpPost
     global static void act() {
         respond(handlePost(RestContext.request));
@@ -55,7 +55,7 @@ global with sharing class KvellApi {
         try {
             if (Test.isRunningTest() && failInTest) throw new NullPointerException();
             if (what == 'center') return center(req.params.get('from'), req.params.get('to'), req.params.get('location'));
-            if (what == 'history') return history(req.params.get('day'), req.params.get('area'), req.params.get('location'));
+            if (what == 'history') return history(req.params.get('day'), req.params.get('area'), req.params.get('location'), req.params.get('since'));
             return refused('Kvell\'s connector has nothing called "' + what + '" to read.');
         } catch (AuraHandledException e) {
             return refused(e.getMessage());
@@ -78,6 +78,7 @@ global with sharing class KvellApi {
             if (Test.isRunningTest() && failInTest) throw new NullPointerException();
             if (action == 'change') return change(body);
             if (action == 'send') return send(body);
+            if (action == 'taken') return taken(body);
             return refused('Kvell\'s connector can\'t do "' + action + '".');
         } catch (AuraHandledException e) {
             return refused(e.getMessage());
@@ -124,7 +125,8 @@ global with sharing class KvellApi {
     /**
      * The screens' own read (KvellController.loadCenter, user mode), which reads Salesforce's time
      * first and answers it with the records (HIST-3), so a change made from it carries when it was read. An absence's
-     * reason and a request's own words never leave Salesforce this way (API-6, D25).
+     * reason and a request's own words never leave Salesforce this way (API-6, D25). With them, each only when there is any: when
+     * someone can't be there because of another job (`notHere`), and what working out their times there again needs (`redo`, API-502).
      */
     private static Map<String, Object> center(String fromText, String toText, String location) {
         Date fromDate = dateOf(fromText);
@@ -133,12 +135,18 @@ global with sharing class KvellApi {
         Map<String, List<SObject>> records = (Map<String, List<SObject>>) loaded.get('records');
         for (SObject a : records.get('absences')) a.put('Reason__c', null);
         for (SObject r : records.get('requests')) r.put('Text__c', null);
-        return new Map<String, Object>{ 'ok' => true, 'now' => loaded.get('now'), 'me' => loaded.get('me'), 'location' => loaded.get('location'), 'records' => records };
+        Map<String, Object> answer = new Map<String, Object>{ 'ok' => true, 'now' => loaded.get('now'), 'me' => loaded.get('me'), 'location' => loaded.get('location'), 'records' => records };
+        for (String key : new List<String>{ 'notHere', 'redo' }) if (loaded.get(key) != null) answer.put(key, loaded.get(key));
+        return answer;
     }
 
-    private static Map<String, Object> history(String day, String area, String location) {
-        Map<String, Object> found = KvellController.loadHistory(day, area, locationOf(location));
+    /** One day's history; with `since`, also `told`: when what the location is told of someone's other job changed after that, if it did (DATA-79). */
+    private static Map<String, Object> history(String day, String area, String location, String since) {
+        Id here = locationOf(location);
+        Map<String, Object> found = KvellController.loadHistory(day, area, here);
         found.put('ok', true);
+        Object told = String.isBlank(since) ? null : KvellController.changesSince(since, here).get('told');
+        if (told != null) found.put('told', told);
         return found;
     }
 
@@ -166,6 +174,7 @@ global with sharing class KvellApi {
         if (change.get('undo') != null) return refused('Please use Undo in Kvell itself.');
         // API-501: the warning and the typed name are on Kvell's screen only.
         if (change.containsKey('erase')) return refused('Please erase a person\'s details in Kvell itself. Nothing was erased.');
+        if (change.containsKey('taken')) return refused('Please make that change in Kvell itself.'); // it has an action of its own
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         Id here = locationOf(body.get('location') != null ? body.get('location') : change.get('location'));
         change.put('location', here);
@@ -180,6 +189,12 @@ global with sharing class KvellApi {
             if (asked != null) return asked;
         }
         return KvellDoor.apply(JSON.serialize(change));
+    }
+
+    /** API-502: when a job takes someone, worked out again after a change by the screens' own rules, for the door to check and keep (DATA-76). */
+    private static Map<String, Object> taken(Map<String, Object> body) {
+        Object taken = body.get('taken') == null ? new List<Object>() : body.get('taken');
+        return KvellDoor.apply(JSON.serialize(new Map<String, Object>{ 'taken' => taken, 'seen' => body.get('seen'), 'location' => locationOf(body.get('location')) }));
     }
 
     /** Why a change isn't one the connector offers, or null when it is. */

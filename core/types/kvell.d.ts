@@ -132,6 +132,26 @@ export interface Room {
     /** The room's own hours (ROOMS-40); none: the center's. */
     openTime?: TimeText | null;
     closeTime?: TimeText | null;
+    /** R64: what it needs beside its children and age groups, line by line. Nothing sends any yet. */
+    needs?: NeedLine[];
+}
+
+/** R64: one line of what a room needs: when (blank: always, while it is open), and any of the last three. */
+export interface NeedLine {
+    /** Shown, never judged. */
+    name?: string;
+    /** None: every day the center opens. */
+    weekdays?: number[];
+    from?: DateText | null;
+    until?: DateText | null;
+    start?: TimeText | null;
+    end?: TimeText | null;
+    /** Never fewer people than this. */
+    atLeast?: number | null;
+    /** A ratio, in place of the usual one. */
+    childrenPerPerson?: number | null;
+    /** A number of children, in place of the room's own. */
+    children?: number | null;
 }
 
 export interface DailyCount {
@@ -152,6 +172,8 @@ export interface Teacher {
     qualifiedLead?: boolean;
     /** Missing means active. */
     active?: boolean;
+    /** DATA-68: the first day they count as active; missing or blank means always. Held only when there is one. */
+    firstDay?: DateText | null;
     inactiveFrom?: DateText | null;
     email?: string;
     mobile?: string;
@@ -340,6 +362,22 @@ export interface ProgramDay {
     end?: TimeText | null;
 }
 
+/** R61: a time a person can't be here on a date; the whole day is "00:00" to "24:00". */
+export interface NotHere {
+    teacherId: Id;
+    date: DateText;
+    start: TimeText;
+    end: TimeText;
+}
+
+/** R63: when a person is taken from a date on, in a form to keep. */
+export interface TakenFrom {
+    teacherId: Id;
+    version: number;
+    stretches: { from: DateText; to: DateText | null; weeks: { start: TimeText; end: TimeText }[][][] }[];
+    days: { date: DateText; times: { start: TimeText; end: TimeText }[] }[];
+}
+
 /** A center's records, as the rules take them. A data set is never changed in place: a change makes a new one. */
 export interface Records {
     center?: Center;
@@ -349,14 +387,20 @@ export interface Records {
     teachers?: Teacher[];
     usualBlocks?: UsualBlock[];
     absences?: Absence[];
+    /** When a person can't be here (R61): they count nowhere then. */
+    notHere?: NotHere[];
+    /** SHOW-823: whose `notHere` times may be a little old (from the door; not read by the rules). */
+    mayHaveChanged?: Id[];
     covers?: Cover[];
     /** One-day changes to breaks and planning time (R43). */
     dayChanges?: DayChange[];
     meetings?: Meeting[];
     programs?: Program[];
     programDays?: ProgramDay[];
-    /** The center's renamed words (not read by the rules). */
+    /** The words to show: the center's own and its sheet's (kvellWords.wordsFor; not read by the rules). Never saved. */
     words?: Record<string, string>;
+    /** What the center typed as its own words, the only ones saved (KIND-4). None in records built by hand: `words` is. */
+    ownWords?: Record<string, string>;
     /** Time-off requests (Kvell_Request__c; not read by the rules). */
     requests?: LeaveRequest[];
     /** Messages to teachers (R18): drafts, and those sent or failed lately (not read by the rules). */
@@ -526,8 +570,10 @@ export type CalendarEventRead = {
 /** One location's records, every list there (empty when it has none), and the link records' own ids. */
 export type CenterData = {
     center: CenterRead;
-    /** The center's renamed words, as stored (kvellWords.parseWords). */
+    /** The words to show: the center's own and its sheet's (kvellWords.wordsFor). */
     words: Record<string, unknown>;
+    /** The center's own words, as stored (kvellWords.parseWords). */
+    ownWords: Record<string, unknown>;
     ageGroups: AgeGroupRead[];
     rooms: RoomRead[];
     teachers: TeacherRead[];
@@ -586,6 +632,8 @@ export interface Stretch {
 export interface NeedAt extends Stretch {
     /** null when it can't be worked out (R6: shown as "?"). */
     need: number | null;
+    /** R64: the name of the need line that makes it so, on a stretch of `required` where a line with days, dates or hours does ("" for one with no name). */
+    by?: string;
 }
 
 /** How many it needs and has over a stretch. */
@@ -778,6 +826,8 @@ export interface DayHours {
     breakLostMinutes: number;
     /** What took them, in this order. */
     breakLostTo: ('cover' | 'meeting')[];
+    /** R61: the minutes planned as worked at a time they can't be here, in none of the others; only when there are any. */
+    plannedNotHere?: number;
 }
 
 export interface UsualRoomBlock extends Stretch {
@@ -792,7 +842,7 @@ export type DayStatus = 'open' | 'closed' | 'programsOnly';
  * R41 (D187): one person's facts for a gap in the pop-up. `fact.kind`: free (on shift in no place),
  * notScheduled, spare (in `roomId`, which keeps its need without them; `spare` how many it has to spare,
  * `nap` when all of that is during its nap), short (in `roomId`, which would be `short` under), break,
- * meeting (R44), absent, here (already counted in this place), doubleBooked, inRoom (in `roomId`, whose need can't be judged).
+ * meeting (R44), absent, notHere (can't be here then, R61), here (already counted in this place), doubleBooked, inRoom (in `roomId`, whose need can't be judged).
  */
 export interface CouldGoIn {
     teacherId: Id;
@@ -802,7 +852,7 @@ export interface CouldGoIn {
     can: boolean;
     whole: boolean;
     gives: Stretch[];
-    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'meeting' | 'absent' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
+    fact: { kind: 'free' | 'notScheduled' | 'spare' | 'short' | 'onlyLead' | 'break' | 'meeting' | 'absent' | 'notHere' | 'here' | 'doubleBooked' | 'inRoom'; roomId?: Id; spare?: number; nap?: boolean; short?: number };
 }
 
 /** R41: the list a center can turn on, one group at a time. */

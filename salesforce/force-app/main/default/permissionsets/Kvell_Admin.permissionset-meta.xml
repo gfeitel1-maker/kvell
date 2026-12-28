@@ -24,6 +24,18 @@
         <apexClass>KvellFormLink</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>KvellMove</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>KvellOnePerson</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>KvellPeople</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>Everything the Kvell admin team needs. Nothing is granted to teachers (D4).</description>
     <fieldPermissions>
         <editable>true</editable>
@@ -323,6 +335,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Teacher__c.Email__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Teacher__c.First_Day__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

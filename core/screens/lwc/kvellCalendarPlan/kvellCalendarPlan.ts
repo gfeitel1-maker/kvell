@@ -12,8 +12,10 @@ import { eventDates, guessEvent, plusDays, timeInText } from 'c/kvellCalendarFil
 import { LABEL_MAX, minutesOf, timeProblem, usualHours } from 'c/kvellCalendarRules';
 import { clock, shortDate, toMinutes, weekdayOf } from 'c/kvellDateTime';
 import { clip } from 'c/kvellFieldErrors';
+import { word } from 'c/kvellWords';
 import type { Records, Id, DateText, TimeText, SpecialDay } from 'kvell/types';
 import type { CalendarEvent } from 'c/kvellCalendarFile';
+import type { CenterWords } from 'c/kvellWords';
 
 /** what an event means for the center */
 export type Kind = 'closed' | 'early' | 'late' | 'none';
@@ -132,7 +134,7 @@ function eventRow(key: string, e: CalendarEvent, dates: DateText[], { data, edit
     const open = dates.filter((d) => openDays.includes(weekdayOf(d)));
     const problem = importTimeProblem(kind, time, data);
     const counts: { add: DateText[], already: number, twice: number } = { add: [], already: 0, twice: 0 };
-    const record: DayRecord = { label: labelOf(e), closed: kind === 'closed', openTime: kind === 'late' ? time : null, closeTime: kind === 'early' ? time : null, roomIds: [] };
+    const record: DayRecord = { label: labelOf(e, data?.words), closed: kind === 'closed', openTime: kind === 'late' ? time : null, closeTime: kind === 'early' ? time : null, roomIds: [] };
     if (kind !== 'none' && !problem) {
         for (const d of open) {
             const said = dayOutcome(d, { kind, time, name: e.name }, data, planned);
@@ -186,8 +188,8 @@ const normal: (name: unknown) => string = (name) => String(name ?? '').trim().re
  * keeps when an event is moved or renamed; else, as a spreadsheet has no UID, its name and first day.
  * Two events of one file with the same key are told apart by their order (importPlan adds "#2").
  */
-export function eventKey(e: { uid?: string | null, recurrenceId?: DateText | null, name?: unknown, start: DateText }): string {
-    const raw = e.uid ? `uid:${e.uid}${e.recurrenceId ? `@${e.recurrenceId}` : ''}` : `name:${normal(labelOf(e))}@${e.start}`;
+export function eventKey(e: { uid?: string | null, recurrenceId?: DateText | null, name?: unknown, start: DateText }, words?: CenterWords): string {
+    const raw = e.uid ? `uid:${e.uid}${e.recurrenceId ? `@${e.recurrenceId}` : ''}` : `name:${normal(labelOf(e, words))}@${e.start}`;
     return raw.length > 200 ? `hash:${fingerprint(raw)}` : raw;
 }
 
@@ -303,7 +305,7 @@ const NEARBY_DAYS = 31; // a moved event is found by its name within a month of 
  * nearest first day within a month (an event a spreadsheet moved, or a calendar that gave its events
  * new UIDs). Returns Map(item key -> { group, byName }).
  */
-export function matchEvents(items: Item[], groups: Map<string, Group>, skip: Set<string> = new Set()): Map<string, { group: Group, byName: boolean }> {
+export function matchEvents(items: Item[], groups: Map<string, Group>, skip: Set<string> = new Set(), words?: CenterWords): Map<string, { group: Group, byName: boolean }> {
     const matched: Map<string, { group: Group, byName: boolean }> = new Map();
     const taken: Set<string> = new Set();
     for (const it of items) {
@@ -317,7 +319,7 @@ export function matchEvents(items: Item[], groups: Map<string, Group>, skip: Set
     items.forEach((it, order) => {
         if (matched.has(it.key) || skip.has(it.mark)) return;
         for (const g of groups.values()) {
-            if (taken.has(g.key) || normal(g.label) !== normal(labelOf(it.e))) continue;
+            if (taken.has(g.key) || normal(g.label) !== normal(labelOf(it.e, words))) continue;
             const apart = Math.abs(Date.parse(it.dates[0]) - Date.parse(g.first)) / 86400000;
             if (apart <= NEARBY_DAYS) pairs.push({ it, g, apart, order });
         }
@@ -398,7 +400,7 @@ export function importPlan(read: { events?: CalendarEvent[], unreadRows?: number
             outside++;
             return;
         }
-        const base = eventKey(e);
+        const base = eventKey(e, data?.words);
         const n = (seen.get(base) ?? 0) + 1;
         seen.set(base, n);
         items.push({ key, e, dates, mark: n > 1 ? `${base}#${n}` : base, print: eventPrint(e, dates) });
@@ -410,7 +412,7 @@ export function importPlan(read: { events?: CalendarEvent[], unreadRows?: number
     const markFor: (it: Item) => { key: string, print: string } = (it) => ({ key: it.mark, print: it.print });
     if (!out.again) {
         // SETUP-154: the first time, as before, each day added now carrying its mark.
-        const rows = items.map((it) => ({ ...eventRow(it.key, it.e, it.dates, { data, edit: edits[it.key], planned, mark: markFor(it) }), mark: it.mark, print: it.print, eventName: labelOf(it.e) }));
+        const rows = items.map((it) => ({ ...eventRow(it.key, it.e, it.dates, { data, edit: edits[it.key], planned, mark: markFor(it) }), mark: it.mark, print: it.print, eventName: labelOf(it.e, data?.words) }));
         for (const r of rows) if (r.adds.length && !r.problem) added.set(r.mark, addedOf(r.mark, r.eventName, r.print, r.adds));
         return { ...out, rows: rows.map(({ mark, print, eventName, ...r }) => r), calendarEvents: eventChanges(was, added) }; // eslint-disable-line no-unused-vars
     }
@@ -421,9 +423,9 @@ export function importPlan(read: { events?: CalendarEvent[], unreadRows?: number
     const within: (date: DateText) => boolean = (date) => Boolean(covers) && date >= (covers as DateText[])[0] && date <= (covers as DateText[])[1];
     // Events whose every day was removed by hand: a record, with no day left.
     const emptied = new Set([...was.keys()].filter((key) => !groups.has(key)));
-    const matched = matchEvents(items, groups, emptied);
+    const matched = matchEvents(items, groups, emptied, data?.words);
     const inFile = new Set(items.map((it) => it.mark));
-    const emptiedOf = emptiedFor(items, matched, emptied, inFile, was);
+    const emptiedOf = emptiedFor(items, matched, emptied, inFile, was, data?.words);
     const same: (it: Item, g: Group) => boolean = (it, g) => g.prints.size === 1 && g.prints.has(it.print);
     const tick: (key: string, yes: boolean) => boolean = (key, yes) => (key in ticks ? Boolean(ticks[key]) : yes);
     const taken = new Set([...matched.values()].map((m) => m.group));
@@ -464,7 +466,7 @@ export function importPlan(read: { events?: CalendarEvent[], unreadRows?: number
         const { g, was, base, ticked, ready } = c;
         // Not taken by Apply, its days aren't planned, so they don't keep another event's days out.
         const row = eventRow(it.key, it.e, it.dates, { data: without(new Set(g.days.map((d) => d.id))), edit: edits[it.key], planned: ready ? planned : new Map(planned), base, mark: markFor(it) });
-        const renamed = normal(g.label) !== normal(labelOf(it.e)) ? `${g.label.trim()}, ` : '';
+        const renamed = normal(g.label) !== normal(labelOf(it.e, data?.words)) ? `${g.label.trim()}, ` : '';
         const facts = [row.facts, ...(g.edited ? ['changed here by hand'] : []), ...(c.byName ? [`matched by name: ${g.label.trim()}, ${shortDate(g.first)} → ${shortDate(it.dates[0])}?`] : [])];
         byKey.set(it.key, {
             ...row,
@@ -475,7 +477,7 @@ export function importPlan(read: { events?: CalendarEvent[], unreadRows?: number
             markKey: g.key,
             mark: it.mark,
             print: it.print,
-            eventName: labelOf(it.e),
+            eventName: labelOf(it.e, data?.words),
             ticked,
             ready
         });
@@ -499,7 +501,7 @@ export function importPlan(read: { events?: CalendarEvent[], unreadRows?: number
             continue;
         }
         const facts = byHand ? `${row.facts} · removed here by hand` : row.facts;
-        byKey.set(it.key, { ...row, facts, group: 'new', was: '', removes: [], markKey: removed?.key, mark: it.mark, print: it.print, eventName: labelOf(it.e), ticked, ready: ticked && !row.problem && row.adds.length > 0 });
+        byKey.set(it.key, { ...row, facts, group: 'new', was: '', removes: [], markKey: removed?.key, mark: it.mark, print: it.print, eventName: labelOf(it.e, data?.words), ticked, ready: ticked && !row.problem && row.adds.length > 0 });
     }
     // SETUP-155: the records as they will be once applied. One whose days were all removed by hand goes
     // once the file no longer has its event, unless found by its name.
@@ -522,7 +524,7 @@ export function importPlan(read: { events?: CalendarEvent[], unreadRows?: number
  * the file not found otherwise: by its key, else by the same name with the nearest first day within a
  * month (an event a spreadsheet moved, or given a new UID). Map(item key -> record).
  */
-function emptiedFor(items: Item[], matched: Map<string, unknown>, emptied: Set<string>, inFile: Set<string>, was: Map<string, Added>): Map<string, Added> {
+function emptiedFor(items: Item[], matched: Map<string, unknown>, emptied: Set<string>, inFile: Set<string>, was: Map<string, Added>, words: CenterWords | undefined): Map<string, Added> {
     const out: Map<string, Added> = new Map();
     const taken: Set<string> = new Set();
     const pairs: { it: Item, a: Added, apart: number, order: number }[] = [];
@@ -536,7 +538,7 @@ function emptiedFor(items: Item[], matched: Map<string, unknown>, emptied: Set<s
         }
         for (const key of emptied) {
             const a = was.get(key) as Added;
-            if (inFile.has(key) || normal(a.name) !== normal(labelOf(it.e))) continue;
+            if (inFile.has(key) || normal(a.name) !== normal(labelOf(it.e, words))) continue;
             const apart = Math.abs(Date.parse(it.dates[0]) - Date.parse(a.first)) / 86400000;
             if (apart <= NEARBY_DAYS) pairs.push({ it, a, apart, order });
         }
@@ -551,6 +553,6 @@ function emptiedFor(items: Item[], matched: Map<string, unknown>, emptied: Set<s
 }
 
 /** The name a day from this event is saved under: up to 80 characters, trimmed. */
-function labelOf(e: { name?: unknown }): string {
-    return clip(String(e.name ?? '').trim(), LABEL_MAX).trim() || 'From the school calendar';
+function labelOf(e: { name?: unknown }, words: CenterWords | undefined): string {
+    return clip(String(e.name ?? '').trim(), LABEL_MAX).trim() || `From the ${word('school', words)} calendar`;
 }

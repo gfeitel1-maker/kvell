@@ -10,7 +10,7 @@ use crate::dates::{
     SLOT_MINUTES, SLOTS, Time, check_time_pair, check_times, to_minutes, to_time, weekday_of,
     whole_number,
 };
-use crate::early_childhood::{AgeGroup, is_lead, ratio_need};
+use crate::early_childhood::{self as by_ratio, AgeGroup, is_lead};
 use crate::json::stringify;
 use crate::order::{TextOrder, compare_names};
 use crate::records::{
@@ -25,11 +25,13 @@ use std::rc::Rc;
 mod center_records;
 mod judge;
 mod locate;
+mod need;
 mod prepare;
 mod times;
 pub(crate) use center_records::*;
 pub(crate) use judge::*;
 pub(crate) use locate::*;
+pub(crate) use need::*;
 pub(crate) use prepare::*;
 pub(crate) use times::*;
 
@@ -53,28 +55,30 @@ pub struct Teacher {
     pub role: Value,
     /// R13a: their role is "lead".
     pub lead: bool,
-    /// R5: a record that is something and not marked `active: false`.
-    on_list: bool,
-    /// R5 (D153): the day they stop being active, when `inactiveFrom` is a date.
-    inactive_from: Option<Value>,
+    /// R5 (D153): on the list or not, their first day and the day they stop.
+    activity: crate::records::Activity,
 }
 
 impl Teacher {
     pub fn read(rec: &Value) -> Teacher {
-        let (on_list, inactive_from) = crate::records::activity(rec);
         Teacher {
             id: rec.get("id"),
             name: rec.get("name"),
             role: rec.get("role"),
             lead: is_lead(rec),
-            on_list,
-            inactive_from,
+            activity: crate::records::Activity::read(rec),
         }
     }
 
-    /// R5 (D153): active on a date unless marked inactive, or inactive from a day on or before it.
+    /// R5 (D153): active on a date from their first day on, unless marked inactive, or inactive from a day
+    /// on or before it.
     pub fn active_on(&self, date: &Value) -> bool {
-        crate::records::still_active(self.on_list, &self.inactive_from, date)
+        self.activity.active_on(date)
+    }
+
+    /// R5: they haven't left by a date, and their first day is after it.
+    pub fn not_started(&self, date: &Value) -> bool {
+        self.activity.starts_after(date) && !self.activity.has_left(date)
     }
 }
 
@@ -93,6 +97,8 @@ pub struct Room {
     pub age_group_ids: Result<Vec<Value>, Thrown>,
     /// R24: its own usual hours, as the center's fill in what it leaves out.
     pub own_hours: Option<Result<(i32, i32), &'static str>>,
+    /// R64: the lines saying what it needs, beside its children and age groups.
+    pub needs: NeedLines,
 }
 
 impl Room {
@@ -106,6 +112,7 @@ impl Room {
             age_group_ids: items(&rec.get("ageGroupIds").or_else(list(vec![])))
                 .map(<[Value]>::to_vec),
             own_hours: own_hours(center, rec),
+            needs: NeedLines::read(&rec.get("needs")),
         }
     }
 }
@@ -330,6 +337,8 @@ pub struct Ctx {
     usual_blocks: Vec<usize>,
     blocks_by_teacher: KeyMap<Vec<usize>>,
     pub absences: Vec<Absence>,
+    /// R61: when a person can't be here that day, in minutes, as the records were given it.
+    not_here: Vec<(Value, i32, i32)>,
     covers: Vec<Cover>,
     overrides_by_room: KeyMap<Vec<Value>>,
     problems: Problems,
@@ -357,6 +366,8 @@ pub enum WhereKind {
     Conflict,
     /// R44: in a meeting.
     Meeting,
+    /// R61: at a time they can't be here.
+    NotHere,
 }
 
 impl WhereKind {
@@ -370,6 +381,7 @@ impl WhereKind {
             WhereKind::Room => "room",
             WhereKind::Conflict => "conflict",
             WhereKind::Meeting => "meeting",
+            WhereKind::NotHere => "notHere",
         }
     }
     fn breakish(&self) -> bool {
@@ -392,6 +404,8 @@ pub struct Whereabouts {
     pub meeting_id: Value,
     /// R60: the absence an absent slot comes from.
     pub absence_id: Value,
+    /// R61: where the plan put them at a time they can't be here, when it put them anywhere.
+    pub planned: Option<Box<Whereabouts>>,
 }
 
 impl Whereabouts {
@@ -406,6 +420,7 @@ impl Whereabouts {
             day_change_id: Value::Undefined,
             meeting_id: Value::Undefined,
             absence_id: Value::Undefined,
+            planned: None,
         }
     }
     fn in_place(place_id: Value) -> Whereabouts {
@@ -439,6 +454,8 @@ pub struct JudgedPlace {
     pub entry: Option<usize>,
     children: Value,
     pub required: Vec<Option<f64>>,
+    /// R64: the need line behind each slot's need, by its name; empty when none is.
+    by: Vec<Option<Value>>,
     pub present: Vec<i32>,
     pub leads: Vec<i32>,
     need_unknown: Value,
@@ -588,14 +605,14 @@ fn analyse_with(
         for i in 0..ctx.rooms.len() {
             if ctx.rooms[i].active {
                 let t = tally.get(&ctx.rooms[i].id).cloned().unwrap_or_default();
-                places.push(judge_room(&mut ctx, i, t)?);
+                places.push(judge_place(&mut ctx, Place::Room(i), t)?);
             }
         }
     }
     // R27: each special program running that day comes after the rooms.
     for i in 0..ctx.running.len() {
         let t = tally.get(&ctx.running[i].id).cloned().unwrap_or_default();
-        places.push(judge_program(&mut ctx, i, t));
+        places.push(judge_place(&mut ctx, Place::Program(i), t)?);
     }
     not_needed_covers(&mut ctx, &places, &whereabouts)?;
     if !public {
@@ -833,6 +850,10 @@ pub fn problem_subjects(problem: &Value, data: &Value) -> Answer<Value> {
     }
     if problem.get("roomId").truthy() {
         room_ids.add(problem.get("roomId"));
+    }
+    // R61: every room a person planned while they can't be here would be in.
+    for id in items(&problem.get("roomIds").or_else(list(vec![])))? {
+        room_ids.add(id.clone());
     }
     if problem.get("coverId").truthy() {
         from_record(

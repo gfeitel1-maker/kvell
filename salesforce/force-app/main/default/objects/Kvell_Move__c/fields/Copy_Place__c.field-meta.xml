@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Copy_Place__c</fullName>
+    <description>The place (Seq) of the newest entry of the access record when the copy was saved. When the newest entry there is has another, someone changed the data past Kvell, and the copy is put back with everyone removed.</description>
+    <inlineHelpText>How far the copy of who has access goes. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Copy Place</label>
+    <precision>9</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

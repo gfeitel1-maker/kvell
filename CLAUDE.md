@@ -1,5 +1,7 @@
 # Kvell: teacher coverage
 
+**Maintaining a delivered installation?** Start with [the owner guide](OWNER.md). The builder procedures below apply only to the original development project. For an independent copy follow the owner guide and local safeguards. If ownership is unclear, stay read-only.
+
 The project's rules and its code rules, in one file. `~/Dev/ECC Teacher App/CLAUDE.md` imports
 this file and the vault's `project-boundaries.md` (ownership and what stays apart, kept out of this
 public repository), so every session in the project loads both. Change this file by pull request like
@@ -86,3 +88,9 @@ Paths here are relative to the kvell repo (or the worktree you are in).
   its section of `skills/` (use, change, design, move, test, deliver), for one part in `<part>/skills/`.
   `skills/README.md` has the sections, the rules every one keeps, and how to add to them;
   `scripts/skills.test.js` holds it to that.
+
+## Shared editor requirements
+
+@AGENTS.md
+
+Apply these requirements together with the rules above. Read the private handoff before editing.

@@ -1,8 +1,9 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, AWord } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { longDate, shortDate } from 'c/kvellDateTime';
 import {
-    FIELDS, KIND_FIELDS, KVELL_WORDING, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues
+    FIELDS, KIND_FIELDS, kvellWording, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues, fieldLabel
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
 import { start, isWaiting, notSaved, heldReason, lineWords, SAVED } from 'c/kvellAutosave';
@@ -11,8 +12,9 @@ import { letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle, failedWords } from 'c/kvellSaveTracker';
 import { summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { activeOn } from 'c/kvellRules';
+import { hasLeft } from 'c/kvellRules';
 import type { Records, Id, DateText, MessageTemplate } from 'kvell/types';
+import type { CenterWords } from 'c/kvellWords';
 import type { Saves, Answer, Settled } from 'c/kvellSaveTracker';
 import type { Session } from 'c/kvellEditorSession';
 import type { Editor, Answered } from 'c/kvellAutosave';
@@ -26,15 +28,20 @@ const KIND_TITLES: Readonly<Record<string, string>> = {
     change: 'A change to a day',
     update: 'Another change, after one was sent',
     back: 'A day back to how it was',
-    room: 'A cover in their room',
     approved: 'Time off approved',
     notApproved: 'Time off not approved'
 };
+
+/** A kind's title in the center's words. */
+function kindTitle(kind: string, words: CenterWords | undefined): string {
+    return kind === 'room' ? `${AWord('cover', words)} in their ${word('room', words)}` : KIND_TITLES[kind];
+}
+
 /**
  * The name a kind's wording is kept under in Salesforce (its Name), never shown as the center's.
- * Looked up only by a kind of Kvell's drafts, as KIND_TITLES is.
+ * Looked up only by a kind of Kvell's drafts, as KIND_TITLES is. Stored, so always in Kvell's own words.
  */
-const KIND_NAMES: Readonly<Record<string, string>> = { change: 'A change', update: 'Another change', back: 'Back to how it was', room: 'A cover in their room', approved: 'Time off approved', notApproved: 'Time off not approved' };
+const KIND_NAMES: Readonly<Record<string, string>> = { change: 'A change', update: 'Another change', back: 'Back to how it was', room: kindTitle('room', undefined), approved: 'Time off approved', notApproved: 'Time off not approved' };
 
 /** a kind of Kvell's drafts (WORDING_KINDS), or a ready-made message (own) */
 export type Kind = 'change' | 'update' | 'back' | 'room' | 'approved' | 'notApproved' | 'own';
@@ -176,7 +183,7 @@ export default class KvellMessageWording extends LightningElement {
             // Put back to Kvell's wording (here, by Undo, or by another admin): the editor shows Kvell's again.
             if (this.chosen.kind !== 'own') {
                 this.chosen = { kind: this.chosen.kind, id: null };
-                this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(this.chosen.kind)), { keepDraft: true });
+                this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(this.chosen.kind, this.words)), { keepDraft: true });
                 return;
             }
             this.chosen = null;
@@ -224,7 +231,7 @@ export default class KvellMessageWording extends LightningElement {
         } else {
             if (this.chosen?.kind === settled.kind) {
                 this.chosen = { kind: settled.kind, id: null };
-                this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(settled.kind)), { keepDraft: true });
+                this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(settled.kind, this.words)), { keepDraft: true });
                 this.focusNext = '[data-field="body"]';
             }
             this.status = SAVED; // put back: the frame's saved line says so (SHOW-134)
@@ -286,10 +293,11 @@ export default class KvellMessageWording extends LightningElement {
      */
     get sampleValues(): Record<string, string> {
         const data = this.records ?? {};
-        const teacher = (data.teachers ?? []).filter((t) => activeOn(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
+        const teacher = (data.teachers ?? []).filter((t) => !hasLeft(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
         const date = this.today || '2026-12-07';
         const rooms = (data.rooms ?? []).filter((r) => r.active !== false).map((r) => String(r.name ?? '').trim()).filter(Boolean);
-        const [a = 'Toddlers 1', b = 'Pre-K 2'] = rooms;
+        const [first, second] = sheetOf(data.center).examples.rooms;
+        const [a = first, b = second] = rooms;
         return {
             ...standardValues(data, teacher, date),
             [FIELDS.changes]: `What changed:\n- 9:00 AM to 12:00 PM: now covering ${a}, instead of in ${b}`,
@@ -304,7 +312,7 @@ export default class KvellMessageWording extends LightningElement {
 
     /** Who and when the preview is for. */
     get sampleFor() {
-        const teacher = (this.records?.teachers ?? []).filter((t) => activeOn(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
+        const teacher = (this.records?.teachers ?? []).filter((t) => !hasLeft(t, this.today)).sort((a, b) => String(a.name).localeCompare(String(b.name)))[0] ?? { name: 'Ana Example' };
         return `For ${String(teacher.name).trim()}, ${longDate(this.today || '2026-12-07')}`;
     }
 
@@ -319,7 +327,7 @@ export default class KvellMessageWording extends LightningElement {
             const chosen = this.chosen?.kind === kind;
             return {
                 key: kind,
-                title: KIND_TITLES[kind],
+                title: kindTitle(kind, this.words),
                 line: firstLine(wording.body),
                 changed: wording.own,
                 pressed: String(chosen),
@@ -399,7 +407,7 @@ export default class KvellMessageWording extends LightningElement {
 
     get editorTitle() {
         if (!this.chosen) return '';
-        if (!this.isOwn) return KIND_TITLES[this.chosen.kind];
+        if (!this.isOwn) return kindTitle(this.chosen.kind, this.words);
         if (!this.chosen.id) return `New ${readyMade(this.words, false)}`;
         return String(this.find(this.chosen.id)?.name ?? '').trim() || '(no name)';
     }
@@ -492,7 +500,10 @@ export default class KvellMessageWording extends LightningElement {
         const kind = this.chosen?.kind;
         if (!kind) return [];
         const own = kind === 'own' ? ownFields(this.draft?.fields) : [];
-        return [...KIND_FIELDS[kind], ...own].map((label) => ({ key: label, label, token: `{${label}}`, aria: `Put in the fill-in field ${label}` }));
+        return [...KIND_FIELDS[kind], ...own].map((field) => {
+            const label = fieldLabel(field, this.data?.words);
+            return { key: field, label, token: `{${field}}`, aria: `Put in the fill-in field ${label}` };
+        });
     }
 
     get chipsLabel() {
@@ -520,7 +531,7 @@ export default class KvellMessageWording extends LightningElement {
         const kind = event.currentTarget.dataset.kind;
         const mine = wordingFor(this.records, kind);
         // The center's own wording always has its id (wordingFor), so it is found (the casts).
-        this.open({ kind, id: mine.own ? (mine.id as Id) : null }, mine.own ? draftOf(this.find(mine.id as Id)) : kvellDraft(kind), `[data-kind="${kind}"]`);
+        this.open({ kind, id: mine.own ? (mine.id as Id) : null }, mine.own ? draftOf(this.find(mine.id as Id)) : kvellDraft(kind, this.words), `[data-kind="${kind}"]`);
     }
 
     /**
@@ -651,7 +662,7 @@ export default class KvellMessageWording extends LightningElement {
             change: (record) => ({ type: 'saveRecord', kind: 'messageTemplate', record }),
             about: { kind, isNew: !id, known: idsOf(this.templates), key: keyOf(this.chosen) },
             // An editor is open (checked at the top), so there is a draft (the cast).
-            name: kind === 'own' ? String((this.draft as Draft).name ?? '').trim() : KIND_TITLES[kind],
+            name: kind === 'own' ? String((this.draft as Draft).name ?? '').trim() : kindTitle(kind, this.words),
             prefix: 'wording',
             byHand,
             // Kvell's wording is a setting, always there: it saves itself from the first edit. A ready-made
@@ -747,9 +758,9 @@ function firstLine(text: unknown): string {
 /**
  * @param kind a kind of Kvell's drafts, never own (its callers check)
  */
-function kvellDraft(kind: Kind): Draft {
+function kvellDraft(kind: Kind, words: CenterWords | undefined): Draft {
     // Asked only for a kind of Kvell's drafts: change, update or back (the cast).
-    const w = (KVELL_WORDING as Record<string, { subject: string, body: string }>)[kind];
+    const w = (kvellWording(words) as Record<string, { subject: string, body: string }>)[kind];
     return { name: KIND_NAMES[kind], subject: w.subject, body: w.body, fields: '' };
 }
 

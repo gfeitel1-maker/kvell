@@ -1536,6 +1536,13 @@ private class KvellDoorTest {
         }
         Assert.areEqual(false, result.get('ok'), String.valueOf(result));
         Assert.areEqual('Someone is adding or numbering teachers right now, so nothing was saved. Please try again in a moment.', result.get('message'));
+        // KIND-13: in the center's word.
+        Map<String, Object> change = numberChange('Added Pat Test', new List<Object>{ teacherStep('Pat Test', null) });
+        change.put('words', new Map<String, Object>{ 'teacher' => 'educator' });
+        System.runAs(dana) {
+            result = send(change);
+        }
+        Assert.areEqual('Someone is adding or numbering educators right now, so nothing was saved. Please try again in a moment.', result.get('message'));
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Name = 'Pat Test']);
     }
 

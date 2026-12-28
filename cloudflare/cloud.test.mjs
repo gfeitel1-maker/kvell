@@ -290,6 +290,108 @@ test('CLOUD-3 each call is answered as the admin who made it, whoever called jus
     assert.deepEqual(history.body.value.entries.map((e) => [e.label, e.by]), [['Sent a message', 'Sam'], ['Drafted a message', 'Sam']]);
 });
 
+test('CLOUD-2 CLOUD-3 ACCESS-67 in a center moved over, being signed in, remembered by name or an all-locations admin makes nobody a user, and a change to access is kept before it is said', async () => {
+    const k = kvell({ clock: () => NOW });
+    const RILEY = 'riley.example@example.org';
+    await addCenter(k, DANA);
+    await seen(k, SAM); // an all-locations admin, known by name
+    const c1 = k.place().door.records.centers[0].Id;
+    const [dana, sam, riley] = (await Promise.all([DANA, SAM, RILEY].map((email) => personOf(email)))).map((p) => p.id);
+    // Moved over by hand, as no call can: Dana is its only user, a super admin let in to its one location.
+    const access = { parts: [{ Id: c1, Under: null }], users: [{ Id: dana, Person: 'p1', Super: true, Removed: false }], positions: [], letIns: [{ Id: 'l1', User: dana, Part: c1, From: '2026-12-01', To: null }], requests: [], record: [], zone: 'America/New_York' };
+    k.place().kept.remember('state', { ...k.place().door.state(), access });
+    k.restart();
+    const page = (as) => k.call(as, 'KvellPeople.page', {});
+    const change = async (as, what) => (await k.call(as, 'KvellPeople.change', { change: JSON.stringify(what) })).body.value;
+    const load = async (as) => (await k.call(as, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value;
+    const NO_ACCESS = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+    for (const again of [false, true]) {
+        for (const as of [SAM, RILEY]) {
+            const got = await load(as);
+            assert.deepEqual([got.locations, got.noneToOpen, got.canErase, Object.values(got.records).flat()], [[], true, false, []]);
+            assert.equal((await page(as)).body.error.message, NO_ACCESS);
+            // SHOW-853: nor joins two cards, nor is told whose jobs are whose.
+            assert.deepEqual((await k.call(as, 'KvellOnePerson.save', { change: 'not JSON' })).body.value, { ok: false, kind: 'refused', message: "These two can't be joined here. Nothing was saved." });
+            assert.deepEqual((await k.call(as, 'KvellOnePerson.jobsOf', { job: 't1' })).body.value.jobs, []);
+            assert.deepEqual(await change(as, { do: 'stepDown' }), { ok: false, kind: 'refused', why: 'notAUser', message: `${NO_ACCESS} Nothing was saved.` });
+            assert.equal((await addTeacher(k, as, 'Ana Example')).body.value.message, `${NO_ACCESS} Nothing was saved.`);
+        }
+        const { people, users } = (await page(DANA)).body.value;
+        assert.deepEqual(people.map((p) => [p.id, p.standing]).sort(), [[dana, 'user'], [sam, 'new'], [riley, 'new']].sort());
+        assert.deepEqual(users, access.users);
+        assert.equal((await load(DANA)).location, c1);
+        assert.deepEqual([(await load(DANA)).peopleAndAccess, (await load(SAM)).peopleAndAccess], ['all', 'none']);
+        assert.ok(people.every((p) => !('email' in p)));
+        if (!again) k.restart(); // remembered from what is kept
+    }
+    // A name here is only a first name: two people of one name are told apart by their emails, from the moment the second signs in.
+    const OTHER_SAM = 'sam.other@example.org';
+    await seen(k, OTHER_SAM);
+    for (const again of [false, true]) {
+        const sams = (await page(DANA)).body.value.people.filter((p) => p.name === 'Sam');
+        assert.deepEqual(sams.map((p) => p.email).sort(), [OTHER_SAM, SAM].sort());
+        if (!again) k.restart();
+    }
+    // A change that can't be kept is said so, as any change is, and nothing of it stays.
+    const letIn = { do: 'ask', want: 'letIn', part: c1, user: riley, from: '2026-12-07' };
+    k.store.failing();
+    assert.deepEqual(await change(DANA, letIn), { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write it down. Nothing was changed." });
+    k.store.failing(false);
+    assert.deepEqual((await page(DANA)).body.value.requests, []);
+    // Kept, and there when the place starts again: Riley is let in by a decision, and by nothing else.
+    const { id } = await change(DANA, letIn);
+    k.restart();
+    const [request] = (await page(DANA)).body.value.requests;
+    assert.deepEqual([request.Id, request.may, request.shows.who], [id, 'alone', 'new']);
+    assert.equal((await load(RILEY)).location, null);
+    assert.equal((await change(DANA, { do: 'decide', request: id, yes: true, sameAs: null, shows: request.shows })).ok, true);
+    k.restart();
+    assert.equal((await load(RILEY)).location, c1);
+    assert.equal((await load(SAM)).location, null);
+    assert.deepEqual((await page(DANA)).body.value.record.map((e) => e.What), ['asked', 'approved']);
+    assert.equal(k.store.db.prepare('SELECT COUNT(*) AS n FROM access').get().n, 2);
+});
+
+test('CLOUD-3 in a center moved over, taking out the name of someone removed forgets their name and email in what is kept, with that change or not at all, until they sign in again', async () => {
+    const k = kvell({ clock: () => NOW });
+    const RILEY = 'riley.example@example.org';
+    await addCenter(k, DANA);
+    await seen(k, SAM);
+    await seen(k, RILEY);
+    const c1 = k.place().door.records.centers[0].Id;
+    const [dana, sam, riley] = (await Promise.all([DANA, SAM, RILEY].map((email) => personOf(email)))).map((p) => p.id);
+    // Moved over by hand, as no call can. Sam was let in once, and is removed.
+    const access = { parts: [{ Id: c1, Under: null }], users: [{ Id: dana, Person: 'p1', Super: true, Removed: false }, { Id: sam, Person: 'p2', Super: false, Removed: true }], positions: [], letIns: [], requests: [], record: [], zone: 'America/New_York' };
+    k.place().kept.remember('state', { ...k.place().door.state(), access });
+    k.restart();
+    const change = async (what) => (await k.call(DANA, 'KvellPeople.change', { change: JSON.stringify(what) })).body.value;
+    const people = async () => Object.fromEntries((await k.call(DANA, 'KvellPeople.page', {})).body.value.people.map((p) => [p.id, [p.name, p.standing, p.erased]]));
+    /** Everything the place keeps, as text: every row of every table. */
+    const everything = () => k.store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(({ name }) => JSON.stringify(k.store.db.prepare(`SELECT * FROM "${name}"`).all())).join('\n');
+    const kept = () => [SAM, 'Sam'].map((text) => everything().includes(text));
+    assert.deepEqual(kept(), [true, true]);
+
+    // One that can't be kept forgets nothing, now or after a restart.
+    k.store.failing();
+    assert.equal((await change({ do: 'eraseName', user: sam })).ok, false);
+    k.store.failing(false);
+    assert.deepEqual((await people())[sam], ['Sam', 'removed', undefined]);
+    assert.deepEqual(kept(), [true, true]);
+
+    assert.deepEqual(await change({ do: 'eraseName', user: sam }), { ok: true, alone: false, id: null });
+    for (const again of [false, true]) {
+        assert.deepEqual(kept(), [false, false]);
+        assert.deepEqual(await people(), { [dana]: ['Dana', 'user', undefined], [riley]: ['Riley', 'new', undefined], [sam]: [null, 'removed', true] });
+        if (!again) k.restart();
+    }
+    // Only their signing in brings their name back here; it lets them in to nothing, and it can be taken out again.
+    await seen(k, SAM);
+    assert.deepEqual((await people())[sam], ['Sam', 'removed', true]);
+    assert.equal((await k.call(SAM, 'KvellPeople.page', {})).body.value, undefined);
+    assert.equal((await change({ do: 'eraseName', user: sam })).ok, true);
+    assert.deepEqual(kept(), [false, false]);
+});
+
 test('CLOUD-7 a Kvell kept before, by the door in memory, opens under the keeper in Rust as it was, and goes on', async () => {
     const store = storage();
     // As the place kept a center before CLOUD-7: memoryDoor, through host.ts, written by kept.ts.
@@ -518,15 +620,21 @@ test('CLOUD-6 a written skill puts Kvell on a center\'s account behind Access, o
     const config = JSON.parse(fs.readFileSync(new URL('wrangler.jsonc', here), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
     read.delete(config.assets.binding); // the screens and the place, named in wrangler.jsonc itself
     for (const b of config.durable_objects.bindings) read.delete(b.name);
-    const set = new Set([...skill.matchAll(/wrangler secret put ([A-Z_]+)/g)].map((m) => m[1]));
+    // Those that move a center over, or name a super admin again, are set by a skill of their own.
+    const over = fs.readFileSync(new URL('../cloudflare/skills/move-over-cloudflare/SKILL.md', here), 'utf8');
+    const setBy = (text) => [...new Set([...text.matchAll(/wrangler secret put ([A-Z_]+)/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(setBy(over), ['KVELL_MOVE', 'KVELL_NEW_SUPER_ADMIN']);
+    const set = new Set([...setBy(skill), ...setBy(over)]);
     assert.deepEqual([...set].sort(), [...read].sort());
     assert.match(skill, /free plan/);
     // Access goes in front, and is checked: nobody before it (403), its login after (302), then a real sign-in.
     assert.match(skill, /Turn Access on/);
     assert.match(skill, /`403`[\s\S]*`302`[\s\S]*The center signs in/);
     assert.match(skill, /wrangler logout/); // the builder's computer keeps no way into the center's account
-    for (const m of skill.matchAll(/npx wrangler (deploy|secret put)(?! --dry-run)/g)) {
-        assert.match(skill.slice(Math.max(0, m.index - 40), m.index), /CLOUDFLARE_ACCOUNT_ID=/); // the center's account, named
+    for (const text of [skill, over]) {
+        for (const m of text.matchAll(/npx wrangler (deploy|secret|tail)(?! --dry-run)/g)) {
+            assert.match(text.slice(Math.max(0, m.index - 40), m.index), /CLOUDFLARE_ACCOUNT_ID=/); // the center's account, named
+        }
     }
     assert.equal(config.vars, undefined); // no setting written in the file
     assert.equal(config.keep_vars, true); // putting Kvell there again keeps the center's settings
@@ -1051,8 +1159,10 @@ test("CLOUD-583 HIST-27 HIST-31 an erasure is kept, and nothing the place keeps 
     await go(`Made ${NAME} inactive`, 'Teachers', [{ op: 'update', o: 'Kvell_Teacher__c', id: ellis.Id, name: NAME, fields: { Active__c: false } }], 'Changed');
     assert.ok(holds().length > 0, 'what is kept holds them before the erasure, so the search below means something');
     const before = k.place().door.history.length;
+    assert.equal(k.place().kept.recall('staffReceipts').length, 1);
     const erased = await k.call(DANA, 'KvellController.applyChange', { change: { erase: ellis.Id, name: NAME, location, seen: await seen(k, DANA) } });
     assert.equal(erased.body.value.ok, true, JSON.stringify(erased.body));
+    assert.deepEqual(k.place().kept.recall('staffReceipts'), []);
     assert.deepEqual(holds(), []);
     assert.equal(k.place().door.history.length, before + 1);
     // Kept: another place opened from the same storage has the person erased, and the entries as they were rewritten.
@@ -1079,4 +1189,163 @@ test('CLOUD-583 CLOUD-2 an erasure that could not be kept is said so, and nothin
     store.failing(false);
     assert.equal(k.place().door.records.teachers[0].Name, 'Ellis Gorsemoor');
     assert.equal(JSON.stringify(store.db.prepare('SELECT data FROM changes').all().map((r) => ({ ...r }))).includes('Erased a person'), false);
+});
+
+// Use a new Place and a normal read so an in-memory result cannot stand in for a commit.
+async function reopen(k) {
+    k.restart();
+    const read = await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null });
+    return read.body.value.records.teachers;
+}
+
+async function saveStaff(k, as, data) {
+    return (await k.call(as, 'KvellController.applyChange', data)).body.value;
+}
+
+test('CLOUD-1 an expired sign-in cannot save, and renewal allows one save', async () => {
+    forgetKeys();
+    const k = kvell({ env: { KVELL_OVERSEERS: BOTH, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD } });
+    await addCenter(k, DANA);
+    const body = JSON.stringify(change2(await seen(k, DANA)));
+    const now = Date.UTC(2026, 11, 11, 15);
+    const submit = async (exp) => k.request('/apex/KvellController.applyChange', {
+        method: 'POST',
+        body,
+        headers: {
+            'X-Kvell': '1',
+            Origin: 'https://kvell.example.workers.dev',
+            'Cf-Access-Jwt-Assertion': await note({ iss: TEAM, aud: [AUD], email: DANA, exp })
+        },
+        signIn: (request, env) => whoIs(request, env, { fetch: certs, now })
+    });
+    try {
+        assert.equal((await submit(now / 1000 - 60)).status, 403);
+        assert.equal((await reopen(k)).length, 0);
+        assert.equal((await (await submit(now / 1000 + 600)).json()).value.ok, true);
+        assert.equal((await reopen(k)).length, 1);
+        assert.equal((await submit(now / 1000 - 60)).status, 403);
+        assert.equal((await reopen(k)).length, 1);
+    } finally {
+        forgetKeys();
+    }
+});
+
+test('CLOUD-3 two edits of one record have one winner, and a fresh read allows the other edit', async () => {
+    for (let i = 0; i < 12; i++) {
+        const k = kvell();
+        await addCenter(k, DANA);
+        await addTeacher(k, DANA, 'Initial Example');
+        const id = (await reopen(k))[0].Id;
+        const version = await seen(k, DANA);
+        const rename = (as, Name, stamp) => saveStaff(k, as, {
+            change: { label: 'Renamed', area: 'Teachers', action: 'Changed', seen: stamp,
+                steps: [{ op: 'update', o: 'Kvell_Teacher__c', id, fields: { Name } }] }
+        });
+        const names = ['First Example', 'Second Example'];
+        const users = i % 2 ? [DANA, SAM] : [SAM, DANA];
+        const answers = await Promise.all(users.map((as, j) => rename(as, names[j], version)));
+        assert.equal(answers.filter((a) => a.ok).length, 1);
+        const loser = answers.findIndex((a) => !a.ok);
+        assert.equal(answers[loser].kind, 'changed');
+        assert.deepEqual((await reopen(k)).map((t) => t.Name), [names[1 - loser]]);
+        assert.equal((await rename(users[loser], names[loser], await seen(k, users[loser]))).ok, true);
+        assert.deepEqual((await reopen(k)).map((t) => t.Name), [names[loser]]);
+    }
+});
+
+test('CLOUD-2 an interrupted staff batch rolls back at each write and retries cleanly', async () => {
+    for (let failAt = 1; failAt <= 100; failAt++) {
+        const k = kvell();
+        await addCenter(k, DANA);
+        await addTeacher(k, DANA, 'Existing Example');
+        const stamp = await seen(k, DANA);
+        const batch = change(stamp, 'Added list', 'Teachers', ['A Example', 'B Example'].map((Name) => ({
+            op: 'create', o: 'Kvell_Teacher__c', fields: { Name, Role__c: 'Lead' }
+        })));
+        const sql = k.store.sql;
+        const exec = sql.exec;
+        let writes = 0;
+        sql.exec = (q, ...args) => {
+            if (/^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(q) && ++writes === failAt) throw new Error('synthetic interruption');
+            return exec(q, ...args);
+        };
+        const result = await saveStaff(k, DANA, batch);
+        sql.exec = exec;
+        if (writes < failAt) {
+            assert.ok(writes > 0);
+            assert.equal(result.ok, true);
+            return;
+        }
+        assert.equal(result.ok, false);
+        assert.deepEqual((await reopen(k)).map((t) => t.Name), ['Existing Example']);
+        assert.equal((await saveStaff(k, DANA, batch)).ok, true);
+        assert.deepEqual((await reopen(k)).map((t) => t.Name).sort(), ['A Example', 'B Example', 'Existing Example']);
+    }
+    assert.fail('No uninterrupted control run');
+});
+
+test('CLOUD-2 lost staff save reply, restart and replay leave one person', async () => {
+    const k = kvell();
+    await addCenter(k, DANA);
+    const data = change2(await seen(k, DANA));
+    await saveStaff(k, DANA, data);
+    assert.equal((await reopen(k)).length, 1);
+    assert.equal((await saveStaff(k, DANA, data)).kind, 'changed');
+    assert.equal((await reopen(k)).length, 1);
+});
+
+test('CLOUD-3 concurrent copies of one staff batch add it once, and a new change can add a namesake', async () => {
+    let clock = Date.UTC(2026, 11, 11, 14);
+    const k = kvell({ clock: () => clock });
+    await addCenter(k, DANA);
+    const data = change2(await seen(k, DANA));
+    data.change.steps.push({ ...data.change.steps[0], fields: { Name: 'Dana Example', Role__c: 'Lead' } });
+    const wire = { change: JSON.stringify(data.change) };
+    const results = await Promise.all(Array.from({ length: 8 }, () => saveStaff(k, DANA, wire)));
+    assert.equal(results.filter((r) => r.ok).length, 1);
+    assert.equal(results.filter((r) => r.kind === 'changed').length, 7);
+    assert.deepEqual((await reopen(k)).map((r) => r.Name).sort(), ['Cara Float', 'Dana Example']);
+    assert.equal((await saveStaff(k, DANA, data)).kind, 'changed');
+    assert.equal((await reopen(k)).length, 2);
+    clock += 60000;
+    const next = { change: { ...data.change, seen: await seen(k, DANA) } };
+    assert.notEqual(next.change.seen, data.change.seen);
+    assert.equal((await saveStaff(k, DANA, next)).ok, true);
+    assert.equal((await reopen(k)).filter((t) => t.Name === 'Cara Float').length, 2);
+});
+
+test('CLOUD-2 erasure rejects an old create, but a fresh read permits a namesake', async () => {
+    const k = kvell();
+    await addCenter(k, DANA);
+    const location = k.place().door.records.centers[0].Id;
+    const data = change2(await seen(k, DANA), location);
+    const save = async (params) => (await k.call(DANA, 'KvellController.applyChange', params)).body.value;
+    assert.equal((await save(data)).ok, true);
+    const id = (await reopen(k))[0].Id;
+    const inactive = { label: 'Made inactive', area: 'Teachers', action: 'Changed', location,
+        seen: await seen(k, DANA), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id, fields: { Active__c: false } }] };
+    assert.equal((await save({ change: inactive })).ok, true);
+    assert.equal((await save({ change: { erase: id, name: 'Cara Float', location, seen: await seen(k, DANA) } })).ok, true);
+    const count = async () => (await reopen(k)).filter((r) => r.Name === 'Cara Float').length;
+    assert.equal(await count(), 0);
+    await save(data);
+    assert.equal(await count(), 0);
+    assert.equal((await save(change2(await seen(k, DANA), location))).ok, true);
+    assert.equal(await count(), 1);
+});
+
+test('CLOUD-2 a delayed retry stays stale when the receipt window rolls over', async () => {
+    const k = kvell();
+    await addCenter(k, DANA);
+    const data = change2(await seen(k, DANA));
+    const save = () => k.call(DANA, 'KvellController.applyChange', data);
+    assert.equal((await save()).body.value.ok, true);
+    for (let i = 0; i < 129; i++) {
+        assert.equal((await addTeacher(k, DANA, 'Example ' + i)).body.value.ok, true);
+    }
+    assert.equal((await reopen(k)).length, 130);
+    await save();
+    assert.equal((await reopen(k)).length, 130);
+    assert.equal((await addTeacher(k, DANA, 'New Example')).body.value.ok, true);
+    assert.equal((await reopen(k)).length, 131);
 });

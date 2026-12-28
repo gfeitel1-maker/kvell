@@ -16,15 +16,15 @@ back it up or move it, `skills/move/move-kvell`.
 
 ## 1. Find out what you have
 
-1. You are in the folder that holds `sfdx-project.json` and `salesforce/force-app/`. Without it, ask where their
-   copy is. If it isn't kept in git yet (`git status` says so), run `git init`, then commit everything
-   as "Kvell as we got it" before anything else, so every change after it can be seen and taken back.
+1. Open [the owner guide](../../../OWNER.md) in the delivered source and check the installation record.
+   Confirm the running host and the intended target. If the source has no history, keep a verified
+   copy of the original archive before starting private version control. Review the files first.
+   Commit only reviewed source and documentation. Exclude records, credentials and local settings.
 2. Read `OUR-CHANGES.md`, if it is there: what this center has changed, when and why. Then compare it
    with the code: `git log --oneline` and `git diff <the commit Kvell was as they got it>`. When the
    two disagree, the code is what is true; tell the person, and put the file right.
-3. Ask which Salesforce org is theirs and its CLI alias (`sf org list`). **Name it in every `sf`
-   command** (`--target-org <alias>`), wherever another skill here says `kvell`. A center running
-   Kvell on one computer (Kvell.exe) or on Cloudflare has no org: skip this step and step 4.
+3. **Salesforce only.** Skip steps 3 and 4 for Cloudflare and one computer. Confirm the owner's
+   org and explicit alias. Use `--target-org <alias>` in every Salesforce command.
 4. Somebody may have changed Kvell in Salesforce itself. Make the copy Salesforce is sent twice, outside the repository:
    `node salesforce/skills/deploy-to-org/deploy-copy.mjs make <folder A>` and again `... make <folder B>` (a TypeScript screen is its `.js`
    there; the repository's own project file stops a retrieve from it). In folder B run
@@ -72,6 +72,10 @@ How it fits together, in five lines:
   `planDay`, `coverFor`, `standInFor`, and small ones given one record), and take plain date and time
   helpers from `kvellDateTime`, which keeps its own; a test holds them to it.
 - A center's own words ("room", "cover") come from `kvellWords`, never typed into a screen.
+- What a kind of department calls things is on its sheet (`core/screens/lwc/kvellKinds`, `docs/protocol/kinds.md`), read
+  through `kvellWords`. A screen's texts that still write one ("teacher", "school year") are listed in
+  `scripts/fixedWords/<screen>.json`; change one to ask for the word and take it off the list, and delete the file with its last.
+  Then lower the count in `scripts/kinds.test.js` (`MOST_LISTED`); it never goes up.
 
 Files that mention a `wiki` folder mean notes kept by Kvell's builders. They don't come with the code;
 skip that step.
@@ -119,25 +123,19 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
    mark Kvell's **retired** and move its tests to yours. A change to how a day is worked out also
    re-records the rules' cases (add-protocol-statement, step 4): every answer its list says changed
    must be one the person asked for.
-4. A new field or object also needs its place in the Kvell Admin permission set, or nobody can see it.
+4. On Salesforce, a new field or object also needs its place in the Kvell Admin permission set, or nobody can see it.
    Add to Kvell's data; don't rename or remove what is there. Existing records need it.
-5. Check: push the branch and open its pull request. GitHub runs every check (D168,
-   `.github/workflows/ci.yml`: lint, the screens' type check, the tests with their coverage, the
-   benchmark's ratio guard, the Node tests of one computer, Cloudflare, the trial site, the connector,
-   the browser tools and same-code, `npm run build:all`, Rust's checks of `core/engine`, and the screen
-   check on GitHub's Linux machine). A copy kept
-   off GitHub runs each `run:` command in that file from Kvell's folder (`npm install` once first) instead,
-   the Rust ones from `core/engine`, which need [rustup](https://rustup.rs) installed: the folder's
-   `rust-toolchain.toml` has it fetch the right Rust.
-
+5. Follow the checks under [Maintain](../../../OWNER.md#maintain) and the applicable platform tests.
+   Use your own review process. Never send private changes to the builders. If your organization
+   uses its own CI, check its destination and settings before pushing. Record missing evidence.
    All must pass on the latest commit. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.
 6. Look at it: `npm run preview:build`, then serve the `core/preview` folder
    (any static file server does) and try it, at a computer's width and a phone's. Its people are
    invented and nothing leaves it. If the change touches the doorway to the rules or the frame Kvell
-   opens in, open the real screens too, not only the preview: `skills/change/update-every-part` step 5.
+   opens in, open the real screens too, using the owner's approved test target.
 7. If the change alters what a screen shows, look at it in pictures before anyone reviews it:
-   1. Read the screen check on the pull request ([screen-check](../../test/screen-check/SKILL.md)). It
+   1. Read the local screen comparison or the screen check on your own pull request ([screen-check](../../test/screen-check/SKILL.md)). It
       takes every main screen at a computer's size, a short laptop's and a phone's, some also at 1024
       wide and under Salesforce's header, scrolled top, middle and bottom where long, and lists each one that changed, with its difference marked.
    2. If the change shows something the check doesn't take, take that too:
@@ -148,11 +146,11 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
    3. Look at every changed picture yourself. Check for anything clipped, hidden under something
       pinned at the top, overlapping, cramped into a narrow column while room sits empty beside it, or
       columns that no longer line up. Fix what you find and run it again.
-   4. When every change is meant, accept them from GitHub's run (screen-check, section 3) and commit the
+   4. When every change is meant, accept them through the reviewed screen-check process (screen-check, section 3) and commit the
       new approved pictures with the change.
 8. Have the change reviewed by someone (or another AI tool) who didn't make it. Give them the change
    itself, not your conclusions about it, so the reading is their own. Give them the pictures from
-   step 7 too: the changed approved pictures in the pull request, and any you took by hand. Say which
+   step 7 too: the changed approved pictures in the review, and any you took by hand. Say which
    screens and widths they show. Name the practices above that the change leaned on, for the reviewer to
    check it against: a move, that its tests were pinned first and each step kept what Kvell does; a new
    doorway, that it is small. The reviewer says what they found and what they didn't check, without
@@ -162,6 +160,8 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
 10. Carry it to every part it belongs in: [update-every-part](../update-every-part/SKILL.md).
 
 ## 5. Put it where the center runs Kvell
+
+First confirm the exact target, an independent backup and explicit owner approval for this release.
 
 - **One computer:** build Kvell.exe again (`windows/skills/build-windows-program`) and give the
   center the new one; their file stays where it is.
@@ -183,12 +183,14 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
 
 ## 6. Take a newer Kvell, keeping their changes
 
-1. Commit everything, and make a branch (`git switch -c newer-kvell`).
-2. Fetch the newer Kvell from where they got it: `git remote add kvell <its address>` once, then
+Only if the owner requests an available external version. Routine maintenance does not require one.
+
+1. Preserve local work, commit reviewed changes only, and make a branch (`git switch -c newer-kvell`).
+2. Verify provenance and the owner-approved source and revision before fetching: `git remote add kvell <its address>` once, then
    `git fetch kvell`. If their copy began as a download, with no history in common, unpack the version
    they *first got* and the newer one into two folders and compare those: what differs between them is
    what is new. Bring that in by hand.
-3. `git merge kvell/main`. Where both changed the same place, read `OUR-CHANGES.md` for what the
+3. With shared history, merge only the verified revision into the isolated branch. Where both changed the same place, read `OUR-CHANGES.md` for what the
    center wanted and Kvell's statement for what is new. Keep both where they can both be true. Where
    they can't, it is the person's choice: say what each one does.
 4. If Kvell now does something they had built, offer to use Kvell's own and let theirs go: less to

@@ -3,37 +3,104 @@
 //! why it is closed (R34), and where a program or a cover is (R27, R29). What an age group's ratio may
 //! be (R6, R12, R28) is early childhood's own (early_childhood.rs).
 
-use crate::dates::{Time, add_days, is_date, weekday_of, whole_between, whole_number};
+use std::collections::BTreeSet;
+
+use crate::dates::{Time, add_days, day_number, is_date, weekday_of, whole_between, whole_number};
 use crate::sort::{sort_as_text, sort_values};
 use crate::value::{KeySet, Value, compare_text, list, record, text, trim};
 use crate::{Answer, Thrown};
 
-/// R5 (D153): what whether a teacher is active is read from, once: whether they are on the list at all (a
-/// record that is something, and not marked `active: false`; a missing "active" means active), and the day
-/// they stop being active when `inactiveFrom` is a date. The date asked decides the rest (`still_active`).
-pub(crate) fn activity(teacher: &Value) -> (bool, Option<Value>) {
-    let on_list = teacher.truthy() && !matches!(teacher.get("active"), Value::Bool(false));
-    let from = teacher.get("inactiveFrom");
-    (on_list, is_date(&from).then_some(from))
+/// R63: the dates on which what the records say of a day can change, as day numbers. Between two of `starts`,
+/// but for `days`, a day's plan depends only on its weekday and its week of the cycle, so the weeks repeat.
+/// Each reader of a dated record below says its own (`turns`): a new dated field is added there too, or
+/// the kept form would be wrong after its date (the random centers of tests/taken_random.rs look for that).
+#[derive(Debug, Default)]
+pub(crate) struct Turns {
+    /// Something begins, or has ended the day before.
+    pub starts: BTreeSet<i64>,
+    /// A single day of its own.
+    pub days: BTreeSet<i64>,
 }
 
-/// R5 (D153): a teacher read by `activity` is active on a date unless inactive from a day on or before it.
-pub(crate) fn still_active(on_list: bool, inactive_from: &Option<Value>, date: &Value) -> bool {
-    on_list
-        && !inactive_from
+impl Turns {
+    fn number(date: &Value) -> Option<i64> {
+        day_number(&date.to_text())
+    }
+    pub(crate) fn starts_on(&mut self, date: &Value) {
+        self.starts.extend(Turns::number(date));
+    }
+    fn ends_on(&mut self, date: &Value) {
+        self.starts.extend(Turns::number(date).map(|n| n + 1));
+    }
+    pub(crate) fn single(&mut self, date: &Value) {
+        self.days.extend(Turns::number(date));
+    }
+}
+
+/// R5 (D153, DATA-68): what whether a teacher is active is read from, once: whether they are on the list at
+/// all (a record that is something, and not marked `active: false`; a missing "active" means active), their
+/// first day when `firstDay` is a date, and the day they stop being active when `inactiveFrom` is one. The
+/// date asked decides the rest.
+pub(crate) struct Activity {
+    on_list: bool,
+    first_day: Option<Value>,
+    inactive_from: Option<Value>,
+}
+
+impl Activity {
+    pub(crate) fn read(teacher: &Value) -> Activity {
+        let day = |field: &str| Some(teacher.get(field)).filter(is_date);
+        Activity {
+            on_list: teacher.truthy() && !matches!(teacher.get("active"), Value::Bool(false)),
+            first_day: day("firstDay"),
+            inactive_from: day("inactiveFrom"),
+        }
+    }
+
+    /// Marked inactive, or inactive from a day on or before the date.
+    pub(crate) fn has_left(&self, date: &Value) -> bool {
+        !self.on_list
+            || self
+                .inactive_from
+                .as_ref()
+                .is_some_and(|from| date.is_string() && from.le(date))
+    }
+
+    /// The date is before their first day.
+    pub(crate) fn starts_after(&self, date: &Value) -> bool {
+        self.first_day
             .as_ref()
-            .is_some_and(|from| date.is_string() && from.le(date))
+            .is_some_and(|first| date.is_string() && date.lt(first))
+    }
+
+    pub(crate) fn active_on(&self, date: &Value) -> bool {
+        !self.has_left(date) && !self.starts_after(date)
+    }
+
+    /// R63: their first day, and the day they are inactive from.
+    pub(crate) fn turns(&self, turns: &mut Turns) {
+        for day in [&self.first_day, &self.inactive_from].into_iter().flatten() {
+            turns.starts_on(day);
+        }
+    }
 }
 
-/// R5 (D153): a teacher is active on a date unless marked inactive, or inactive from a day on or
-/// before it. A missing "active" means active.
+/// R5 (D153): a teacher is active on a date from their first day on, unless marked inactive, or inactive
+/// from a day on or before it. No first day means always; a missing "active" means active.
 pub fn active_on(teacher: &Value, date: &Value) -> bool {
-    let (on_list, inactive_from) = activity(teacher);
-    still_active(on_list, &inactive_from, date)
+    Activity::read(teacher).active_on(date)
+}
+
+/// R5 (DATA-68): whether a teacher has left by a date: marked inactive, or inactive from a day on or before
+/// it. Someone whose first day is still to come isn't active yet, and hasn't left. A plain list of names
+/// asks this; a plan, or a choice for a date, asks `active_on`. The screens ask it through the doorway
+/// (kvellRules' hasLeft), as `active_on` with the first day set aside, which is the same.
+fn has_left(teacher: &Value, date: &Value) -> bool {
+    Activity::read(teacher).has_left(date)
 }
 
 /// R5: the records with each teacher inactive from their `inactiveFrom` on, as of `today`; the same
-/// records when nobody's day has come.
+/// records when nobody's day has come. For lists of names, so someone who hasn't started stays as they are.
 pub fn teachers_as_of(data: &Value, today: &Value) -> Answer<Value> {
     let teachers = data.get("teachers");
     let leaving = |t: &Value| {
@@ -51,7 +118,7 @@ pub fn teachers_as_of(data: &Value, today: &Value) -> Answer<Value> {
     let out = list_of
         .iter()
         .map(|t| {
-            if !matches!(t.get("active"), Value::Bool(false)) && !active_on(t, today) {
+            if !matches!(t.get("active"), Value::Bool(false)) && has_left(t, today) {
                 t.with("active", Value::Bool(false))
             } else {
                 t.clone()
@@ -101,6 +168,14 @@ fn week_marks(center: &Value, weeks: i32) -> Answer<Vec<(String, i32)>> {
     }
     out.sort();
     Ok(out)
+}
+
+/// R63: each week numbered on the calendar, from its Monday on.
+pub(crate) fn week_mark_turns(center: &Value, turns: &mut Turns) -> Answer<()> {
+    for (monday, _) in week_marks(center, cycle_weeks(center))? {
+        turns.starts_on(&Value::from(monday));
+    }
+    Ok(())
 }
 
 /// The Monday of a date's week.
@@ -445,6 +520,17 @@ impl Block {
         )
     }
 
+    /// R63: its effective dates, and each chosen date.
+    pub(crate) fn turns(&self, turns: &mut Turns) {
+        turns.starts_on(&self.from);
+        turns.ends_on(&self.until);
+        if self.repeat.chosen() {
+            for date in &self.dates {
+                turns.single(date);
+            }
+        }
+    }
+
     /// R36 (D163): how many weeks a retired every-few-weeks repeat asked for (2, 3 or 4), else none.
     pub fn every_few_weeks(&self) -> Value {
         match self.repeat.value().to_text().as_str() {
@@ -616,6 +702,24 @@ impl Recurrence {
         Ok(date.gt(&self.date)
             && date.le(&self.until)
             && weekday_of(date)? == weekday_of(&self.date)?)
+    }
+
+    /// R63: a day that repeats, from its date to its last, each date skipped a day of its own; else its one date.
+    pub(crate) fn turns(&self, turns: &mut Turns) {
+        if !is_date(&self.until) || !self.until.gt(&self.date) {
+            turns.single(&self.date);
+            return;
+        }
+        turns.starts_on(&self.date);
+        turns.ends_on(&self.until);
+        match &self.skipped {
+            Value::Array(dates) => dates.iter().for_each(|d| turns.single(d)),
+            // One text holding the dates (`includes`): every date written in it.
+            Value::String(s) => (0..s.len())
+                .filter_map(|i| s.get(i..i + 10))
+                .for_each(|d| turns.single(&d.into())),
+            _ => {}
+        }
     }
 
     /// R23, R31: shown on the day's own date, a repeat-until that isn't a date or is before it; it repeats nothing.

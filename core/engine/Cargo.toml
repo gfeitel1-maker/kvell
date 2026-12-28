@@ -1,7 +1,7 @@
 # Kvell's engine in Rust (wiki: product/rust-plan.md, D166, D167). Run cargo from this folder, so the
 # pinned toolchain (rust-toolchain.toml) and the two-job limit (.cargo/config.toml) apply.
 [workspace]
-members = ["rules", "wasm", "door", "door-wasm"]
+members = ["rules", "access", "wasm", "door", "door-wasm"]
 resolver = "3"
 
 [workspace.package]

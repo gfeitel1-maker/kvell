@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { choosable } from 'c/kvellRules';
+import { onTheList } from 'c/kvellRules';
 import { word, count } from 'c/kvellWords';
 import { longDate, monthDay, addDays, isDate } from 'c/kvellDateTime';
 import { compareNames, nameOf } from 'c/coveragePlaces';
@@ -81,6 +81,10 @@ export default class KvellNewYear extends LightningElement {
         return this.data?.words;
     }
 
+    get dayLabel() {
+        return `First day of the new ${word('schoolYear', this.words)}`;
+    }
+
     /** What the date field shows: a day typed that couldn't be taken, else the day held. */
     get fieldValue() {
         return this.typed ?? this.from;
@@ -104,8 +108,8 @@ export default class KvellNewYear extends LightningElement {
     /** SETUP-109: what the day means, said once, in plain words. */
     get plainText() {
         const on = this.on;
-        if (on === this.today) return `Changes here are for the new school year, starting today, ${longDate(on, this.today)}.`;
-        return `Changes here are for the new school year, starting ${longDate(on, this.today)}. Today's coverage is unaffected: who is in which ${word('room', this.words)} changes on that day.`;
+        if (on === this.today) return `Changes here are for the new ${word('schoolYear', this.words)}, starting today, ${longDate(on, this.today)}.`;
+        return `Changes here are for the new ${word('schoolYear', this.words)}, starting ${longDate(on, this.today)}. Today's coverage is unaffected: who is in which ${word('room', this.words)} changes on that day.`;
     }
 
     get importLabel() {
@@ -168,7 +172,7 @@ export default class KvellNewYear extends LightningElement {
         const data = this.data;
         const schedule = word('usualSchedule', this.words);
         return (data?.teachers ?? [])
-            .filter((t) => choosable(t, this.today))
+            .filter((t) => onTheList(t, this.today))
             .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
             .map((t) => {
                 // What was done already is said: inactive from a day (R5), or their schedule ending before the first day.

@@ -2,7 +2,7 @@ import { word, Word } from 'c/kvellWords';
 import { NO_NAME } from 'c/kvellGrid';
 import { channelFor } from 'c/kvellMessages';
 import { roundUp } from 'c/kvellRoundUp';
-import { activeOn } from 'c/kvellRules';
+import { hasLeft } from 'c/kvellRules';
 import type { Records, DateText, Id } from 'kvell/types';
 
 export type SummaryRow = { id: Id, roomId?: Id | null, ageGroupId?: Id | null, text: string, detail?: string };
@@ -48,7 +48,7 @@ export function roomsSummary(data: Records | null | undefined, today: DateText) 
  * opens that teacher. The teachers in no room are the list's own (kvellTeachers adds them).
  */
 export function teachersSummary(data: Records | null | undefined, today: DateText) {
-    const teachers = (data?.teachers ?? []).filter((t) => activeOn(t, today)); // R5: as of today (D153)
+    const teachers = (data?.teachers ?? []).filter((t) => !hasLeft(t, today)); // R5: as of today (D153), those who start later among them
     const noLead = needsOn(data, today, 'teachers');
     // As messages are really routed (channelFor, MSG-4, MSG-9): a teacher whose messages fall to Copy
     // only for want of an address, who would go by email if they had one.

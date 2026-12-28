@@ -76,12 +76,19 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(open.getAttribute('aria-label')).toBe('Choose first day from a calendar');
     });
 
-    test('a blank value shows a blank box', () => {
+    test('a blank value shows a blank box', async () => {
         const el = make({ value: '', label: '' });
         expect([input(el).value, el.value, el.unreadable]).toEqual(['', '', false]);
         expect(input(el).getAttribute('aria-required')).toBe('false');
         expect(input(el).hasAttribute('aria-describedby')).toBe(false);
         expect($(el, 'button.open').getAttribute('aria-label')).toBe('Choose a date from a calendar');
+        el.label = 'Last day (optional)';
+        await flush();
+        expect($(el, 'button.open').title).toBe('Choose last day from a calendar');
+        Object.assign(el, { label: 'From', calendarName: 'the first day' });
+        await flush();
+        expect($(el, 'button.open').title).toBe('Choose the first day from a calendar');
+        expect($(el, 'label').textContent).toBe('From');
     });
 
     test('a value that isn\'t a date shows as it is, marked unreadable; emptying the box is a change to no date', async () => {

@@ -219,6 +219,52 @@ test('CLOUD-3 an admin added to `users` and `overseers` while the door is open i
     assert.deepEqual(clone(answers[1]), clone(answers[0]));
 });
 
+test('an email added or changed while the door is open is known from the next call, as memoryDoor knows it', () => {
+    const access = { zone: 'UTC', parts: [], users: [{ Id: 'u1', Person: 'p1', Super: true }], positions: [], letIns: [], requests: [], record: [] };
+    const answers = [memoryDoor, rustDoor].map((make) => {
+        const users = { u1: 'Sam' };
+        const emails = { u1: 'sam@example.invalid' };
+        const door = make({}, { wasm, me: 'u1', users, emails, overseers: [], saved: { touched: [], chosen: [], removed: [], access } });
+        const seen = () => clone(door.accessPage().people);
+        const alone = seen();
+        Object.assign(users, { u2: 'Sam' });
+        Object.assign(emails, { u2: 'other@example.invalid' });
+        const two = seen();
+        emails.u1 = 'new@example.invalid';
+        return [alone, two, seen()];
+    });
+    assert.deepEqual(answers[0].map((people) => people.map((p) => p.email)), [[undefined], ['sam@example.invalid', 'other@example.invalid'], ['new@example.invalid', 'other@example.invalid']]);
+    assert.deepEqual(answers[1], answers[0]);
+});
+
+test('someone whose name is taken out is forgotten, and known again by a new sign-in of the same name, as memoryDoor does', () => {
+    const access = {
+        zone: 'UTC', parts: [], positions: [], letIns: [], requests: [], record: [],
+        users: [{ Id: 'u1', Person: 'p1', Super: true }, { Id: 'u2', Person: 'p2', Super: false, Removed: true }, { Id: 'u3', Person: 'p2', Super: false, Removed: true }]
+    };
+    const answers = [memoryDoor, rustDoor].map((make) => {
+        const users = { u1: 'Dana Example', u2: 'Sam Example', u3: 'Sam Example', u4: 'Kai Example' };
+        const emails = { u1: 'dana@example.invalid', u2: 'sam@example.invalid', u3: 'other@example.invalid' };
+        const door = make({}, { wasm, me: 'u1', users, emails, overseers: [], saved: { touched: [], chosen: [], removed: [], access } });
+        const seen = () => clone(door.accessPage().people);
+        const refused = clone(door.changeAccess({ do: 'eraseName', user: 'u4' }));
+        const whole = [seen(), clone(users), clone(emails)];
+        const done = clone(door.changeAccess({ do: 'eraseName', user: 'u2' }));
+        const out = [seen(), clone(users), clone(emails)];
+        Object.assign(users, { u2: 'Sam Example', u5: 'Sam Example' });
+        Object.assign(emails, { u2: 'sam@example.invalid', u5: 'third@example.invalid' });
+        return { refused, whole, done, out, again: seen() };
+    });
+    const [is] = answers;
+    assert.equal(is.refused.why, 'gone');
+    assert.deepEqual(is.whole[0].map((p) => p.name), ['Dana Example', 'Sam Example', 'Sam Example', 'Kai Example']);
+    assert.equal(is.done.ok, true);
+    assert.deepEqual(is.out[0].map((p) => [p.id, p.name]), [['u1', 'Dana Example'], ['u4', 'Kai Example'], ['u2', null], ['u3', null]]);
+    assert.deepEqual(is.out.slice(1), [{ u1: 'Dana Example', u4: 'Kai Example' }, { u1: 'dana@example.invalid' }]);
+    assert.deepEqual(is.again.filter((p) => p.name === 'Sam Example').map((p) => [p.id, p.erased, p.email]), [['u2', true, 'sam@example.invalid'], ['u5', undefined, 'third@example.invalid']]);
+    assert.deepEqual(answers[1], answers[0]);
+});
+
 test('the history read through rustDoor stays what the keeper holds, as memoryDoor\'s does, through many changes, refusals and Undo', () => {
     const both = [memoryDoor(clone(table.records), { me: 'u1', users: table.users }), rustDoor(clone(table.records), { wasm, me: 'u1', users: table.users })];
     const [mem, rust] = both;
@@ -652,3 +698,158 @@ test('CLOUD-7 a lone half of a UTF-16 pair is stored as U+FFFD by the keeper in 
     assert.equal(mem.records.teachers.at(-1).Name, name);
     assert.equal(rust.records.teachers.at(-1).Name, 'Ana � Example');
 });
+
+// ---------- a center moved over (docs/engineering/access-door.md) ----------
+
+const accessTable = JSON.parse(fs.readFileSync(here('./cases/staticresources/KvellAccessDoorCases.json'), 'utf8'));
+const optionsOf = (base) => clone({ me: null, users: base.users, emails: base.emails ?? {}, overseers: base.overseers ?? [], left: base.left ?? [], saved: base.state });
+/** One call of the table, as scripts/accessDoor.test.js plays it. */
+function playAccess(door, { by, do: name, with: given }) {
+    const as = { by };
+    try {
+        if (name === 'load') return clone(door.load(given?.from ?? null, given?.to ?? null, given?.location ?? null, null, as));
+        if (name === 'whoCanOpen') return clone(door.whoCanOpen(given?.location ?? given, as));
+        if (name === 'accessPage') return clone(door.accessPage(as));
+        if (name === 'findToErase') return clone(door.findToErase(given.name, given.number, as));
+        if (name === 'changePerson') return clone(door.changePerson(given, as));
+        if (name === 'jobsOf') return clone(door.jobsOf(given.job, as));
+        if (name === 'look') return door.file.look(given.location, given.since, as);
+        return clone(name === 'changeAccess' ? door.changeAccess(given, as) : door.apply(given, as));
+    } catch (e) {
+        return { throws: e.message };
+    }
+}
+
+test('the keeper in Rust, as built, answers every case of access at the door, and keeps what it says, read whole or as only what changed', async () => {
+    assert.ok(accessTable.cases.length > 0);
+    for (const c of accessTable.cases) {
+        for (const whole of [false, true]) {
+            const base = accessTable.bases[c.base];
+            const door = rustDoor(clone(base.records), { wasm, whole, ...optionsOf(base) });
+            for (const call of c.earlier ?? []) playAccess(door, call);
+            const kept = () => clone({ records: door.records, history: door.history, access: door.state().access ?? null, joined: door.state().joined ?? null });
+            const before = kept();
+            assert.deepEqual(clone(await playAccess(door, c.call)), c.answer, c.name);
+            if (c.access) assert.deepEqual(kept().access, c.access, c.name);
+            if (c.keeps) {
+                const { records, history, joined } = kept();
+                assert.deepEqual({ joined, numbers: Object.fromEntries(records.teachers.map((t) => [t.Id, t.Employee_Number__c])), history: history.map(({ location, label, byId }) => ({ location, label, byId })), idLast: door.state().idLast }, c.keeps, c.name);
+            }
+            if (c.unchanged) assert.deepEqual(kept(), before, c.name);
+            assert.equal('access' in door.state(), 'access' in base.state, c.name);
+        }
+    }
+});
+
+test('a location named with a number is moved over by either keeper, its name the digits', () => {
+    const options = { me: null, users: { u1: 'Dana Example' }, overseers: ['u1'], start: Date.UTC(2026, 11, 23, 12) };
+    const records = { centers: [{ Id: 'c1', Name: 'Maple', Time_Zone__c: 'America/New_York' }] };
+    for (const d of [memoryDoor(clone(records), clone(options)), rustDoor(clone(records), { wasm, ...clone(options) })]) {
+        assert.equal(d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'update', o: 'Kvell_Center__c', id: 'c1', fields: { Name: 12 } }] }, { by: 'u1' }).ok, true);
+        const answers = { Keep: [{ User: 'u1', Yes: true }], Supers: [{ User: 'u1', Yes: true }], One: true, Name: 'Example center' };
+        const from = { by: 'u1', old: [], came: ['u1'] };
+        const look = d.moveLook(answers, from);
+        assert.deepEqual([look.facts.Locations[0].Name, look.answer.Stop, look.answer.Ask], ['12', null, []]);
+        const over = d.moveOver(answers, { ...from, text: look.text });
+        assert.equal(over.ok, true);
+        assert.equal(d.moveCheck(over, { by: 'u1' }).locations[0].Name, '12');
+    }
+});
+
+test('DATA-47 a message is edited by someone the keeper in Rust knows: not by someone whose name was taken out, though it still says so where it did', () => {
+    const access = { parts: [{ Id: 'c1', Under: null }], users: ['u1', 'u2'].map((Id) => ({ Id, Person: `p${Id}`, Super: Id === 'u1', Removed: false })), positions: [], letIns: [{ Id: 'l1', User: 'u1', Part: 'c1', From: '2026-12-01', To: null }], requests: [], record: [], zone: 'America/New_York' };
+    const records = { centers: [{ Id: 'c1', Name: 'Maple' }], teachers: [{ Id: 't1', Name: 'Ana Example', Employee_Number__c: '7' }], messages: ['m1', 'm2'].map((Id) => ({ Id, Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Copy' })) };
+    const start = Date.UTC(2026, 11, 23, 12);
+    const d = rustDoor(records, { wasm, me: 'u1', users: { u1: 'Dana', u2: 'Riley' }, start, saved: { time: start, n: 0, access } });
+    const edited = (id, fields) => d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'update', o: 'Kvell_Message__c', id, fields }] });
+    assert.equal(edited('m1', { Edited_By__c: 'u2' }).ok, true);
+    for (const act of ['remove', 'eraseName']) assert.equal(d.changeAccess({ do: act, user: 'u2' }).ok, true);
+    assert.equal(edited('m2', { Edited_By__c: 'u2' }).message, '"u2" doesn\'t work for Edited By. Nothing was saved.');
+    assert.equal(edited('m1', { Subject__c: 'Tomorrow' }).ok, true);
+    assert.deepEqual(d.records.messages.map((m) => m.Edited_By__c), ['u2', undefined]);
+});
+
+test('a center moved over goes by the real clock in every call, and its access goes back with a call that fails, as memoryDoor\'s does', async () => {
+    let at = Date.UTC(2026, 11, 24, 4, 59, 57, 400); // just before midnight in New York, part way through a second
+    let broken = false;
+    const clock = () => {
+        if (broken) throw new Error('the clock stopped');
+        return at;
+    };
+    const access = {
+        parts: [{ Id: 'c1', Under: null }],
+        users: ['u1', 'u2', 'u3'].map((Id) => ({ Id, Person: `p${Id}`, Super: Id === 'u1' })),
+        letIns: [{ Id: 'l1', User: 'u2', Part: 'c1', From: '2026-12-01', To: '2026-12-23' }, { Id: 'l2', User: 'u3', Part: 'c1', From: '2026-12-24' }],
+        zone: 'America/New_York'
+    };
+    const records = { centers: [{ Id: 'c1', Name: 'Maple' }], teachers: [{ Id: 't1', Name: 'Ana Example', Employee_Number__c: '7' }], messages: ['m1', 'm2', 'm3'].map((Id) => ({ Id, Teacher__c: 't1', Status__c: 'Draft', Channel__c: 'Copy' })) };
+    const options = () => ({ me: null, users: { u1: 'Dana', u2: 'Riley', u3: 'Sam' }, start: Date.UTC(2026, 11, 23, 12), clock, saved: { time: Date.UTC(2026, 11, 23, 12), n: 0, touched: [], chosen: [], removed: [], idLast: 7, access: clone(access) } });
+    const [rust, js] = [rustDoor(clone(records), { wasm, ...options() }), memoryDoor(clone(records), options())];
+    const calls = [
+        (d, by) => d.file.part('c1', 'teachers', null, { by }),
+        (d, by) => d.send(['m1'], 'Sent', { by }),
+        (d, by) => d.send(['m2'], 'Sent', { by }),
+        (d, by) => d.file.look('c1', '2026-12-01', { by }),
+        (d, by) => d.file.soFar('file:a', { by }),
+        (d, by) => d.load(null, null, 'c1', null, { by }),
+        (d) => d.changeAccess({ do: 'ask', want: 'super', user: 'u2' }, { by: 'u1' }),
+        (d) => d.accessPage({ by: 'u1' }),
+        (d, by) => d.findToErase('Ana Example', '7', { by }),
+        (d, by) => d.apply({ seen: d.now(), location: 'c1', steps: [{ op: 'create', o: 'Kvell_Room__c', fields: { Name: 'Bees' } }] }, { by }),
+        (d, by) => d.whoCanOpen('c1', { by })
+    ];
+    const said = async (d, call, by) => {
+        try {
+            return clone((await call(d, by)) ?? null);
+        } catch (e) {
+            return { throws: e.message };
+        }
+    };
+    const answers = [];
+    for (const step of [0, 4000]) {
+        at += step;
+        for (const call of calls) {
+            for (const by of ['u2', 'u3']) {
+                answers.push(await said(js, call, by));
+                assert.deepEqual(await said(rust, call, by), answers.at(-1));
+                assert.deepEqual(clone(rust.state()), clone(js.state()), String(call));
+            }
+            at += 10; // well within a second
+        }
+    }
+    assert.deepEqual([answers[0].more, answers[1].throws !== undefined, answers[22].throws !== undefined, answers[23].more], [false, true, true, false]); // the let-ins change at midnight
+    const before = clone(rust.state());
+    broken = true;
+    assert.throws(() => rust.changeAccess({ do: 'addPosition', part: 'c1', title: 'Lead' }, { by: 'u1' }), /the clock stopped/);
+    broken = false;
+    assert.deepEqual(clone(rust.state()), before);
+    // Half a character, in a field's name too, is never saved.
+    for (const odd of [{ title: 'Lead \ud800' }, { title: 'Lead', '\udc00': 1 }]) {
+        for (const d of [rust, js]) assert.equal(d.changeAccess({ do: 'addPosition', part: 'c1', ...odd }, { by: 'u1' }).why, 'unreadable');
+    }
+});
+
+for (const create of [memoryDoor, rustDoor]) {
+    test(create.name + ' blocks after rereading a pending refresh without writing a cover', async () => {
+        const b = JSON.parse(fs.readFileSync(here('./cases/staticresources/KvellAccessDoorCases.json'), 'utf8')).bases['Holly, Ana at both'];
+        const other = b.state.joined.find((job) => job.Job === 't2');
+        const save = async (blocked) => {
+            const door = create(clone(b.records), { wasm, me: null, users: b.users, overseers: b.overseers, saved: clone(b.state) });
+            const date = '2026-12-29';
+            const as = { by: 'lee' };
+            const read = door.load(date, date, 'kids', null, as);
+            const before = JSON.stringify([door.records, door.history]);
+            const result = await door.apply({ label: 'Cover', area: 'Coverage', action: 'Changed', seen: read.now, location: 'kids',
+                steps: [{ op: 'cover', ref: 'c', teacherId: 't1', roomId: 'r1', date, start: '09:00', end: '10:00' }] }, as);
+            assert.equal(result.ok, !blocked, JSON.stringify(result));
+            if (blocked) {
+                assert.doesNotMatch(JSON.stringify(result), /summer|camp|t2/i);
+                assert.equal(JSON.stringify([door.records, door.history]), before);
+            }
+        };
+        other.Redo = '2026-12-28';
+        await save(true);
+        delete other.Redo;
+        await save(false);
+    });
+}

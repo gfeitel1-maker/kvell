@@ -9,6 +9,7 @@ use kvell_rules::Value;
 use kvell_rules::value::{Object, list, record, text};
 
 use crate::kept::LISTS;
+use crate::moving::is_line_of_move;
 use crate::{Door, Host, Step, refused, time};
 
 /// The lists whose records say their location themselves; every other hangs off a teacher, a room or a
@@ -47,7 +48,7 @@ const NAMES_MANY: [&str; 2] = ["wanted", "standInBlocks"];
 /// Lists read only in the dates asked for (covers: also a new year's month, DATA-43).
 const DATED: [&str; 4] = ["absences", "covers", "overrides", "dayChanges"];
 /// DATA-43: a new school year's covers are read from its first day to this many days after.
-const FIRST_DAY_COVERS: i64 = 31;
+pub(crate) const FIRST_DAY_COVERS: i64 = 31;
 
 pub fn names_one(key: &str) -> bool {
     NAMES_ONE.contains(&key)
@@ -58,7 +59,8 @@ pub fn names_many(key: &str) -> bool {
     NAMES_MANY.contains(&key)
 }
 
-const NONE: &str = "You don't have access to Kvell. Please ask whoever manages it at your center.";
+pub(crate) const NONE: &str =
+    "You don't have access to Kvell. Please ask whoever manages it at your center.";
 
 impl<H: Host> Door<H> {
     pub(crate) fn centers(&self) -> &[Value] {
@@ -67,6 +69,14 @@ impl<H: Host> Door<H> {
 
     /// ACCESS-43: whether `person` opens a location.
     pub(crate) fn opens(&self, person: &Value, c: &Value) -> bool {
+        if self.access.is_some() {
+            return self.opens_part(person, &c.get("Id"));
+        }
+        self.opens_today(person, c)
+    }
+
+    /// By the rules that decide it until a center is moved over.
+    pub(crate) fn opens_today(&self, person: &Value, c: &Value) -> bool {
         !c.get("Only_People_Chosen__c").truthy()
             || self.overseers.iter().any(|o| o.same_zero(person))
             || c.get("OwnerId").same(person)
@@ -154,7 +164,9 @@ impl<H: Host> Door<H> {
                 Ok(())
             }
             None if named.truthy() => refused(format!("{} {nothing}", self.gone())),
-            None if all.is_empty() && any => refused(format!("{NONE} {nothing}")),
+            None if all.is_empty() && (any || self.is_no_user()) => {
+                refused(format!("{NONE} {nothing}"))
+            }
             None if !any => refused(format!(
                 "Please set up your center first, in Setup. {nothing}"
             )),
@@ -166,6 +178,9 @@ impl<H: Host> Door<H> {
 
     /// ACCESS-47, HIST-22: a location is begun from one that can be opened, or when there is none at all.
     pub(crate) fn may_begin(&self, named: &Value) -> Step<()> {
+        if !self.may_add_location() {
+            return refused(format!("{NONE} Nothing was saved."));
+        }
         let all = self.open();
         let fine = if named.truthy() {
             all.iter().any(|c| c.get("Id").same(named))
@@ -236,25 +251,27 @@ impl<H: Host> Door<H> {
         OWN.contains(&list) && self.centers().len() > 1
     }
 
-    fn entries_at<'a>(
+    /// What was done at a location: its history, but the line a move to People and access left there, which
+    /// touched no record.
+    fn done_at<'a>(
         &'a self,
         location: &'a Value,
     ) -> impl Iterator<Item = &'a crate::history::Entry> + 'a {
         self.history
             .iter()
-            .filter(move |e| e.get("location").same(location))
+            .filter(move |e| e.get("location").same(location) && !is_line_of_move(e))
     }
 
     /// As KvellDoor.onlyFrom: nothing done at this location but this admin opening this file.
     pub(crate) fn only_from(&self, location: &Value, group: &Value) -> bool {
-        let mut there = self.entries_at(location).peekable();
+        let mut there = self.done_at(location).peekable();
         there.peek().is_some()
             && there.all(|e| e.get("group").same(group) && e.get("byId").same(&self.actor))
     }
 
     /// FILE-10, as KvellDoor.untouchedFromFile: a location only ever opened from one Kvell file.
     pub(crate) fn untouched_from_file(&self, location: &Value) -> bool {
-        let Some(last) = self.entries_at(location).last() else {
+        let Some(last) = self.done_at(location).last() else {
             return false;
         };
         let group = last.get("group");
@@ -263,8 +280,12 @@ impl<H: Host> Door<H> {
         {
             return false;
         }
+        // DATA-73: joining someone there counts as a change, which its history may not show.
+        if self.has_joined_at(location) {
+            return false;
+        }
         let from_file: Vec<Value> = self
-            .entries_at(location)
+            .done_at(location)
             .flat_map(|e| e.get("records").as_array().unwrap_or(&[]).to_vec())
             .map(|r| r.get("id"))
             .collect();
@@ -324,11 +345,15 @@ impl<H: Host> Door<H> {
                     .map(|d| text(&d))
                     .ok_or_else(|| "Invalid time value".to_string())
             };
+            // In a center moved over, someone who opens none is given nothing, with one location too.
+            let nothing = door.access.is_some() && mine.is_null();
             let mut out = Object::new();
             for name in door.kept.records.names() {
                 let mut rows = Vec::new();
                 for r in door.kept.records.get(&name) {
-                    if door.centers().len() > 1 && !door.location_of(&name, r).same(&mine) {
+                    if nothing
+                        || door.centers().len() > 1 && !door.location_of(&name, r).same(&mine)
+                    {
                         continue;
                     }
                     if from.truthy() && to.truthy() && DATED.contains(&name.as_str()) {
@@ -349,9 +374,14 @@ impl<H: Host> Door<H> {
                 }
                 out.set(&name, list(rows));
             }
-            let none_to_open = locations.is_empty() && !door.centers().is_empty();
-            let can_erase = door.is_overseer(&by);
-            Ok(record(vec![
+            let none_to_open =
+                locations.is_empty() && (!door.centers().is_empty() || door.is_no_user());
+            let can_erase = door.may_erase(&by);
+            let people_and_access = door.access.is_some().then(|| door.people_and_access(&by));
+            // SHOW-850: whoever opens one of several is told only that there are several.
+            let one_of_several = locations.len() == 1 && door.centers().len() > 1;
+            let several_jobs = door.several_jobs_at(&mine, [from, to, first_day]);
+            let mut answer = vec![
                 ("now", text(&at)),
                 ("me", by),
                 ("location", mine),
@@ -368,7 +398,16 @@ impl<H: Host> Door<H> {
                 ("canErase", Value::Bool(can_erase)),
                 ("noneToOpen", Value::Bool(none_to_open)),
                 ("records", Value::Object(std::rc::Rc::new(out))),
-            ]))
+            ];
+            // Only in a center moved over: what they may see of People and access.
+            if let Some(some) = people_and_access {
+                answer.push(("peopleAndAccess", some.into()));
+                if one_of_several {
+                    answer.push(("severalDepartments", Value::Bool(true)));
+                }
+            }
+            answer.extend(several_jobs); // DATA-75 to DATA-79, only where someone here is joined
+            Ok(record(answer))
         })
     }
 }

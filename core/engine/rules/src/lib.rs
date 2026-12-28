@@ -23,9 +23,10 @@
 //! - **Usual schedule**: someone's usual places and times, repeating, made of usual blocks (D48;
 //!   `usualBlocks`, `records::Block`, `block_applies_in`, `plan::UsualBlock`). A **shift** is one stretch of
 //!   a day, usual blocks joined where they meet (D174; `plan::shifts`).
-//! - **Need**: how many staff a place needs in each 5-minute slot: a number set on the place
-//!   (`staffNeeded`), or its children by ratio (`early_childhood::ratio_need`). Fewer present than the
-//!   need is **under** (D22).
+//! - **Need**: how many staff a place needs in each 5-minute slot, worked out in one place
+//!   (`plan::need_of`): a number set on the place (`staffNeeded`), its children by ratio
+//!   (`early_childhood::ratio_need`), or what a room's need lines say (R64). Fewer present than the need is
+//!   **under** (D22).
 //! - **Early childhood**: the first set of rules, its own in `early_childhood.rs`: what a ratio may be,
 //!   the need by ratio (nap included) and who counts as a lead.
 //!
@@ -43,9 +44,11 @@ mod plan;
 mod records;
 mod requests;
 mod sort;
+mod taken;
 pub mod value;
 
 pub use order::{PlainOrder, TextOrder};
+pub use taken::{TAKEN_QUESTIONS, TAKEN_VERSION};
 pub use value::Value;
 
 use value::{list, text};
@@ -87,7 +90,9 @@ impl Thrown {
 
 pub type Answer<T> = Result<T, Thrown>;
 
-/// The rules' questions, by their names in the rules (scripts/coverCases/questions.js).
+/// The rules' questions, by their names in the rules (scripts/coverCases/questions.js). When someone is
+/// taken (R62, R63) is asked by three more, `TAKEN_QUESTIONS`, kept apart: the random comparison asks every
+/// question here and holds it to its recording, so one added here means recording it again.
 pub const QUESTIONS: [&str; 44] = [
     "planDay",
     "dayStatus",
@@ -200,6 +205,9 @@ pub fn ask(question: &str, args: &[Value], order: &dyn TextOrder) -> Answer<Valu
             std::cmp::Ordering::Equal => 0,
             std::cmp::Ordering::Greater => 1,
         }),
+        "takenOn" => taken::taken_on(&a, &b, &c, order)?,
+        "takenFrom" => taken::taken_from(&a, &b, &c, order)?,
+        "takenBetween" => taken::taken_between(&a, &b, &c)?,
         other => {
             return Err(Thrown {
                 name: "Error",

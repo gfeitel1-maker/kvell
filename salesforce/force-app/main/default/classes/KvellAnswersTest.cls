@@ -84,7 +84,7 @@ private class KvellAnswersTest {
             answer = KvellAnswers.problem('Reading center', new NullPointerException(), 'Something went wrong, and nothing was changed.');
         }
         String code = (String) answer.get('code');
-        Assert.isTrue(Pattern.matches(CODE, code), code);
+        Assert.isTrue(Pattern.matches(KvellAnswersTest.CODE, code), code);
         Assert.areEqual(new Set<String>{ 'ok', 'kind', 'code', 'message' }, answer.keySet());
         Assert.areEqual(false, answer.get('ok'));
         Assert.areEqual('problem', answer.get('kind'));
@@ -118,6 +118,24 @@ private class KvellAnswersTest {
             Assert.areEqual('prep', KvellAnswers.word('planning', 'planning time'), 'a term the center has no word for');
             Assert.areEqual('room', KvellAnswers.word('room', 'room'), 'a blank word is Kvell\'s own');
             Assert.areEqual('absent', KvellAnswers.word('absent', 'absent'), 'a word that isn\'t text is Kvell\'s own');
+        }
+    }
+
+    // KIND-13
+    @IsTest
+    static void aPluralIsMadeFromTheCentersSingularAndAWordTakesItsArticle() {
+        center('{"teacher":"coach","room":"family","location":"campus","locations":"sites"}');
+        User dana = admin('Dana');
+        System.runAs(dana) {
+            KvellAnswers.wordsSent(new Map<String, Object>{ 'teachers' => 'sent teachers', 'message' => 'note', 'program' => 'activity', 'ageGroup' => 'unit' });
+            Assert.areEqual('coaches', KvellAnswers.word('teachers', 'teachers'), 'the center record\'s singular before a plural sent');
+            Assert.areEqual('families', KvellAnswers.word('rooms', 'rooms'));
+            Assert.areEqual('sites', KvellAnswers.word('locations', 'locations'), 'a plural typed is said as typed');
+            Assert.areEqual('notes', KvellAnswers.word('messages', 'messages'), 'a sent singular too');
+            Assert.areEqual('a coach', KvellAnswers.aWord('teacher', 'teacher'));
+            Assert.areEqual('an activity', KvellAnswers.aWord('program', 'special program'));
+            Assert.areEqual('a unit', KvellAnswers.aWord('ageGroup', 'age group'));
+            Assert.areEqual('Families', KvellAnswers.capital(KvellAnswers.word('rooms', 'rooms')));
         }
     }
 

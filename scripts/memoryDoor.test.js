@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter, SALESFORCE_REFUSES, salesforceRefuses, NOT_REMOVED } from '../core/door/memoryDoor';
+import { memoryDoor, runsOn, blockAppliesOn, ruleBlock, ruleCenter, SALESFORCE_REFUSES, salesforceRefuses, notRemoved, sayer } from '../core/door/memoryDoor';
 import { blockAppliesOn as rulesBlockAppliesOn } from 'c/kvellRules';
 import table from '../core/door/cases/staticresources/KvellDoorCases.json';
 
@@ -464,8 +464,9 @@ describe('R36 R45: the keeper\'s own test of whether a usual block repeats onto 
 
 describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation rules refuse of times and ratios, in their words', () => {
     const OBJECTS = path.join(__dirname, '../salesforce/force-app/main/default/objects');
-    // The rules of times and ratios: those on 5-minute marks, an end after its start, a ratio of at least 1.
-    const HELD = /^(On_Five_Minutes|Open_On_Five_Minutes|Hours_On_Five_Minutes|Nap_On_Five_Minutes|End_After_Start|Close_After_Open|Nap_End_After_Start|Ratio_At_Least_One)$/;
+    // The rules of times and ratios: those on 5-minute marks, an end after its start, a ratio of at least 1;
+    // and a teacher's first day before the day they are inactive from (DATA-68).
+    const HELD = /^(On_Five_Minutes|Open_On_Five_Minutes|Hours_On_Five_Minutes|Nap_On_Five_Minutes|End_After_Start|Close_After_Open|Nap_End_After_Start|Ratio_At_Least_One|First_Day_Before_Inactive)$/;
     const salesforce = fs.readdirSync(OBJECTS).flatMap((o) => {
         const folder = path.join(OBJECTS, o, 'validationRules');
         if (!fs.existsSync(folder)) return [];
@@ -482,7 +483,7 @@ describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation 
         o,
         rule: r.rule,
         message: r.message,
-        fields: [...new Set([...(r.after ?? []), ...(r.also ?? []), ...(r.five ?? []), ...(r.atLeastOne ?? [])])].sort()
+        fields: [...new Set([...(r.after ?? []), ...(r.also ?? []), ...(r.five ?? []), ...(r.atLeastOne ?? []), ...(r.later ?? [])])].sort()
     })));
     const byName = (a, b) => (a.o + a.rule < b.o + b.rule ? -1 : 1);
 
@@ -502,6 +503,10 @@ describe('DATA-62 D234 the in-memory door refuses what Salesforce\'s validation 
         const ratio = (n, nap) => salesforceRefuses('Kvell_Age_Group__c', { Children_Per_Teacher__c: n, Nap_Children_Per_Teacher__c: nap });
         expect([ratio(4, null), ratio(0, null), ratio('0', null), ratio(4, 0), ratio(0.5, ''), ratio('', '')]).toEqual([null, ...Array(4).fill('A ratio must be at least 1 child per teacher.'), null]);
 
+        const days = (first, inactive) => salesforceRefuses('Kvell_Teacher__c', { First_Day__c: first, Inactive_From__c: inactive });
+        const early = 'The first day must be before the day they are inactive from.';
+        expect([days('2027-01-04', '2027-01-05'), days('2027-01-04', '2027-01-04'), days('2027-01-05', '2027-01-04'), days('2027-01-05', null), days('', '2027-01-04')]).toEqual([null, early, early, null, null]);
+
         // An update is held to them over what the record held: a special program's start moved after its end.
         const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
         const moved = door.apply({ seen: door.now(), label: 'Changed Story Hour', steps: [{ op: 'update', o: 'Kvell_Program__c', id: 'p2', name: 'Story Hour', fields: { Start_Time__c: '11:30:00.000Z' } }] });
@@ -514,17 +519,18 @@ describe('ACCESS-3 D232 the in-memory door never removes a teacher or a room, as
     test('ACCESS-3 removing either, alone or after another step, is refused whole, naming no Salesforce (D288); making one inactive is the way', () => {
         const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
         const both = door.apply({ seen: door.now(), label: 'Tidied up', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', name: 'Toddlers 1', fields: { Active__c: false } }, { op: 'delete', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2' }] });
-        expect(both).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
+        expect(both).toEqual({ ok: false, kind: 'refused', message: notRemoved(sayer(() => null).word) });
         expect(door.records.rooms.map((r) => [r.Id, r.Active__c])).toEqual([['r1', true], ['r2', true]]);
-        expect(door.apply({ seen: door.now(), label: 'Removed Lee Example', steps: [{ op: 'delete', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example' }] })).toEqual({ ok: false, kind: 'refused', message: NOT_REMOVED });
+        expect(door.apply({ seen: door.now(), label: 'Removed Lee Example', steps: [{ op: 'delete', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example' }] })).toEqual({ ok: false, kind: 'refused', message: notRemoved(sayer(() => null).word) });
         expect([door.records.teachers.length, door.history.length]).toEqual([3, 0]);
         // Made inactive instead, as the screens do.
         expect(door.apply({ seen: door.now(), label: 'Made Lee Example inactive', steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't3', name: 'Lee Example', fields: { Active__c: false } }] }).ok).toBe(true);
     });
 
     test('ACCESS-3 D288 the words of a removal name no Salesforce', () => {
-        expect(NOT_REMOVED).toBe("Teachers and rooms can't be removed. Make them inactive instead.");
-        expect(NOT_REMOVED).not.toMatch(/Salesforce/);
+        const said = notRemoved(sayer(() => null).word);
+        expect(said).toBe("Teachers and rooms can't be removed. Make them inactive instead.");
+        expect(said).not.toMatch(/Salesforce/);
     });
 
     test('HIST-8 D288 Undo of a change that added a teacher, a room, or both is refused in plain words, with nothing undone', () => {
@@ -551,6 +557,8 @@ describe('DATA-65 DATA-66 the in-memory door, ID numbers beyond the table', () =
     test('DATA-65 a number held at a location the admin can\'t open is refused without naming the teacher', () => {
         const door = memoryDoor({ centers: clone(centers), teachers: [teacher('a', 'Ana Example', '1', 'c1'), teacher('b', 'Lee Example', '2', 'c2')] }, { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, overseers: [] });
         expect(set(door, 'a', '2')).toMatchObject({ ok: false, message: 'Another teacher already has ID number 2.' });
+        const renamed = door.apply({ seen: door.now(), label: 'Changed', location: 'c1', words: { teacher: 'educator' }, steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 'a', name: 'x', fields: { Employee_Number__c: '2' } }] }, { by: 'u1' });
+        expect(renamed).toMatchObject({ ok: false, message: 'Another educator already has ID number 2.' });
     });
 
     test('DATA-66 teachers with no number are numbered, oldest first, as the keeper opens, and the last is kept with the state', () => {
@@ -568,5 +576,25 @@ describe('DATA-65 DATA-66 the in-memory door, ID numbers beyond the table', () =
         const add = () => door.apply({ seen: door.now(), label: 'Added', steps: [{ op: 'create', o: 'Kvell_Teacher__c', ref: 't', name: 'Pat', fields: { Name: 'Pat', Role__c: 'Lead' } }] });
         const made = [add(), add(), add()].map((a) => door.records.teachers.find((t) => t.Id === a.ids.t).Employee_Number__c);
         expect(made).toEqual(['1', '2', '3']);
+    });
+});
+
+describe('KIND-13 the words the in-memory door says its sentences with', () => {
+    const said = (words) => sayer(() => words);
+
+    test('KIND-13 the center\'s own, else a plural made from its own singular, else what the sentence has', () => {
+        const { word } = said({ teacher: '  educator ', room: 'class', rooms: 'spaces', program: '  ', location: 7 });
+        expect(['teacher', 'teachers', 'room', 'rooms', 'program', 'location', 'locations'].map((k) => word(k, `Kvell's ${k}`))).toEqual(['educator', 'educators', 'class', 'spaces', "Kvell's program", "Kvell's location", "Kvell's locations"]);
+        expect(said({ room: 'family', teacher: 'coach' }).word('rooms', 'rooms')).toBe('families');
+        expect(said({ teacher: 'coach' }).word('teachers', 'teachers')).toBe('coaches');
+        expect(said(null).word('rooms', 'rooms')).toBe('rooms');
+    });
+
+    test('KIND-13 "a" or "an" goes by how the word starts, and the word is only ever written out', () => {
+        const { aWord } = said({ teacher: 'aide', room: 'unit', program: '$& (.*' });
+        expect([aWord('teacher', 'teacher'), aWord('room', 'room'), aWord('program', 'special program'), aWord('ageGroup', 'age group')]).toEqual(['an aide', 'a unit', 'a $& (.*', 'an age group']);
+        const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+        const answer = door.apply({ seen: door.now(), label: 'Removed', words: { teacher: '$& (.*', room: 'studio' }, steps: [{ op: 'delete', o: 'Kvell_Room__c', id: 'r2', name: 'Twos 2' }] });
+        expect(answer.message).toBe("$& (.*s and studios can't be removed. Make them inactive instead.");
     });
 });

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Before__c</fullName>
+    <description>Whose this job was before the others it was joined with became someone else&apos;s too, and since when, as text: a list of the person&apos;s key and the moment, the oldest first. Only taking apart reads it, for when two jobs were first joined with each other. Blank until one of several is joined with someone else (DATA-81).</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Whose this job was before. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Before</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

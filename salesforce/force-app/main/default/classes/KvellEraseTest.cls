@@ -458,6 +458,27 @@ private class KvellEraseTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
+    // HIST-31 (the second read of the history leaves too few queries for more than this)
+    @IsTest
+    static void whatFollowsTheHistorysSecondReadFitsInTheQueriesKeptForIt() {
+        User overseer = person('Dana', true);
+        Id center = KvellTestLocations.add('Maple Example', 'America/New_York');
+        Kvell_Teacher__c t = ana(center);
+        // The most there can be: her name in the location's own contact, so it is saved, its share for every admin gone, and within a room's longer name, so the answer says the center's word.
+        update new Kvell_Center__c(Id = center, Center_Contact__c = 'Ana Example', Words__c = JSON.serialize(new Map<String, String>{ 'room' => 'studio' }));
+        insert new Kvell_Room__c(Center__c = center, Name = 'Ana Example Hall', Active__c = true, Child_Count__c = 8);
+        delete [SELECT Id FROM Kvell_Center__Share WHERE ParentId = :center AND RowCause = 'Every_Kvell_Admin__c'];
+        Map<String, Object> answer;
+        Integer after;
+        System.runAs(overseer) {
+            answer = erase(center, t.Id, 'Ana Example');
+            after = Limits.getQueries() - KvellErase.queriesRead;
+        }
+        Assert.areEqual(true, answer.get('ok'), String.valueOf(answer));
+        Assert.isTrue(((String) answer.get('said')).contains('the studio Ana Example Hall'), String.valueOf(answer));
+        Assert.isTrue(KvellErase.queriesRead > 0 && after <= KvellErase.QUERIES_AFTER, after + ' queries after it');
+    }
+
     // HIST-31 HIST-33 (a large history: what one erasure took is logged for the dry run)
     @IsTest
     static void aLargeHistoryIsReadInBatchesWithinTheLimits() {
@@ -507,9 +528,15 @@ private class KvellEraseTest {
         Assert.areEqual('Hi\nFormer teacher', takeOut('Hi\nKIM\nross', 'Kim Ross', null, null));
         Assert.areEqual('Former teacher', takeOut('Kim Ro\u017F\u017F', 'Kim Ross', null, null));
         Assert.areEqual('Kim Rossi and Kimi Ross stay', takeOut('Kim Rossi and Kimi Ross stay', 'Kim Ross', null, null));
+        // In a text with a letter longer in small letters; for a name of letters that fold oddly; the second of two starts; and quotes of either kind.
+        Assert.areEqual('Ask \u0130zzet and Former teacher', takeOut('Ask \u0130zzet and Kim Ross', 'Kim Ross', null, null));
+        Assert.areEqual('Former teacher came', takeOut('\u039D\u0399\u039A\u039F\u03A3 \u03A1\u0391\u039B came', '\u039D\u03B9\u03BA\u03BF\u03C2 \u03A1\u03B1\u03BB', null, null));
+        Assert.areEqual('Kim Former teacher', takeOut('Kim Kim Ross', 'Kim Ross', null, null));
+        Assert.areEqual('Former teacher, Former teacher', takeOut('O\u2019NEIL JO, o\'neil  jo', 'O\'Neil Jo', null, null));
         // HIST-34: a mobile written another way is told by its digits alone.
         Assert.isTrue(KvellErase.writtenAnotherWay('call 1 555 0142', new List<String>{ '5550142' }));
         Assert.isFalse(KvellErase.writtenAnotherWay('call 555 0143 at 9', new List<String>{ '5550142' }));
+        Assert.isFalse(KvellErase.writtenAnotherWay('call 2410555', new List<String>{ '5550142' }), 'every digit, in another order');
         Assert.isFalse(KvellErase.writtenAnotherWay(null, new List<String>{ '5550142' }));
     }
 
@@ -603,12 +630,13 @@ private class KvellEraseTest {
         System.runAs(admin) {
             taken = KvellDoor.apply(JSON.serialize(new Map<String, Object>{
                 'label' => 'Took Saturday Family Gym off', 'area' => 'Programs', 'action' => 'Removed', 'seen' => fresh(), 'location' => center,
+                'words' => new Map<String, Object>{ 'teacher' => 'educator' }, // KIND-13
                 'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym' } }
             }));
         }
         Test.stopTest();
         Assert.areEqual('refused', taken.get('kind'), String.valueOf(taken));
-        Assert.areEqual('Someone is changing that teacher right now. Please try again in a moment. Nothing was saved.', taken.get('message'), String.valueOf(taken));
+        Assert.areEqual('Someone is changing that educator right now. Please try again in a moment. Nothing was saved.', taken.get('message'), String.valueOf(taken));
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c]);
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
@@ -631,6 +659,18 @@ private class KvellEraseTest {
         Assert.areEqual('Someone is changing that teacher right now. Please try again in a moment. Nothing was erased.', answer.get('message'), String.valueOf(answer));
         nothingErased(t.Id);
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
+    }
+
+    // HIST-30's matching, asked of a position's title: a full name of two words or more, whole, and never a first name alone.
+    @IsTest
+    static void aTitleHoldsAFullNameOrDoesNot() {
+        Set<String> names = new Set<String>{ 'Ana Example', 'Sam', null, '' };
+        for (String title : new List<String>{ 'Ana Example', 'For ana   EXAMPLE\'s room', 'Cover (Ana Example)' }) Assert.isTrue(KvellErase.namesSomeone(title, names), title);
+        for (String title : new List<String>{ 'Ana', 'Sam', 'Head of art', 'Ana Examples', 'Ana Example-Lead', 'Joana Example', '', null, 'Ana Example ' + 'x'.repeat(80) }) Assert.isFalse(KvellErase.namesSomeone(title, names), 'not ' + title);
+        Assert.isFalse(KvellErase.namesSomeone('Ana Example', new Set<String>()), 'nobody\'s name');
+        // The quick look before it folds letters and apostrophes as the look itself does, so it passes none of these by.
+        Assert.isTrue(KvellErase.namesSomeone('Lead: KIM O\u2019WEI\u1E9E', new Set<String>{ 'Kim O\'Wei\u00DF' }), 'a capital sharp s and a curly apostrophe');
+        Assert.isFalse(KvellErase.namesSomeone('Example, Ana', names), 'its words, but not the name');
     }
 
     // HIST-25

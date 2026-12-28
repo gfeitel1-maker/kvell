@@ -32,6 +32,7 @@
                             </template>
                             <th scope="col" class="num">Beyond usual</th>
                             <th scope="col" class="num">As needed</th>
+                            <th lwc:if={awayHead} scope="col" class="num">{awayHead}</th>
                             <th scope="col" class="num">Days</th>
                         </tr>
                     </thead>
@@ -47,6 +48,7 @@
                                 </template>
                                 <td class="num">{row.beyond}</td>
                                 <td class="num">{row.asNeeded}</td>
+                                <td lwc:if={awayHead} class="num">{row.away}</td>
                                 <td class="num">{row.days}</td>
                             </tr>
                         </template>
@@ -69,6 +71,7 @@
                                 <th scope="col" class="num">Usual</th>
                                 <th scope="col" class="num">Beyond usual</th>
                                 <th scope="col" class="num">As needed</th>
+                                <th lwc:if={awayHead} scope="col" class="num">{awayHead}</th>
                                 <th scope="col">Note</th>
                             </tr>
                         </thead>
@@ -84,6 +87,7 @@
                                     <td class="num">{row.usual}</td>
                                     <td class="num">{row.beyond}</td>
                                     <td class="num">{row.asNeeded}</td>
+                                    <td lwc:if={awayHead} class="num">{row.away}</td>
                                     <td>{row.note}</td>
                                 </tr>
                             </template>

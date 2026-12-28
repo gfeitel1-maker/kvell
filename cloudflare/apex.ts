@@ -23,7 +23,7 @@ export async function call(name: string, params?: unknown): Promise<unknown> {
             redirect: 'manual' // a sign-in that ended sends the call to Access's sign-in page
         });
     } catch {
-        throw Object.assign(new Error('offline'), { body: { message: "Kvell didn't answer. Check the internet connection, then reload the page." } });
+        throw Object.assign(new Error('offline'), { body: { message: "Kvell didn't answer. Check the internet connection." } });
     }
     if (response.status === 401 || response.status === 403 || response.type === 'opaqueredirect') throw Object.assign(new Error('closed'), { body: { message: SIGNED_OUT } });
     let answer: Answer;

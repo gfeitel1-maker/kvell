@@ -1,18 +1,21 @@
-import { choosable, planDay, usualRoomBlocks, isOpenOn, repeatOf } from 'c/kvellRules';
+import { onTheList, startsOn, planDay, usualRoomBlocks, isOpenOn, repeatOf } from 'c/kvellRules';
 import { weekDays, spoken } from 'c/kvellGrid';
 import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
 import { addDays, weekdayOf, isDate, shortDate, checkTimes } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
+import { ROLES as STORED_ROLES } from 'c/kvellKinds';
 import { planChange, currentBlocks, weekWords } from 'c/kvellUsualSchedule';
 import { isHeld } from 'c/coverageHeld';
-import type { Records, Id, DateText, TimeText, UsualBlock } from 'kvell/types';
+import type { Records, Id, DateText, TimeText, UsualBlock, Room, NeedLine } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 
 /** one piece of a teacher's usual week: the days one room (or none) at one set of hours */
 export type Card = { key: string, teacherId: Id, name: string, role: string, kind: 'room' | 'onShift' | 'none', roomId: Id | null,
   blockIds: Id[], weekdays: number[], start: TimeText | null, end: TimeText | null, from: DateText | null, until: DateText | null, cycle: string,
-  pieces: number };
+  pieces: number,
+  /** their first day, while it is still to come (DATA-68) */
+  starts: DateText | null };
 /** a room's column */
 export type Column = { id: Id, name: string, group: string, inactive: boolean, cards: Card[] };
 /** the rooms of one age group (or of several, together) */
@@ -39,7 +42,7 @@ export type Planned = { ok: false, why: string, field: 'from' | 'weekdays' | 'to
 
 /** The column of people in no room: kept apart from every room's id. */
 export const NOT_PLACED = '';
-const ROLES = ['lead', 'assistant', 'float', 'substitute', 'admin'];
+const ROLES: readonly string[] = STORED_ROLES;
 const DAY_LETTERS = ['', 'M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -72,7 +75,7 @@ function onBoard(b: UsualBlock) {
  */
 export function boardOf(data: Records | null | undefined, today: DateText): Board {
     const words = data?.words;
-    const teachers = (data?.teachers ?? []).filter((t) => choosable(t, today));
+    const teachers = (data?.teachers ?? []).filter((t) => onTheList(t, today));
     const byTeacher = new Map(teachers.map((t) => [t.id, t]));
     const rooms = sortPlaces(data?.rooms ?? []);
     const roomIds = new Set(rooms.map((r) => r.id));
@@ -89,7 +92,7 @@ export function boardOf(data: Records | null | undefined, today: DateText): Boar
         const key = [t.id, kind, inRoom ?? '', b.start, b.end, from ?? '', until ?? '', weeks].join('|');
         const card = pieces.get(key) ?? {
             key, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind, roomId: inRoom,
-            blockIds: [], weekdays: [], start: b.start, end: b.end, from, until, cycle: weekWords(b, data), pieces: 0
+            blockIds: [], weekdays: [], start: b.start, end: b.end, from, until, cycle: weekWords(b, data), pieces: 0, starts: startsOn(t, today)
         };
         card.blockIds.push(b.id);
         if (!card.weekdays.includes(Number(b.weekday))) card.weekdays.push(Number(b.weekday));
@@ -103,7 +106,7 @@ export function boardOf(data: Records | null | undefined, today: DateText): Boar
     // ROOMS-701: an active teacher with no room and no hours on shift is one card with no days.
     for (const t of teachers) {
         if (placed.has(t.id) || all.some((c) => c.teacherId === t.id)) continue;
-        all.push({ key: `${t.id}|none`, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind: 'none', roomId: null, blockIds: [], weekdays: [], start: null, end: null, from: null, until: null, cycle: '', pieces: 1 });
+        all.push({ key: `${t.id}|none`, teacherId: t.id, name: nameOf(t), role: roleWord(t.role, words), kind: 'none', roomId: null, blockIds: [], weekdays: [], start: null, end: null, from: null, until: null, cycle: '', pieces: 1, starts: startsOn(t, today) });
     }
     all.sort(cardOrder);
     const groups = youngestFirst(data?.ageGroups, rooms);
@@ -152,14 +155,17 @@ export function daysWords(days: readonly number[]) {
 
 /**
  * ROOMS-701: what a card says under its name: its role, and its hours when the teacher has more than one
- * piece, its start or end when it has one ahead ("from Jan 5", "until Jan 4").
+ * piece, its start or end when it has one ahead ("from Jan 5", "until Jan 4"), and their first day while it is
+ * still to come ("starts Jan 4", DATA-68): the counts leave them out until then.
  */
 export function cardLine(card: Card, today: DateText) {
     const parts = [card.role];
     // R45: in a center whose weeks take turns, which of them ("Week 1"), so a teacher in both weeks isn't two cards alike.
     if (card.cycle) parts.push(card.cycle);
     if (card.pieces > 1 && card.start && card.end) parts.push(spoken(card.start, card.end));
-    if (card.from) parts.push(`from ${shortDate(card.from, today)}`);
+    if (card.starts) parts.push(`starts ${shortDate(card.starts, today)}`);
+    // A piece on the schedule by the day they start says that day alone.
+    if (card.from && !(card.starts && card.from <= card.starts)) parts.push(`from ${shortDate(card.from, today)}`);
     if (card.until) parts.push(`until ${shortDate(card.until, today)}`);
     return parts.join(' · ');
 }
@@ -168,14 +174,33 @@ export function cardLine(card: Card, today: DateText) {
 
 const usualKept: WeakMap<object, Records> = new WeakMap();
 
+/** A day long past, so no usual week is counted on it. */
+const NO_DAY = '1970-01-01';
+
+/** R64: a need line for some dates: its dates can be read. One whose dates can't is for every day, and stays (R65). */
+function dated(line: NeedLine | null | undefined): boolean {
+    const dates = [line?.from, line?.until].filter((d) => String(d ?? '').trim() !== '');
+    return dates.length > 0 && dates.every(isDate) && !(dates.length === 2 && (line?.until as DateText) < (line?.from as DateText));
+}
+
 /**
- * The records as a usual week: without the absences, covers and one-day changes of any single day, so the
- * counts are who usually works where. Kept per data set, so the rules hold it once.
+ * ROOMS-750: a room as in a usual week, its need lines with dates counting on no day. They are moved off
+ * rather than taken out, so a place with only numbers (a gate, R64) is still one and never reads "?".
+ */
+function usualRoom(room: Room): Room {
+    if (!Array.isArray(room.needs) || !room.needs.some(dated)) return room;
+    return { ...room, needs: room.needs.map((line) => (dated(line) ? { ...line, from: NO_DAY, until: NO_DAY } : line)) };
+}
+
+/**
+ * The records as a usual week: without the absences, times not available (R61), covers and one-day changes of any single day, and
+ * without what a room needs on some dates only (ROOMS-750), so the counts are who usually works where.
+ * Kept per data set, so the rules hold it once.
  */
 export function usualOf(data: Records): Records {
     let usual = usualKept.get(data);
     if (!usual) {
-        usual = { ...data, absences: [], covers: [], dayChanges: [] };
+        usual = { ...data, ...(data.rooms ? { rooms: data.rooms.map(usualRoom) } : {}), absences: [], notHere: [], covers: [], dayChanges: [] };
         usualKept.set(data, usual);
     }
     return usual;

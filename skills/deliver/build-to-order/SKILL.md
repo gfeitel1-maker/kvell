@@ -33,3 +33,11 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
    This week when they brought a Kvell file. Made-up records never go into a center's place. Say what you saw.
 7. **Hand over:** what was built, from which commit, where it runs, how to back it up (Setup, "Back
    up or move"), and what the part's sheet says doesn't work there yet.
+
+8. Give the owner the checked source snapshot, revision and separately recorded checksum, license
+   and notices, locked dependencies, matching WASM, build and verification tools and [owner guide](../../../OWNER.md).
+   Package reviewed source only. Exclude private history, local settings, credentials and records.
+   In a fresh directory without the builders' workspace, run `node scripts/check-owner.mjs` with the
+   pinned Node. Have a second maintainer demonstrate setup, a reversible local change and recovery
+   using the owner's own access. Record untested steps and limitations. Confirm responsibility
+   transfer with the owner. Future maintenance belongs to them.

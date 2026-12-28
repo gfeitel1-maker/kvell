@@ -1,0 +1,60 @@
+@import 'c/kvellStyles';
+
+/* Where things sit; how they look is the shared pieces' (D302). */
+.card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.card > p,
+.steps {
+    margin: 0;
+}
+
+/* A row's questions, or its words with what is under them, beside its tag. */
+.row > .question {
+    flex: 1;
+    min-width: 0;
+}
+
+.question,
+.names {
+    display: grid;
+    justify-items: start;
+}
+
+.question > .kv-field {
+    width: 100%;
+    max-width: var(--kv-field-wide);
+}
+
+/* The one box typed into there, no wider than the page's others. */
+.adding {
+    max-width: var(--kv-field-wide);
+}
+
+/* One person of a location, and the way to change how they open it at the row's far edge. */
+.names,
+.name {
+    width: 100%;
+}
+
+.name {
+    display: flex;
+    align-items: center;
+}
+
+.name > span {
+    flex: 1;
+    min-width: 0;
+}
+
+@media (max-width: 599.98px) {
+    .row {
+        flex-wrap: wrap;
+    }
+
+    .row > .question {
+        flex-basis: 100%;
+    }
+}

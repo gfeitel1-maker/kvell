@@ -1,0 +1,11 @@
+[package]
+name = "kvell-access"
+version = "0.1.0"
+description = "Kvell's access question (docs/engineering/access-question.md): who may do what in a center with departments"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kvell-rules = { path = "../rules" }

@@ -10,6 +10,9 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
 For any AI tool with a shell, working for a center on its own copy of Kvell. Say what happens in the
 words of the people planning the day.
 
+**"Moving over to People and access" is something else:** the center stays where it is, and super admins decide who opens what. That is
+`salesforce/skills/move-over` or `cloudflare/skills/move-over-cloudflare`.
+
 What moves is three things, kept apart: what Kvell does (the protocol, `docs/protocol`), the
 center's own changes (`OUR-CHANGES.md` and the `OURS` statements), and its data (a **Kvell file**,
 `docs/protocol/file.md`: everything at one location, in no vendor's format).
@@ -23,6 +26,9 @@ commit one, or ask for one in the chat. To help with a problem, go by what Kvell
 In Kvell, **Setup**, **History**, then under **Back up or move**, **Download a Kvell file**. One for each location.
 Opened in the same Kvell only to look, it adds a second location: change nothing in it, then remove it
 there (**Setup**, **The center**, **Remove this location**). Once changed, it can't be removed.
+
+A Kvell file never holds who may open the location, so it is no copy of that. In a center moved over to People and access, one opened there is a
+new location, open to whoever opened it and nobody else.
 
 ## Move
 
@@ -51,7 +57,8 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 6. Kvell checks, and says **Everything arrived** or lists what didn't. Anything listed: stop, and
    find out why before anyone uses it. Then have the person look at today and one teacher's week in both.
 7. Set up what doesn't move: who can open each location, the email address, the form's link, where
-   the new place has them.
+   the new place has them. The new Kvell starts not moved over to People and access, even when the old one was: have the person write down
+   first, from People and access, who opens what and who the super admins are. Whoever was removed there must not be let in at the new place by habit.
 8. Keep the old Kvell as it was until the person says they are done with it. Never delete it, or the
    file, yourself.
 

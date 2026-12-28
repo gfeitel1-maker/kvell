@@ -142,6 +142,11 @@ const ALLOWED = [
     ['kvellStandIn/kvellStandIn.ts', 'Put ${} in for ', "SHOW-161: said in the person's pop-up, open over the saved line"],
     ['kvellStandInDay/kvellStandInDay.ts', 'Put ${} in for ', "SHOW-161: said in the person's pop-up, open over the saved line"],
     ['kvellStandInDay/kvellStandInDay.ts', 'Took ${} out of ', "SHOW-161: said in the person's pop-up, open over the saved line"],
+    // The move to People and access: its answers are kept with its draft, outside the history, so the saved line never says any of it.
+    ['kvellMove/kvellMove.ts', 'Added.', 'access-move.md: someone added to the draft of a move'],
+    ['kvellMoveWords/kvellMoveWords.ts', 'Let in to ${}.', 'access-move.md: an answer to choose, not a save'],
+    ['kvellMoveWords/kvellMoveWords.ts', 'Changed outside People and access.', 'access-move.md: what became of a location since the move, by someone else'],
+    ['kvellMoveWords/kvellMoveWords.ts', 'Changed in People and access ${}${}.', 'access-move.md: as above'],
     // Not a save at all: how things stand, an instruction, a hint, or a copy to the clipboard.
     ['kvellGrid/kvellGrid.ts', 'Marked fine ${}.', "SHOW-60: a room's state, read out with it"],
     ['kvellTeacherWeek/kvellTeacherWeek.ts', 'Changed for this day only.', "a block's state, in its hint"],

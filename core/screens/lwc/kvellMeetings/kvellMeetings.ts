@@ -14,14 +14,14 @@
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 import { LightningElement, api } from 'lwc';
-import { activeOn, choosable, cycleWeeks } from 'c/kvellRules';
+import { choosable, cycleWeeks, hasLeft, onTheList } from 'c/kvellRules';
 import { spoken } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
 import { word, Word, aWord, Plural, plural, count } from 'c/kvellWords';
 import { longDate, checkTimes, isDate, toMinutes, addDays } from 'c/kvellDateTime';
 import { nameList } from 'c/kvellCalendarRules';
 import { NO_SAVES, send as track, settle } from 'c/kvellSaveTracker';
-import type { Records, Id, DateText, TimeText, Meeting } from 'kvell/types';
+import type { Records, Id, DateText, TimeText, Meeting, Teacher } from 'kvell/types';
 import type { Saves, Answer, Settled } from 'c/kvellSaveTracker';
 
 /** a meeting's form; `dates` its chosen dates from today on when it has several, kept as they are; `weeks` (R45) the weeks ticked, "1,3" ('' every week, 'none' none) */
@@ -233,7 +233,7 @@ export default class KvellMeetings extends LightningElement {
             // Someone no longer active isn't said to be in it (their meetings end with them, planNotReturning).
             const teachers = this.data?.teachers ?? [];
             const people = g.records
-                .filter((m) => activeOn(teachers.find((t) => t.id === m.teacherId), this.today))
+                .filter((m) => !hasLeft(teachers.find((t) => t.id === m.teacherId), this.today))
                 .map((m) => names.get(m.teacherId) ?? NO_NAME)
                 .sort((a, b) => a.localeCompare(b));
             return {
@@ -286,13 +286,13 @@ export default class KvellMeetings extends LightningElement {
         return WEEKDAYS.map((d) => ({ value: d, label: d, selected: this.form?.weekday === d }));
     }
 
-    /** Everyone active on the meeting's day (or today, for a weekly one), A to Z, each ticked when in it. */
+    /** Everyone active on the meeting's day (or not gone by today, for a weekly one), A to Z, each ticked when in it. */
     get peopleOptions() {
         const form = this.form;
         if (!form) return [];
-        const on = form.when === 'day' && isDate(form.date) ? form.date : this.today;
+        const there: (t: Teacher) => boolean = form.when === 'day' && isDate(form.date) ? (t) => choosable(t, form.date as DateText) : (t) => onTheList(t, this.today);
         return (this.data?.teachers ?? [])
-            .filter((t) => choosable(t, on) || form.people.includes(t.id))
+            .filter((t) => there(t) || form.people.includes(t.id))
             .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME, checked: form.people.includes(t.id) }))
             .sort((a, b) => a.name.localeCompare(b.name));
     }

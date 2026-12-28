@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Seq__c</fullName>
+    <description>Its place in the access record, from 0. Unique and required, so two changes at once can never share a place.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Its place in the access record. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Seq</label>
+    <precision>9</precision>
+    <required>true</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <type>Number</type>
+    <unique>true</unique>
+</CustomField>

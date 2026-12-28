@@ -191,3 +191,17 @@ describe('FILE-9 opening a Kvell file', () => {
         expect([text(el, 'label'), text(el, '[data-note="chosen"]')]).toEqual(["The center's name", `${file.location}, saved on a day it doesn't say`]);
     });
 });
+
+describe('KIND-6 what a file held, in the location\'s words', () => {
+    test('KIND-6 special programs are counted in its word for one', async () => {
+        const said = async (words) => {
+            const el = render({ data: { ...data, words }, work: { did: 'open', location: 'new', name: 'X', report: { counts: { programs: 2 }, problems: [] } } });
+            await settle();
+            const lines = [...el.shadowRoot.querySelectorAll('.file-lines li')].map((l) => l.textContent);
+            clearPage();
+            return lines;
+        };
+        expect(await said({})).toEqual(['2 special programs']);
+        expect(await said({ program: 'odd fandango', programs: 'odd fandangos' })).toEqual(['2 odd fandangos']);
+    });
+});

@@ -5,11 +5,13 @@
         <!-- D262: History holds the day's changes, then Back up or move in a card of its own (FILE-9). -->
         <div lwc:if={isHistory} class="history-page kv-main">
             <c-kvell-history class="history" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
-            <section class="kv-card kv-surface backup" aria-labelledby="backup-title">
+            <section lwc:if={showBackup} class="kv-card kv-surface backup" aria-labelledby="backup-title">
                 <div class="kv-list-head"><h2 id="backup-title" class="kv-title">Back up or move</h2></div>
                 <c-kvell-file-panel data={data} open-only={openOnly} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
             </section>
         </div>
+        <template lwc:if={assignmentSubpage}><slot></slot></template>
+        <template lwc:else>
 
         <!-- D116, D226: Messages: the section's settings in the wording's card, a message's wording opened in the side panel beside it. -->
         <c-kvell-message-wording lwc:if={isChannels} class="wording kv-main" label={channelsTitle} data={data} today={today} saved={saved} outer-status={statusShown} onsave={passImportSave}>
@@ -84,6 +86,17 @@
                         <c-kvell-time-field data-field="openTime" label="Opens at (required)" required value={centerDraft.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishCenter}></c-kvell-time-field>
                         <c-kvell-time-field data-field="closeTime" label="Closes at (required)" required value={centerDraft.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={finishCenter}></c-kvell-time-field>
                     </div>
+                    <template lwc:if={assignmentSection}>
+                        <label class="kv-field wide">Breaks
+                            <select class="kv-select" onchange={chooseBreak}>
+                                <template for:each={breakOptions} for:item="option">
+                                    <option key={option.value} value={option.value} selected={option.selected}>{option.label}</option>
+                                </template>
+                            </select>
+                        </label>
+                        <p class="kv-label wide">{assignmentPeriod}</p>
+                    </template>
+                    <template lwc:else>
                     <fieldset class="kv-fieldset wide">
                         <legend>Open on (required)</legend>
                         <span lwc:if={errors.openWeekdays} id="openWeekdays-error" class="kv-error">{errors.openWeekdays}</span>
@@ -155,7 +168,7 @@
                         <div>
                             <label class="kv-check">
                                 <input type="checkbox" class="kv-focus" data-field="formOn" checked={centerDraft.formOn} aria-describedby="formOn-hint" onchange={toggleFormOn} />
-                                <span>Teachers can send requests on the form page</span>
+                                <span>{formOnLabel}</span>
                             </label>
                         </div>
                         <span id="formOn-hint" class="kv-label">{formOnHint}</span>
@@ -165,37 +178,42 @@
                     <!-- SETUP-188 (D199, LEAVE-82): only where Kvell has its own address to take mail at, or while ticked, so it can be unticked. -->
                     <label lwc:if={offerTeachersEmail} class="kv-check wide">
                         <input type="checkbox" class="kv-focus" data-field="teachersEmail" checked={centerDraft.teachersEmail} onchange={toggleTeachersEmail} />
-                        <span>Teachers may also email time-off requests here, from their own address</span>
+                        <span>{teachersEmailLabel}</span>
                     </label>
                     <!-- SETUP-185 (D197, R47): the teacher form's rules on dates, and a note for the admin. -->
                     <div class="kv-field wide">
                         <label for="center-noticeHours">Notice needed, in hours</label>
                         <input id="center-noticeHours" class="kv-input" inputmode="numeric" data-field="noticeHours" value={centerDraft.noticeHours} placeholder="None" aria-invalid={invalid.noticeHours} aria-describedby={described.noticeHours} oninput={typeCenter} onchange={finishCenter} />
-                        <span id="noticeHours-hint" class="kv-label">For time off other than sick time. The teacher form turns away a request with less.</span>
+                        <span id="noticeHours-hint" class="kv-label">{noticeHint}</span>
                         <span lwc:if={errors.noticeHours} id="noticeHours-error" class="kv-error">{errors.noticeHours}</span>
                     </div>
                     <div class="kv-field wide">
-                        <label for="center-formWords">When the teacher form can't take a request, it says</label>
+                        <label for="center-formWords">{formWordsLabel}</label>
                         <input id="center-formWords" class="kv-input" data-field="formWords" value={centerDraft.formWords} placeholder="Please contact the office." aria-invalid={invalid.formWords} aria-describedby={described.formWords} oninput={typeCenter} onchange={finishCenter} />
                         <span id="formWords-hint" class="kv-label">After too little notice, or a day marked "No new time off" on the Calendar.</span>
                         <span lwc:if={errors.formWords} id="formWords-error" class="kv-error">{errors.formWords}</span>
                     </div>
                     <label class="kv-check wide">
                         <input type="checkbox" class="kv-focus" data-field="noteRoomOut" checked={centerDraft.noteRoomOut} onchange={toggleRoomOut} />
-                        <span>On Time off, note when another teacher in the room is already out then</span>
+                        <span>{noteRoomOutLabel}</span>
                     </label>
                     <!-- SETUP-187 (D199, MSG-66): telling the teacher, and who they talk to. -->
                     <label class="kv-check wide">
                         <input type="checkbox" class="kv-focus" data-field="tellTeacher" checked={centerDraft.tellTeacher} onchange={toggleTellTeacher} />
-                        <span>When time off is accepted or not approved, draft a message to the teacher</span>
+                        <span>{tellTeacherLabel}</span>
                     </label>
                     <div class="kv-field wide">
-                        <label for="center-centerContact">Teachers talk to, about time off</label>
+                        <label for="center-centerContact">{centerContactLabel}</label>
                         <input id="center-centerContact" class="kv-input" data-field="centerContact" value={centerDraft.centerContact} placeholder="the office" aria-invalid={invalid.centerContact} aria-describedby={described.centerContact} oninput={typeCenter} onchange={finishCenter} />
                         <span id="centerContact-hint" class="kv-label">Said in a message when time off can't be approved: "Please talk to the office."</span>
                         <span lwc:if={errors.centerContact} id="centerContact-error" class="kv-error">{errors.centerContact}</span>
                     </div>
+                    </template>
                 </div>
+                <template lwc:if={assignmentSection}>
+                    <slot name="team"></slot>
+                </template>
+                <template lwc:else>
                 <div class="kv-actions">
                     <template lwc:if={sectionUnsaved}>
                         <button lwc:if={sectionRefused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
@@ -220,10 +238,21 @@
                     </div>
                     <c-kvell-remove-location data={data} locations={locations} saved={saved}></c-kvell-remove-location>
                 </template>
+                <!-- Quiet ways to a page the list of screens doesn't have: the move while one is open, and People and access while one person runs everything. -->
+                <button lwc:if={opensMove} class="kv-link kv-link_forward kv-focus" data-action="open-move" onclick={openMove}>Move to People and access</button>
+                <button lwc:if={isOneAdmin} class="kv-link kv-link_forward kv-focus" data-action="let-someone" onclick={openPeople}>Let someone else use Kvell</button>
+                </template>
             </template>
 
             <template lwc:if={isWhoOpens}>
-                <c-kvell-who-opens access={access} words={words} saved={saved} onneedaccess={passNeedAccess} onsave={passImportSave}></c-kvell-who-opens>
+                <!-- Where Kvell keeps who opens what, People and access says it, and this section only points there. -->
+                <template lwc:if={isMovedOver}>
+                    <p class="kv-label">{whoOpensNow}</p>
+                    <div lwc:if={opensPeople} class="kv-actions">
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="open-people" onclick={openPeople}>Open People and access</button>
+                    </div>
+                </template>
+                <c-kvell-who-opens lwc:else access={access} words={words} saved={saved} onneedaccess={passNeedAccess} onsave={passImportSave}></c-kvell-who-opens>
             </template>
 
             <template lwc:if={isWords}>
@@ -287,7 +316,7 @@
                     onopenimport={openImport} onnavigate={passNavigate}></c-kvell-new-year>
             </template>
 
-            <div class="import-section" hidden={importHidden}>
+            <div lwc:if={showBackup} class="import-section" hidden={importHidden}>
                 <div class="kv-list-head"><h2 class="kv-title">Import from a spreadsheet</h2></div>
                 <c-kvell-import data={data} today={today} from={from} saved={saved} onsave={passImportSave}></c-kvell-import>
             </div>
@@ -324,5 +353,6 @@
                 </section>
             </aside>
         </div>
+        </template>
     </div>
 </template>

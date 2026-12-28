@@ -276,6 +276,18 @@ describe('SETUP-110 who isn\'t returning for a new school year (D153)', () => {
         expect(out.change.changes.filter((c) => c.kind === 'usualBlock').map((c) => c.record?.id ?? c.id)).toEqual(['m1', 'm2', 'm3', 'f1']);
     });
 
+    test('SETUP-110 DATA-68 one whose first day is that day or later never starts: made inactive, not given an inactive day before their first; one already started by then stops as anyone does', () => {
+        const stopOf = (firstDay) => {
+            const data = center();
+            data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay } : t));
+            return planNotReturning(data, MONDAY, FIRST, ['t-ana', 't-ben']).change.changes.filter((c) => c.kind === 'teacher').map((c) => c.record);
+        };
+        const ana = { id: 't-ana', inactiveFrom: FIRST };
+        expect(stopOf('2027-02-01')).toEqual([ana, { id: 't-ben', active: false }]);
+        expect(stopOf(FIRST)).toEqual([ana, { id: 't-ben', active: false }]);
+        expect(stopOf('2026-12-14')).toEqual([ana, { id: 't-ben', inactiveFrom: FIRST }]);
+    });
+
     test('SETUP-110 nobody ticked, or only someone inactive or unknown, sends nothing and says why', () => {
         const data = center();
         data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t));

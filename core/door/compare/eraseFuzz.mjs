@@ -18,7 +18,7 @@
  *   3. an Undo of another teacher's or a room's earlier change, after the erasure, still works and puts back exactly
  *      what was there, never "(removed)" or "Former teacher" (HIST-28).
  *
- *   node core/door/compare/eraseFuzz.mjs [--seeds 1,2,3] [--runs 100] [--seed S --run R --show] [--no-rust] [--door file.js]
+ *   node core/door/compare/eraseFuzz.mjs [--seeds 1,2,3] [--runs 100] [--seed S --run R --show] [--jobs 1|2|3] [--no-rust] [--door file.js]
  *
  * memoryDoor always (or the memoryDoor in --door, such as an older copy kept outside the repository); the keeper in Rust
  * as built (core/door/kvellDoor.wasm, through core/door/rustDoor.ts) too, unless KVELL_FUZZ_RUST=0 (or --no-rust).
@@ -60,20 +60,23 @@ const OBJECT = {
     requests: 'Kvell_Request__c', messages: 'Kvell_Message__c', overrides: 'Kvell_Override__c', programs: 'Kvell_Program__c', meetings: 'Kvell_Meeting__c',
     calendarEvents: 'Kvell_Calendar_Event__c', messageTemplates: 'Kvell_Message_Template__c', specialDays: 'Kvell_Special_Day__c', dailyCounts: 'Kvell_Daily_Count__c'
 };
-const WHY = {
+const aPlace = (w) => `a ${w.room}, ${w.program} or ${w.ageGroup}`;
+/** HIST-34, KIND-13: why a name was left and what else was, in the center's words for a teacher, room, program and age group. */
+const whySaid = (w) => ({
     oneWord: "Kvell can't tell a name of one word from other people's",
-    otherNow: 'another teacher here has the same name',
-    otherBefore: 'another teacher here had the same name',
-    placeNow: 'a room, program or age group here has the same name',
-    placeBefore: 'a room, program or age group here had the same name'
-};
-const KEPT = [
+    otherNow: `another ${w.teacher} here has the same name`,
+    otherBefore: `another ${w.teacher} here had the same name`,
+    placeNow: `${aPlace(w)} here has the same name`,
+    placeBefore: `${aPlace(w)} here had the same name`
+});
+const keptSaid = (w) => [
     ['earlierName', 'a name they had before'],
-    ['earlierPlace', 'their name in what a room, program or age group was called before'],
-    ['shared', 'an email address or mobile another teacher also has'],
+    ['earlierPlace', `their name in what ${aPlace(w)} was called before`],
+    ['shared', `an email address or mobile another ${w.teacher} also has`],
     ['unknownSender', "requests from senders Kvell can't link to them"],
     ['otherForm', 'their mobile written another way']
 ];
+const GENERAL = "Their name or some of their details may still be in text you can't open. Someone who opens it can look."; // DATA-82
 const and = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /** A name as the generator compares names it chose itself: apostrophes alike, letter case ignored. */
@@ -120,7 +123,7 @@ function makeRun(seed, run) {
     const renamedRoom = r.chance(0.3) ? { was: r.chance(0.1) ? P : `${P} Hall`, now: 'Twos 3' } : null;
     const programs = ['Story Hour', ...(r.chance(0.4) ? [`Story Hour with ${P}`] : [])];
     const ageGroups = ['Toddlers', ...(r.chance(0.35) ? [`${P}'s Twos`] : [])];
-    const words = r.chance(0.3) ? { room: 'classroom', rooms: 'classrooms', program: 'event', ageGroup: 'class' } : null;
+    const words = r.chance(0.3) ? { teacher: 'educator', room: 'classroom', rooms: 'classrooms', program: 'event', ageGroup: 'class' } : null;
 
     const othersNow = others.map((o) => o.now);
     const othersBefore = others.filter((o) => o.before).map((o) => o.before);
@@ -230,10 +233,34 @@ function pieces(r, f) {
     return () => r.pick(all)();
 }
 
-/** The changes making the run's history, through the door, then the erasure. */
-export function play(make, seed, run) {
-    const { r, facts: f, records } = makeRun(seed, run);
-    const door = make(clone(records), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' }, overseers: ['u1'] });
+/**
+ * The same center with one or two departments more, moved over, where the person has a job in each (DATA-82): what the run
+ * makes at the first must come out as it does with one job, and what each other keeps of them must be gone, whichever they are erased from.
+ * u1 opens only the first, and u3 only the one they are erased from (`from`), so nothing it changes reaches the others (DATA-81): their earlier name, addresses and mobiles are known there alone.
+ */
+function withJobs(records, jobs, name, from) {
+    const places = ['c1', 'c2', 'c3'].slice(0, jobs);
+    const p = records.teachers[0];
+    const more = clone(records);
+    for (const list of ['ageGroups', 'rooms', 'programs', 'specialDays', 'teachers']) for (const x of more[list]) x.Center__c = 'c1';
+    for (const id of places.slice(1)) {
+        more.centers.push({ ...more.centers[0], Id: id, Name: `Department ${id}` });
+        more.rooms.push({ Id: `room-${id}`, Name: 'Blue Room', Center__c: id, Active__c: true, Child_Count__c: 8 });
+        more.teachers.push({ Id: `p-${id}`, Name: name, Center__c: id, Employee_Number__c: p.Employee_Number__c, Active__c: false, Role__c: 'Lead' });
+    }
+    const joined = places.map((id, i) => ({ Person: 'new-1', Job: i ? `p-${id}` : 'p', By: 'u1', At: '2020-01-01T10:00:00.000Z', Number: String(i) }));
+    const access = {
+        zone: 'America/New_York', parts: [{ Id: 'whole', Under: null, Name: 'Whole center' }, ...places.map((Id) => ({ Id, Under: 'whole' }))], users: [{ Id: 'u1', Person: 'Dana', Super: true }, { Id: 'u2', Person: 'Jordan', Super: true }, { Id: 'u3', Person: 'Sam', Super: true }],
+        positions: [], letIns: [...places.map((Part, i) => ({ Id: `let-u3-${i}`, User: 'u3', Part, From: '2020-01-01', To: i === from ? null : '2020-01-02' })), { Id: 'let-1', User: 'u1', Part: 'c1', From: '2020-01-01', To: null }, { Id: 'let-2', User: 'u2', Part: 'whole', From: '2020-01-01', To: null }], requests: [], record: []
+    };
+    return { records: more, saved: { access, joined }, places };
+}
+
+/** The changes making the run's history, through the door, then the erasure: of someone with one job, or two or three. */
+export function play(make, seed, run, jobs = 1) {
+    const { r, facts: f, records: one } = makeRun(seed, run);
+    const { records, saved, places } = jobs > 1 ? withJobs(one, jobs, f.P, run % jobs) : { records: one, places: ['c1'] };
+    const door = make(clone(records), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan', u3: 'Sam' }, overseers: ['u1'], ...(saved ? { saved: clone(saved) } : {}) });
     const expected = new Map(); // each text written, and what it must become
     const piece = pieces(r, f);
     const say = (list) => {
@@ -327,18 +354,29 @@ export function play(make, seed, run) {
     if (r.chance(0.5)) go('Changed the center', [{ op: 'update', o: 'Kvell_Center__c', id: 'c1', name: 'Birch Test Center', fields: { Center_Contact__c: text(1, 3) } }]);
     if (r.chance(0.5)) go('Changed a special day', [{ op: 'update', o: 'Kvell_Special_Day__c', id: 's1', name: 'Field trip', fields: { From_Calendar__c: text(1, 2) } }]);
 
+    // What each other department keeps of them, in words only the first one's records and history explain.
+    const holds = [f.P, ...(f.E ? [f.E] : []), f.em1, f.em2, ...[f.mo1, f.mo2].filter((m) => m.replace(/\D/g, '').length >= 7)];
+    for (const location of places.slice(1)) {
+        const steps = [{ op: 'create', o: 'Kvell_Override__c', ref: 'n', name: 'A note', fields: { Room__c: `room-${location}`, Date__c: '2020-01-06', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z', Note__c: holds.join('; ') } }];
+        const a = door.apply({ seen: door.now(), location, label: `Wrote of ${f.P}`, area: 'Setup', action: 'Changed', steps }, { by: 'u2' });
+        if (!a.ok) throw new Error(`seed ${seed} run ${run}: a note at ${location} was refused: ${a.message}`);
+    }
+
     // The erasure.
     const before = clone({ records: door.records, history: door.history });
-    const answer = door.apply({ erase: 'p', name: f.P, seen: door.now(), location: 'c1', ...(f.words ? { words: f.words } : {}) });
+    const from = run % jobs;
+    const by = from ? (Math.floor(run / jobs) % 2 ? 'u3' : 'u2') : 'u1';
+    const answer = door.apply({ erase: from ? `p-${places[from]}` : 'p', name: f.P, seen: door.now(), location: places[from], ...(by === 'u2' ? { jobs: places.map((id, i) => (i ? `p-${id}` : 'p')) } : {}), ...(f.words ? { words: f.words } : {}) }, jobs > 1 ? { by } : {});
     if (!answer.ok) throw new Error(`seed ${seed} run ${run}: the erasure was refused: ${answer.message}`);
     const after = clone({ records: door.records, history: door.history });
-    return { f, door, before, after, answer, expected, owned, secrets, undoable };
+    return { f, door, before, after, answer, expected, owned, secrets, undoable, places, from, by, holds };
 }
 
 /** HIST-34: the answer the run's facts call for, in the protocol's words. */
 function saidFor(f) {
     const said = [`${ERASE_LABEL}.`];
-    if (f.why) said.push(`Their name was left in messages, notes and history lines: ${WHY[f.why]}.`);
+    const own = { teacher: 'teacher', room: 'room', program: 'program', ageGroup: 'age group', ...(f.words ?? {}) };
+    if (f.why) said.push(`Their name was left in messages, notes and history lines: ${whySaid(own)[f.why]}.`);
     if (f.stillIn.length) {
         const w = { room: 'room', rooms: 'rooms', program: 'special program', ageGroup: 'age group', ...(f.words ?? {}) };
         const named = f.stillIn.slice(0, 3).map((p) => `the ${w[p.kind]} ${p.name}`);
@@ -346,7 +384,7 @@ function saidFor(f) {
         const screens = [...(f.stillIn.some((p) => p.kind !== 'program') ? [w.rooms[0].toUpperCase() + w.rooms.slice(1)] : []), ...(f.stillIn.some((p) => p.kind === 'program') ? ['Calendar'] : [])];
         said.push(`Their name is still in ${and(named)}. Rename ${f.stillIn.length === 1 ? 'it' : 'them'} in ${and(screens)}. ${f.stillIn.length === 1 ? 'Messages and history that mention it keep the old name.' : 'Messages and history that mention them keep the old names.'}`);
     }
-    const kept = KEPT.filter(([k]) => f.kept[k]).map(([, words]) => words);
+    const kept = keptSaid(own).filter(([k]) => f.kept[k]).map(([, words]) => words);
     if (kept.length) said.push(`Some of their details may still be in other text: ${and(kept)}.`);
     return said.join(' ');
 }
@@ -412,6 +450,32 @@ const shape = (v) =>
         : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, shape(x)]))
             : v;
 
+/** One department's own part of what is kept: what check reads of the first. */
+const partOf = ({ records, history }, place) => ({
+    records: Object.fromEntries(Object.entries(records).map(([list, rows]) => [list, rows.filter((x) => (list === 'centers' ? x.Id : x.Center__c ?? 'c1') === place && !String(x.Room__c ?? '').startsWith('room-'))])),
+    history: history.filter((e) => e.location === place)
+});
+
+/** The faults of a run of two jobs or three: the first department as with one job, and nothing of them kept at the others. */
+function checkJobs(result, seed, run) {
+    const { f, door, after, answer, places, from, by, holds } = result;
+    const wrong = [];
+    const where = (s) => wrong.push(`seed ${seed} run ${run}, ${places.length} jobs: ${s}`);
+    if ((door.state().joined ?? []).length) where('they are still joined');
+    if (!answer.said.startsWith(from ? `${ERASE_LABEL}.` : saidFor({ ...f, kept: { ...f.kept, otherForm: false } }).split(' Some of their details')[0])) where(`the answer said ${JSON.stringify(answer.said)}`);
+    // One who opens that department alone is told only what it held itself, which was a name, and that something may be left (HIST-34).
+    const alone = saidFor({ why: f.why === 'oneWord' ? f.why : '', stillIn: [], kept: {} });
+    if (by === 'u3' && ![alone, `${alone} ${GENERAL}`].includes(answer.said)) where(`someone who opens one department was told ${JSON.stringify(answer.said)}`);
+    for (const place of places.slice(1)) {
+        const t = after.records.teachers.find((x) => x.Id === `p-${place}`);
+        if (t.Name !== FORMER || t.Erased__c !== true || PERSON.slice(1).some((k) => (t[k] ?? null) !== null)) where(`their job at ${place} is ${JSON.stringify(t)}`);
+        const kept = JSON.stringify([after.records.overrides.filter((x) => x.Room__c === `room-${place}`), after.history.filter((e) => e.location === place)]);
+        for (const text of holds.filter((x) => (x !== f.P && x !== f.E) || x.includes(' '))) if (kept.includes(text)) where(`${text} is still kept at ${place}: ${kept}`);
+        if (after.history.filter((e) => e.location === place && e.label === ERASE_LABEL).length !== 1) where(`${place} has not one line of it`);
+    }
+    return [...wrong, ...check({ ...result, before: partOf(result.before, 'c1'), after: partOf(after, 'c1'), answer: null }, seed, run)];
+}
+
 /** The run's faults, in words; none when it holds. */
 function check(result, seed, run) {
     const { f, after, answer, door, secrets, undoable, before } = result;
@@ -446,7 +510,7 @@ function check(result, seed, run) {
 
     // 2: the answer.
     const said = saidFor(f);
-    if (answer.said !== said) where(`the answer said ${JSON.stringify(answer.said)}, not ${JSON.stringify(said)}`);
+    if (answer && answer.said !== said) where(`the answer said ${JSON.stringify(answer.said)}, not ${JSON.stringify(said)}`);
 
     // 3: an Undo of another's change still works, and puts back exactly what was there.
     for (const u of [...undoable].reverse()) {
@@ -460,13 +524,13 @@ function check(result, seed, run) {
         const x = door.records[list].find((y) => y.Id === u.id);
         for (const [k, v] of Object.entries(was)) if (x?.[k] !== v) where(`Undo put ${JSON.stringify(x?.[k])} in ${u.o} ${u.id} ${k}, not ${JSON.stringify(v)}`);
     }
-    for (const t of door.records.teachers) if (t.Id !== 'p' && /\(removed\)|Former teacher/.test(JSON.stringify(t))) where(`teacher ${t.Id} holds ${JSON.stringify(t)}`);
+    for (const t of door.records.teachers) if (!/^p($|-)/.test(t.Id) && /\(removed\)|Former teacher/.test(JSON.stringify(t))) where(`teacher ${t.Id} holds ${JSON.stringify(t)}`);
     for (const list of ['rooms', 'programs', 'ageGroups']) for (const x of door.records[list]) if (String(x.Name).includes(FORMER)) where(`${list} ${x.Id} is called ${JSON.stringify(x.Name)}`);
     return wrong;
 }
 
 /** Runs `runs` runs of each seed on each keeper asked for; the faults found, in words, and how many runs were made. */
-export function eraseFuzz({ seeds = [1, 2, 3], runs = 100, only = null, rust = process.env.KVELL_FUZZ_RUST !== '0', door = memoryDoor } = {}) {
+export function eraseFuzz({ seeds = [1, 2, 3], runs = 100, only = null, jobs = 1, rust = process.env.KVELL_FUZZ_RUST !== '0', door = memoryDoor } = {}) {
     const keepers = [['memoryDoor', (records, options) => door(records, options)]];
     if (rust) {
         const wasm = new WebAssembly.Module(fs.readFileSync(path.join(here, '..', 'kvellDoor.wasm')));
@@ -482,7 +546,7 @@ export function eraseFuzz({ seeds = [1, 2, 3], runs = 100, only = null, rust = p
                 made[keeper].runs += 1;
                 let found;
                 try {
-                    found = check(play(make, seed, run), seed, run);
+                    found = (jobs > 1 ? checkJobs : check)(play(make, seed, run, jobs), seed, run);
                 } catch (e) {
                     found = [e.message];
                 }
@@ -504,8 +568,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const seeds = only ? [only.seed] : (arg('seeds') ?? '1,2,3').split(',').map(Number);
     const door = arg('door') ? (await import(pathToFileURL(path.resolve(arg('door'))).href)).memoryDoor : memoryDoor;
     const rust = !process.argv.includes('--no-rust') && process.env.KVELL_FUZZ_RUST !== '0';
-    const { made, byKeeper, wrong } = eraseFuzz({ seeds, runs: only ? only.run + 1 : Number(arg('runs') ?? 100), only, rust, door });
-    if (only && process.argv.includes('--show')) console.log(JSON.stringify(play(door, only.seed, only.run).after, null, 1));
+    const jobs = Number(arg('jobs') ?? 1);
+    const { made, byKeeper, wrong } = eraseFuzz({ seeds, runs: only ? only.run + 1 : Number(arg('runs') ?? 100), only, jobs, rust, door });
+    if (only && process.argv.includes('--show')) console.log(JSON.stringify(play(door, only.seed, only.run, jobs).after, null, 1));
     for (const w of wrong.slice(0, Number(arg('show-faults') ?? 40))) console.log(w);
     for (const [keeper, { runs, faulty }] of Object.entries(byKeeper)) console.log(`${keeper}: ${runs} runs, ${faulty} with faults`);
     console.log(`${made} runs, ${wrong.length} faults${wrong.length ? ' (run one again with --seed S --run R --show)' : ''}`);

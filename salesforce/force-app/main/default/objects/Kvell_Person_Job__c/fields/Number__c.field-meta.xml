@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Number__c</fullName>
+    <description>The ID number this teacher had just before being joined, to be given back if the job is taken apart.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>The ID number this teacher had before. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Number</label>
+    <length>40</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

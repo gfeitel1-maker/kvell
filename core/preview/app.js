@@ -9,6 +9,10 @@
 // until the page is reloaded.
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
+// Outside the trial, ?center=access opens a center whose access Kvell keeps itself, for People and access (centers/access.js):
+// as a super admin, or as someone else there (access-casey, in charge of one department). ?center=joined opens one where three people
+// have a second job in another department (centers/joined.js). ?center=move and the others of centers/move.js
+// open a center part way through its move to that.
 // ?today=2026-12-07 opens on that day instead of the computer's own date (D255), as the tests and the screen check do.
 // Outside the trial, the 30-room test fixture (syntheticCenter.js, its key below) opens too, never offered in the picker
 // (D274), so the screen check can print the Daily summary of a center of about 30 rooms on one page (PRINT-6).
@@ -21,6 +25,7 @@
 // a preview, in the page's title, with no line describing the center or what the preview is (D228).
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
+import KvellPeople from 'c/kvellPeople';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import KvellTimeOffForm from 'c/kvellTimeOffForm';
 import { describeChange, noticeOf } from 'c/kvellChangeWords';
@@ -28,16 +33,28 @@ import { shownDay, thirtyRoomFixture } from './syntheticCenter';
 import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
+import { accessCenter, accessPerson } from './centers/access';
+import { joinedCenter, joinedPerson } from './centers/joined';
+import { moveCenter, moveKey } from './centers/move';
 import { previewCenter } from './previewCenter';
+import { peopleDesk } from 'c/kvellPeopleDesk';
+import { personDesk, NOBODY_YET } from 'c/kvellPersonDesk';
+import { moveDesk } from 'c/kvellMoveDesk';
 import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
-import { atAGlance } from 'c/kvellRoundUp';
+import { clockIn } from 'c/kvellGrid';
+import { atAGlance, weekPlace } from 'c/kvellRoundUp';
 import { rulesReady } from 'c/kvellRules';
-import { TRIAL } from './trial';
+import { TRIAL, COMBINED } from './trial';
 import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
-const ME = 'preview-you';
+// Only the two reviewed synthetic identities can be selected in a combined public build.
+const example = new URLSearchParams(window.location.search).get('center');
+const accessAs = !TRIAL || (COMBINED && example === 'access') ? accessPerson(example) : null;
+const moving = TRIAL ? null : moveKey(new URLSearchParams(window.location.search).get('center'));
+const joinedAs = !TRIAL || (COMBINED && example === 'joined-both') ? joinedPerson(example) : null;
+const ME = accessAs ?? joinedAs ?? (moving ? 'dana' : 'preview-you');
 const JORDAN = 'preview-jordan';
 const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
@@ -63,8 +80,11 @@ try {
     document.getElementById('app').appendChild(note);
     throw e;
 }
-const places = several ? exampleLocations(SHOWN) : null;
-const data = several ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
+// The moment its access records are placed from: now, or the middle of the day asked for.
+const NOW = TODAY === localToday() ? Date.now() : Date.parse(`${TODAY}T17:00:00Z`);
+const kept = accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : joinedAs ? joinedCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
+const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
+const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
 const earlier = earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
@@ -81,22 +101,35 @@ if (alone) {
         document.getElementById('status').textContent = `Would open ${e.detail.screen} (the Calendar is shown on its own here).`;
     });
 }
-// The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins.
-const center = previewCenter(places ?? data, { me: ME, users: PEOPLE, overseers: [ME, FORM_BY], today: TODAY });
+// The teacher form saves as itself, never as an admin (FORM-3): it may save at any location, named in no list of admins. A center in its
+// move, which has no such form here, would list it among who opens it.
+const center = previewCenter(places ?? data, { me: ME, users: kept?.users ?? PEOPLE, overseers: moving ? [ME] : [ME, FORM_BY], today: TODAY, ...(kept ? { at: NOW, access: kept.access, joined: kept.joined, emails: kept.emails, move: kept.move } : {}) });
 const { door, saver } = center;
+if (center.move) {
+    await center.move.arrive(ME); // they opened Kvell, and the move is worked out before the records are read, as Cloudflare does for every call
+    center.read();
+}
 const status = document.getElementById('status');
+let sharedBoard;
+const projected = records => sharedBoard ? sharedBoard.projectSchool(records) : records;
+export function refreshSchool(adapter) {
+    if (!COMBINED || key !== 'demo' || !canCompare()) return;
+    sharedBoard = adapter;
+    app.data = projected(center.data());
+}
 const firstLocation = center.location();
 const named = (h) => (h.byId === FORM_BY ? { ...h, by: FORM_NAME } : h);
 const history = () => [...center.history().map(named), ...(center.location() === firstLocation ? earlier : [])];
 const form = previewForm(door, { today: TODAY, base: () => `${window.location.origin}${window.location.pathname}${window.location.search}` });
-listen();
+if (center.peopleAlone()) showPeopleAlone();
+else listen();
 
 /** Hands the frame its records, and answers its events. */
 function listen() {
     keepDraftsApart(center.location()); // before any screen can show another's
     app.location = center.location();
     app.locations = center.locations();
-    app.data = center.data();
+    app.data = projected(center.data());
     app.today = TODAY;
     app.addEventListener('switchlocation', (e) => showLocation(e.detail.id));
     app.addEventListener('addlocation', (e) => {
@@ -120,13 +153,16 @@ function listen() {
         const apply = async (change) => door.apply(change);
         const here = { location: center.location(), words: center.data().words, savedAt: new Date().toISOString(), others: center.locations().map((l) => l.name) };
         await fileWork({ ...door.file, apply }, detail, here, (work) => (app.fileWork = work), (e) => e.message);
-        app.data = center.read();
+        app.data = projected(center.read());
         app.locations = center.locations();
     });
     app.addEventListener('needdata', (e) => {
         // The synthetic center's usual weeks cover every date already.
         if (!TRIAL) status.textContent = `Showing ${e.detail.date}.`;
     });
+    listenForPeople();
+    listenForPerson();
+    if (center.move) listenForMove();
     app.addEventListener('needaccess', () => {
         app.access = door.whoCanOpen(center.location());
     });
@@ -140,7 +176,10 @@ function listen() {
     });
     app.addEventListener('shown', (e) => {
         if (e.detail.screen !== 'locations') return;
-        app.overview = center.locations().map(({ id, name }) => ({ id, name, counts: atAGlance({ data: toCenterData(door.load(null, null, id).records), today: TODAY }) }));
+        app.overview = center.locations().map(({ id, name }) => {
+            const answer = center.load(id);
+            return { id, name, counts: atAGlance({ data: { ...toCenterData(answer.records), ...(answer.notHere ? { notHere: answer.notHere } : {}) }, today: TODAY }) };
+        });
     });
     app.addEventListener('needhistory', (e) => {
         const { day, area } = e.detail;
@@ -149,13 +188,13 @@ function listen() {
     });
     app.addEventListener('save', async (e) => {
         const { change } = e.detail;
-        const result = await saver.save(change);
+        const result = await (sharedBoard?.saveSchool(change) ?? saver.save(change));
         // Every change sent with a token is answered, so no screen waits for ever (SHOW-134).
         if (!result || result.asked) {
             if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "That change wasn't saved.", said: null };
             return;
         }
-        app.data = center.data();
+        app.data = projected(center.data());
         if (change.type === 'whoOpens') app.access = door.whoCanOpen(center.location());
         app.undoable = saver.undoable();
         // A refusal with no words says what the Salesforce frame says of one (kvellSalesforceApp's messageOf).
@@ -166,6 +205,59 @@ function listen() {
         // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
         if (change.type !== 'undo' && (!result.ok || result.draftProblem)) app.notice = { text: [result.ok ? '' : `Not saved: ${refusal}`, result.draftProblem].filter(Boolean).join(' '), refused: !result.ok };
         if (change.token) app.saved = { token: change.token, ok: result.ok, error: result.ok ? null : refusal, said: result.said ?? null };
+    });
+}
+
+/** People and access, answered as Kvell in Salesforce answers it: through c/kvellPeopleDesk, the records read again after a change. */
+function listenForPeople() {
+    const shown = app;
+    const desk = peopleDesk(center.people, (people) => (shown.people = people), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+    app.addEventListener('peoplework', async ({ detail }) => {
+        const answer = await desk(detail);
+        if (!answer?.ok || !['change', 'erase'].includes(detail.do) || shown !== app || center.peopleAlone()) return;
+        app.data = projected(center.read());
+        app.locations = center.locations();
+    });
+}
+
+/** The open teacher's jobs in other departments, through c/kvellPersonDesk, the records read again after a change. */
+function listenForPerson() {
+    const shown = app;
+    shown.person = NOBODY_YET;
+    const again = async () => {
+        await center.person.again();
+        if (shown === app) app.data = projected(center.data());
+    };
+    const desk = personDesk({ ...center.person, again }, (person) => (shown.person = person), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+    app.addEventListener('personwork', ({ detail }) => void desk(detail));
+}
+
+/** The page of the move to People and access, through c/kvellMoveDesk, the records read again once the center is moved over. */
+function listenForMove() {
+    const shown = app;
+    const isMoved = (move) => move?.stage === 'moved' || move?.stage === 'done';
+    const desk = moveDesk(center.move, (move) => {
+        const was = shown.move;
+        shown.move = move;
+        if (!was?.stage || isMoved(was) || !isMoved(move) || shown !== app) return;
+        app.data = projected(center.read());
+        app.locations = center.locations();
+    }, { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+    app.addEventListener('movework', ({ detail }) => void desk(detail));
+}
+
+/** Someone who opens no department and still runs access, or is in charge of a part of the center: that screen, by itself. */
+function showPeopleAlone() {
+    app = createElement('c-kvell-people', { is: KvellPeople });
+    app.alone = true;
+    listenForPeople();
+    app.addEventListener('lookagain', () => {
+        center.read();
+        if (center.peopleAlone()) return;
+        const next = createElement('c-kvell-app', { is: KvellApp });
+        app.replaceWith(next);
+        app = next;
+        listen();
     });
 }
 
@@ -217,7 +309,7 @@ function showForm() {
         formShown.remove();
         formShown = null;
         for (const child of holder.children) child.hidden = false;
-        app.data = center.read();
+        app.data = projected(center.read());
     }
     if (!wanted) return;
     formShown = document.createElement('div');
@@ -243,10 +335,18 @@ function showPicker(chosen) {
     words.textContent = 'Example center';
     label.append(words);
     const select = document.createElement('select');
+    if (COMBINED) select.title = 'Changing example resets both departments';
     for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
     select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
     // The 30-room test fixture is never listed (D274); opened by its key outside the trial, the picker names it, chosen.
     if (!TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms') select.append(new Option('30-room test fixture', 'thirty-rooms', false, true));
+    if (!TRIAL && accessAs) select.append(new Option('People and access', 'access', false, true));
+    if (!TRIAL && joinedAs) select.append(new Option('One person, two departments', 'joined', false, true));
+    if (COMBINED) {
+        select.append(new Option('People and access', 'access', false, Boolean(accessAs)));
+        select.append(new Option('Shared staff', 'joined-both', false, Boolean(joinedAs)));
+    }
+    if (!TRIAL && moving) select.append(new Option('The move to People and access', moving, false, true));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);
         url.searchParams.set('center', select.value);
@@ -254,6 +354,13 @@ function showPicker(chosen) {
     });
     label.append(select);
     header.append(label);
+    if (COMBINED) {
+        const link = document.createElement('a');
+        link.className = 'camp-link';
+        link.href = '/camp';
+        link.textContent = 'Camp staff';
+        header.append(link);
+    }
 }
 
 // Preview only: ?other=1 plays a second admin, Jordan, adding two covers a few seconds after the
@@ -269,7 +376,7 @@ if (!TRIAL && new URLSearchParams(window.location.search).get('other')) {
             door.apply({ ...describeChange(change, held), seen: door.now(), words: held.words ?? {}, steps: toDoorSteps(change, held) }, { by: JORDAN });
         }
         const arrived = center.history().slice(0, door.history.length - made);
-        app.data = center.read();
+        app.data = projected(center.read());
         app.notice = { text: noticeOf(arrived, ME, app.data.words) };
     }, 3000);
 }
@@ -300,3 +407,16 @@ function localToday() {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
+
+// Combined preview only. Expose counts, never another department's records.
+export function canCompare() {
+    return !accessAs && !joinedAs && !several && !center.peopleAlone();
+}
+export function schoolWeek(week) {
+    if (!canCompare()) return [];
+    const data = projected(center.data());
+    const now = clockIn(data.center?.timeZone, Date.now());
+    return weekPlace({ data, today: TODAY, week, now }).days;
+}
+
+export { TODAY };

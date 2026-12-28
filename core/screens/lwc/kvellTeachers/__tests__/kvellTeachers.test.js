@@ -2800,3 +2800,26 @@ describe('SHOW-134 the teacher, a block and the status line they share', () => {
         expect(status(el)).toBe("Ana Example's block on Tuesday (Toddlers) wasn't moved: No.");
     });
 });
+
+describe('TEACH-672 someone whose first day is still to come', () => {
+    const later = (more = {}) => smallCenter({ teachers: smallCenter().teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay: '2026-12-15', ...more } : t)) });
+
+    test('TEACH-672 DATA-68 they are in their usual group with the day they start, never among the inactive', () => {
+        const el = render(later());
+        expect(namesIn(el, 'inactive')).toEqual([]);
+        expect(factsOf(el, 't-ben')).toBe(`${factsOf(render(), 't-ben')}, starts Dec 15`);
+        expect(factsOf(render(later({ inactiveFrom: '2027-01-04' })), 't-ben')).toMatch(/, starts Dec 15, inactive from Jan 4$/);
+        // From the day itself, and once gone, nothing is said of it.
+        expect(factsOf(render(later({ firstDay: MONDAY })), 't-ben')).toBe(factsOf(render(), 't-ben'));
+        const gone = render(later({ active: false }));
+        expect(namesIn(gone, 'inactive')).toEqual(['Ben Sample']);
+        expect(factsOf(gone, 't-ben')).not.toContain('starts');
+    });
+
+    test('TEACH-672 their card shows them active, with the day under Active', async () => {
+        const el = render(later());
+        await choose(el, 't-ben');
+        expect($(el, '[data-field="active"]').checked).toBe(true);
+        expect($(el, '[id^="active-hint"]').textContent).toBe('Starts Tue, Dec 15. Past days are kept.');
+    });
+});

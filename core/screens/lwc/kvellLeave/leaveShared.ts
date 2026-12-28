@@ -3,7 +3,7 @@ import { compareNames } from 'c/coveragePlaces';
 import { Word, aWord } from 'c/kvellWords';
 import { NOT_SAVED_YET, heldReason } from 'c/kvellAutosave';
 import { firstInError, summaryWords } from 'c/kvellFieldErrors';
-import { choosable } from 'c/kvellRules';
+import { choosable, onTheList } from 'c/kvellRules';
 import type { Records, Teacher, Id, DateText } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 import type { FieldErrors } from 'c/kvellFieldErrors';
@@ -53,8 +53,17 @@ export function teacherName(teachers: readonly Teacher[], id: Id | null | undefi
 
 /** Active teachers by name, for choosing one: active on `date` (R5: one inactive from a later day still is, D153). */
 export function activeTeachers(teachers: readonly Teacher[], date: DateText): { id: Id, name: string }[] {
+    return namesOf(teachers.filter((t) => choosable(t, date)));
+}
+
+/** Who a request can be from: active on its first day; with no day yet, anyone who hasn't left by `today` (DATA-68: one who starts later among them). */
+export function requestTeachers(teachers: readonly Teacher[], startDate: DateText | '' | null | undefined, today: DateText): { id: Id, name: string }[] {
+    return startDate ? activeTeachers(teachers, startDate) : namesOf(teachers.filter((t) => onTheList(t, today)));
+}
+
+/** Teachers as a choice's options, by name. */
+function namesOf(teachers: readonly Teacher[]): { id: Id, name: string }[] {
     return teachers
-        .filter((t) => choosable(t, date))
         .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
         .sort((a, b) => compareNames(a.name, b.name));
 }

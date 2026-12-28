@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
 import { word, Word } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { hold, kept, letGo } from 'c/kvellDraft';
 import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
 import { longDate } from 'c/kvellDateTime';
@@ -41,8 +42,8 @@ const PLACES = { setup: 'import:setup' };
  * (IMPORT-4); the first setup's box offers it too (SETUP-170).
  * @param words the center's words
  */
-export function downloadTemplate(words: Record<string, string> | undefined) {
-    const bytes = writeWorkbook(templateSheets(words));
+export function downloadTemplate(words: Record<string, string> | undefined, center?: object | null) {
+    const bytes = writeWorkbook(templateSheets(words, sheetOf(center)));
     const link = document.createElement('a');
     link.href = `data:${XLSX};base64,${toBase64(bytes)}`;
     link.download = 'Kvell import template.xlsx';
@@ -116,7 +117,7 @@ export default class KvellImport extends LightningElement {
         const on = this._from;
         if (!on || !this.today || on <= this.today) return '';
         const w: (k: string) => string = (k) => word(k, this.words);
-        return `For the new school year: who is in which ${w('room')}, and when, changes from ${longDate(on, this.today)}. Today's coverage stays as it is. Other details (a ${w('teacher')}'s role, a ${w('room')}'s children) change when you save.`;
+        return `For the new ${w('schoolYear')}: who is in which ${w('room')}, and when, changes from ${longDate(on, this.today)}. Today's coverage stays as it is. Other details (a ${w('teacher')}'s role, a ${w('room')}'s ${w('children')}) change when you save.`;
     }
 
     connectedCallback() {
@@ -201,7 +202,7 @@ export default class KvellImport extends LightningElement {
 
     /** The template workbook, made here (no file is kept anywhere), saved by the browser as a download. */
     downloadTemplate() {
-        downloadTemplate(this.words);
+        downloadTemplate(this.words, this.source?.center);
         this.status = 'The template is downloading.';
     }
 
@@ -313,7 +314,7 @@ export default class KvellImport extends LightningElement {
             number: Boolean(q.number),
             value: q.given ?? '',
             errorId: `e-${q.id}`.replace(/[^\w-]/g, '_'),
-            error: q.number && q.given && q.answer === undefined ? `"${q.given}" isn't a number of children. Write a whole number from 0 to 9999.` : '',
+            error: q.number && q.given && q.answer === undefined ? `"${q.given}" isn't a number of ${word('children', this.words)}. Write a whole number from 0 to 9999.` : '',
             invalid: q.number && q.given && q.answer === undefined ? 'true' : null,
             // The box names the error only while there is one; the error is announced as it appears.
             describedBy: q.number && q.given && q.answer === undefined ? `e-${q.id}`.replace(/[^\w-]/g, '_') : null,

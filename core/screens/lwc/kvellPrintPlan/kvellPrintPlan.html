@@ -49,6 +49,10 @@
                 <h2 class="part-title">{sheet.outHead}</h2>
                 <p class="part-text">{sheet.out}</p>
             </section>
+            <section lwc:if={sheet.away} class="plan-part" data-part="away">
+                <h2 class="part-title">{sheet.awayHead}</h2>
+                <p class="part-text">{sheet.away}</p>
+            </section>
             <section class="plan-part" data-part="covers">
                 <h2 class="part-title">{sheet.coversHead}</h2>
                 <ul lwc:if={sheet.hasCovers} class="part-list">

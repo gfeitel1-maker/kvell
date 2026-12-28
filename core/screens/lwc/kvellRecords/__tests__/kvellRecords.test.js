@@ -394,6 +394,15 @@ describe('DATA-44 a teacher\'s Inactive From', () => {
     });
 });
 
+describe('DATA-68 a teacher\'s First Day', () => {
+    test('DATA-68 read as firstDay only when there is one, and written back as First_Day__c, cleared with null', () => {
+        const data = toCenterData({ teachers: [{ Id: 't1', Name: 'Ana Example', Active__c: true, First_Day__c: '2027-09-01' }, { Id: 't2', Name: 'Ben Sample', Active__c: true }] });
+        expect(data.teachers.map((t) => [t.firstDay, 'firstDay' in t])).toEqual([['2027-09-01', true], [undefined, false]]);
+        expect(toRecordFields('teacher', { id: 't1', firstDay: '2027-09-01' }).fields).toEqual({ Id: 't1', First_Day__c: '2027-09-01' });
+        expect(toRecordFields('teacher', { id: 't1', firstDay: null }).fields).toEqual({ Id: 't1', First_Day__c: null });
+    });
+});
+
 describe('DATA-63 a teacher\'s ID number', () => {
     test('DATA-63 read as employeeNumber and written back as Employee_Number__c, cleared with null (D235, D280)', () => {
         const data = toCenterData({ teachers: [{ Id: 't1', Name: 'Ana Example', Active__c: true, Employee_Number__c: '1042' }, { Id: 't2', Name: 'Ben Sample', Active__c: true }] });

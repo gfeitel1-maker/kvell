@@ -1,0 +1,472 @@
+// Only the preview host creates custom elements. Both departments mount the same screens.
+import { createElement } from 'lwc';
+import DailyView from 'c/kvellDailyView';
+import Calendar from 'c/kvellCalendar';
+import SchoolYear from 'c/kvellSchoolYear';
+import Setup from 'c/kvellSetup';
+import DayLine from 'c/kvellDayLine';
+import ShiftSwitch from 'c/kvellShiftSwitch';
+import TimeOffForm from 'c/kvellTimeOffForm';
+import Leave from 'c/kvellLeave';
+import ToSend from 'c/kvellToSend';
+import App from 'c/kvellApp';
+import Home from 'c/kvellHome';
+import Rooms from 'c/kvellRooms';
+import Teachers from 'c/kvellTeachers';
+import Placements from 'c/kvellUsualRooms';
+import { shortDate } from 'c/kvellDateTime';
+import { rulesReady } from 'c/kvellRules';
+import { refreshSchool, canCompare, schoolWeek } from './app';
+import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
+import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
+import { edition, withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWeek, profile, campWords, roomMonday } from '../../cloudflare/combined/camp.ts';
+
+await rulesReady();
+const frame = createElement('c-kvell-app', { is: App });
+// Labels and route order belong to the same registry that drives the application rail.
+const pages = Object.fromEntries(SCREENS.filter(route => route.group).map(route => [
+    route.key, route.key === PEOPLE ? 'Owner review' : labelOf(route, campWords)
+]));
+const sectionsOfSetup = { setup: 'Your ' + campWords.center, ...(profile.canImport ? { import: 'Import' } : {}), history: 'History' };
+let navigate;
+let rooms;
+const filters = new Map();
+frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(key, id));
+function printPlan(planText) {
+    const print = document.createElement('iframe');
+    print.title = 'Daily plan';
+    document.body.append(print);
+    try {
+        const doc = print.contentDocument;
+        // Inherit the same page margins, tokens and type as Coverage.
+        doc.head.append(document.head.querySelector('style').cloneNode(true));
+        for (const text of planText.split('\n')) {
+            const line = doc.createElement('div');
+            line.className = 'kv-label';
+            line.textContent = text;
+            doc.body.append(line);
+        }
+        print.contentWindow.print();
+    } finally { print.remove(); }
+}
+// Native print cannot wait for a room read. The explicit Print day action
+// uses the same checked, isolated output as the weekly screen.
+let daySummary;
+let blockedCoverage = false;
+const campApp = document.getElementById('camp-app');
+const printWarning = document.createElement('p');
+printWarning.className = 'kv-label';
+printWarning.textContent = 'Refresh staff availability before printing.';
+window.addEventListener('beforeprint', () => {
+    if (!blockedCoverage || !campApp.isConnected) return;
+    campApp.hidden = true;
+    campApp.after(printWarning);
+});
+window.addEventListener('afterprint', () => {
+    if (!printWarning.parentNode) return;
+    printWarning.remove();
+    campApp.hidden = false;
+});
+let approvedLink;
+frame.addEventListener('click', event => {
+    if (!profile.shared || !needsCampCheck()) return;
+    const path = event.composedPath();
+    const tool = path.find(node => node.dataset?.tool === 'print');
+    if (tool && daySummary && tool.getAttribute('aria-disabled') !== 'true') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        frame.shadowRoot.querySelector('[data-action="close-menu"]')?.click();
+        void outputPlan(daySummary, 'print');
+        return;
+    }
+    if (!path.some(node => node.localName === 'c-kvell-home')) return;
+    const link = path.find(node => node.localName === 'a' && ['email','text'].includes(node.dataset.action));
+    if (!link || approvedLink === link) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const href = link.href;
+    // Both long variants can have the same paste-instruction href.
+    const choice = link.getRootNode().querySelector('[data-plan]:checked');
+    void withVerifiedPlan(() => {
+        if (!link.isConnected || link.href !== href || !choice?.checked) return;
+        // Resume the shared screen's own link and long-message fallback once.
+        approvedLink = link;
+        try { link.click(); } finally { approvedLink = undefined; }
+    });
+}, true);
+
+startWorkspace(
+    key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
+    ({ target, submitRequest, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
+        if (screen !== 'rooms' || !target) filters.clear();
+        let toolbar;
+        const bind = view => {
+            toolbar = view;
+            view.addEventListener('bar', event => {
+                if (view.isConnected) frame.department = { ...frame.department, bar: event.detail };
+            });
+        };
+        navigate = (key, id) => {
+            if (key === 'shared-staffing') return openRoom();
+            if (toolbar && frame.department.bar?.actions?.some(action => action.key === key)) {
+                toolbar.barAction(key);
+                return;
+            }
+            if (rooms && id !== undefined && (key === 'day' || key === 'ageGroup')) {
+                rooms.barPick(key, id);
+                filters.set(key, id);
+            } else if (key === 'add-room') onNavigate(key, filters.get('ageGroup'));
+            else onNavigate(key, id);
+        };
+        rooms = null;
+        const key = Object.hasOwn(sectionsOfSetup, screen) ? 'setup' : screen;
+        if (!Object.hasOwn(pages, key)) throw new Error('Unknown department screen');
+        blockedCoverage = key === 'day' && blocked;
+        daySummary = key === 'day' && target && !blocked ? plan.summary : undefined;
+        const summary = daySummary && profile.shared && needsCampCheck()
+            ? 'Use Print day to verify shared staffing before printing.' : daySummary;
+        const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, summary } : undefined;
+        const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
+            key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: ''
+        })) : undefined;
+        document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
+        frame.department = {
+            coverage, sections,
+            name,
+            title: sectionsOfSetup[screen] && screen !== key ? sectionsOfSetup[screen] : pages[key],
+            key,
+            records: data,
+            bar: null,
+            badges: {
+                day: days.find(d => d.chosen).missing.length,
+                leave: data.requests?.filter(r => r.status === 'new').length,
+                tosend: data.messages?.filter(m => m.status === 'draft').length,
+            },
+            dates: ['home', 'calendar', 'leave', 'tosend'].includes(key)
+                ? {
+                      label: week,
+                      previous: 'Previous week',
+                      next: 'Next week',
+                      group: 'Choose a week',
+                      today: 'Today',
+                      away: !days.some(d => d.date === initialDay),
+                  }
+                : null,
+        };
+        if (!frame.isConnected) {
+            frame.append(document.getElementById('workspace'));
+            document.getElementById('camp-app').append(frame);
+        }
+        if (!target) return;
+        const connect = view => {
+            // Answer the same save token as the installed host. Text edits stay mounted
+            // so the shared editor can finish saving before Send or a conflict choice.
+            view.addEventListener('save', ({detail:{change}}) => {
+                onQueue(change, (ok,said) => {
+                    if (!change.token || !view.isConnected) return;
+                    if (ok && (screen === 'tosend' || screen === 'leave')) {
+                        view.data = {...data, messages:[...data.messages], requests:[...data.requests]};
+                    }
+                    view.saved = {token:change.token,ok,error:ok ? null : said,said:ok ? said : null};
+                });
+            });
+            view.addEventListener('openday', ({ detail }) => {
+                const gap = detail.view === 'week' && days.find(d => d.missing.length);
+                onNavigate('day', gap ? gap.date : detail.date);
+                if (!detail.roomId) return;
+                const daily = document.querySelector('c-kvell-daily-view');
+                if (!daily) return;
+                const { roomId } = detail;
+                daily.focusRoom = roomId;
+                const first = daily.plan.rooms.find(r => r.roomId === roomId)?.under[0];
+                // Expand only the shortage the director chose. Keep keyboard focus on the board.
+                if (first && profile.posts) {
+                    const forms = document.querySelectorAll('form[data-action^="relieve:"]');
+                    for (const form of forms) {
+                        if (form.dataset.action.split(':')[1] === String(roomId) &&
+                            form.elements.namedItem('start').value === first.start &&
+                            form.elements.namedItem('end').value === first.end) {
+                            form.closest('details').open = true;
+                            break;
+                        }
+                    }
+                }
+                queueMicrotask(() => daily.focusStretch({ roomId, ...first }));
+            });
+            view.addEventListener('navigate', ({ detail }) => {
+                if (detail.screen === 'teacher') onNavigate('teachers', detail.teacherId);
+                else if (Object.hasOwn(pages, detail.screen)) onNavigate(detail.screen);
+            });
+        };
+        if (screen === 'calendar') {
+            const year = createElement('c-kvell-school-year', { is: SchoolYear });
+            year.season = season;
+            year.today = currentDate;
+            year.words = data.words;
+            year.data = data;
+            connect(year);
+            target.lastElementChild.slot = 'season';
+            year.append(...target.childNodes);
+            target.append(year);
+            return;
+        }
+        if (sections) {
+            const view = createElement('c-kvell-setup', { is: Setup });
+            view.assignmentSection = screen;
+            view.assignmentPeriod = season.title + ' · Monday through Friday';
+            view.breakIndex = breaks;
+            view.addEventListener('assignmentsettings', event => onSettings(event.detail));
+            view.today = currentDate;
+            view.data = data;
+            view.addEventListener('needhistory', ({ detail: { day, area } }) => {
+                view.history = { day, area, entries: entries.filter(e => e.day === day && (!area || e.area === area)) };
+            });
+            view.append(...target.childNodes);
+            target.append(view);
+            return;
+        }
+        if (assignmentDays) {
+            const calendar = createElement('c-kvell-calendar', { is: Calendar });
+            calendar.assignmentDays = assignmentDays;
+            calendar.data = data;
+            calendar.today = currentDate;
+            calendar.date = today;
+            calendar.kind = coverageView;
+            connect(calendar);
+            target.append(calendar);
+            return;
+        }
+        if (coverage) {
+            const shared = document.querySelector('[data-action="room"]');
+            if (shared) {
+                shared.hidden = !canCompare();
+                shared.onclick = event => {
+                    event.stopPropagation();
+                    openRoom();
+                };
+            }
+        }
+        if (screen === 'leave' || screen === 'tosend') {
+            const queue = screen === 'leave' ? createElement('c-kvell-leave', { is: Leave })
+                : createElement('c-kvell-to-send', { is: ToSend });
+            connect(queue);
+            bind(queue);
+            queue.today = today;
+            queue.data = data;
+            target.append(queue);
+            return;
+        }
+        if (screen === 'home') {
+            const home = createElement('c-kvell-home', { is: Home });
+            const calendar = days.map(d => ({ ...d, name: shortDate(d.date, currentDate) }));
+            home.assignmentWeek = { data, today: currentDate, days: calendar, blocked, plan };
+            connect(home);
+            home.addEventListener('printassignment', ({ detail }) => outputPlan(detail.text, 'print'));
+            home.addEventListener('daychange', (e) => onDay(e.detail.date));
+            target.append(home);
+            // Keep the shared weekly calendar's current and elapsed date treatments.
+            home.shadowRoot.querySelectorAll('.day-name').forEach((label,i) => {
+                if (days[i].date === currentDate) label.classList.add('kv-today-name');
+                if (days[i].date < currentDate) label.classList.add('kv-muted');
+            });
+            return;
+        }
+        if (screen === 'rooms') {
+            const view = createElement('c-kvell-rooms', { is: Rooms });
+            rooms = view;
+            view.assignmentEditor = true;
+            view.today = today;
+            view.data = data;
+            for (const [pick, value] of filters) view.barPick(pick, value);
+            view.addEventListener('bar', event => {
+                if (view === rooms) frame.department = { ...frame.department, bar: event.detail };
+            });
+            view.addEventListener('placement', e => onMove(e.detail.teacherId, e.detail.roomId));
+            view.addEventListener('openteacher', e => onSelect(e.detail.teacherId));
+            view.addEventListener('editassignment', ({ detail }) => onNavigate(detail.kind === 'room' ? 'rooms' : 'unit', detail.id));
+            view.append(...target.childNodes);
+            target.append(view);
+            const input = target.querySelector('input[name="name"]');
+            if (input) input.focus();
+            return;
+        }
+        if (grid) {
+            const daily = createElement('c-kvell-daily-view', { is: DailyView });
+            daily.words = data.words;
+            daily.rooms = data.rooms;
+            daily.ageGroups = data.ageGroups;
+            daily.plan = grid;
+            const open = ({ detail: { roomId } }) => {
+                onNavigate('placements', roomId);
+                queueMicrotask(() => {
+                    const board = document.querySelector('c-kvell-usual-rooms');
+                    const column = board?.shadowRoot.querySelector('[data-column="' + roomId + '"]');
+                    column?.scrollIntoView({ block: 'center', inline: 'center' });
+                    column?.querySelector('button')?.focus();
+                });
+            };
+            for (const event of ['openroom', 'assigncover', 'showcovers']) daily.addEventListener(event, open);
+            const line = createElement('c-kvell-day-line', { is: DayLine });
+            const corner = createElement('c-kvell-shift-switch', { is: ShiftSwitch });
+            corner.slot = 'corner';
+            corner.corner = true;
+            // Full-day assignment policy has no hourly switches or early break requests.
+            for (const control of [line, corner]) {
+                control.date = today;
+                control.today = currentDate;
+            }
+            daily.append(corner);
+            target.append(line, daily);
+            return;
+        }
+        if (screen !== 'teachers' && screen !== 'day') throw new Error('Missing department view');
+        const list = screen === 'teachers';
+        const view = list
+            ? createElement('c-kvell-teachers', { is: Teachers })
+            : createElement('c-kvell-usual-rooms', { is: Placements });
+        if (list) {
+            view.assignmentEditor = true;
+            const slot=target.querySelector('[data-request-form]');
+            if(slot && submitRequest){
+                const form=createElement('c-kvell-time-off-form',{is:TimeOffForm});
+                form.today=currentDate;
+                form.words=data.words;
+                form.sendRequest=async request=>{
+                    const answer=submitRequest(request);
+                    if(answer.outcome==='sent'){
+                        const badges=frame.department.badges;
+                        frame.department={...frame.department,badges:{...badges,leave:badges.leave+1}};
+                    }
+                    return answer;
+                };
+                slot.append(form);
+            }
+            view.addEventListener('bar', event => {
+                if (view.isConnected) frame.department = { ...frame.department, bar: event.detail };
+            });
+            view.append(...target.childNodes);
+        } else {
+            view.assignmentOnly = true;
+            view.addEventListener('placement', (e) => onMove(e.detail.teacherId, e.detail.roomId));
+            view.addEventListener('openroom', event => onNavigate('rooms', event.detail.roomId));
+        }
+        view.today = today;
+        view.data = data;
+        view.addEventListener('openteacher', (e) => onSelect(e.detail.teacherId));
+        target.append(view);
+        if (list) target.querySelector('input[name="name"]')?.focus();
+    },
+    printPlan,
+);
+
+let openRoom;
+if (edition) {
+    document.title = campWords.center + ' · Kvell';
+    document.getElementById('summer').hidden = false;
+    document.getElementById('loading').remove();
+} else {
+    mountCombined();
+}
+
+function mountCombined() {
+// Keep both live roots in this document. A reload intentionally resets the preview.
+const school = document.getElementById('school');
+const summer = document.getElementById('summer');
+const overview = document.getElementById('overview');
+const summary = document.getElementById('summary');
+const schoolUrl = '/' + location.search;
+const assignmentPath = profile.posts ? '/front-desk' : '/camp';
+function switchView() {
+    overview.close();
+    const camp = [assignmentPath, assignmentPath+'.html'].includes(location.pathname);
+    (camp ? school : summer).remove();
+    const active = camp ? summer : school;
+    active.hidden = false;
+    if (!active.isConnected) {
+        document.body.prepend(active);
+        if (camp) refreshCamp();
+    }
+    document.title = (camp ? campWords.center : 'ECLC') + ' · Kvell';
+    window.scrollTo(0, 0);
+}
+function visit(url) {
+    history.pushState(null, '', url);
+    switchView();
+}
+function openSummary() {
+    summary.replaceChildren();
+    const { days, monday, shifts, windows } = directorWeek();
+    const label = date => days.find(d => d.date === date)?.label ?? shortDate(date, monday);
+    const element = (tag, style, text) => {
+        const node = document.createElement(tag);
+        node.className = style;
+        node.textContent = text;
+        return node;
+    };
+    const row = (...values) => element('div', 'kv-row kv-small-muted', values.join(' · '));
+    const schoolDays = schoolWeek(monday).map(d => ({ label: label(d.date), text: d.line }));
+    for (const [name,url,week] of [[campWords.center,assignmentPath + location.search,days],['ECLC',schoolUrl,schoolDays]]) {
+        const open = element('button', 'kv-button kv-button_secondary', 'Open ' + name);
+        open.onclick = () => visit(url);
+        summary.append(open, ...week.map(day => row(day.label, day.text)));
+    }
+    if (shifts.length) {
+        summary.append(element('h3', 'kv-title', 'Shared shifts · last refresh'));
+        for (const s of shifts) summary.append(row(label(s.date), s.name, s.hours, s.department, s.place));
+    }
+    if (windows.length) {
+        summary.append(element('h3', 'kv-title', 'Shared pool · unbooked during ' + campWords.center + ' hours'),
+            element('p', 'kv-small-muted', 'Room bookings at last refresh. Check Shared staffing before assigning.'));
+        for (const item of windows) {
+            const fold = element('details', 'kv-fold', '');
+            fold.append(element('summary', 'kv-fold-head', label(item.date)));
+            for (const person of item.staff) fold.append(row(person.name, person.windows.join(', ') || 'Fully booked'));
+            summary.append(fold);
+        }
+    }
+    overview.showModal();
+}
+for (const root of [school, summer]) {
+    const link = root.querySelector('.camp-link');
+    if (!link) continue;
+    if (root === school) link.textContent = campWords.center + ' ' + campWords.teachers;
+    link.href = root === school ? assignmentPath + location.search : schoolUrl;
+    // A separate tab keeps each in-memory assignment workspace intact.
+    if (profile.shared) {
+        const other = document.createElement('a');
+        other.className = 'camp-link';
+        other.href = profile.posts ? '/camp' : '/front-desk';
+        other.textContent = profile.posts ? 'Camp' : 'Front Desk';
+        other.target = '_blank';
+        other.rel = 'noopener';
+        other.title = 'Open ' + other.textContent + ' in a new tab';
+        link.after(other);
+    }
+    link.onclick = e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        visit(link.href);
+    };
+    if (!profile.shared || !canCompare()) continue;
+    const both = document.createElement('button');
+    both.className = 'kv-button kv-button_text';
+    both.textContent = 'Both departments';
+    both.dataset.overview = '';
+    both.onclick = openSummary;
+    link.after(both);
+}
+document.getElementById('close').onclick = () => overview.close();
+openRoom = !profile.shared ? () => {} : sharedStaffing(() => roomMonday(0), () => summer.isConnected ? profile.room : 1, () => {
+    if(overview.open)overview.close();
+    summary.replaceChildren();
+    refreshSchool({ projectSchool, saveSchool });
+    if (summer.isConnected) refreshCamp();
+});
+document.getElementById('open-room').onclick = () => {
+    overview.close();
+    openRoom();
+};
+document.getElementById('loading').remove();
+window.addEventListener('popstate', switchView);
+switchView();
+}

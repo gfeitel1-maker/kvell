@@ -341,3 +341,15 @@ describe('TEACH-670 a meeting\'s people', () => {
         expect(Boolean(person(el, 't-ben'))).toBe(false);
     });
 });
+
+describe('DATA-68 someone whose first day is still to come', () => {
+    test('DATA-68 SETUP-182 they are said to be in a weekly meeting they are in', async () => {
+        const el = createElement('c-kvell-meetings', { is: KvellMeetings });
+        const data = smallCenter({ meetings: STAFF });
+        el.data = { ...data, teachers: data.teachers.map((t) => (t.id === 't-ben' ? { ...t, firstDay: '2026-12-15' } : t)) };
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        await flush();
+        expect(el.shadowRoot.textContent).toContain('Ben Sample');
+    });
+});

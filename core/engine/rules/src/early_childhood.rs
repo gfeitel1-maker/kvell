@@ -42,6 +42,16 @@ impl AgeGroup {
     pub fn counts(&self) -> bool {
         self.truthy && self.usable
     }
+
+    /// R9: the ratio it has at nap, when it counts and has one of its own.
+    pub fn nap_ratio(&self) -> Option<f64> {
+        (self.counts() && self.nap_usable).then(|| self.nap_per_teacher.to_number())
+    }
+}
+
+/// R6, R64: the staff some children need at a ratio, rounded up.
+pub fn staff_for(children: f64, per_teacher: f64) -> f64 {
+    (children / per_teacher).ceil()
 }
 
 /// R6, R9: the staff a place needs at a minute for its children, by the ratio of each usable age group
@@ -65,7 +75,7 @@ pub fn ratio_need<'a>(
         } else {
             g.per_teacher.to_number()
         };
-        most.max((children / per).ceil())
+        most.max(staff_for(children, per))
     }))
 }
 

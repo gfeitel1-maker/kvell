@@ -11,7 +11,7 @@ import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
 
 import { setupUnfinished, allMarked } from 'c/kvellFirstSetup';
 
-import { SCREENS, GROUP_LABELS, screenOf, labelOf, targetOf } from './screens';
+import { SCREENS, PEOPLE, MOVE, GROUP_LABELS, screenOf, labelOf, targetOf } from './screens';
 import type { Records, Id, DateText, TimeText, Cover } from 'kvell/types';
 import type { Session, CoverRequest, Saved } from 'c/kvellCoverSession';
 import type { Target } from './screens';
@@ -114,6 +114,20 @@ function onThePage(): boolean {
 const SETUP_WIDTH_SETTLE = 150;
 
 export default class KvellApp extends LightningElement {
+    /** A host supplies the department's data and content. The frame still owns navigation,
+     * the heading, responsive menu, search, dates and the space around every screen. */
+    @api department?: {
+        coverage?: { date: DateText, today: DateText, start: DateText, view: string, summary?: string },
+        sections?: KvellApp['setupSections'],
+        title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
+        dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
+    };
+
+    departmentAction(key: string, id?: string) {
+        this.menuOpen = false;
+        this.dispatchEvent(new CustomEvent('departmentaction', { detail: { key, id } }));
+    }
+
     // target: the navigation fields the screen shown takes (screens.ts), e.g. { roomId, ageGroupId } on Rooms.
     state: State = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, target: {} };
     plan: ReturnType<typeof heldDay>['plan'] | undefined;
@@ -160,7 +174,7 @@ export default class KvellApp extends LightningElement {
     // D248, PRINT-7: the browser's own Print on Coverage's Day view prints what Print day does, the day on one page:
     // the board only works on a screen. Drawn before the browser lays the page out (LWC renders before it goes on).
     beforePrint = () => {
-        if (this.isDayView && this.plan && !this.printing) this.printing = true;
+        if (this.isDayView && this.canPrintDay && !this.printing) this.printing = true;
     };
 
     @api location: Id | undefined; // the id of the location shown (D119)
@@ -177,6 +191,12 @@ export default class KvellApp extends LightningElement {
      * passed on to Setup, which reads it
      */
     @api access: unknown; // who can open the one shown, for Setup (SETUP-100)
+    /**
+     * passed on to People and access, which reads it
+     */
+    @api people: unknown; // the access page and how the last asking went (kvellPeopleDesk)
+    @api person: unknown; // the open teacher's jobs in other departments, for Teachers (kvellPersonDesk, SHOW-851)
+    @api move: unknown; // the page of the move to People and access, and how the last asking went (kvellMoveDesk)
     /**
      * passed on to Setup, which reads it
      */
@@ -355,6 +375,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get shownBar() {
+        if (this.department) return this.department.bar ?? null;
         return this.screenBar?.screen === this.screen ? this.screenBar : null;
     }
 
@@ -366,7 +387,7 @@ export default class KvellApp extends LightningElement {
     /** 900px and narrower, the row under the title row, when the screen has anything for it (Coverage has its own). */
     get showNarrowBar() {
         if (this.wide) return false;
-        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions || this.hasBarPicks);
+        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions || this.hasBarPicks || ((this.isPeople || this.isMove) && this.barKind));
     }
 
     get barKind() {
@@ -374,6 +395,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get barDates() {
+        if (this.department) return this.department.dates ?? null;
         return this.shownBar?.dates ?? null;
     }
 
@@ -415,6 +437,7 @@ export default class KvellApp extends LightningElement {
 
     /** A choice in one of the screen's pick lists (D260): passed to the screen shown (its `barPick`). */
     barPick(event: { currentTarget: HTMLSelectElement & { dataset: { pick: string } } }) {
+        if (this.department) return this.departmentAction(event.currentTarget.dataset.pick, event.currentTarget.value);
         const tag = screenOf(this.screen)?.component;
         // The template is this component's shadow root; the screen shown is drawn (the casts).
         const screen = (tag ? (this.template as ShadowRoot).querySelector(tag) : null) as (Element & { barPick?: (key: string, value: string) => void }) | null;
@@ -449,6 +472,7 @@ export default class KvellApp extends LightningElement {
     /** The screen the menu marks as current: the one a screen sits within, or Coverage for a room's week opened from it (D223). */
     get withinKey() {
         if (this.cameFrom && this.screen === 'room') return 'day';
+        if (this.isPeople && !this.listsPeople) return 'setup';
         return screenOf(this.screen)?.within ?? '';
     }
 
@@ -459,7 +483,7 @@ export default class KvellApp extends LightningElement {
      */
     get backLabel() {
         if (this.cameFrom) return this.screen === 'room' ? `${labelOf(screenOf('day') as import('./screens').Screen, this.words)}, ${this.cameFrom.label}` : this.cameFrom.label;
-        const within = screenOf(screenOf(this.screen)?.within ?? '');
+        const within = screenOf(this.withinKey);
         return within ? labelOf(within, this.words) ?? '' : '';
     }
 
@@ -476,12 +500,13 @@ export default class KvellApp extends LightningElement {
             this.focusNext = from.roomId && this.screen === 'day' && from.view === 'rooms' ? { stretch: { roomId: from.roomId } } : 'title';
             return;
         }
-        const within = screenOf(this.screen)?.within;
+        const within = this.withinKey;
         if (within) this.show({ ...this.target, teacherId: this.target.teacherId ?? undefined, screen: within });
     }
 
     /** Passes a press in the bar to the screen shown (its `barAction`): an action's key, or previous, next and today. */
     askScreen(key: string) {
+        if (this.department) return this.departmentAction(key);
         const tag = screenOf(this.screen)?.component;
         // The template is this component's shadow root; the screen shown is drawn (the casts).
         const screen = (tag ? (this.template as ShadowRoot).querySelector(tag) : null) as (Element & { barAction?: (key: string) => void }) | null;
@@ -705,6 +730,48 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('needaccess'));
     }
 
+    /** SHOW-851: what a teacher's card asks for of their jobs in other departments (kvellPersonDesk's PersonWork), passed on as asked. */
+    passPersonWork(event: CustomEvent) {
+        this.dispatchEvent(new CustomEvent('personwork', { detail: event.detail }));
+    }
+
+    /** People and access: its page read, or a change asked for (kvellPeopleDesk's PeopleWork), passed on as asked. */
+    passPeopleWork(event: CustomEvent) {
+        this.dispatchEvent(new CustomEvent('peoplework', { detail: event.detail }));
+    }
+
+    /**
+     * Whether People and access is offered: only where the door's load says so, which it does only for a center whose access Kvell
+     * keeps (docs/engineering/access-door.md). Any other center has no such screen, in the list or by asking for it.
+     */
+    get opensPeople() {
+        const may = this.state.data?.['peopleAndAccess'];
+        return may === 'all' || may === 'ask' || may === 'one';
+    }
+
+    /** Whether the list of screens has it: not while one person runs everything and opens everything, who reaches it from Setup. */
+    get listsPeople() {
+        return this.opensPeople && this.state.data?.['peopleAndAccess'] !== 'one';
+    }
+
+    get isPeople() {
+        return this.screen === PEOPLE;
+    }
+
+    /** Whether the move to it is offered: only where the door's load says one is open, and theirs to make (docs/engineering/access-move.md). */
+    get opensMove() {
+        return this.state.data?.['move'] === true;
+    }
+
+    get isMove() {
+        return this.screen === MOVE;
+    }
+
+    /** The move's page: opened, read, answered or said yes to (kvellMoveDesk's MoveWork), passed on as asked. */
+    passMoveWork(event: CustomEvent) {
+        this.dispatchEvent(new CustomEvent('movework', { detail: event.detail }));
+    }
+
     /** Setup's teacher form link asks for it, or for a new one (FORM-29). */
     passNeedFormLink(event: CustomEvent) {
         this.dispatchEvent(new CustomEvent('needformlink', { detail: event.detail }));
@@ -722,6 +789,7 @@ export default class KvellApp extends LightningElement {
 
     /** On Today the search offers each teacher found, first, to record their absence (SHOW-90). */
     get absenceOffer() {
+        if (this.department) return '';
         return this.isHome ? `Record ${word('absence', this.words)}` : '';
     }
 
@@ -732,6 +800,7 @@ export default class KvellApp extends LightningElement {
      */
     openFound(event: CustomEvent<{ kind: 'room' | 'teacher', id: Id, action?: string }>) {
         const { kind, id, action } = event.detail;
+        if (this.department) return this.departmentAction(kind === 'teacher' ? 'teachers' : 'rooms', id);
         this.menuOpen = false;
         if (action === 'absence') {
             // SHOW-92: Time off's Record absence, dated today (or the next open day), the center's own "Sick" reason handed on (never shown on Today, D25).
@@ -990,11 +1059,13 @@ export default class KvellApp extends LightningElement {
         // The records held now, for a change a screen that has gone leaves to the frame (SHOW-134).
         noteRecords(value);
         this.update({ data: value });
+        // No longer offered (their access changed): the start page, never a screen that isn't in the list.
+        if (value && ((this.isPeople && !this.opensPeople) || (this.isMove && !this.opensMove))) this.show({ screen: 'home' });
     }
 
     @api
     get today() {
-        return this.state.today;
+        return this.department?.coverage?.today ?? this.state.today;
     }
     /**
      * A new today (after midnight) moves the chosen day with it while that day was today, unless the
@@ -1008,10 +1079,12 @@ export default class KvellApp extends LightningElement {
     }
 
     get words() {
+        if (this.department) return this.department.records.words;
         return this.state.data?.words;
     }
 
     get rooms() {
+        if (this.department) return this.department.records.rooms ?? [];
         return this.state.data?.rooms ?? [];
     }
 
@@ -1038,16 +1111,22 @@ export default class KvellApp extends LightningElement {
         return this.state.focusRoom;
     }
 
+    get slottedPage() {
+        return this.department && !this.isDay && !this.isSetup;
+    }
+
     get isWaiting() {
+        if (this.department) return false;
         return !this.state.data || this.leaving;
     }
 
     get isHome() {
+        if (this.department) return false;
         return this.screen === 'home';
     }
 
     get isDay() {
-        return this.screen === 'day';
+        return this.department ? Boolean(this.department.coverage) : this.screen === 'day';
     }
 
     get isCalendar() {
@@ -1055,13 +1134,17 @@ export default class KvellApp extends LightningElement {
     }
 
     /** Coverage's view now (D90, D184): the day's board, the week or the month. */
+    get activeView() {
+        return this.department?.coverage?.view ?? this.state.view;
+    }
+
     get coverageView(): View {
         // The view is always one of VIEWS' keys: the default, or one of its tabs (setView) (the cast).
-        return VIEWS.find((v) => v.key === this.state.view) as View;
+        return VIEWS.find((v) => v.key === this.activeView) as View;
     }
 
     get isRoomsView() {
-        return this.isDay && this.state.view === 'rooms';
+        return this.isDay && this.activeView === 'rooms';
     }
 
     /** The Week or Month view: the calendar's days (D58), moved here from Calendar. */
@@ -1079,7 +1162,16 @@ export default class KvellApp extends LightningElement {
         return this.printing && this.isDayView;
     }
 
+    get assignmentLines() {
+        return this.department?.coverage?.summary?.split('\n').map((text, key) => ({ text, key })) ?? [];
+    }
+
+    get canPrintDay() {
+        return this.department ? Boolean(this.department.coverage?.summary) : Boolean(this.plan);
+    }
+
     get printDayTitle() {
+        if (this.department) return this.canPrintDay ? 'The day on one page.' : 'Refresh staff availability before printing.';
         if (!this.plan) return this.isUnworkable ? this.unworkableNote : 'This day is still loading.';
         return 'The day on one page.';
     }
@@ -1099,7 +1191,7 @@ export default class KvellApp extends LightningElement {
      * opens the browser's print once it has rendered; it is taken down after printing.
      */
     printDay() {
-        if (!this.plan) return;
+        if (!this.canPrintDay) return;
         // Already drawn (a browser that never said printing ended): print it again straight away.
         if (this.printing) {
             window.print();
@@ -1114,7 +1206,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get date() {
-        return this.state.date;
+        return this.department?.coverage?.date ?? this.state.date;
     }
 
     /** R5 (D153): the teachers as held, for what is about one date (a cover's panel), which judges that date. */
@@ -1124,6 +1216,7 @@ export default class KvellApp extends LightningElement {
 
     /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
     get teachers() {
+        if (this.department) return this.department.records.teachers ?? [];
         // teachersAsOf takes records or none, but the checker picks one of its overloads only for either, not both;
         // with records there is today, which comes with them, and with none today isn't read (the casts).
         return teachersAsOf(this.state.data as Records, this.state.today as DateText)?.teachers ?? [];
@@ -1136,7 +1229,7 @@ export default class KvellApp extends LightningElement {
     get viewTabs() {
         const tabs: Record<string, { label: string, selected: string, tabIndex: string }> = {};
         for (const v of VIEWS) {
-            const chosen = v.key === this.state.view;
+            const chosen = v.key === this.activeView;
             tabs[v.key] = { label: this.viewName(v), selected: String(chosen), tabIndex: chosen ? '0' : '-1' };
         }
         return tabs;
@@ -1161,6 +1254,7 @@ export default class KvellApp extends LightningElement {
     }
 
     setView(view: string) {
+        if (this.department) return this.departmentAction('view', view);
         if (view === this.state.view) return;
         this.cameFrom = null;
         this.cover = quiet(this.cover);
@@ -1169,7 +1263,7 @@ export default class KvellApp extends LightningElement {
 
     /** Arrow keys, Home and End move between the views, choosing as they go (the ARIA tabs pattern). */
     moveView(event: KeyboardEvent) {
-        const at = VIEWS.findIndex((v) => v.key === this.state.view);
+        const at = VIEWS.findIndex((v) => v.key === this.activeView);
         // Looked up by the key's name; a keydown's key is never a name every object has (constructor), so
         // only these four find a move (the cast).
         const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: VIEWS.length - 1 } as Record<string, number | undefined>)[event.key];
@@ -1251,7 +1345,7 @@ export default class KvellApp extends LightningElement {
 
     /** The tabs, as Coverage's views are drawn (kv-tabs, roving tabindex): a long name by its short one, said whole. */
     get setupTabs() {
-        return this.setupSections.map((s) => {
+        return (this.department?.sections ?? this.setupSections).map((s) => {
             const chosen = Boolean(s.current);
             return {
                 key: s.key,
@@ -1266,11 +1360,12 @@ export default class KvellApp extends LightningElement {
 
     /** The section's panel is named by its tab: "Words". */
     get setupPanelLabel() {
-        return this.setupSections.find((s) => s.current)?.label ?? 'Setup';
+        return (this.department?.sections ?? this.setupSections).find((s) => s.current)?.label ?? 'Setup';
     }
 
     /** A section chosen: Setup opens it, finishing the one open as choosing it always has (SETUP-7). */
     openSetupSection(key: string) {
+        if (this.department) return this.departmentAction(key);
         // c-kvell-setup is drawn with Setup, and has its own openSection (the casts).
         ((this.template as ShadowRoot).querySelector('c-kvell-setup') as unknown as { openSection(key: string): void } | null)?.openSection(key);
         // Marked at once, so the arrow keys' focus finds the new tab even before Setup tells it again.
@@ -1286,7 +1381,7 @@ export default class KvellApp extends LightningElement {
 
     /** Arrow keys, Home and End move between Setup's sections, choosing as they go, as Coverage's views do (moveView). */
     moveSetupTab(event: KeyboardEvent) {
-        const list = this.setupSections;
+        const list = this.department?.sections ?? this.setupSections;
         const at = list.findIndex((s) => s.current);
         // Looked up by the key's name, as moveView does (the cast).
         const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 } as Record<string, number | undefined>)[event.key];
@@ -1313,7 +1408,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get isSetup() {
-        return this.screen === 'setup';
+        return this.department ? Boolean(this.department.sections) : this.screen === 'setup';
     }
 
     get isRoom() {
@@ -1331,7 +1426,7 @@ export default class KvellApp extends LightningElement {
     /** D194: History, and on Coverage's Day view Print day, at the foot of the list of screens. */
     get navTools() {
         const tools: { key: string, label: string, icon: string, disabled?: boolean, why?: string }[] = [{ key: 'history', label: 'History', icon: 'history' }];
-        if (this.isDayView) tools.push({ key: 'print', label: 'Print day', icon: 'print', disabled: !this.plan, why: this.printDayTitle });
+        if (this.isDayView) tools.push({ key: 'print', label: 'Print day', icon: 'print', disabled: !this.canPrintDay, why: this.printDayTitle });
         return tools;
     }
 
@@ -1340,9 +1435,11 @@ export default class KvellApp extends LightningElement {
      */
     useTool(event: CustomEvent<{ key: string }>) {
         if (event.detail.key === 'print') {
+            this.menuOpen = false;
             this.printDay();
             return;
         }
+        if (this.department) return this.departmentAction(event.detail.key);
         // As a screen chosen from the list: the phone's menu closes, an import still saving says so first (SHOW-35).
         this.menuOpen = false;
         if (this.mustStay('history', 'History')) return;
@@ -1350,6 +1447,17 @@ export default class KvellApp extends LightningElement {
     }
 
     get navItems() {
+        if (this.department) {
+            const { key, name } = this.department;
+            const items = SCREENS.filter(s => s.group && s.key !== PEOPLE).map(s => ({
+                key: s.key, label: labelOf(s, this.words), current: key === s.key, separator: false,
+                ...(this.department?.badges?.[s.key] ? { badge: String(this.department.badges[s.key]), badgeWords: ', ' + this.department.badges[s.key] + ' waiting' } : {})
+            }));
+            const at = items.findIndex(i => i.key === 'rooms');
+            items.splice(at, 0, { key: 'department', label: name, separator: true, current: false });
+            items.push({ key: PEOPLE, label: 'Owner review', current: key === PEOPLE, separator: false });
+            return items;
+        }
         const words = this.words;
         // With records and today the round-up is the full one, never the empty view (the cast).
         const counts: Partial<Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>> = this.state.data && this.state.today ? (roundUp({ data: this.state.data, today: this.state.today }) as Exclude<ReturnType<typeof roundUp>, ReturnType<typeof import('c/kvellRoundUp').emptyView>>) : {};
@@ -1376,7 +1484,7 @@ export default class KvellApp extends LightningElement {
         };
         const items: { key: string, separator?: boolean, label?: string, badge?: string, badgeWords?: string, current?: boolean }[] = [];
         let group: number | null = null;
-        for (const screen of SCREENS.filter((s) => s.group)) {
+        for (const screen of SCREENS.filter((s) => s.group && (s.key !== PEOPLE || this.listsPeople))) {
             // A line between groups, and a group's small label when it has one (D208).
             if (group && group !== screen.group) items.push({ key: `sep${group}`, separator: true, label: GROUP_LABELS[(screen.group as number)]?.(words) });
             // Filtered to those with a group (the cast).
@@ -1388,6 +1496,7 @@ export default class KvellApp extends LightningElement {
 
     /** The screen's title. */
     get title(): string {
+        if (this.department) return this.department.title;
         // The screen shown is always one of SCREENS (show returns on any other). The label is used only for a screen
         // with no title of its own, and those all have one (a room's or a teacher's week has a title instead) (the casts).
         const screen = screenOf(this.screen) as import('./screens').Screen;
@@ -1397,7 +1506,7 @@ export default class KvellApp extends LightningElement {
     /** The date shown: the day, or on Week and Month the week or month holding it (SHOW-41). */
     get dateLabel() {
         // This week says its week in the top bar, as its own dates (SHOW-741); only Coverage's date is the frame's.
-        const date = this.state.date;
+        const date = this.date;
         if (!date || !this.isDay) return '';
         const unit = this.coverageView.unit;
         if (unit === 'week') {
@@ -1443,11 +1552,13 @@ export default class KvellApp extends LightningElement {
 
     /** D194: another day, week or month shown: the mark after the arrow goes back to today. */
     get awayFromToday() {
+        if (this.department?.coverage) return this.date !== this.department.coverage.start;
         return Boolean(this.state.date && this.state.today) && !this.todayInView;
     }
 
     /** SHOW-640: the day Coverage and This week open on: today, or the next open day when today is closed. */
     get startDate(): DateText {
+        if (this.department?.coverage) return this.department.coverage.start;
         const { data, today } = this.state;
         // Worked out once for each records and today, so a new today arriving before its records plans nothing (ACT-15).
         const kept = this.startKept.last;
@@ -1460,7 +1571,7 @@ export default class KvellApp extends LightningElement {
 
     /** D194, SHOW-640: the Today button's spoken name: back to today, or to the next open day when today is closed. */
     get todayLabel() {
-        const { today } = this.state;
+        const today = this.today;
         const start = this.startDate;
         return start === today ? 'Back to today' : `Back to ${shortDate(start, today)}`;
     }
@@ -1489,6 +1600,7 @@ export default class KvellApp extends LightningElement {
     /** A day chosen in the month: Coverage moves to it, in the view shown (SHOW-41). */
     pickDate(event: CustomEvent<{ value: DateText }>) {
         this.monthOpen = false;
+        if (this.department) return this.departmentAction('pick', event.detail.value);
         this.goTo(event.detail.value);
         this.focusDate();
     }
@@ -1608,6 +1720,7 @@ export default class KvellApp extends LightningElement {
      * import still saving says so and stays; that screen chosen again goes there (SHOW-35).
      */
     chooseScreen(event: CustomEvent<{ screen: string }>) {
+        if (this.department) return this.departmentAction(event.detail.screen);
         const { screen } = event.detail;
         this.menuOpen = false;
         // Past the check, screenOf finds it; the nav sends only grouped screens, which all have a label (the casts).
@@ -1662,7 +1775,7 @@ export default class KvellApp extends LightningElement {
         const detail = asked.screen === 'history' ? { screen: 'setup', startSection: 'history' } : asked;
         const { screen, recordAbsence, teacherId } = detail;
         const shown = screenOf(screen);
-        if (!shown) return;
+        if (!shown || (screen === PEOPLE && !this.opensPeople) || (screen === MOVE && !this.opensMove)) return;
         // Stepped aside for "Open a Kvell file" (FILE-9) only while Setup shows: any other screen asked
         // for brings the first setup back while the location still isn't set up (SETUP-180).
         if (screen !== 'setup') this.setupAside = false;
@@ -1780,10 +1893,12 @@ export default class KvellApp extends LightningElement {
     /**
      * Until the location is set up, the first setup takes the place of every screen (SETUP-180). Once
      * it has opened, it stays until finished (all four marked), even after the records alone would count
-     * as set up (a first schedule placed), so it is never cut off halfway.
+     * as set up (a first schedule placed), so it is never cut off halfway. People and access, where it is offered, has nothing
+     * to do with whether a department is set up, so it shows all the same; any other screen asked for brings this back.
      */
     get settingUp() {
-        if (this.setupAside || this.leaving) return false;
+        if (this.department) return false;
+        if (this.setupAside || this.leaving || this.isPeople || this.isMove) return false;
         return setupUnfinished(this.state.data) || (this.wasSettingUp && !allMarked(this.state.data));
     }
 
@@ -1791,6 +1906,16 @@ export default class KvellApp extends LightningElement {
     openKvellFile() {
         this.setupAside = true;
         this.show({ screen: 'setup', startSection: 'history' });
+    }
+
+    /** The first setup's "People and access", there only where it is offered (`opensPeople`). */
+    openPeople() {
+        this.show({ screen: PEOPLE });
+    }
+
+    /** The first setup's way to the move, there only while one is open (`opensMove`). */
+    openMove() {
+        this.show({ screen: MOVE });
     }
 
     /** Setting up finished, said by the first setup: its Coverage card opens Coverage (SETUP-180); later openings are on Today (SHOW-638). */
@@ -1876,11 +2001,13 @@ export default class KvellApp extends LightningElement {
 
     /** Previous and Next move the date by the view's unit: a day, a week or a month (SHOW-41). */
     previousDay() {
+        if (this.department) return this.departmentAction('previous');
         // Drawn only on Coverage, with records, so with the date shown (the cast).
         this.goTo(moveBy(this.state.date as DateText, this.coverageView.unit, -1));
     }
 
     nextDay() {
+        if (this.department) return this.departmentAction('next');
         // As Previous (the cast).
         this.goTo(moveBy(this.state.date as DateText, this.coverageView.unit, 1));
     }
@@ -1890,6 +2017,7 @@ export default class KvellApp extends LightningElement {
      * today is closed, SHOW-640), as it does from This week; focus on the date, as the mark goes.
      */
     backToToday() {
+        if (this.department) return this.departmentAction('today');
         // Drawn only on Coverage, with records, so with today (the cast).
         const start = this.startDate;
         if (this.state.date !== start) this.goTo(start);
@@ -1999,7 +2127,7 @@ export default class KvellApp extends LightningElement {
         }
         // Finished: the holders answer the last save only after its reload, by which time the first
         // setup has gone, so the frame itself opens Coverage, as the card said, focus on its title (SETUP-180).
-        if (this.wasSettingUp) {
+        if (this.wasSettingUp && !this.isPeople && !this.isMove) {
             this.wasSettingUp = false;
             // Not on the way to another location, which opens its own frame.
             if (!this.setupAside && !this.leaving) {

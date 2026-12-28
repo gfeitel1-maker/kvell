@@ -1,4 +1,5 @@
-import { parseWords } from 'c/kvellWords';
+import { parseWords, wordsFor } from 'c/kvellWords';
+import { sheetOf } from 'c/kvellKinds';
 import { splitDates } from 'c/kvellDateTime';
 import { partsOf, recordName, rowWords } from 'c/kvellChangeWords';
 import type { Records, Id, CenterData, WeekMark, PayPeriod } from 'kvell/types';
@@ -61,7 +62,7 @@ const TEMPLATE_KINDS: Record<string, string> = { Change: 'change', Update: 'upda
  * { centers, ageGroups, rooms, roomAgeGroups, teachers, usualBlocks, absences, covers,
  *   specialDays, specialDayRooms, overrides, dayChanges, programs, programDays, messageTemplates, calendarEvents }. Any list may be missing.
  * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, dayChanges, overrides, programs,
- * programDays, messageTemplates, calendarEvents, words }.
+ * programDays, messageTemplates, calendarEvents, words, ownWords }.
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * The records are one location's (DATA-39), so there is at most one center record.
  * @returns what it gives, field for field: more than Records says, as an odd value stored by
@@ -70,6 +71,7 @@ const TEMPLATE_KINDS: Record<string, string> = { Change: 'change', Update: 'upda
 export function toCenterData(raw: SalesforceLists = {}): CenterData {
     const list: (key: string) => SalesforceRecord[] = (key) => raw[key] ?? [];
     const center = list('centers')[0] ?? {};
+    const ownWords = parseWords(center.Words__c);
     const linked: (links: SalesforceRecord[], parentField: string, childField: string, parentId: Id) => Id[] = (links, parentField, childField, parentId) =>
         links.filter((l) => l[parentField] === parentId).map((l) => l[childField]);
     return {
@@ -129,7 +131,9 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
                 roomIds: linked(list('specialDayRooms'), 'Special_Day__c', 'Room__c', d.Id)
             }))
         },
-        words: parseWords(center.Words__c),
+        // KIND-3, KIND-4: the words to show, worked out once here, and what the center typed, the only ones ever saved.
+        words: wordsFor(ownWords, sheetOf(center)),
+        ownWords,
         ageGroups: list('ageGroups').map((g) => ({
             id: g.Id,
             name: g.Name,
@@ -154,6 +158,8 @@ export function toCenterData(raw: SalesforceLists = {}): CenterData {
             name: t.Name,
             role: own(ROLES, t.Role__c) ?? t.Role__c,
             active: t.Active__c,
+            // R5, DATA-68: the first day they count as active, only when they have one (none: always).
+            ...(t.First_Day__c ? { firstDay: t.First_Day__c } : {}),
             // R5, DATA-44 (D153): the first day they count as inactive, for one not returning at a new school year.
             inactiveFrom: t.Inactive_From__c ?? null,
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
@@ -467,7 +473,7 @@ const FIELDS: Record<string, Record<string, FieldMap>> = {
         openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
     },
     teacher: {
-        name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], inactiveFrom: ['Inactive_From__c', (v) => v || null],
+        name: ['Name'], role: ['Role__c', (r) => own(ROLE_NAMES, r) ?? r], active: ['Active__c'], firstDay: ['First_Day__c', (v) => v || null], inactiveFrom: ['Inactive_From__c', (v) => v || null],
         qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], employeeNumber: ['Employee_Number__c'], preferredChannel: ['Preferred_Channel__c', channelName],
         // FILE-22: only a file's records carry this; the keeper refuses it in any other change (DATA-67).
         erased: ['Erased__c']

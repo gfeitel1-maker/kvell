@@ -78,3 +78,26 @@ test('CLOUD-582 FORM-30 DATA-61 the trial site has none of the preview\'s tools 
     assert.match(page, /<header>\s*<h1>Kvell \(preview\)<\/h1>\s*<\/header>/);
     assert.doesNotMatch(page.replace(/<title>Kvell \(preview\)<\/title>|<h1>Kvell \(preview\)<\/h1>/g, ''), /preview|trial|made.up|invented|synthetic|salesforce|reload/i);
 });
+
+test('Only the separate combined build offers the two department examples and Camp companion', async () => {
+    const { combinedPreview } = await import('./rollup.config.mjs');
+    const combined = combinedPreview();
+    assert.notEqual(combined.output.file, config.output.file);
+    const bundle = await rollup({ ...combined, onwarn: () => {} });
+    try {
+        const result = await bundle.generate(combined.output);
+        const site = result.output.find((item) => item.type === 'chunk').code;
+        for (const feature of ["new Option('Shared staff'", "new Option('People and access'", "'/camp'"]) {
+            assert.equal(code.includes(feature), false, feature);
+            assert.ok(site.includes(feature), feature);
+        }
+        for (const tool of ['kvellPreviewLoadMs', 'thirty-rooms', 'moveCenter(', 'localStorage', 'sessionStorage',
+            'indexedDB', 'document.cookie', 'sendBeacon', 'WebSocket', 'XMLHttpRequest', 'serviceWorker']) {
+            assert.equal(site.includes(tool), false, tool);
+        }
+        assert.deepEqual(site.match(/\bfetch\b/g), ['fetch']);
+        assert.match(site, /deliver: sendInPreview/);
+    } finally {
+        await bundle.close();
+    }
+});

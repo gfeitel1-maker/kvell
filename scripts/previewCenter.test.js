@@ -5,6 +5,9 @@
  */
 import { toCenterData } from 'c/kvellRecords';
 import { previewCenter } from '../core/preview/previewCenter';
+import { personDesk } from 'c/kvellPersonDesk';
+import { plannedAway } from 'c/kvellWhere';
+import { heldDay } from 'c/coverageHeld';
 import { recordsOf } from '../core/preview/asRecords';
 import { EXAMPLE_CENTERS, exampleCenter } from '../core/preview/centers';
 import { smallCenter, programCenter, MONDAY } from '../core/preview/testCenters';
@@ -219,5 +222,134 @@ describe('special programs in the preview (D106)', () => {
         const refused = await covered.saver.save({ type: 'removeRecord', kind: 'program', id: 'p-club', token: 't1' });
         expect(refused).toMatchObject({ ok: false, kind: 'refused', message: 'After-School Club still has covers. Remove them first, or make it inactive.' });
         expect(covered.data().programs).toHaveLength(2);
+    });
+});
+
+describe('the preview answers the page of a center\'s move as Cloudflare does (docs/engineering/access-move.md)', () => {
+    // The page's digests: every browser has this, and Jest's stand-in for one doesn't.
+    beforeAll(() => Object.defineProperty(globalThis, 'crypto', { configurable: true, value: require('node:crypto').webcrypto }));
+    const users = { [ME]: 'You', 'preview-dana': 'Dana Example' };
+    const emails = { [ME]: 'you@example.com', 'preview-dana': 'dana@example.com' };
+    const small = smallCenter({});
+    const moving = (move, more = {}) => previewCenter({ ...small, ...more, center: { ...small.center, name: 'Example Room House' } }, { me: ME, users, emails, overseers: [ME], today: MONDAY, at: AT, ...(move ? { move } : {}) });
+
+    test('with no move given, as every page of the preview is, there is none to look at and a load says nothing of one', () => {
+        const center = moving();
+        expect(center.move).toBeUndefined();
+        expect('move' in center.data()).toBe(false);
+    });
+
+    test('a move is looked at, answered, said yes to and checked', async () => {
+        const center = moving({ setting: '2026-12-07 you@example.com', old: ['you@example.com'] });
+        await center.move.arrive(ME);
+        let page = await center.move.page();
+        expect(page).toMatchObject({ ok: true, stage: 'draft', until: '2026-12-21', draft: 0, cloudflare: { thrownAway: false, oldSetting: true } });
+        const Keep = page.ask.filter((a) => a.What === 'keep').map(({ User }) => ({ User, Yes: true }));
+        const answers = { Keep, Supers: [{ User: ME, Yes: true }], One: true, Zone: 'America/New_York', Name: 'Example center' };
+        expect(await center.move.change({ do: 'answer', answers, draft: 0 })).toEqual({ ok: true });
+        page = await center.move.page();
+        expect(page.ask).toEqual([]);
+        expect(await center.move.change({ do: 'yes', mark: 'another' })).toMatchObject({ ok: false, why: 'shown' });
+        expect(await center.move.change({ do: 'yes', mark: page.mark })).toEqual({ ok: true });
+        page = await center.move.page();
+        expect(page).toMatchObject({ stage: 'done', cloudflare: { settings: ['KVELL_MOVE', 'KVELL_OVERSEERS'] } });
+        expect(page.check.opens.length).toBeGreaterThan(0);
+        expect(page.check.opens.every((o) => o.After === o.Now)).toBe(true);
+        expect(center.read()).toMatchObject({ peopleAndAccess: 'all', move: true });
+        expect((await center.people.page()).users.map((u) => [u.Id, u.Super])).toContainEqual([ME, true]);
+    });
+
+    test.each(['people', 'saver'])('an erasure takes the name and titles typed into the draft away too, and leaves the other answers (%s)', async (way) => {
+        const teachers = small.teachers.filter((t) => t.id !== 't-ana').concat({ id: 't-ana', name: 'Ana Example', role: 'lead', active: false });
+        const usualBlocks = small.usualBlocks.filter((b) => b.teacherId !== 't-ana');
+        const center = moving({ setting: '2026-12-07 you@example.com', old: ['you@example.com'] }, { teachers, usualBlocks });
+        const answers = { One: true, Name: 'The Ana Example center', Titles: [{ Location: null, Title: 'After Ana Example' }] };
+        expect(await center.move.change({ do: 'answer', answers, draft: 0 })).toEqual({ ok: true });
+        const erase = { people: () => center.people.erase({ erase: 't-ana', name: 'Ana Example', seen: center.door.now() }), saver: () => center.saver.save({ type: 'erase', teacherId: 't-ana', name: 'Ana Example' }) };
+        expect(await erase[way]()).toMatchObject({ ok: true });
+        expect(await center.move.page()).toMatchObject({ answers: { One: true }, draft: 2 });
+        expect(Object.keys((await center.move.page()).answers)).toEqual(['One']);
+    });
+
+    test("the made-up centers of ?center=move and the others: one played as Salesforce, one the door's own, and one a single person runs", async () => {
+        const { moveCenter, moveKey } = require('../core/preview/centers/move.js');
+        expect(['move', 'one-admin', 'demo', 'access', null, 'constructor'].map(moveKey)).toEqual(['move', 'one-admin', null, null, null, null]);
+        const made = (key) => {
+            const { data, ...more } = moveCenter(key, MONDAY, AT);
+            return previewCenter(data, { ...more, overseers: [more.me], today: MONDAY, at: AT });
+        };
+        for (const [key, stage, left] of [['move', 'draft', 4], ['move-ready', 'draft', 0], ['move-ordinary', 'draft', 0], ['move-done', 'moved', undefined], ['move-door', 'draft', 4]]) {
+            const center = made(key);
+            await center.move.arrive('dana');
+            const page = await center.move.page();
+            expect([key, page.stage, page.ask?.length, center.read().move]).toEqual([key, stage, left, true]);
+        }
+        const one = made('one-admin');
+        expect([one.move, one.data().peopleAndAccess, one.peopleAlone()]).toEqual([undefined, 'one', false]);
+    });
+
+    test('someone the setting doesn\'t name is refused, and told of nothing', async () => {
+        const center = moving({ setting: '2026-12-07 dana@example.com' });
+        await expect(center.move.page()).rejects.toThrow("There's no move here for you to look at.");
+        expect(await center.move.change({ do: 'look' })).toMatchObject({ ok: false, why: 'notYours' });
+        expect('move' in center.read()).toBe(false);
+    });
+});
+
+describe('the preview\'s people with a job in two departments (centers/joined.js)', () => {
+    const { joinedCenter, joinedPerson } = require('../core/preview/centers/joined.js');
+    const made = (key) => {
+        const { data, ...more } = joinedCenter(MONDAY, AT, key);
+        return previewCenter(data, { me: joinedPerson(key), ...more, today: MONDAY, at: AT }).data();
+    };
+
+    test('SHOW-820 someone who opens one of their departments is given when they can\'t be there, and nothing of the other', () => {
+        const held = made('joined');
+        expect(held.notHere.length).toBeGreaterThan(0);
+        expect(Object.keys(held.notHere[0]).sort()).toEqual(['date', 'end', 'start', 'teacherId']);
+        expect(held.mayHaveChanged).toBeUndefined();
+        expect(JSON.stringify(held)).not.toMatch(/After school|Acorns/);
+    });
+
+    test('SHOW-823 someone who opens both is told whose times may have changed', () => {
+        expect(made('joined-both').mayHaveChanged.length).toBeGreaterThan(0);
+    });
+});
+
+describe('one person in two departments, from the joining to the other one\'s Coverage (centers/access.js)', () => {
+    const { accessCenter } = require('../core/preview/centers/access.js');
+
+    test('SHOW-855 SHOW-820 SHOW-854 joined on their card, they are not available where the other department has them, until their last day there', async () => {
+        const { data, users, emails, access } = accessCenter(MONDAY, AT);
+        const center = previewCenter(data, { me: 'sam', users, emails, access, today: MONDAY, at: AT });
+        center.open('camp');
+        const theirs = center.data().teachers.find((t) => t.name === 'Jordan Thimbleton');
+        const away = (day) => plannedAway(heldDay(center.data(), day).plan, center.data()).map((p) => p.teacherId);
+        expect(away(MONDAY)).toEqual([]);
+        center.open('early');
+        const mine = center.data().teachers.find((t) => t.name === 'Jordan Lindenmoss');
+
+        let person;
+        const desk = personDesk(center.person, (p) => (person = p), { of: (e) => e.message, isUnknown: () => false, unknown: '' });
+        await desk({ do: 'jobs', job: mine.id });
+        await desk({ do: 'cards', job: mine.id, location: 'camp' });
+        await desk({ do: 'compare', job: mine.id, other: theirs.id });
+        expect(await desk({ do: 'join', job: mine.id, other: theirs.id, keep: mine.id })).toMatchObject({ ok: true });
+        await new Promise((done) => setTimeout(done)); // the other department, worked out with nobody waiting
+        expect(person.jobs.map((j) => j.location).sort()).toEqual(['camp', 'early']);
+        expect(center.door.state().joined.map((r) => [Boolean(r.Taken), r.Redo])).toEqual([[true, undefined], [true, undefined]]);
+
+        center.open('camp');
+        expect(away(MONDAY)).toContain(theirs.id);
+        expect(away('2026-12-08')).toContain(theirs.id);
+
+        // Their last day in Early childhood is today, so Camp has them from tomorrow.
+        center.open('early');
+        const saved = await center.saver.save({ type: 'saveRecord', kind: 'teacher', record: { id: mine.id, inactiveFrom: '2026-12-08' } });
+        expect(saved).toMatchObject({ ok: true });
+        center.open('camp');
+        expect(away(MONDAY)).toContain(theirs.id);
+        expect(away('2026-12-08')).not.toContain(theirs.id);
+        expect(center.data().mayHaveChanged).toBeUndefined();
     });
 });

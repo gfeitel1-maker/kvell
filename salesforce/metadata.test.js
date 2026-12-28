@@ -42,6 +42,8 @@ const AT_A_LOCATION = ['Kvell_Age_Group__c', 'Kvell_Calendar_Event__c', 'Kvell_C
 const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
 // DATA-63: the center's one series of ID numbers is kept by Kvell's door (Apex without sharing) alone; the admin may only read it.
 const READ_ONLY = ['Kvell_Id_Series__c'];
+// Who may do what in a center moved over (docs/engineering/access-salesforce.md), and its move (access-move.md): no permission set may cover any; KvellAccessStore alone reads and saves the first two, KvellMove the third but for the copy of the records in it, which is KvellAccessStore's. KvellPersonJobs alone reads and saves the last, which jobs are one person's (access-one-person.md).
+const NOBODYS = ['Kvell_Access__c', 'Kvell_Access_Entry__c', 'Kvell_Move__c', 'Kvell_Person_Job__c'];
 
 describe('Salesforce files', () => {
     test('every file is well-formed XML', () => {
@@ -84,12 +86,12 @@ describe('Salesforce files', () => {
         }
         // No record is ever moved to another parent, so none can leave its location.
         for (const o of objects) for (const f of o.fields.filter((x) => text(x.doc, 'type') === 'MasterDetail')) expect([o.api, f.file, text(f.doc, 'reparentableMasterDetail')]).toEqual([o.api, f.file, 'false']);
-        // Up through its parents, every object but the support log reaches the location, by one way only.
+        // Up through its parents, every object but the support log, the ID series and the access records reaches the location, by one way only.
         for (const o of objects) {
             let at = o;
             while (at && at.api !== 'Kvell_Center__c') {
                 const parents = parentsOf(at);
-                expect([at.api, parents.length]).toEqual([at.api, ['Kvell_Support_Log__c', 'Kvell_Id_Series__c'].includes(at.api) ? 0 : 1]);
+                expect([at.api, parents.length]).toEqual([at.api, ['Kvell_Support_Log__c', 'Kvell_Id_Series__c', ...NOBODYS].includes(at.api) ? 0 : 1]);
                 at = objects.find((x) => x.api === parents[0]);
             }
         }
@@ -119,7 +121,8 @@ describe('Salesforce files', () => {
     test('ACCESS-2 the admin permission set covers every object, and every field that can carry access', () => {
         const objectPerms = [...permissionSet.getElementsByTagName('objectPermissions')].map((p) => text(p, 'object'));
         const fieldPerms = new Set([...permissionSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field')));
-        expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
+        // Checked both ways: an object left out of the set is on NOBODYS, and one on NOBODYS is left out (of every set, below).
+        expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).filter((api) => !NOBODYS.includes(api)).sort());
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             if (READ_AND_CREATE_ONLY.includes(text(p, 'object'))) continue; // ACCESS-20, ACCESS-21
             if (READ_ONLY.includes(text(p, 'object'))) {
@@ -134,7 +137,7 @@ describe('Salesforce files', () => {
             const changed = String(!['Kvell_Center__c.Only_People_Chosen__c', 'Kvell_Id_Series__c.Last__c', 'Kvell_Teacher__c.Erased__c'].includes(text(p, 'field')));
             expect([text(p, 'field'), text(p, 'readable'), text(p, 'editable')]).toEqual([text(p, 'field'), 'true', changed]);
         }
-        for (const o of objects) {
+        for (const o of objects.filter((x) => !NOBODYS.includes(x.api))) {
             for (const f of o.fields) {
                 const name = `${o.api}.${text(f.doc, 'fullName')}`;
                 // Master-detail and required fields can't have field access entries; they are always visible.
@@ -251,8 +254,8 @@ describe('Salesforce files', () => {
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         // The screens' Apex, who can open a location among it (ACCESS-46), and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
-        // KvellFormLink: Setup's form link (FORM-26, FORM-27).
-        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController', 'KvellFile', 'KvellFormLink']);
+        // KvellFormLink: Setup's form link (FORM-26, FORM-27). KvellPeople: People and access, which asks who may at every call. KvellMove: the page of the move, for whoever opened it alone. KvellOnePerson: one person's jobs, which asks who may at every call.
+        expect(access).toEqual(['KvellAccess', 'KvellApi', 'KvellController', 'KvellFile', 'KvellFormLink', 'KvellMove', 'KvellOnePerson', 'KvellPeople']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
         expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['update', true]]); // sendMessages' results; a cover is saved only by the door (HIST-19)
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
@@ -533,8 +536,8 @@ describe('Salesforce files', () => {
         const rule = cover.rules.find((r) => r.file === 'Room_Or_Program.validationRule-meta.xml');
         expect(text(rule.doc, 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Program__c)');
         const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
-        expect(apex).toContain("if (roomId != null && programId != null) throw new RefusalException('Choose a room or a special program, not both.');");
-        expect(apex).toContain("if (roomId == null && programId == null) throw new RefusalException('Choose a room.');");
+        expect(apex).toContain("if (roomId != null && programId != null) throw new RefusalException('Choose ' + aWord('room', 'room') + ' or ' + aWord('program', 'special program') + ', not both.');");
+        expect(apex).toContain("if (roomId == null && programId == null) throw new RefusalException('Choose ' + aWord('room', 'room') + '.');");
     });
 
     test('ACCESS-20 ACCESS-21 an admin may only read and create the history and the support log, never edit or delete them', () => {
@@ -576,11 +579,32 @@ describe('Salesforce files', () => {
         for (const [q] of inside.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         expect(inside).not.toMatch(/\b(insert|delete|upsert|merge)\b/);
         for (const m of inside.matchAll(/^\s*(?:if \([^)]*\)\s*)?update\b(.*)/gm)) expect(m[1]).toMatch(/^ as system\b/);
-        // The erasing's way in checks the overseer first; the only other (a file's erased people) marks only teachers just made, and empties them.
+        // The erasing's way in checks who asks first, and in a center moved over that they open the location; the only other (a file's erased people) marks only teachers just made, and empties them.
         const body = outside.slice(outside.indexOf('public static Map<String, Object> erase('));
-        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeGreaterThan(0);
-        expect(body.indexOf('if (!KvellAccess.isOverseer())')).toBeLessThan(body.indexOf('\n    }'));
+        expect(body.split('\n')[1].trim()).toBe('mustBeAllowed();');
+        const firstOf = (name) => outside.slice(outside.search(new RegExp(`public static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0].split('\n')[1].trim();
+        expect(firstOf('mustBeAllowed')).toMatch(/^if \(!KvellAccess\.canErase\(\)\) throw new KvellDoor\.RefusalException\(/);
+        expect(firstOf('carryOut')).toBe('mustBeAllowed();');
+        expect(body.indexOf('if (KvellLocations.isRefused(location))')).toBeGreaterThan(0);
+        expect(body.indexOf('if (KvellLocations.isRefused(location))')).toBeLessThan(body.indexOf('KvellLocations.idOf('));
+        expect(body.indexOf('KvellLocations.idOf(')).toBeLessThan(body.indexOf('\n    }'));
         expect(outside.slice(outside.indexOf('public static void keepErased(')).split('\n    }')[0]).toMatch(/CreatedById == me/);
+        // In a department they may not open: asked first too, before anything is read; what is planned is looked for the same, and a whole refusal says none of it.
+        const elsewhere = bare(fs.readFileSync(path.join(classes, 'KvellEraseElsewhere.cls'), 'utf8'));
+        const first = (name) => elsewhere.slice(elsewhere.indexOf(` ${name}(`)).split('\n')[1].trim();
+        expect(first('find')).toBe('if (!KvellAccessStore.movedOver() || !KvellAccess.canErase()) throw new KvellDoor.RefusalException(ONLY);');
+        expect(first('erase')).toBe('KvellErase.mustBeAllowed();');
+        for (const [q] of elsewhere.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        const plans = (src) => src.match(/\(SELECT \w+ FROM \w+__r WHERE [^)]+\)/g);
+        expect(plans(elsewhere)).toHaveLength(6);
+        expect(plans(elsewhere)).toEqual(plans(erase));
+        expect(elsewhere).not.toMatch(/@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i);
+        expect([...elsewhere.replace(/\bFOR UPDATE\b/g, '').matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;'"]*;/gi)].map(([m]) => m)).toEqual(['insert as system lines;']);
+        // DATA-82: what it reads and writes for someone's other jobs asks who may first, too.
+        for (const name of ['held', 'plansOf', 'log']) expect([name, elsewhere.slice(elsewhere.search(new RegExp(`public static [\\w<>, ]+ ${name}\\(`))).split('\n')[1].trim()]).toEqual([name, 'KvellErase.mustBeAllowed();']);
+        const using = (name) => shippedApex().filter(([f, src]) => f !== 'KvellErase.cls' && f !== 'KvellEraseElsewhere.cls' && new RegExp(`\\b${name}\\b`).test(bare(src))).map(([f]) => f).sort();
+        expect(using('KvellEraseElsewhere')).toEqual(['KvellDoor.cls', 'KvellPeople.cls']);
+        expect(using('KvellErase\\.carryOut')).toEqual([]);
         // The support lines whose detail holds what came from outside are the ones KvellRequestEmail writes.
         const where = (src) => /SUSPICIOUS_WHERE = '([^']+)'/.exec(src)[1];
         expect(where(erase)).toBe(where(fs.readFileSync(path.join(classes, 'KvellRequestEmail.cls'), 'utf8')));
@@ -703,7 +727,10 @@ describe('Salesforce files', () => {
     test('ACCESS-42 ACCESS-44 a location not kept to the people chosen is shared by Kvell\'s own trigger, with everyone inside the org and nobody outside, and a share that fails is never passed over', () => {
         expect(fs.existsSync(path.join(root, 'sharingRules'))).toBe(false); // an unmanaged package may not carry one
         const trigger = fs.readFileSync(path.join(root, 'triggers/KvellCenter.trigger'), 'utf8');
-        expect(trigger).toMatch(/on Kvell_Center__c \(before insert, after insert, after update, before delete, after undelete\)/);
+        expect(trigger).toMatch(/on Kvell_Center__c \(before insert, before update, after insert, after update, before delete, after undelete\)/);
+        // A center moved over is asked about first; in any other, today's lines run as they were, and before an update nothing does.
+        expect(trigger.slice(trigger.indexOf(') {') + 3).replace(/\s+/g, ' ').trim()).toBe('if (KvellAccessStore.movedOver()) KvellAccessDepartments.saving(Trigger.operationType, Trigger.isDelete ? Trigger.old : Trigger.new, Trigger.oldMap); '
+            + 'else if (Trigger.isDelete) KvellLocations.keep(Trigger.old); else if (Trigger.isAfter) KvellAccess.share(Trigger.new); else if (Trigger.isInsert) KvellLocations.begin(Trigger.new); }');
         const apex = fs.readFileSync(path.join(root, 'classes/KvellAccess.cls'), 'utf8');
         const share = apex.slice(apex.indexOf('static void share('), apex.indexOf('/** Text as a person'));
         expect(share).toContain("[SELECT Id FROM Group WHERE Type = 'Organization' WITH SYSTEM_MODE]");
@@ -737,10 +764,12 @@ describe('Salesforce files', () => {
         expect(apex).toMatch(/public without sharing class KvellAccess/);
         for (const [q] of apex.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
         expect(apex.match(/@AuraEnabled\s+public static \S+ \S+ \w+/g).join()).toMatch(/whoCanOpen$/);
-        const calls = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls') && /KvellAccess\.change\(/.test(fs.readFileSync(path.join(root, 'classes', f), 'utf8')));
+        const calls = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls') && !f.endsWith('Test.cls') && /KvellAccess\.change\(/.test(fs.readFileSync(path.join(root, 'classes', f), 'utf8')));
         expect(calls).toEqual(['KvellDoor.cls']);
         expect(apex.match(/\bcatch\b/g)).toHaveLength(1); // text that isn't an Id
-        expect(apex.slice(apex.indexOf('> change(Id location')).trimStart().split('\n')[1]).toContain('if (!isOverseer())');
+        const change = apex.slice(apex.indexOf('> change(Id location')).split('\n').slice(1, 3);
+        expect(change[0].trim()).toBe("if (KvellAccessStore.movedOver()) throw new KvellDoor.RefusalException(IN_PEOPLE + ' Nothing was saved.');");
+        expect(change[1]).toContain('if (!isOverseer())');
     });
 
     // The teacher's time-off form (D65, docs/protocol/form.md, docs/SECURITY.md).
@@ -898,6 +927,798 @@ describe('Salesforce files', () => {
         expect(fs.readFileSync(path.join(__dirname, 'skills', 'deploy-to-org', 'SKILL.md'), 'utf8')).toContain('KvellIdNumbers.numberWaiting()');
     });
 
+    // ---------- what is kept of who may do what, once a center is moved over (docs/engineering/access-salesforce.md) ----------
+
+    const shippedApex = () => ['classes', 'triggers'].flatMap((dir) => fs.readdirSync(path.join(root, dir)).filter((f) => /\.(cls|trigger)$/.test(f)).map((f) => [f, fs.readFileSync(path.join(root, dir, f), 'utf8')]))
+        .filter(([, src]) => !/^@IsTest\b/im.test(src.slice(0, src.search(/\bclass\b.*\{|\btrigger \w+ on\b/))));
+    // Apex with its comments taken out. (No block comment here: protocol.test.js would pair it with the '/**' in quotes above, and miss the tests between.)
+    const bare = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*$/gm, ' ');
+
+    test('DATA-70 no permission set names the access records, their entries, the move, who is joined or any field of them, and nothing shows, searches or tracks them', () => {
+        expect(NOBODYS.filter((api) => !objects.some((o) => o.api === api))).toEqual([]);
+        for (const file of fs.readdirSync(path.join(root, 'permissionsets'))) {
+            expect([file, /Kvell_(Access(_Entry)?|Move|Person_Job)__c/.test(fs.readFileSync(path.join(root, 'permissionsets', file), 'utf8'))]).toEqual([file, false]);
+        }
+        for (const o of objects.filter((x) => NOBODYS.includes(x.api))) {
+            expect([o.api, ...['sharingModel', 'externalSharingModel', 'enableReports', 'enableSearch', 'enableHistory', 'enableFeeds', 'enableActivities'].map((t) => text(o.doc, t))])
+                .toEqual([o.api, 'Private', 'Private', 'false', 'false', 'false', 'false', 'false']);
+            for (const f of o.fields) expect([f.file, text(f.doc, 'trackHistory')]).toEqual([f.file, 'false']);
+        }
+        expect(fs.readdirSync(path.join(root, 'tabs'))).toEqual(['Kvell.tab-meta.xml']);
+    });
+
+    test('the access records are one record, whose key is always center, and an entry\'s place is held once', () => {
+        const access = objects.find((o) => o.api === 'Kvell_Access__c');
+        const entry = objects.find((o) => o.api === 'Kvell_Access_Entry__c');
+        const facts = (o, name, tags) => tags.map((t) => text(o.fields.find((f) => f.file === `${name}.field-meta.xml`).doc, t));
+        expect(access.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Body_1__c', 'Body_2__c', 'Body_3__c', 'Body_4__c', 'Key__c', 'Seen_Past__c', 'Shares_At__c']);
+        expect(entry.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Alone__c', 'Body__c', 'Seq__c', 'User__c', 'What__c']);
+        expect(facts(access, 'Key__c', ['type', 'length', 'required', 'unique', 'caseSensitive'])).toEqual(['Text', '20', 'true', 'true', 'false']);
+        expect(access.rules.map((r) => [r.file, text(r.doc, 'active'), text(r.doc, 'errorConditionFormula')])).toEqual([['Only_Center.validationRule-meta.xml', 'true', 'Key__c <> "center"']]);
+        expect(facts(entry, 'Seq__c', ['type', 'precision', 'scale', 'required', 'unique'])).toEqual(['Number', '9', '0', 'true', 'true']);
+        expect([facts(entry, 'What__c', ['type', 'length', 'externalId']), facts(entry, 'User__c', ['type', 'length', 'externalId'])]).toEqual([['Text', '40', 'true'], ['Text', '18', 'true']]);
+        // The store cuts by the fields' own length, and holds the copies to theirs.
+        const store = fs.readFileSync(path.join(root, 'classes/KvellAccessStore.cls'), 'utf8');
+        expect(store).toContain('Integer most = 131072;');
+        for (const [o, name] of [...[1, 2, 3, 4].map((n) => [access, `Body_${n}__c`]), [entry, 'Body__c']]) expect([name, ...facts(o, name, ['type', 'length'])]).toEqual([name, 'LongTextArea', '131072']);
+        expect(store).toContain("What__c = copyOf(entry.get('What'), 40), User__c = copyOf(entry.get('User'), 18)");
+    });
+
+    test('a trigger on each of the two asks the store about every way of changing them', () => {
+        for (const [name, api, ours] of [['KvellAccessRecords', 'Kvell_Access__c', 'Trigger.isUpdate || (Trigger.isInsert && KvellAccessStore.isBeginning())'], ['KvellAccessEntry', 'Kvell_Access_Entry__c', 'Trigger.isInsert || (Trigger.isUpdate && KvellAccessStore.isTakingOut())']]) {
+            const trigger = bare(fs.readFileSync(path.join(root, `triggers/${name}.trigger`), 'utf8')).replace(/\s+/g, ' ').trim();
+            expect(trigger).toBe(`trigger ${name} on ${api} (before insert, before update, before delete, after undelete) { KvellAccessStore.guard(Trigger.isDelete ? Trigger.old : Trigger.new, ${ours}); }`);
+            expect(text(parse(path.join(root, `triggers/${name}.trigger-meta.xml`)), 'status')).toBe('Active');
+        }
+    });
+
+    test('only KvellAccessStore touches the two, in system mode, and one way in it alone makes the record that moves a center over, which nothing removes', () => {
+        const shipped = shippedApex();
+        expect(shipped.length).toBeGreaterThan(10);
+        expect(shipped.filter(([, src]) => /Kvell_Access(_Entry)?__/i.test(src)).map(([f]) => f).sort()).toEqual(['KvellAccessEntry.trigger', 'KvellAccessRecords.trigger', 'KvellAccessStore.cls']);
+        const store = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessStore.cls'), 'utf8'));
+        expect(store).toMatch(/public without sharing class KvellAccessStore/);
+        const queries = [...store.matchAll(/\[\s*SELECT [\s\S]+?\]/g)].map(([q]) => q);
+        expect(queries).toHaveLength(23);
+        for (const q of queries) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        // No Apex test can see a lock held, one test being one transaction: one method alone locks the record, then finds the next entry's place, and save() looks for none.
+        const queriesIn = (name) => queries.filter((q) => store.split(/(?=\b(?:public|private) static )/).find((m) => m.slice(0, m.indexOf(')')).includes(` ${name}(`)).includes(q));
+        expect(queries.filter((q) => /FOR UPDATE/i.test(q))).toHaveLength(2); // the record's, and the copy's below
+        expect(queriesIn('lock')).toEqual([]);
+        for (const name of ['lock', 'lockToPutBack']) expect([name, store.slice(store.indexOf(` ${name}(`)).split('\n')[1].trim()]).toEqual([name, 'List<Kvell_Access__c> rows = lockedRows();']);
+        expect(queriesIn('lockedRows')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE\]$/), expect.stringMatching(/^\[SELECT Seq__c FROM Kvell_Access_Entry__c .*ORDER BY Seq__c DESC LIMIT 1\]$/)]);
+        expect(queriesIn('read')).toEqual([expect.stringMatching(/ FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE\]$/)]);
+        expect(queriesIn('save')).toEqual([]);
+        // What is found of the shares is kept without the lock, so its row is read with nothing of the records in it, and none of them can be written back.
+        expect(queriesIn('keepFound')).toEqual(['[SELECT Id FROM Kvell_Access__c WHERE Key__c = :KEY WITH SYSTEM_MODE]']);
+        expect(store.slice(store.indexOf('void keepFound('), store.indexOf('static String seenPast(')).match(/\w+__c(?= =)/g)).toEqual(['Key__c', 'Shares_At__c', 'Seen_Past__c']);
+        // Its whole writing: the record it has locked, a new entry, the copy, what is put back, and what is found of the shares.
+        const code = store.replace(/\[\s*SELECT [\s\S]+?\]/g, '[]');
+        expect([...code.matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;]*;/gi)].map(([m]) => m)).toEqual([
+            'update as system row;', 'insert as system entry;', // save
+            'insert as system copy;', 'update as system copy;', // copy
+            'insert as system row;', 'update as system row;', 'insert as system entries;', // putBack
+            'insert as system row;', 'insert as system entries;', // moveOver
+            'update as system row;', 'update as system changed;', // takeNamesOut
+            'update as system row;' // keepFound
+        ]);
+        // The record is made in one method, under its own flag, only where there is none, and read back; and KvellMove alone calls it, once.
+        const begins = store.slice(store.indexOf('void moveOver(')).split('\n    }')[0];
+        expect(begins).toMatch(/if \(movedOver\(\) \|\| center == null \|\| firstEntries\.isEmpty\(\)\) throw new UnreadableException\(\);/);
+        expect(begins).toMatch(/beginning = true;\s+saving = true;\s+try \{\s+insert as system row;\s+insert as system entries;\s+copy\(row, entries\.size\(\) - 1\);\s+\} finally \{\s+saving = false;\s+beginning = false;/);
+        expect(begins.trim()).toMatch(/if \(!same\) throw new UnreadableException\(\);$/);
+        expect(store.match(/beginning = (true|record == null);/g)).toEqual(['beginning = record == null;', 'beginning = true;']); // putBack's, only where there is none, and moveOver's
+        const begun = shipped.filter(([, src]) => /\bKvellAccessStore\s*\.\s*moveOver\b/i.test(bare(src)));
+        expect(begun.map(([f, src]) => [f, bare(src).match(/KvellAccessStore\s*\.\s*moveOver\(/gi).length])).toEqual([['KvellMove.cls', 1]]);
+        // The copy goes with every save of the records, and besides only by itself as a person is erased: the very pieces saved, at the newest entry's place, under a flag of its own, once the record is held.
+        const body = (name) => store.slice(store.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
+        expect(Object.fromEntries(['save', 'moveOver', 'takeNamesOut', 'takeNamesOutOfCopy', 'putBack', 'keepFound'].map((name) => [name, body(name).match(/\bcopy\([^;]*;/g)]))).toEqual({
+            save: ['copy(row, entry.Seq__c);'], moveOver: ['copy(row, entries.size() - 1);'], takeNamesOut: ['copy(row, nextPlace - 1);'], takeNamesOutOfCopy: ['copy(row, kept[0].Copy_Place__c);'], putBack: ['copy(row, entries[entries.size() - 1].Seq__c);'], keepFound: null
+        });
+        expect(store.match(/\bcopy\(/g)).toHaveLength(6);
+        expect(saying(/\bKvellAccessStore\s*\.\s*takeNamesOutOfCopy\b/i)).toEqual(['KvellMove.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*takeOutWhatWasErased\b/i)).toEqual(['KvellWayBack.cls']);
+        expect(store.match(/putBodies\(row, kept\);/g)).toHaveLength(4);
+        expect(queriesIn('lockedCopy')).toEqual(['[SELECT Id FROM Kvell_Move__c WHERE Key__c = :KEY WITH SYSTEM_MODE FOR UPDATE]']);
+        expect(body('copy')).toContain('for (Kvell_Move__c held : lockedCopy()) copy.Id = held.Id;');
+        expect(body('copy')).toContain('copy.put(COPIES[i], row.get(BODIES[i]));');
+        expect(store.match(/copying = true;/g)).toHaveLength(1);
+        expect(body('copy')).toMatch(/copying = true;\s+try \{[\s\S]+\} finally \{\s+copying = false;\s+\}$/);
+        // Of the move's record it names nothing but its key and the copy.
+        expect([...new Set(store.match(/\bKvell_Move__c\.\w+/g))].sort()).toEqual([1, 2, 3, 4].map((n) => `Kvell_Move__c.Copy_${n}__c`));
+        expect(queries.filter((q) => /Kvell_Move__c/.test(q)).flatMap((q) => q.match(/\b\w+__c\b/g)).filter((f) => !/^(Copy_([1-4]|Place)__c|Key__c|Kvell_Move__c)$/.test(f))).toEqual([]);
+        // An entry is written over only as a person is erased, by names given to it, and then only its text.
+        const takes = store.slice(store.indexOf(' takeNamesOut(')).split('\n    }')[0];
+        expect(takes).toContain('update as system changed;');
+        expect(takes.match(/Kvell_Access_Entry__c\([^)]*\)/g)).toEqual(['Kvell_Access_Entry__c(Id = entry.Id, Body__c = body)']);
+        expect(store.match(/takingOut = true;/g)).toHaveLength(1);
+        expect(takes).toMatch(/takingOut = true;\s+try \{\s+update as system changed;\s+\} finally \{\s+takingOut = false;\s+\}/);
+        expect(code.match(/Database\.\w+/g)).toEqual(['Database.setSavepoint', 'Database.rollback', 'Database.setSavepoint', 'Database.rollback']); // save's and putBack's
+        expect(code.match(/new Kvell_\w+\([^)]+/g).map((m) => m.replace(/\s+/g, ' '))).toEqual(['new Kvell_Access__c(Id = record', 'new Kvell_Move__c(Copy_Place__c = newest', 'new Kvell_Access__c(Id = record', 'new Kvell_Access__c(Key__c = KEY', 'new Kvell_Access_Entry__c(Id = entry.Id, Body__c = body', expect.stringMatching(/^new Kvell_Access_Entry__c\( Body__c = body/)]);
+        // The way past the triggers is private, counts only in a test, and is set by nothing here.
+        expect(code).toMatch(/@TestVisible\s+private static Boolean openInTest = false;/);
+        expect(code.split('\n').filter((l) => l.includes('openInTest')).map((l) => l.trim())).toEqual(['private static Boolean openInTest = false;', 'if (Test.isRunningTest() && openInTest) return;']);
+        for (const flag of ['busyInTest', 'takenInTest']) expect([flag, code.split('\n').filter((l) => l.includes(flag)).map((l) => /Test\.isRunningTest\(\)/.test(l))]).toEqual([flag, [false, true]]);
+        expect(code).not.toMatch(/@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i);
+    });
+
+    test('every Apex file shipped is where the check above looks, and no flow or workflow is shipped, which could change the two while the store saves', () => {
+        const { packageDirectories } = JSON.parse(fs.readFileSync(path.join(repo, 'sfdx-project.json'), 'utf8'));
+        const shipped = packageDirectories.map((d) => path.join(repo, d.path)).filter((dir) => fs.existsSync(dir)).flatMap(walk);
+        expect(shipped.length).toBeGreaterThan(100);
+        const looked = ['classes', 'triggers'].map((dir) => path.join(root, dir));
+        expect(shipped.filter((f) => /\.(cls|trigger)$/i.test(f) && !looked.includes(path.dirname(f)))).toEqual([]);
+        expect(shipped.filter((f) => /\.(flow|flowDefinition|workflow)(-meta\.xml)?$/i.test(f))).toEqual([]);
+    });
+
+    // Shipped Apex, but these files, that says this outside its comments.
+    const saying = (pattern, ...but) => shippedApex().filter(([f, src]) => !but.includes(f) && pattern.test(bare(src))).map(([f]) => f).sort();
+
+    test('only the triggers, what matches the shares and the calls that must ask use KvellAccessStore, and only a location added or removed, People and access, or the way back in, saves a change to access', () => {
+        expect(saying(/\bKvellAccessStore\b/i, 'KvellAccessStore.cls')).toEqual([
+            'KvellAccess.cls', 'KvellAccessDepartments.cls', 'KvellAccessEntry.trigger', 'KvellAccessJob.cls', 'KvellAccessNow.cls', 'KvellAccessParts.cls', 'KvellAccessRecords.trigger', 'KvellAccessSets.cls', 'KvellAccessShares.cls',
+            'KvellAnswers.cls', 'KvellCenter.trigger', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellLocations.cls', 'KvellMove.cls', 'KvellMoveSince.cls', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellOnePerson.cls', 'KvellPeople.cls', 'KvellPersonJobs.cls', 'KvellRequestEmail.cls', 'KvellWayBack.cls'
+        ]);
+        expect(saying(/\bKvellAccessStore\s*\.\s*takeNamesOut\b/i)).toEqual(['KvellErase.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*save\b/i)).toEqual(['KvellAccessParts.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*lock\b/i)).toEqual(['KvellAccessParts.cls', 'KvellAccessSets.cls', 'KvellAccessShares.cls', 'KvellOnePerson.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
+        // It is the door's alone, and the door lets go of what it read as every change ends, one rolled back too.
+        expect(saying(/\bKvellAccessParts\b/i, 'KvellAccessParts.cls')).toEqual(['KvellDoor.cls']);
+        expect(saying(/\bKvellAccessStore\s*\.\s*letGo\b/i)).toEqual(['KvellDoor.cls', 'KvellMoveTidy.cls', 'KvellOnePerson.cls', 'KvellPeople.cls']); // the tidying's after a department put back, whose lock went with it
+        const door = bare(fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8'));
+        expect(door).toMatch(/return problem;\s+\} finally \{\s+KvellAccessStore\.letGo\(\);\s+\}/);
+        // The access lock comes before the location is found, a teacher is locked, or the ID numbers are.
+        const run = door.slice(door.indexOf('Object> run('));
+        const order = ["KvellAccessParts.hold('Nothing was saved.');", 'arrive((String)', 'mayBegin((String)', 'forNobodyErased(steps);', 'numbersLocked();'].map((call) => run.indexOf(call));
+        expect(order[0]).toBeGreaterThan(0);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        const erases = door.slice(door.indexOf('Object> erase('));
+        expect(erases.indexOf('KvellAccessParts.hold(KvellErase.NOTHING);')).toBeGreaterThan(0);
+        expect(erases.indexOf('KvellAccessParts.hold(KvellErase.NOTHING);')).toBeLessThan(erases.indexOf('arrive((String)'));
+        // GitHub doesn't compile Apex: each call, the tests' too, says what a refusal leaves undone.
+        const holds = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls')).flatMap((f) => [...fs.readFileSync(path.join(root, 'classes', f), 'utf8').matchAll(/KvellAccessParts\.hold\(([^)]*)\)/g)].map((m) => [f, m[1]]));
+        expect(holds.length).toBeGreaterThan(2);
+        expect(holds.filter(([, said]) => !said)).toEqual([]);
+        // Each of its three does nothing at all in a center not moved over.
+        const parts = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessParts.cls'), 'utf8'));
+        expect(parts.match(/public static void \w+\([^)]*\) \{\s+if \(!KvellAccessStore\.movedOver\(\)\) return;/g)).toHaveLength(3);
+        expect(parts.match(/public static/g)).toHaveLength(3);
+        expect(saying(/\bKvellAccessStore\s*\.\s*keepFound\b/i)).toEqual(['KvellAccessJob.cls']);
+    });
+
+    test('whoever is signed in is asked about as removed when they are turned off, and a send asks again once it holds everything it waits for', () => {
+        const store = bare(fs.readFileSync(path.join(root, 'classes/KvellAccessStore.cls'), 'utf8'));
+        // Each of the three asks KvellMay of what knownNow gives, and nothing else reads what is remembered.
+        for (const name of ['String may', 'Set<String> opens', 'Boolean counts']) {
+            expect([name, store.slice(store.indexOf(`public static ${name}(`)).split('\n')[1].trim()]).toEqual([name, 'Map<String, Object> center = knownNow();']);
+        }
+        // And the place People and access has in the menu, which asks may first.
+        expect(store).toMatch(/public static String peopleAndAccess\(\) \{\s+if \(may\([^;]+return isOneAdmin\(known\) \? 'one' : 'all';\s+Map<String, Object> center = knownNow\(\);/);
+        // What a removal left in Salesforce, and what was done from the account, are said only there, so each keeps that place.
+        const isOneAdmin = store.slice(store.indexOf('Boolean isOneAdmin(')).split('\n    }')[0];
+        expect(isOneAdmin).toContain('KvellAccessInSalesforce.left(KvellAccessNow.accounts(removed))');
+        expect(isOneAdmin).toContain('!waitingToBeSeen().isEmpty()) return false;');
+        // However many were done, each is waited for: the other keepers count them all.
+        const waiting = store.slice(store.indexOf('waitingToBeSeen() {')).split('\n    }')[0];
+        expect(waiting).toMatch(/ORDER BY Seq__c DESC\s+\]/);
+        expect(store.match(/\bknownNow\(\)/g)).toHaveLength(5);
+        const knownNow = store.slice(store.indexOf('Object> knownNow() {')).split('\n    }')[0];
+        expect(knownNow).toMatch(/KvellAccessNow\.isOff\(/);
+        expect(knownNow).toMatch(/return turnedOff\.get\(me\) \? KvellAccessNow\.handedOver\(known, new Set<String>\{ me \}\) : known;$/);
+        expect(store.slice(store.indexOf('void forget() {')).split('\n    }')[0]).toContain('turnedOff.clear();');
+        const controller = bare(fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8'));
+        const send = controller.slice(controller.indexOf('> sendMessages(')).split('\n    }')[0];
+        const again = send.indexOf('KvellAccessStore.mayNow(');
+        expect(send.match(/FOR UPDATE/g)).toHaveLength(2);
+        expect(again).toBeGreaterThan(send.lastIndexOf('FOR UPDATE'));
+        expect(again).toBeLessThan(send.indexOf('new Messaging.SingleEmailMessage('));
+    });
+
+    test('a center is moved over in one test class alone, which no shipped Apex can use, and the door marks only the location it is adding or removing, while it does', () => {
+        const classes = path.join(root, 'classes');
+        const named = (word) => fs.readdirSync(classes).filter((f) => f.endsWith('.cls') && new RegExp(`\\b${word}\\b`, 'i').test(bare(fs.readFileSync(path.join(classes, f), 'utf8')))).sort();
+        expect(named('openInTest')).toEqual(['KvellAccessStore.cls', 'KvellElsewhereTest.cls', 'KvellOnePersonTest.cls', 'KvellPersonJobs.cls', 'KvellTestAccess.cls']); // the second and third set KvellPersonJobs' alone
+        const helper = bare(fs.readFileSync(path.join(classes, 'KvellTestAccess.cls'), 'utf8'));
+        expect(helper).toMatch(/^\s*@IsTest\s+public without sharing class KvellTestAccess \{/);
+        // Opened for one save, and always closed again.
+        expect(helper.match(/openInTest = \w+/g)).toEqual(['openInTest = true', 'openInTest = true', 'openInTest = false', 'openInTest = false']);
+        expect(helper).toMatch(/openInTest = true;\s+try \{\s+plainly\(operation, rows\);\s+\} finally \{\s+KvellAccessStore\.openInTest = false;\s+KvellPersonJobs\.openInTest = false;\s+\}/);
+        expect(saying(/\bKvellTestAccess\b/i)).toEqual([]);
+        // How the trigger tells the door's save from anyone else's: private to the door, and only read there.
+        const door = bare(fs.readFileSync(path.join(classes, 'KvellDoor.cls'), 'utf8'));
+        expect(door).toMatch(/@TestVisible\s+private static Boolean adding = false;\s+@TestVisible\s+private static Id removing;/);
+        expect(door.match(/\b(adding|removing)\s*=(?!=)/g)).toEqual(['removing =', 'removing =', 'adding =', 'adding =', 'adding =']);
+        // The delete is the last thing done: nothing after it can refuse, so no location is ever deleted and then put back.
+        expect(door).toMatch(/KvellAccessParts\.removed\([^;]*\);\s+if \(!ready\) return false;\s+removing = id;\s+try \{\s+KvellLocations\.remove\(id\);\s+\} finally \{\s+removing = null;\s+\}\s+return true;\s+\}/);
+        expect(door).toMatch(/Boolean gone = removeLocation\([^;]*\);\s+return new Map<String, Object>\{ 'ids' => new Map<String, Object>\(\), 'more' => !gone \};/);
+        expect(door).toMatch(/adding = o == 'Kvell_Center__c';\s+try \{\s+insert as user record;\s+\} finally \{\s+adding = false;\s+\}/);
+        expect(saying(/\bKvellDoor\s*\.\s*(adding|removing)\b/i)).toEqual([]);
+        expect(saying(/\bKvellDoor\s*\.\s*is(Adding|Removing)\b/i)).toEqual(['KvellAccessDepartments.cls']);
+        // What a test plays in place of Salesforce counts only while a test runs.
+        for (const [file, flag, reads] of [['KvellAccessNow.cls', 'atInTest', 1], ['KvellAccessShares.cls', 'refusedInTest', 1], ['KvellAccessJob.cls', 'askedInTest', 1]]) {
+            const lines = bare(fs.readFileSync(path.join(classes, file), 'utf8')).split('\n').filter((l) => l.includes(flag));
+            expect([file, lines.filter((l) => /Test\.isRunningTest\(\)/.test(l)).length]).toEqual([file, reads]);
+            expect(lines[0].trim()).toMatch(new RegExp(`^private static [\\w<>]+ ${flag};$`));
+        }
+        // An org's own people cost a test's look a query each, so one in a big center would run out: it asks about those the test made.
+        expect(helper).toMatch(/if \(looks && KvellAccessJob\.askedInTest == null\) KvellAccessJob\.askedInTest = new Map<Id, User>\(people\(\)\.values\(\)\)\.keySet\(\);\s+KvellAccessJob job = /);
+    });
+
+    test('every share matched is Kvell\'s own, for a person, deletes before adds and row by row, and only the move schedules the hourly job', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const shares = apex('KvellAccessShares');
+        expect(shares).toMatch(/public without sharing class KvellAccessShares/);
+        expect(shares.match(/Database\.(insert|update|upsert|delete|undelete)\([^)]*\)/g)).toEqual(['Database.delete(going, false, AccessLevel.SYSTEM_MODE)', 'Database.insert(coming, false, AccessLevel.SYSTEM_MODE)']);
+        expect(shares.match(/new Kvell_Center__Share\([^;]*;/g)).toEqual(["new Kvell_Center__Share(ParentId = department, UserOrGroupId = (Id) person, AccessLevel = 'Edit', RowCause = REASON));"]);
+        expect(shares).toContain('REASON = Schema.Kvell_Center__Share.RowCause.Chosen__c;');
+        // Nothing is read of a share before the lock is held.
+        expect(shares.indexOf('KvellAccessStore.lock()')).toBeGreaterThan(0);
+        expect(shares.indexOf('KvellAccessStore.lock()')).toBeLessThan(shares.indexOf('FROM Kvell_Center__Share'));
+        for (const name of ['KvellAccessShares', 'KvellAccessJob', 'KvellAccessNow', 'KvellAccessDepartments']) {
+            for (const [q] of apex(name).matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([name, q, /WITH SYSTEM_MODE/.test(q)]).toEqual([name, q, true]);
+        }
+        // The class a schedule holds names its worker as text only, so the worker can be deployed while a job waits.
+        expect(apex('KvellAccessHourly')).toContain("Type.forName('KvellAccessJob')");
+        expect(apex('KvellAccessHourly').replace(/'[^']*'/g, "''")).not.toMatch(/KvellAccess(?!Hourly)|KvellMay/);
+        expect(saying(/\bSystem\s*\.\s*schedule|\bKvellAccessHourly\b/i, 'KvellAccessHourly.cls')).toEqual(['KvellMoveStep.cls']);
+        expect(saying(/\bDatabase\s*\.\s*executeBatch\b/i)).toEqual(['KvellAccessJob.cls', 'KvellMove.cls']);
+        expect(saying(/\bKvellAccessShares\b/i, 'KvellAccessShares.cls')).toEqual(['KvellAccessInSalesforce.cls', 'KvellAccessJob.cls', 'KvellAccessParts.cls', 'KvellAccessSets.cls', 'KvellMoveFacts.cls', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
+        for (const name of ['KvellAccessShares', 'KvellAccessJob', 'KvellAccessNow', 'KvellAccessDepartments', 'KvellAccessHourly']) expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
+    });
+
+    test('People and access asks before it answers anything, saves a change whole or not at all, and takes only Kvell\'s own two permission sets, last', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const people = apex('KvellPeople');
+        const method = (name) => people.slice(people.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
+        const inOrder = (code, ...said) => {
+            const at = said.map((text) => code.indexOf(text));
+            expect([said, at.includes(-1), at]).toEqual([said, false, [...at].sort((a, b) => a - b)]);
+        };
+        expect(people).toMatch(/^\s*public with sharing class KvellPeople \{/);
+        // It reads and saves nothing itself, and its five calls are all a screen has.
+        expect(people).not.toMatch(/\[\s*SELECT|\bDatabase\.(?!setSavepoint|rollback)|\b(insert|update|upsert|delete|undelete|merge)\b[^;'"]*;/i);
+        expect([...people.matchAll(/@AuraEnabled\s+public static Map<String, Object> (\w+)\(/g)].map((m) => m[1])).toEqual(['page', 'older', 'findToErase', 'change', 'finish']);
+        // The other four public ones only work out what they are given, for the move's page, which has asked who asks.
+        expect([...people.matchAll(/^ {4}(?!@AuraEnabled)\S.*\n {4}public static [\w<>, ]+ (\w+)\(|^\s*\n {4}public static [\w<>, ]+ (\w+)\(/gm)].map((m) => m[1] ?? m[2]).sort()).toEqual(['holdsHalfText', 'nameless', 'openers', 'seenPast']);
+        expect(people.match(/@AuraEnabled|public static/g)).toHaveLength(14);
+        // Not moved over: refused before anything is read. Then who asks, before any of it is said.
+        inOrder(people.slice(people.indexOf('public Asked()')), 'if (!KvellAccessStore.movedOver()) throw', 'KvellAccessStore.read()', 'NONE_TO_OPEN');
+        expect(method('page').split('\n')[1].trim()).toBe('Asked asked = new Asked();');
+        expect(method('page')).toContain('return asked.isInCharge() ? everything(asked) : whatTheyMayAskFor(asked);');
+        expect(method('older').split('\n')[1].trim()).toBe('new Asked().mustBeInCharge();');
+        expect(method('findToErase').split('\n')[1].trim()).toBe('new Asked();');
+        expect(method('finish').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['Asked asked = new Asked();', 'asked.mustBeInCharge();']);
+        expect(method('change').split('\n')[1].trim()).toBe('if (!KvellAccessStore.movedOver()) return KvellAnswers.refused(NOT_SET_UP);');
+        expect(method('change')).toMatch(/if \(answer\.get\('ok'\) != true\) Database\.rollback\(asItWas\);/);
+        expect(method('change')).toMatch(/\} finally \{\s+KvellAccessStore\.letGo\(\);/);
+        // The lock, who asks, what can't be read, what was shown and warned, the save, then the shares, and the job last of all.
+        inOrder(method('changed'), 'KvellAccessStore.lock()', 'KvellAccessNow.known()', "'notAUser'", "'unreadable'", 'KvellMayChange.changeGiven(', "notSaved('changed', 'shown')", "notSaved('warn'", 'KvellAccessNow.putBack(',
+            'KvellAccessStore.save(', 'KvellAccessDepartments.takeFrom(', 'KvellAccessShares.match(', 'KvellAccessSets.take(', "'ok' => true");
+        // What takes longer with a longer change is done before the lock, so nobody can hold it long: anyone with Kvell Admin gets that far.
+        expect(method('change')).toContain('changed(changeIn(change))');
+        expect(method('changed')).not.toMatch(/holdsHalfText|isHalf|deserialize/);
+        inOrder(method('changeIn'), 'text.length() > LONGEST_CHANGE) return null;', 'JSON.deserializeUntyped(text)', 'holdsHalfText(held)) return null;');
+        const sets = apex('KvellAccessSets');
+        expect(saying(/\bSystem\s*\.\s*enqueueJob\b/i)).toEqual(['KvellAccessSets.cls', 'KvellMove.cls']);
+        expect(saying(/\bKvellAccessSets\b/i, 'KvellAccessSets.cls')).toEqual(['KvellMove.cls', 'KvellMoveStep.cls', 'KvellPeople.cls']);
+        expect(sets).toContain('kvells = new Set<String>{ KvellAccess.ADMIN_SET, KvellAccess.OVERSEER_SET };');
+        expect(sets).toMatch(/FROM PermissionSetAssignment\s+WHERE AssigneeId IN :still AND PermissionSet\.Name IN :kvells AND PermissionSetGroupId = null WITH SYSTEM_MODE/);
+        // For someone removed; and the old permission from everyone, once the center is moved over, which one step of the move asks for.
+        expect(sets.match(/Database\.\w+\([^)]*\)/g)).toEqual(['Database.delete(given, false, AccessLevel.SYSTEM_MODE)', 'Database.delete(given, false, AccessLevel.SYSTEM_MODE)']);
+        inOrder(sets.slice(sets.indexOf('void takeOldPermission(')), 'if (!KvellAccessStore.movedOver()) return;', 'String old = KvellAccess.OVERSEER_SET;', 'PermissionSet.Name = :old AND PermissionSetGroupId = null WITH SYSTEM_MODE',
+            // Never from someone it alone shows a department they open: the tidying may have left that one as it was.
+            'Set<Id> waiting = KvellAccessShares.notShown(', 'if (!waiting.contains(a.AssigneeId)) given.add(a);', 'Database.delete(given');
+        expect(saying(/\btakeOldPermission\b/i, 'KvellAccessSets.cls')).toEqual(['KvellMoveStep.cls']);
+        inOrder(sets.slice(sets.indexOf('void execute(')), 'if (!KvellAccessStore.movedOver()) return;', 'KvellAccessStore.lock()', 'removed.contains(', 'FROM PermissionSetAssignment');
+        expect(shippedApex().filter(([, src]) => /\b(insert|delete|Database\.\w+)\b[^;]*PermissionSetAssignment\(/i.test(bare(src))).map(([f]) => f)).toEqual([]);
+        // Any location's owner is changed only by giving it to the queue, which the trigger does.
+        expect(apex('KvellAccessDepartments').match(/Database\.\w+\([^)]*\)/g)).toEqual(['Database.update(locations, false, AccessLevel.SYSTEM_MODE)']);
+        expect(saying(/\bKvellAccessDepartments\s*\.\s*giveToQueue\b/i)).toEqual(['KvellMoveTidy.cls']);
+        expect(saying(/\bKvellAccessDepartments\s*\.\s*takeFrom\b/i)).toEqual(['KvellPeople.cls']);
+        expect(saying(/\bKvellAccessInSalesforce\b/i, 'KvellAccessInSalesforce.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessStore.cls', 'KvellMove.cls', 'KvellMoveFacts.cls', 'KvellPeople.cls']);
+        expect(saying(/\bKvellPeople\b/i, 'KvellPeople.cls')).toEqual(['KvellMove.cls', 'KvellOnePerson.cls']); // the second only whose names were taken out
+        for (const name of ['KvellAccessSets', 'KvellAccessInSalesforce', 'KvellAccessShows']) {
+            for (const [q] of apex(name).matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([name, q, /WITH SYSTEM_MODE/.test(q)]).toEqual([name, q, true]);
+            expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
+        }
+    });
+
+    // A kept test stays in an org beside an older version, and may refuse it only where something is at risk: what it says of the texts
+    // there hangs on that alone (`atRisk`), and its check of itself is of made-up texts. That this version's own ask is held here.
+    const keepsOutOnlyWhereItMatters = (kept, names, atRisk) => {
+        const test = fs.readFileSync(path.join(root, `classes/${kept}.cls`), 'utf8');
+        expect([...(/MUST_ASK = new Set<String>\{([^}]*)\}/.exec(test)[1]).matchAll(/'(\w+)'/g)].map((m) => m[1])).toEqual(names);
+        const [, asks] = /ASKS = '([^']+)'/.exec(test);
+        // As its own withoutComments does, so a quoted comment sign in one of them would be found here. (The signs in two halves: protocol.test.js would pair them.)
+        const [begins, ends] = ['/' + '*', '*' + '/'];
+        const withoutComments = (src) => src.split(begins).map((piece, i) => (i ? piece.slice(piece.indexOf(ends) + 2) : piece)).join(' ').split('\n').map((l) => l.split('//')[0]).join('\n');
+        const shipped = (name) => [`classes/${name}.cls`, `triggers/${name}.trigger`].map((f) => path.join(root, f)).find((f) => fs.existsSync(f));
+        for (const name of names) expect([name, withoutComments(fs.readFileSync(shipped(name), 'utf8')).includes(asks)]).toEqual([name, true]);
+        expect(test.match(/dontAsk\(textsHere\(\)\)/g)).toHaveLength(1);
+        expect(test).toMatch(new RegExp(`without = dontAsk\\(textsHere\\(\\)\\);\\s+Assert\\.isTrue\\(!${atRisk} \\|\\| without\\.isEmpty\\(\\),`));
+        expect(test).not.toMatch(/ = textsHere\(\);/);
+    };
+
+    test('a center\'s move is kept by KvellMove alone, opened by nothing a screen or the connector can call and by nobody who doesn\'t run the account, and each call asks who asks first', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const move = apex('KvellMove');
+        const method = (name) => move.slice(move.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
+        const trigger = bare(fs.readFileSync(path.join(root, 'triggers/KvellMoveRecord.trigger'), 'utf8')).replace(/\s+/g, ' ').trim();
+        expect(trigger).toBe('trigger KvellMoveRecord on Kvell_Move__c (before insert, before update, before delete, after undelete) { KvellMove.guard(Trigger.isDelete ? Trigger.old : Trigger.new, Trigger.isInsert || Trigger.isUpdate); }');
+        expect(text(parse(path.join(root, 'triggers/KvellMoveRecord.trigger-meta.xml')), 'status')).toBe('Active');
+        expect(shippedApex().filter(([, src]) => /Kvell_Move__/i.test(bare(src))).map(([f]) => f).sort()).toEqual(['KvellAccessStore.cls', 'KvellMove.cls', 'KvellMoveRecord.trigger']);
+        expect(move).not.toMatch(/\bCopy_\w+__c\b/); // the copy is the store's
+        // One record, whose key is always center, its long texts as long as the store cuts them.
+        const kept = objects.find((o) => o.api === 'Kvell_Move__c');
+        const facts = (name, tags) => tags.map((t) => text(kept.fields.find((f) => f.file === `${name}.field-meta.xml`).doc, t));
+        expect(facts('Key__c', ['type', 'length', 'required', 'unique', 'caseSensitive'])).toEqual(['Text', '20', 'true', 'true', 'false']);
+        expect(kept.rules.map((r) => [r.file, text(r.doc, 'active'), text(r.doc, 'errorConditionFormula')])).toEqual([['Only_Center.validationRule-meta.xml', 'true', 'Key__c <> "center"']]);
+        for (const name of ['Answers__c', 'Body_1__c', 'Body_2__c', 'Body_3__c', 'Body_4__c', 'Copy_1__c', 'Copy_2__c', 'Copy_3__c', 'Copy_4__c']) expect([name, ...facts(name, ['type', 'length'])]).toEqual([name, 'LongTextArea', '131072']);
+        // Two calls and no more, neither of them open or takeOver.
+        expect([...move.matchAll(/@AuraEnabled\s+public static Map<String, Object> (\w+)\(/g)].map((m) => m[1])).toEqual(['page', 'change']);
+        expect(move.match(/@AuraEnabled/g)).toHaveLength(2);
+        expect(move).not.toMatch(/@RestResource|@InvocableMethod|\b(global|webservice)\b/i);
+        expect(saying(/\bKvellMove\s*\.\s*(open|takeOver|page|change)\b/i, 'KvellMove.cls')).toEqual([]); // which says takeOver() in its own words
+        expect(saying(/\bKvellMove\b/i, 'KvellMove.cls')).toEqual(['KvellAccessJob.cls', 'KvellAccessStore.cls', 'KvellController.cls', 'KvellDoor.cls', 'KvellErase.cls', 'KvellMoveLook.cls', 'KvellMoveRecord.trigger', 'KvellMoveStep.cls', 'KvellMoveTidy.cls', 'KvellPeople.cls', 'KvellWayBack.cls']);
+        expect(move).toContain('if ((saving || KvellAccessStore.isCopying()) && isOurs) return;');
+        expect(facts('Copy_Place__c', ['type', 'precision', 'scale'])).toEqual(['Number', '9', '0']);
+        // Who runs the account is asked before anything else, and takes both rights; the page is for whoever opened it, while they still hold them.
+        expect(method('openFor').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['String me = UserInfo.getUserId();', 'if (!runsTheAccount(me)) throw new RefusedException(NOT_THE_RUNNER);']);
+        for (const name of ['open', 'takeOver']) expect(method(name).split('\n').slice(1).map((l) => l.trim())).toEqual([`openFor(${name === 'takeOver'});`]);
+        expect(method('runsTheAccount')).toContain('return giveBoth(sets) && [SELECT Id FROM UserLogin WHERE UserId = :person AND IsFrozen = true WITH SYSTEM_MODE LIMIT 1].isEmpty();');
+        expect(method('runsTheAccount')).toContain('WHERE AssigneeId = :person AND Assignee.IsActive = true WITH SYSTEM_MODE');
+        // Each right from its own field, wherever a set comes from: only giveBoth reads them.
+        const both = method('giveBoth');
+        for (const [right, field] of [['changesAll', 'PermissionsModifyAllData'], ['managesUsers', 'PermissionsManageUsers']]) {
+            expect(both).toContain(`${right} = ${right} || one.${field};`);
+            expect(move.match(new RegExp(`\\.${field}\\b`, 'g'))).toHaveLength(2); // there, and in the query of what each person holds
+        }
+        expect(both).toContain('return changesAll && managesUsers;');
+        expect(method('isTheirs')).toContain('return row != null && KvellAccessNow.moment() < row.Ends_At__c && UserInfo.getUserId().equals(row.Opened_By__c) && runsTheAccount(row.Opened_By__c);');
+        expect(method('page').split('\n').slice(1, 3).map((l) => l.trim())).toEqual(['Kvell_Move__c row = kept();', "if (!isTheirs(row)) throw KvellAnswers.refusal(WHY.get('notYours'));"]);
+        const changed = method('changed');
+        const order = ['locked();', "'notYours'", "'unreadable'", "'moved'", "'notMoved'", 'settle(row);', "'holding'", "'notHere'"].map((said) => changed.indexOf(said));
+        expect(order.includes(-1)).toBe(false);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        // What a test plays in place of Salesforce counts only while a test runs.
+        for (const [flag, reads] of [['pastInTest', 1], ['askedInTest', 1], ['runningInTest', 1], ['endedInTest', 1], ['busyInTest', 2], ['failInTest', 1]]) {
+            const lines = move.split('\n').filter((l) => new RegExp(`\\b${flag}\\b`).test(l));
+            expect([flag, lines.length, lines.slice(1).every((l) => /Test\.isRunningTest\(\)/.test(l))]).toEqual([flag, reads + 1, true]);
+        }
+        for (const [q] of move.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        // The door waits for a move before it takes any other lock.
+        const door = apex('KvellDoor');
+        const run = door.slice(door.indexOf('Object> run('));
+        expect(run.indexOf('if (changesWhoOpens(steps)) KvellMove.refuseWhileMoving();')).toBeGreaterThan(0);
+        expect(run.indexOf('KvellMove.refuseWhileMoving()')).toBeLessThan(run.indexOf('KvellAccessParts.hold('));
+        // What it costs a center with no move: one query on a load, one on a change of who opens a location, one added or removed, one on an erasure, and nowhere else.
+        for (const [call, where] of [['isShown', 'KvellController'], ['refuseWhileMoving', 'KvellDoor'], ['holdForErasing', 'KvellDoor'], ['takeNamesOut', 'KvellErase'], ['isSwitching', 'KvellAccessStore']]) {
+            const asks = new RegExp(`\\bKvellMove\\s*\\.\\s*${call}\\b`, 'gi');
+            expect([call, saying(new RegExp(asks.source, 'i')), apex(where).match(asks)?.length]).toEqual([call, [`${where}.cls`], 1]);
+        }
+        // An erasure waits for the move before it takes any other lock, and looks in the draft for the names it takes out.
+        const erases = door.slice(door.indexOf('Object> erase(')).split('\n    }')[0];
+        expect(erases.indexOf('KvellMove.holdForErasing();')).toBeGreaterThan(0);
+        expect(erases.indexOf('KvellMove.holdForErasing();')).toBeLessThan(erases.indexOf('KvellAccessParts.hold('));
+        expect(apex('KvellErase')).toContain('KvellMove.takeNamesOut(eraser.namesLookedFor());');
+        // The record that moves a center over is made only inside the switch.
+        expect(move).toContain('return switching;');
+        expect(move).toMatch(/switching = true;\s+try \{\s+KvellAccessStore\.moveOver\([^;]*;\s+\} finally \{\s+switching = false;/);
+        expect(move.match(/\bswitching = true;/g)).toHaveLength(1);
+        const makes = apex('KvellAccessStore');
+        expect(makes.slice(makes.indexOf('void moveOver(')).split('\n')[1].trim()).toBe('if (!KvellMove.isSwitching()) throw new UnreadableException();');
+        // Answers too long for their field are found before anything is answered, and a job that never ran says nothing of the center's size.
+        expect(apex('KvellMoveFacts').split('Boolean isSmallEnough(')[1].split('\n    }')[0]).toContain('canKeep(');
+        expect(method('settle')).toContain("if (row.Fits__c == 'trying') row.Fits__c = wasEnded(row.Since__c) ? 'no' : null;");
+        // A queue, a schedule and a permission set are each saved apart from Kvell's own records: the class that does them saves none.
+        expect(apex('KvellMoveStep').match(/\b(insert|update|upsert|delete)\b as \w+ [^;]*;/g)).toEqual(['insert as system queue;', "insert as system new QueueSobject(QueueId = queue.Id, SobjectType = 'Kvell_Center__c');"]);
+        for (const name of ['KvellMoveFacts', 'KvellMoveLook', 'KvellMoveSince', 'KvellMoveTidy']) {
+            expect([name, /\b(insert|update|upsert|delete|undelete|merge) as\b|Database\.(insert|update|upsert|delete)|@AuraEnabled|\b(global|webservice)\b/i.test(apex(name))]).toEqual([name, false]);
+            for (const [q] of apex(name).matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([name, q, /WITH SYSTEM_MODE/.test(q)]).toEqual([name, q, true]);
+        }
+        // The kept test names none of Kvell's classes, so it goes on compiling beside an older version.
+        const stays = apex('KvellStaysMovedTest').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
+        expect(stays.match(/\bKvell\w+/g).filter((w) => !/^Kvell_Access(_Entry)?__c$/.test(w))).toEqual(['KvellStaysMovedTest']);
+        keepsOutOnlyWhereItMatters('KvellStaysMovedTest', ['KvellCenter', 'KvellLocations', 'KvellAccess'], 'isMoved');
+    });
+
+    // ---------- which jobs are one person's (docs/engineering/access-one-person.md) ----------
+
+    test('DATA-69 DATA-70 who is joined is text no teacher\'s page shows, a job once at most, that only KvellPersonJobs reads or saves, behind a trigger on every way of changing it', () => {
+        const kept = objects.find((o) => o.api === 'Kvell_Person_Job__c');
+        const facts = (name) => ['type', 'length', 'required', 'unique', 'externalId'].map((t) => text(kept.fields.find((f) => f.file === `${name}.field-meta.xml`).doc, t));
+        expect(kept.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['At__c', 'Before__c', 'By__c', 'Job__c', 'Length__c', 'Marks__c', 'Number__c', 'Person__c', 'Redo__c', 'Stretches__c', 'Taken__c', 'Told__c', 'Version__c']);
+        expect(facts('Job__c')).toEqual(['Text', '18', 'true', 'true', 'false']);
+        for (const [name, length] of [['Person__c', '40'], ['By__c', '18'], ['At__c', '24'], ['Number__c', '40'], ['Redo__c', '10'], ['Told__c', '24']]) expect([name, facts(name)]).toEqual([name, ['Text', length, 'false', 'false', 'false']]);
+        const trigger = bare(fs.readFileSync(path.join(root, 'triggers/KvellPersonJobRecords.trigger'), 'utf8')).replace(/\s+/g, ' ').trim();
+        expect(trigger).toBe('trigger KvellPersonJobRecords on Kvell_Person_Job__c (before insert, before update, before delete, after undelete) { KvellPersonJobs.guard(Trigger.isDelete ? Trigger.old : Trigger.new, !Trigger.isUndelete); }');
+        expect(text(parse(path.join(root, 'triggers/KvellPersonJobRecords.trigger-meta.xml')), 'status')).toBe('Active');
+
+        expect(shippedApex().filter(([, src]) => /FROM Kvell_Person_Job__c|new Kvell_Person_Job__c/i.test(bare(src))).map(([f]) => f)).toEqual(['KvellPersonJobs.cls']);
+        expect(saying(/\bKvell_Person_Job__/i)).toEqual(['KvellElsewhere.cls', 'KvellOnePerson.cls', 'KvellPersonJobRecords.trigger', 'KvellPersonJobs.cls']);
+        const jobs = bare(fs.readFileSync(path.join(root, 'classes/KvellPersonJobs.cls'), 'utf8'));
+        expect(jobs).toMatch(/public without sharing class KvellPersonJobs \{/);
+        // Room for the longest kept form (DATA-76).
+        expect(facts('Taken__c').slice(0, 2)).toEqual(['LongTextArea', '131072']);
+        // One small query of them, and none in a center not moved over; the teachers are asked only where someone is joined. When each job
+        // takes them is long, so it is read for those asked about alone, and held first where it is changed.
+        const queries = [...jobs.matchAll(/\[\s*SELECT [\s\S]+?\]/g)].map(([q]) => q);
+        expect(queries).toEqual([
+            expect.stringMatching(/ FROM Kvell_Person_Job__c WITH SYSTEM_MODE ORDER BY At__c, Id\]$/),
+            expect.stringMatching(/^\[SELECT Id, Name, Center__c, .* FROM Kvell_Teacher__c .* WITH SYSTEM_MODE\]$/),
+            expect.stringMatching(/ WHERE Person__c IN :people OR Job__c IN :jobs WITH SYSTEM_MODE FOR UPDATE\]$/),
+            // Only of those KvellElsewhere says there is room for, by how long each says it is: a call that holds too much can't be caught.
+            '[SELECT Id, Taken__c FROM Kvell_Person_Job__c WHERE Id IN :chosen WITH SYSTEM_MODE]'
+        ]);
+        expect(queries.map((q) => /\bTaken__c\b/.test(q))).toEqual([false, false, false, true]);
+        // Whose a job was before, kept for each one moved to another person and for no new one, and read by this class alone (DATA-81).
+        expect(facts('Before__c')).toEqual(['LongTextArea', '32768', undefined, undefined, 'false']);
+        expect(jobs.slice(jobs.indexOf(' putTogether('))).toMatch(/if \(was != null\) \{[^}]*\}\);\s+row\.Before__c = JSON\.serialize\(before\);[\s\S]*moved\.add\(row\);\s+continue;/);
+        expect(saying(/\bBefore__c/).filter((f) => saying(/\bKvell_Person_Job__c\b/).includes(f))).toEqual(['KvellPersonJobs.cls']); // a message has a field of the same name
+        const elsewhere = bare(fs.readFileSync(path.join(root, 'classes/KvellElsewhere.cls'), 'utf8'));
+        expect(elsewhere).toMatch(/\+ sizes\.get\(person\) > mostRead \|\| .* \+ places\.get\(place\) > mostTold\) isRoom = false;/);
+        // Whoever saves or clears the times says beside them how much they are, and of which version of the rules.
+        expect(jobs).toMatch(/row\.Taken__c = null;\s+row\.Length__c = null;\s+row\.Stretches__c = null;\s+row\.Version__c = null;/);
+        expect(elsewhere).toMatch(/change\.Taken__c = one\.kept\.toText\(\);\s+change\.Length__c = change\.Taken__c\.length\(\);\s+change\.Stretches__c = one\.kept\.mostInALoad\(\);\s+change\.Version__c = KvellTaken\.RULES_VERSION;/);
+        for (const name of ['Marks__c', 'Length__c', 'Stretches__c', 'Version__c']) expect([name, facts(name)[0], facts(name)[2]]).toEqual([name, 'Number', 'false']);
+        expect(jobs).toMatch(/if \(KvellAccessStore\.movedOver\(\)\) held = \[SELECT /);
+        expect(jobs).toMatch(/isAnyoneJoinedAt\(Id location\) \{\s+return !all\(\)\.isEmpty\(\) && /);
+        expect(jobs).toMatch(/areReadable\(\) \{\s+if \(all\(\)\.isEmpty\(\)\) return true;/);
+        const code = jobs.replace(/'(?:\\.|[^'\\\n])*'/g, "''").replace(/\[\s*SELECT [\s\S]+?\]/g, '[]');
+        expect([...code.matchAll(/\b(insert|update|upsert|delete|undelete|merge)\b[^;]*;/gi)].map(([m]) => m)).toEqual(['update as system changed;', 'update as system moved;', 'insert as system added;', 'delete as system rows;']);
+        expect(code.match(/saving = true;\s+try \{[^{}]*\} finally \{\s+saving = false;\s+forget\(\);\s+\}/g)).toHaveLength(3);
+        expect(code.match(/\bsaving = \w+/g)).toEqual(['saving = false', ...Array(3).fill(['saving = true', 'saving = false']).flat()]);
+        expect(code.split('\n').filter((l) => l.includes('openInTest')).map((l) => l.trim())).toEqual(['private static Boolean openInTest = false;', 'if (Test.isRunningTest() && openInTest) return;']);
+    });
+
+    test('DATA-70 DATA-72 DATA-73 who is joined is asked where one of their jobs could be changed, erased or removed alone, once what a join waits for is held', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const method = (src, name) => src.slice(src.search(new RegExp(` static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
+        const inOrder = (src, ...said) => {
+            const at = said.map((s) => [s, src.indexOf(s)]);
+            expect(at.filter(([, i]) => i < 0)).toEqual([]);
+            expect(at).toEqual([...at].sort((a, b) => a[1] - b[1]));
+        };
+        expect(saying(/\bKvellPersonJobs\b/i, 'KvellPersonJobs.cls')).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls', 'KvellErase.cls', 'KvellEraseElsewhere.cls', 'KvellOnePerson.cls', 'KvellPersonJobRecords.trigger', 'KvellRequestEmail.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*putTogether\b/i)).toEqual(['KvellOnePerson.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*takeOut\b/i)).toEqual(['KvellErase.cls', 'KvellOnePerson.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*(hold|keep|timesOf|everyJob|sayingNothing|lengthOf|stretchesOf|marksOf)\b/i)).toEqual(['KvellElsewhere.cls']);
+        expect(saying(/\bKvellPersonJobs\s*\.\s*teachersOfJobs\b/i)).toEqual(['KvellDoor.cls', 'KvellElsewhere.cls']);
+        const door = apex('KvellDoor');
+        inOrder(door, 'KvellIdNumbers.reset();', 'KvellElsewhere.forget();', 'Savepoint sp');
+        expect(method(apex('KvellElsewhere'), 'forget')).toContain('KvellPersonJobs.forget();');
+        inOrder(method(door, 'renumbered'), 'numbersLocked();', 'numberStays(', "throw new RefusalException('Every ' + word('teacher', 'teacher') + ' needs an ID number.');");
+        // An Undo too holds the teachers before the ID numbers' record, or it and a join could each wait for the other.
+        inOrder(method(door, 'undo'), 'undoneForNobodyErased(records);', 'numbersLocked();', 'numberLegacy();', 'undoTogether(');
+        inOrder(method(door, 'undoTogether'), 'lockedAll(', 'numberStays(', 'savedSince(', 'renumbered(');
+        expect(method(door, 'untouchedFromFile')).toMatch(/&& !KvellPersonJobs\.isAnyoneJoinedAt\(location\);$/);
+        inOrder(method(apex('KvellErase'), 'erase'), 'FOR UPDATE', 'sameName(', 'carryOut(');
+        inOrder(method(apex('KvellEraseElsewhere'), 'erase'), 'FOR UPDATE', 'nothingPlanned(', 'KvellErase.carryOut(');
+        // DATA-82: every job of theirs is held and asked of before anything is read or written, asked again before the first write, and apart before the history's lines.
+        const carryOut = method(apex('KvellErase'), 'carryOut');
+        inOrder(carryOut, 'KvellPersonJobs.isJoined(t.Id)', 'KvellPersonJobs.isEachOpen(t.Id)', 'if (sawAnother && !(isOpen && KvellPersonJobs.areJobsOf(t.Id, saw))) throw', 'othersOf(', 'mayGoToo(', 'if (isOpen && !sawAnother) throw', 'eraser.plan();', 'if (isJoined) mayGoToo(', 'nothingPlanned(', 'eraser.write();', 'KvellPersonJobs.takeOut(', 'KvellDoor.log(');
+        inOrder(method(apex('KvellErase'), 'othersOf'), 'KvellPersonJobs.areReadable()', 'KvellEraseElsewhere.held(', 'KvellPersonJobs.isJoinedSince(', 'KvellDoor.savedSince(');
+
+        // Joining and taking apart: access, then the teachers, then the ID numbers, as every other change; all or nothing; and only as the person signed in.
+        const one = apex('KvellOnePerson');
+        expect(one).toMatch(/public with sharing class KvellOnePerson \{/);
+        inOrder(method(one, 'change'), 'if (!KvellAccessStore.movedOver()', 'KvellPersonJobs.forget();', 'Database.setSavepoint()', 'KvellAccessStore.lock()', 'KvellPersonJobs.areReadable()', 'takeApart(', 'KvellIdNumbers.flush();', 'Database.rollback(', 'KvellAccessStore.letGo();');
+        inOrder(method(one, 'makeOne'), '= held(jobs', 'KvellIdNumbers.load();', 'KvellPersonJobs.putTogether(', 'giveNumber(');
+        inOrder(method(one, 'takeApart'), '= held(jobs', 'KvellIdNumbers.load();', 'KvellPersonJobs.takeOut(', 'giveNumber(');
+        // The history alone is read without a lock: only ever added to.
+        for (const [q] of one.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, (/FROM Kvell_Change__c/.test(q) ? /WITH USER_MODE ORDER BY/ : /WITH USER_MODE FOR UPDATE/).test(q)]).toEqual([q, true]);
+        expect(one.match(/\b(insert|update|upsert|delete|undelete|merge) as [^;]*;/gi)).toEqual(['update as user changed;']);
+        // DATA-81: which details are the same on both cards is asked before they are apart, while who was joined, and when, is still known.
+        inOrder(method(one, 'takeApart'), '= stillAlike(', 'KvellPersonJobs.takeOut(');
+
+        // A person's details go to every job in the same change: after its own line, as the person signed in, and only from someone who opens them all.
+        inOrder(method(door, 'run'), ' = log(', 'detailsToEveryJob(touched, seen);');
+        const details = method(door, 'detailsToEveryJob');
+        inOrder(details, 'KvellPersonJobs.changedDetails(e)', 'KvellPersonJobs.isJoined(', 'KvellPersonJobs.isOpenEverywhere(', 'lockedAll(', 'savedSince(', 'update as user changed;', 'insert as user lines;');
+        expect(method(door, 'numberStays')).toMatch(/isJoined\(teacherId\) \|\| \(!isUndo && KvellPersonJobs\.isOpenEverywhere\(teacherId\)\)\) return;/);
+        // An Undo puts back one job's alone, and says so before its own line marks anything.
+        inOrder(method(door, 'undo'), 'undoTogether(', 'staysAtOthers(', ' = log(');
+        expect(door.match(/\bdetailsToEveryJob\(/g)).toHaveLength(2);
+        // However many the other jobs, they are locked by one query and saved by two statements: none of the three is inside a loop.
+        const loops = [...details.matchAll(/\bfor \(/g)].map((m) => {
+            let at = details.indexOf('(', m.index);
+            const past = (open, close) => {
+                for (let depth = 0; ; at++) {
+                    if (details[at] === open) depth++;
+                    if (details[at] === close && --depth === 0) return ++at;
+                }
+            };
+            past('(', ')');
+            while (/\s/.test(details[at])) at++;
+            return details.slice(at, details[at] === '{' ? past('{', '}') : details.indexOf(';', at) + 1);
+        });
+        expect(loops.length).toBeGreaterThan(0);
+        for (const loop of loops) expect(loop).not.toMatch(/\[\s*SELECT\b|\b(lockedAll|log)\(|\b(insert|update|upsert) (as \w+ )?\w+;|\bDatabase\.\w+\(/);
+        for (const once of [/\blockedAll\(/g, /\bupdate as user\b/g, /\binsert as user\b/g]) expect(details.match(once)).toHaveLength(1);
+        // LEAVE-82: the day's limit is the person's, so who is joined is asked however many teachers have the address.
+        const mail = apex('KvellRequestEmail');
+        const taken = mail.slice(mail.indexOf('class AsTeacher'));
+        inOrder(taken, 'KvellPersonJobs.sameAs(teacher.Id)', 'PER_TEACHER_PER_DAY');
+        expect(taken).not.toMatch(/found\.size\(\) > 1/);
+        // The teacher's card asks for the two (SHOW-851 to SHOW-853), and nothing else may: not the connector, nor any other Apex.
+        expect([...one.matchAll(/@AuraEnabled\S*\s+public static Map<String, Object> (\w+)\(/g)].map((m) => m[1])).toEqual(['save', 'jobsOf']);
+        expect(one.match(/@AuraEnabled/gi)).toHaveLength(2);
+        for (const [name, may] of [['KvellOnePerson', /@RestResource|@InvocableMethod|\b(global|webservice)\b/i], ['KvellPersonJobs', /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b/i]]) expect([name, may.test(apex(name))]).toEqual([name, false]);
+        expect(saying(/\bKvellOnePerson\b/i, 'KvellOnePerson.cls')).toEqual([]);
+        const admin = fs.readFileSync(path.join(root, 'permissionsets/Kvell_Admin.permissionset-meta.xml'), 'utf8');
+        expect(admin).not.toMatch(/KvellPersonJobs/);
+    });
+
+    test('DATA-75 DATA-76 DATA-79 what other jobs say of someone is asked where a change is kept, a location is read and a job is taken out, and nowhere else', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const method = (src, name, head = '') => src.slice(src.search(new RegExp(` static ${head}[\\w<>, ]* ?${name}\\(`))).split('\n    }')[0];
+        const said = (name) => [...apex(name).matchAll(/\bKvellElsewhere\.(\w+)\(/g)].map((m) => m[1]);
+        expect(saying(/\bKvellElsewhere\b/i, 'KvellElsewhere.cls')).toEqual(['KvellController.cls', 'KvellDoor.cls', 'KvellOnePerson.cls']);
+        expect(said('KvellController')).toEqual(['forget', 'beforeRecords', 'toldIn', 'toldSince']);
+        // How often each job is marked is read before the records a browser works its times out from, never after: a change between is refused.
+        const load = method(apex('KvellController'), 'loadCenter');
+        expect(load.indexOf('KvellElsewhere.beforeRecords();')).toBeLessThan(load.indexOf("'records' => records("));
+        expect(method(apex('KvellElsewhere'), 'toldIn')).toMatch(/for \(Kvell_Person_Job__c row : KvellPersonJobs\.everyJob\(\)\) if \(people\.contains\(row\.Person__c\)\) rows\.add\(row\);[\s\S]*'mark' => KvellPersonJobs\.marksOf\(own\.row\)/);
+        expect(said('KvellDoor')).toEqual(['forget', 'toldOf', 'keep', 'mark']);
+        expect(said('KvellOnePerson')).toEqual(['leaving']);
+        const door = apex('KvellDoor');
+        // Every change and every Undo writes the history here, and marks in the same save.
+        const log = door.slice(door.indexOf('private static Id log(')).split('\n    }')[0];
+        expect(log.indexOf('insert as user entry;')).toBeLessThan(log.indexOf('KvellElsewhere.mark(location, touched);'));
+        expect(log).toContain('KvellElsewhere.mark(location, touched);');
+        // Whoever plans on what they saw is asked before the history is written; times are held before what changed since is asked.
+        const run = method(door, 'run');
+        expect(run.indexOf('KvellElsewhere.toldOf(touched, seen)')).toBeGreaterThan(run.lastIndexOf("stay(touched, 'Nothing was saved.');"));
+        expect(run.indexOf('KvellElsewhere.toldOf(touched, seen)')).toBeLessThan(run.indexOf(' = log('));
+        const keep = method(door, 'keepTaken');
+        const order = ['parseSeen(', 'arrive(', 'KvellElsewhere.keep(', 'FROM Kvell_Change__c'].map((s) => keep.indexOf(s));
+        expect(order).toEqual([...order].filter((i) => i >= 0).sort((a, b) => a - b));
+        // No screen, connector or host asks either class anything, and neither saves by itself. The one that reads a kept form asks nothing.
+        for (const name of ['KvellElsewhere', 'KvellTaken']) {
+            expect([name, /@AuraEnabled|@RestResource|@InvocableMethod|\b(global|webservice)\b|\b(insert|update|upsert|delete|undelete|merge) (as\b|\w+;)|\bDatabase\.(insert|update|upsert|delete)/i.test(apex(name))]).toEqual([name, false]);
+        }
+        expect(apex('KvellTaken')).not.toMatch(/\[\s*SELECT|\bDatabase\.|\bKvell(?!Taken\b)\w+/i);
+        // What is this location's own is read as whoever is signed in; all else is asked past them, and says only when.
+        for (const [q] of apex('KvellElsewhere').matchAll(/\[\s*SELECT [\s\S]+?\]/g)) {
+            expect([q, /WITH (USER|SYSTEM)_MODE/.exec(q)?.[1]]).toEqual([q, /FROM Kvell_Absence__c/.test(q) ? 'SYSTEM' : 'USER']);
+        }
+        // The version of the rules' answers, as the rules and the other door have it.
+        const version = /RULES_VERSION = (\d+);/.exec(apex('KvellTaken'))[1];
+        expect(fs.readFileSync(path.join(repo, 'core/door/takenTimes.ts'), 'utf8')).toContain(`export const TAKEN_VERSION = ${version};`);
+        const longest = /LONGEST = (\d+);/.exec(apex('KvellTaken'))[1];
+        expect(fs.readFileSync(path.join(repo, 'core/door/takenTimes.ts'), 'utf8')).toContain(`export const LONGEST = ${longest};`);
+        // What a load gives with times to work out again, it gives as the load itself reads it, field for field.
+        const fieldsOf = (src, o) => [...src.matchAll(/SELECT ([^[\]]+?)\s+FROM (Kvell_\w+)/g)].filter((m) => m[2] === o).map((m) => m[1].replace(/\s+/g, ' '));
+        for (const o of ['Kvell_Cover__c', 'Kvell_Day_Change__c', 'Kvell_Usual_Block__c', 'Kvell_Meeting__c']) {
+            const [given] = fieldsOf(apex('KvellElsewhere'), o);
+            expect([o, fieldsOf(apex('KvellController'), o)]).toEqual([o, expect.arrayContaining([given])]);
+        }
+    });
+
+    test('DATA-74 a version that doesn\'t know one person may have several jobs is kept out by a test of its own, which looks for what this one says', () => {
+        const test = fs.readFileSync(path.join(root, 'classes/KvellStaysJoinedTest.cls'), 'utf8');
+        const blank = bare(test.replace(/'(?:\\.|[^'\\\n])*'/g, "''"));
+        expect([...new Set(blank.match(/\bKvell\w+/g))].sort()).toEqual(['KvellStaysJoinedTest', 'Kvell_Person_Job__c']);
+        keepsOutOnlyWhereItMatters('KvellStaysJoinedTest', ['KvellDoor', 'KvellErase', 'KvellEraseElsewhere'], 'isAnyoneJoined');
+    });
+
+    test('DATA-74 while nobody is joined the version before can be put back: what it leaves here asks nothing it lacks, and tests nothing of its door', () => {
+        // These stay in an org beside that version, which has a KvellDoor, a KvellIdNumbers and a KvellTestAccess of its own.
+        const left = ['KvellOnePerson', 'KvellPersonJobs', 'KvellOnePersonTest', 'KvellElsewhere', 'KvellTaken', 'KvellElsewhereTest', 'KvellTakenTest'].map((name) => [name, bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'))]);
+        for (const [name, src] of left) expect([name, src.match(/\bKvellDoor\.parseSeen\b|\bKvellIdNumbers\.isFree\b/g)]).toEqual([name, null]);
+        for (const [name, src] of [left[5], left[6]]) expect([name, /\bKvell(Door|Controller|OnePerson)\b/.test(src)]).toEqual([name, false]);
+        expect(left[2][1]).not.toMatch(/\bKvellDoor\b/);
+        // Its KvellTestAccess gets past no trigger of ours, so the test's own does.
+        for (const [, test] of [left[2], left[5]]) {
+            expect(test.match(/KvellTestAccess\.past\(/g)).toHaveLength(1);
+            expect(test).toMatch(/KvellPersonJobs\.openInTest = true;\s+try \{\s+KvellTestAccess\.past\(operation, rows\);\s+\} finally \{\s+KvellPersonJobs\.openInTest = false;\s+KvellPersonJobs\.forget\(\);/);
+        }
+    });
+
+    // Each of these has failed a first run in Salesforce. (Reserved words are scripts/apexNames.test.js's.)
+    test('the tests of who is one person say why in words, hand no query straight to a helper that takes one record or many, and give each one its own count of queries', () => {
+        const classes = path.join(root, 'classes');
+        for (const file of fs.readdirSync(classes).filter((f) => f.endsWith('Test.cls'))) {
+            // Such a call is ambiguous: a query may be one record or a list.
+            expect([file, /\b(past|plainly)\(\s*'\w+',\s*\[/.test(bare(fs.readFileSync(path.join(classes, file), 'utf8')))]).toEqual([file, false]);
+        }
+        const src = bare(fs.readFileSync(path.join(classes, 'KvellOnePersonTest.cls'), 'utf8'));
+        // A message that is null fails the assertion itself: each holds words of its own, or is what a helper was given to say.
+        const code = src.replace(/'(?:\\.|[^'\\\n])*'/g, "''");
+        const asserts = [...code.matchAll(/\bAssert\.\w+\([^;]*\);/g)].map(([a]) => a);
+        expect(asserts.length).toBeGreaterThan(40);
+        expect(asserts.filter((a) => !/(''[^,']*|, what|, e\.getMessage\(\))\);$/.test(a))).toEqual([]);
+        // What changes or asks more than once, moving a center over first, starts its own count of 100 before the first, and makes few calls.
+        const tests = src.split(/@IsTest\s+static void /).slice(1).map((t) => t.split('\n    }')[0]);
+        expect(tests.length).toBeGreaterThan(11);
+        const call = /\b(changedBy|jobsSeenBy)\(/g;
+        for (const t of tests) {
+            const calls = [...t.matchAll(call)].map((m) => m.index);
+            const name = t.split('(')[0];
+            expect([name, calls.length <= 4]).toEqual([name, true]);
+            expect([name, (t.match(/Test\.startTest\(\)/g) ?? []).length]).toEqual([name, calls.length || /tornRecords/.test(name) ? 1 : 0]);
+            if (calls.length) expect([name, t.indexOf('Test.startTest()') < calls[0]]).toEqual([name, true]);
+        }
+    });
+
+    test('DATA-81 every way a teacher\'s name, email, mobile or ID number changes is in the history as a change of Teachers, the only lines taking two jobs apart reads', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const one = apex('KvellOnePerson');
+        expect(one).toMatch(/DETAILS_AREA = 'Teachers';/);
+        expect(one).toMatch(/DETAILS_ACTIONS = new List<String>\{ 'Changed', 'Undone' \};/);
+        expect(one.match(/FROM Kvell_Change__c\s+WHERE Center__c IN :places AND Area__c = :DETAILS_AREA AND Action__c IN :DETAILS_ACTIONS/g)).toHaveLength(1);
+
+        // In Salesforce. A class new to one of these lists: if it changes any of the four, its line has to be of that area and one of those actions.
+        const matching = (pattern) => shippedApex().filter(([, src]) => pattern.test(bare(src))).map(([f]) => f).sort();
+        expect(matching(/\bnew Kvell_Teacher__c\s*\(/i)).toEqual([
+            'KvellDoor.cls', // the change itself, and their other jobs
+            'KvellErase.cls', // its line says "erase", and is no change of a detail; a line it writes over keeps its area
+            'KvellIdNumbers.cls', // numbers those who have none, with no line; a number isn't said when two are taken apart
+            'KvellOnePerson.cls' // the number that changes when two are joined or taken apart
+        ]);
+        expect(matching(/\bnew Kvell_Change__c\s*\((?!\s*Id\s*=)/i)).toEqual(['KvellDoor.cls', 'KvellEraseElsewhere.cls', 'KvellFormLink.cls', 'KvellMove.cls']);
+        expect(matching(/\bKvellDoor\s*\.\s*log\s*\(/i)).toEqual(['KvellController.cls', 'KvellErase.cls', 'KvellOnePerson.cls']);
+        expect(one).toMatch(/KvellDoor\.log\(was\.Center__c, NUMBER_CHANGED, 'Teachers', 'Changed',/);
+        const door = apex('KvellDoor');
+        const written = [...door.matchAll(/(?<!static Id |Kvell_Change__c )\b(?:log|lineOf)\((?!location, label, area)[^;]*;/g)].map(([call]) => call.replace(/\s+/g, ' '));
+        expect(written).toHaveLength(3);
+        expect(written[0]).toContain("(String) change.get('area'), (String) change.get('action')"); // what the screens and the connector send, below
+        expect(written[1]).toContain("'Teachers', 'Changed', null,"); // their other jobs
+        expect(written[2]).toContain("done.Area__c, 'Undone',"); // an Undo
+
+        // On the screens, which the connector's changes go through too: every file that makes a change of a teacher, and what each is kept as.
+        const lwc = path.join(repo, 'core/screens/lwc');
+        const screens = [...walk(lwc), ...walk(path.join(repo, 'salesforce/connect'))].filter((f) => /\.ts$/.test(f) && !/__tests__/.test(f));
+        const makes = screens.filter((f) => /type: 'saveRecord',\s*kind: 'teacher'|Kvell_Teacher__c/.test(bare(fs.readFileSync(f, 'utf8')))).map((f) => path.basename(f, '.ts')).sort();
+        expect(makes).toEqual(['importPlan', 'kvellFirstSetup', 'kvellRecords', 'kvellTeacherCard', 'kvellUsualSchedule']); // the first setup only adds; kvellRecords names the object
+        const { describeChange } = require('../core/screens/lwc/kvellChangeWords/kvellChangeWords');
+        const card = { type: 'saveRecord', kind: 'teacher', record: { id: 't1', name: 'Ana Example', email: 'ana@example.invalid' } };
+        const added = { type: 'saveRecord', kind: 'teacher', record: { name: 'Bo Example' } };
+        const block = { type: 'saveRecord', kind: 'usualBlock', record: { id: 'b1', effectiveUntil: '2026-12-31' } };
+        const ways = {
+            card,
+            'card, not returning': { type: 'saveRecords', changes: [block, card], how: 'notReturning', startDate: '2027-01-04', teacherIds: ['t1'] },
+            import: { type: 'saveRecords', changes: [{ ...card, row: 2, from: { file: 'Staff.csv', row: 2 } }] },
+            'import that adds too': { type: 'saveRecords', changes: [{ ...added, row: 2, from: { file: 'Staff.csv', row: 2 } }, { ...card, row: 3, from: { file: 'Staff.csv', row: 3 } }] }
+        };
+        for (const [way, change] of Object.entries(ways)) {
+            const { area, action } = describeChange(change, { teachers: [{ id: 't1', name: 'Ana Example' }] });
+            expect([way, area, action]).toEqual([way, 'Teachers', 'Changed']);
+        }
+    });
+
+    test('ACCESS-68 the connector names nothing that changes who has access: not People and access, not the move, not the way back in', () => {
+        const connector = walk(path.join(repo, 'salesforce/connect')).filter((f) => /\.(m?js|ts)$/.test(f) && !/__tests__|node_modules/.test(f));
+        expect(connector.length).toBeGreaterThan(2);
+        expect(connector.filter((f) => /KvellPeople|KvellMove|KvellWayBack|Kvell_Access|KvellOnePerson|KvellPersonJobs|Kvell_Person_Job/i.test(fs.readFileSync(f, 'utf8'))).map((f) => path.basename(f))).toEqual([]);
+    });
+
+    test('the way back in is for the Developer Console alone: nothing shipped calls it, no permission set names it, and each of its two asks who runs the account before anything is read', () => {
+        const apex = (name) => bare(fs.readFileSync(path.join(root, `classes/${name}.cls`), 'utf8'));
+        const back = apex('KvellWayBack');
+        const method = (name) => back.slice(back.search(new RegExp(`static [\\w<>, ]+ ${name}\\(`))).split('\n    }')[0];
+        expect(back).toMatch(/^\s*public without sharing class KvellWayBack \{/);
+        expect(back).not.toMatch(/@\w*Aura|@RestResource|@InvocableMethod|@Http|\b(global|webservice|implements|virtual|abstract)\b/i);
+        expect([...back.matchAll(/^ {4}public static \w+ (\w+)\(/gm)].map((m) => m[1])).toEqual(['nameSuperAdmin', 'putBack', 'isPuttingBack']);
+        // The store asks it one thing, whether it is what puts back; no screen, permission set or other class names it at all.
+        expect(saying(/\bKvellWayBack\b/i, 'KvellWayBack.cls')).toEqual(['KvellAccessStore.cls']);
+        expect(apex('KvellAccessStore').match(/\bKvellWayBack\b[^;)]+/g)).toEqual(['KvellWayBack.isPuttingBack(']);
+        const others = [root, path.join(repo, 'core/screens')].flatMap(walk).filter((f) => !/\.(cls|trigger)$|KvellWayBack(Test)?\.cls-meta\.xml$/.test(f) && /\.(js|html|xml|ts)$/.test(f));
+        expect(others.length).toBeGreaterThan(100);
+        expect(others.filter((f) => /KvellWayBack(?!\.putBack ever reads it)/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.basename(f))).toEqual([]);
+        for (const name of ['nameSuperAdmin', 'putBack']) expect([name, method(name).split('\n')[1].trim()]).toEqual([name, 'mustBeTheRunner();']);
+        expect(method('mustBeTheRunner').split('\n').slice(1, 2).map((l) => l.trim())).toEqual(['if (!KvellMove.runsTheAccount(UserInfo.getUserId())) throw new RefusedException(NOT_THE_RUNNER);']);
+        // Who can sign in is asked under the lock, before whoever is named is looked at.
+        const names = method('nameSuperAdmin');
+        const order = ['KvellAccessStore.lock()', 'canBeRead(center)', 'KvellAccessNow.known()', 'whoCanSignIn(center, known)', 'if (!still.isEmpty())', 'accountOf(username, known)', 'name(center, person)', 'KvellAccessStore.save(center)'].map((said) => names.indexOf(said));
+        expect(order.includes(-1)).toBe(false);
+        expect(order).toEqual([...order].sort((a, b) => a - b));
+        // What is put back is put back by one call, inside its own flag.
+        expect(saying(/\bKvellAccessStore\s*\.\s*(putBack|lockToPutBack|hasCopy)\b/i)).toEqual(['KvellWayBack.cls']);
+        expect(back).toMatch(/puttingBack = true;\s+try \{\s+KvellAccessStore\.putBack\([^;]*;[\s\S]*?\} finally \{\s+puttingBack = false;/);
+        expect(back.match(/\bputtingBack = true;/g)).toHaveLength(1);
+        expect(back).toContain('return puttingBack;');
+        // An erasure adds no entry, so every copy put back is held to the entries' titles and names; whose name was taken out, by person, only one that is behind.
+        expect(method('putBack')).toMatch(/if \(isBehind\) \{[^{}]*openNothing\(center\);\s+\}\s+KvellAccessStore\.takeOutWhatWasErased\(center, isBehind\);/);
+        expect(back.match(/takeOutWhatWasErased/g)).toHaveLength(1);
+        const takesOut = apex('KvellAccessStore').split('static void takeOutWhatWasErased(')[1].split('\n    }')[0];
+        expect(takesOut).toContain("if ('erasedName'.equals(what)) erased.add(KvellMay.idOf(fields.get('Person')));");
+        expect(takesOut).toMatch(/if \(!isBehind\) return;\s+for \([^;]*'users'\)\)\) if \(erased\.contains\(KvellMay\.idOf\(user\.get\('Person'\)\)\)\) user\.put\('Erased', true\);\s*$/);
+        expect(apex('KvellAccessStore')).toContain('if (!KvellWayBack.isPuttingBack() || !isHeld || center == null || made.isEmpty()) throw new UnreadableException();');
+        expect(saying(/\bKvellMayChange\s*\.\s*nameSuper\b/i)).toEqual(['KvellWayBack.cls']);
+        expect(saying(/\bKvellMove\s*\.\s*runsTheAccount\b/i, 'KvellMove.cls')).toEqual(['KvellWayBack.cls']);
+        for (const [q] of back.matchAll(/\[\s*SELECT [\s\S]+?\]/g)) expect([q, /WITH SYSTEM_MODE/.test(q)]).toEqual([q, true]);
+        expect(back).not.toMatch(/\b(insert|update|upsert|delete|undelete|merge) as\b|\bDatabase\./i);
+    });
+
+    // ---------- who reads past what the person signed in may see (the page's "Reads past the person") ----------
+
+    // Kvell_Center__c and every object whose records hang off one, however far down; and their shares.
+    const underALocation = new Set(['Kvell_Center__c']);
+    for (let before = 0; before !== underALocation.size; ) {
+        before = underALocation.size;
+        for (const o of objects) if (o.fields.some((f) => underALocation.has(text(f.doc, 'referenceTo')))) underALocation.add(o.api);
+    }
+    const isUnder = (name) => [...underALocation].some((api) => [api, api.replace(/__c$/, '__Share')].some((n) => n.toLowerCase() === name.toLowerCase()));
+
+    // The place after the bracket that closes the one at `from`, in text whose strings are blanked.
+    function closing(blank, from, open, close) {
+        let depth = 0;
+        for (let i = from; i < blank.length; i++) {
+            if (blank[i] === open) depth++;
+            else if (blank[i] === close && --depth === 0) return i + 1;
+        }
+        return blank.length;
+    }
+
+    // The classes in this Apex, an inner one as Outer.Inner, with a query of a location or anything under it that isn't both in
+    // user mode and in a class with sharing. A query that doesn't say its mode is Salesforce's own system mode; one that doesn't
+    // name its object as plain text counts as any; a trigger has no sharing, nor has an inner class that doesn't say.
+    function readsPast(src) {
+        const strings = src.replace(/'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === "'" ? m : m.replace(/[^\n]/g, ' ')));
+        const blank = strings.replace(/'(?:\\.|[^'\\\n])*'/g, (m) => `'${' '.repeat(m.length - 2)}'`);
+        const places = [...blank.matchAll(/(?:\b(with|without|inherited)\s+sharing\s+)?\b(?:class|trigger)\s+(\w+)/gi)]
+            .map((m) => ({ name: m[2], sharing: m[1]?.toLowerCase() === 'with', from: m.index, to: closing(blank, blank.indexOf('{', m.index), '{', '}') }));
+        const found = new Set();
+        const look = (at, query, userMode) => {
+            const named = [...query.matchAll(/\bFROM\s+(\w+)/gi)].map((m) => m[1]);
+            if (named.length && !named.some(isUnder)) return;
+            const around = places.filter((p) => p.from <= at && at < p.to);
+            if (!around.at(-1)?.sharing || !userMode.test(query)) found.add(around.map((p) => p.name).join('.'));
+        };
+        for (const m of blank.matchAll(/\[\s*(?:SELECT|FIND)\b/gi)) look(m.index, strings.slice(m.index, closing(blank, m.index, '[', ']')), /\bWITH\s+USER_MODE\b/i);
+        for (const m of blank.matchAll(/\b(?:Database\s*\.\s*(?:query|countQuery|getQueryLocator|getCursor)|Search\s*\.\s*(?:query|find))\w*\s*\(/gi)) {
+            const inside = m.index + m[0].length;
+            // Inline SOQL handed over is looked at above.
+            if (!/^\s*\[/.test(blank.slice(inside))) look(m.index, strings.slice(inside, closing(blank, inside - 1, '(', ')')), /\bAccessLevel\s*\.\s*USER_MODE\b/i);
+        }
+        return [...found];
+    }
+
+    test('every class that queries a location, or anything under it, in system mode or without sharing is listed with why', () => {
+        // What the look finds, and what it passes over.
+        const apex = (sharing, body) => `public ${sharing} class Outer { void a() { ${body} } }`;
+        for (const [src, past] of [
+            [apex('with sharing', '[SELECT Id FROM Kvell_Room__c WITH USER_MODE];'), []],
+            [apex('with sharing', '[SELECT Id FROM Kvell_Room__c WITH SYSTEM_MODE];'), ['Outer']],
+            [apex('with sharing', '[SELECT Id FROM Kvell_Room__c];'), ['Outer']],
+            [apex('with sharing', '[select Id from kvell_center__share];'), ['Outer']],
+            [apex('with sharing', '[SELECT Id FROM User WITH SYSTEM_MODE];'), []],
+            [apex('with sharing', `/${'* [SELECT Id FROM Kvell_Room__c]; *'}/ // [SELECT Id FROM Kvell_Room__c];`), []],
+            [apex('without sharing', '[SELECT Id FROM Kvell_Change__c WITH USER_MODE];'), ['Outer']],
+            [apex('', '[SELECT Id FROM Kvell_Change__c WITH USER_MODE];'), ['Outer']],
+            [apex('with sharing', "Database.queryWithBinds('SELECT Id FROM ' + o, binds, AccessLevel.USER_MODE);"), []],
+            [apex('with sharing', "Database.queryWithBinds('SELECT Id FROM ' + o, binds, AccessLevel.SYSTEM_MODE);"), ['Outer']],
+            [apex('with sharing', 'Database.query(text);'), ['Outer']],
+            [apex('with sharing', "Database.countQuery('SELECT COUNT() FROM User WHERE Name = \\'(\\'');"), []],
+            ['public with sharing class Outer { private class Inner { void a() { [SELECT Id FROM Kvell_Room__c WITH USER_MODE]; } } }', ['Outer.Inner']],
+            ['public without sharing class Outer { private with sharing class Inner { void a() { [SELECT Id FROM Kvell_Room__c WITH USER_MODE]; } } }', []],
+            ['trigger Outer on Kvell_Room__c (before insert) { [SELECT Id FROM Kvell_Room__c WITH USER_MODE]; }', ['Outer']]
+        ]) expect([src, readsPast(src)]).toEqual([src, past]);
+        expect([...underALocation].sort()).toEqual(objects.map((o) => o.api).filter((api) => !['Kvell_Support_Log__c', 'Kvell_Id_Series__c', ...NOBODYS].includes(api)).sort());
+
+        // A class missing here reads what the access question may refuse: say on the page why it may, or have it ask.
+        const page = fs.readFileSync(path.join(repo, 'docs/engineering/access-salesforce.md'), 'utf8');
+        const section = page.split('\n## ').find((s) => s.startsWith('Reads past the person\n'));
+        const listed = [...section.matchAll(/^\| `([\w.]+)` \| (.+) \|$/gm)].map((m) => ({ name: m[1], why: m[2].trim() }));
+        expect(listed.map((l) => l.name).sort()).toEqual(shippedApex().flatMap(([, src]) => readsPast(src)).sort());
+        for (const { name, why } of listed) expect([name, why.length > 20]).toEqual([name, true]);
+    });
+
+    test('the queue that will own departments is for locations alone and has nobody in it', () => {
+        expect(fs.readdirSync(path.join(root, 'queues'))).toEqual(['Kvell_Departments.queue-meta.xml']);
+        const queue = parse(path.join(root, 'queues/Kvell_Departments.queue-meta.xml'));
+        expect([...queue.getElementsByTagName('sobjectType')].map((t) => t.textContent)).toEqual(['Kvell_Center__c']);
+        expect([...queue.documentElement.children].map((e) => e.tagName)).toEqual(['doesSendEmailToMembers', 'name', 'queueSobject']);
+        expect(text(queue, 'doesSendEmailToMembers')).toBe('false');
+    });
+
+    test('no long text field is marked required, which Salesforce refuses to deploy', () => {
+        for (const o of objects) {
+            for (const f of o.fields.filter((x) => text(x.doc, 'type') === 'LongTextArea')) expect([o.api, f.file, text(f.doc, 'required') === 'true']).toEqual([o.api, f.file, false]);
+        }
+    });
+
     test('DATA-63 what Salesforce refuses to deploy: an object with only some of sharing, bulk and streaming on, and a whole number too long for an Integer without its L', () => {
         const objects = fs.readdirSync(path.join(root, 'objects')).map((o) => [o, path.join(root, 'objects', o, `${o}.object-meta.xml`)]).filter(([, file]) => fs.existsSync(file));
         expect(objects.length).toBeGreaterThan(10);
@@ -908,6 +1729,63 @@ describe('Salesforce files', () => {
         for (const file of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) {
             const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
             expect([file, code.match(/(?<![\w.])\d{10,}(?![\dLl.])/g)]).toEqual([file, null]);
+        }
+    });
+
+    test('every location, person, age group, absence and cover Apex makes in one go names each field Salesforce requires', () => {
+        for (const api of ['Kvell_Center__c', 'Kvell_Teacher__c', 'Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c']) {
+            const required = objects.find((o) => o.api === api).fields.filter((f) => (text(f.doc, 'required') === 'true' && !text(f.doc, 'defaultValue')) || text(f.doc, 'type') === 'MasterDetail').map((f) => text(f.doc, 'fullName'));
+            let made = 0;
+            for (const file of fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls'))) {
+                const code = fs.readFileSync(path.join(root, 'classes', file), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''");
+                for (const start of code.matchAll(new RegExp(`new ${api}\\((?!\\s*(?:\\)|Id\\s*=))`, 'g'))) {
+                    let to = start.index + start[0].length;
+                    for (let depth = 1; depth > 0 && to < code.length; to++) depth += code[to] === '(' ? 1 : code[to] === ')' ? -1 : 0;
+                    const values = code.slice(start.index, to);
+                    expect([file, values, required.filter((name) => !new RegExp(`\\b${name}\\s*=`).test(values))]).toEqual([file, values, []]);
+                    made++;
+                }
+            }
+            expect([api, made > 0]).toEqual([api, true]);
+        }
+    });
+
+    // Both compile or read as fine here and cost a whole run there: a null message fails an assertion that holds, and a query written
+    // inside a call fits a record and a list alike, so Salesforce can't tell which method is meant.
+    const nullMessages = (code) => [...code.matchAll(/for \(String (\w+) : new List<String>\{([^}]*)\}\)\s*(\{?)/g)].filter(([, , items]) => /(?:^|,)\s*null\s*(?:,|$)/.test(items)).flatMap((loop) => {
+        const from = loop.index + loop[0].length;
+        let to = from;
+        if (loop[3]) for (let depth = 1; depth > 0 && to < code.length; to++) depth += code[to] === '{' ? 1 : code[to] === '}' ? -1 : 0;
+        else to = code.indexOf(';', from) + 1;
+        return code.slice(from, to).match(new RegExp(`\\b(?:Assert|System)\\.\\w+\\([^;]*,\\s*${loop[1]}\\s*\\);`, 'g')) ?? [];
+    });
+    const eitherWay = (code, names) => code.match(new RegExp(`\\b(?:${names.join('|')})\\([^;]*?,\\s*(?:new List<SObject>\\(\\s*)?\\[\\s*SELECT\\b[^\\]]*\\]\\s*\\)`, 'g')) ?? [];
+
+    test('what Salesforce refuses in Apex tests: a message that can be null, and a query written inside a call that takes a record or a list', () => {
+        const classes = fs.readdirSync(path.join(root, 'classes')).filter((f) => f.endsWith('.cls')).map((f) => [f, fs.readFileSync(path.join(root, 'classes', f), 'utf8').replace(/'(?:\\.|[^'\\\n])*'/g, "''")]);
+        const takes = (type) => classes.flatMap(([, code]) => [...code.matchAll(new RegExp(`static \\w+ (\\w+)\\([^)]*\\b${type} \\w+\\)`, 'g'))].map((m) => m[1]));
+        const lists = takes('List<SObject>');
+        const both = [...new Set(takes('(?<!<)SObject').filter((name) => lists.includes(name)))].sort();
+        expect(both).toEqual(['past', 'plainly']);
+        for (const [file, code] of classes) expect([file, nullMessages(code), eitherWay(code, both)]).toEqual([file, [], []]);
+        // The two as they were first written, so a check that stopped looking would show.
+        expect(nullMessages("for (String name : new List<String>{ '', null }) Assert.areEqual('', find(name).get(''), name);")).toHaveLength(1);
+        expect(nullMessages("for (String name : new List<String>{ null, '' }) { if (a) { b(); } Assert.isTrue(ok(name), name); }")).toHaveLength(1);
+        expect(nullMessages("for (String name : new List<String>{ null, '' }) { Assert.isTrue(ok(name), '' + name); }")).toEqual([]);
+        expect(eitherWay("past('', [SELECT Id FROM Kvell_Access__c]);", both)).toHaveLength(1);
+        expect(eitherWay("past('', rows);", both)).toEqual([]);
+    });
+
+    // Salesforce allows a test 100 queries, and KvellAccessStoreTest spends four on each center it saves and reads back.
+    test('every center of the shared access tables is saved by one turn of KvellAccessStoreTest, 22 at most in each', () => {
+        const calls = [...fs.readFileSync(path.join(root, 'classes/KvellAccessStoreTest.cls'), 'utf8').matchAll(/ playTurn\('(\w+)', '(\w+)', (\d+), (\d+)\)/g)];
+        expect(new Set(calls.map((c) => c[1])).size).toBe(3);
+        for (const table of new Set(calls.map((c) => c[1]))) {
+            const turns = calls.filter((c) => c[1] === table);
+            const centers = Object.keys(JSON.parse(fs.readFileSync(path.join(repo, `core/door/cases/staticresources/${table}.json`), 'utf8'))[turns[0][2]]).length;
+            expect([table, turns.map((c) => Number(c[4]))]).toEqual([table, turns.map(() => turns.length)]);
+            expect([table, turns.map((c) => Number(c[3])).sort((a, b) => a - b)]).toEqual([table, turns.map((_, i) => i)]);
+            expect([table, Math.ceil(centers / turns.length) <= 22]).toEqual([table, true]);
         }
     });
 });

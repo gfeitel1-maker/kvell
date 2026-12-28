@@ -37,6 +37,18 @@ types are erased by that Node; this Mac's own is newer): run it as `npx -y node@
 (`--this-node-anyway` goes on with this Node). That check, and the copy, are only for what erases types: a `deploy` without `--metadata-dir`, `make`, and `add-locations/lookup-variant.mjs --whole`; `report`, `resume`, `cancel`, `quick` and a `--metadata-dir` deploy need neither. Options are written apart from their value (`-o kvell`, not `-okvell`), and a path is compared as it really is (links and `..` resolved). Its own lines are on stderr, so `--json` output can be read. If `sf` isn't installed
 it says so.
 
+**An older Kvell never goes to a center moved over to People and access:** it doesn't know who may open what there, so first and last days
+would stop and nobody could change who opens a location. When what `deploy` is about to send has a `KvellCenter` trigger, `KvellLocations` or
+`KvellAccess` that doesn't ask `KvellAccessStore`, it asks the org named whether its center is moved over. If it is, or the org can't be asked, it says so and sends nothing.
+An older checkout has an older `deploy-copy.mjs`, so the org refuses too: its own test `KvellStaysMovedTest` fails. That holds only where the deploy runs the org's tests
+(`RunLocalTests`). Never send a version from before People and access with its tests turned off, or only some run: a center moved over would go on without its access rules:
+first and last days would stop, and nobody could change who opens a location. So to take a change back in such an org, go back only to a version that knows People and access. Never delete `Kvell_Access__c`, `Kvell_Access_Entry__c` or `Kvell_Move__c`, or their records: they hold who may open what, and its only copy.
+
+**The same once anyone there has several jobs:** a version that doesn't know one person may (its `KvellDoor`, `KvellErase` or `KvellEraseElsewhere` doesn't ask `KvellPersonJobs`)
+would change one job's ID number alone, and erase someone who still has another job. `deploy` asks the org and sends nothing, and there `KvellStaysJoinedTest` fails. While nobody there has several jobs, neither stops the version before (not yet tried in an org). Never delete `Kvell_Person_Job__c` or its records: they alone say who is one person.
+
+**When an update raises the rules' `TAKEN_VERSION`,** the times already worked out for people with several jobs are to be worked out again, which only a browser with Kvell open can do. After such an update, someone who opens each department where one of them works opens it once in Kvell. Until then the other departments are shown the times as they were.
+
 **A plain `sf` command in the repository is stopped by Kvell, not left to Salesforce:** the repository's own
 `sfdx-project.json` ends with a package folder that is never there
 (`run-salesforce-deploys-through-salesforce-skills-deploy-to-org-deploy-copy-mjs`), so the CLI refuses the project and
@@ -104,6 +116,9 @@ in the repository must end in an error naming that folder, with nothing sent); i
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Overseer too, given the same way
    (`--name Kvell_Overseer`); until somebody holds it, nobody can change that.
+   **In a center moved over to People and access** never give that second one: it opens nothing in Kvell, and shows its holder every location in
+   Salesforce's own pages. Kvell Admin alone opens nothing there either; a super admin lets each person in. A deploy never moves a center over: that is
+   [move-over](../move-over/SKILL.md), by whoever runs the account.
 4a. **Kvell's email addresses, one per location (D65, D242).** The deploy creates the email service
    `Kvell_Requests` (`salesforce/force-app/main/default/emailservices/`), but not its address: an address is an
    org setting: a person makes it (the org's owner, or the center's Salesforce admin), or an agent following `skills/deliver/set-up-security` with that person's explicit yes for each address; never an agent on its own (D271).
@@ -119,7 +134,7 @@ in the repository must end in an error naming that folder, with nothing sent); i
    4. Fill in: **Email Address** a short name for the location, such as `maple` (only the part before
       the @; Salesforce adds a long random part after it, which is what keeps the address secret); **Active** ticked;
       **Context User**: a person who holds Kvell Admin and, with more than one location, Kvell
-      Overseer, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
+      Overseer, unless the center is moved over to People and access, so a request can be saved at any of them (requests are saved as them, ACCESS-25; if
       they lose Kvell Admin or are deactivated, forwarded mail is refused until this is changed);
       **Accept Email From**: leave empty (Kvell itself takes mail only from active users holding
       Kvell Admin, by the email address on their Salesforce user).
@@ -259,3 +274,7 @@ Things an org refused that local checks missed, now guarded by `salesforce/metad
   the org. It works only when the permission sets name no class, tab or app the org doesn't have yet;
   otherwise (not tried yet) adding them with more `--source-dir` makes that deploy run the tests, which
   may fail the same way: if it does, stop and report.
+  An object no permission set may name (`NOBODYS` in `salesforce/metadata.test.js`) needs no first deploy: its test expects that very
+  refusal, and a first deploy would leave the object in the org without its triggers. Go straight to the dry run. There the test admins
+  hold the sets as the org has them, not as the change has them, so `KvellAccessStoreTest.aKvellAdminFindsNeitherObject` proves the
+  change's own sets only in the separate Apex run after the real deploy (step 3): look for it there.

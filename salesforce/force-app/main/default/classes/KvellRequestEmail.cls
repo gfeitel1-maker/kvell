@@ -21,7 +21,7 @@
  *
  * A center may also take requests from its teachers' own addresses (LEAVE-82, D199, Teachers_Email__c):
  * then mail from anyone who isn't an admin is taken only from an address that matches exactly one active
- * teacher, at a location that takes teachers' mail, at most PER_TEACHER_PER_DAY a day; anything else is
+ * teacher, someone with several jobs being one (DATA-69), at a location that takes teachers' mail, at most PER_TEACHER_PER_DAY a day; anything else is
  * dropped. Every such sender gets the same short reply, saved or not, so the reply never tells who works
  * there; it comes only from the center's shared address (an organization-wide email address named "Kvell"),
  * and with none, no reply is sent. Mail whose sending server can't be proven never reaches this class (the service's
@@ -29,7 +29,9 @@
  *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
  * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin and be able to open
- * every location (Kvell Overseer).
+ * every location (Kvell Overseer). In a center moved over to People and access (none is yet) that user may
+ * open nothing: the access question has answered for the forwarder, or the address for the teacher, and both
+ * kinds of mail are saved in system mode (docs/engineering/access-salesforce.md, "What must ask").
  */
 public with sharing class KvellRequestEmail implements Messaging.InboundEmailHandler {
     /** The most text a request keeps, as Add request allows (LEAVE-13). */
@@ -117,9 +119,11 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         }
         if (refusal == null) {
             try {
-                Database.insert(new Kvell_Request__c(
+                Kvell_Request__c request = new Kvell_Request__c(
                     Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = KvellText.clip(sender.trim(), 255)
-                ), AccessLevel.USER_MODE);
+                );
+                if (KvellAccessStore.movedOver()) new Forwarded().save(request);
+                else Database.insert(request, AccessLevel.USER_MODE);
             } catch (Exception e) {
                 refusal = NOT_SAVED;
             }
@@ -156,13 +160,28 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     }
 
     /**
+     * A forwarded request saved in a center moved over, once its forwarder is found to open the location. Without sharing:
+     * with it, system mode or not, Salesforce asks whether the user the address runs as may add to that location.
+     */
+    private without sharing class Forwarded {
+        void save(Kvell_Request__c request) {
+            Database.insert(request, AccessLevel.SYSTEM_MODE);
+        }
+    }
+
+    /**
      * LEAVE-82: a teacher's own email, matched by address (compared without case) to exactly one active
      * teacher among every location's; saved only when that teacher is at the location whose address it came
-     * to (ACCESS-50), which takes teachers' mail, and they haven't reached the day's limit. Without sharing to find the teacher, never shown; saved as the user
-     * the address runs as (user mode, ACCESS-5).
+     * to (ACCESS-50), which takes teachers' mail, and they haven't reached the day's limit. Someone with several jobs (DATA-69) is one
+     * teacher here: the request is for their job at that location, and the day's limit is for all their jobs, whether or not those have the
+     * same address. Without sharing to find the teacher, never shown; saved as the user
+     * the address runs as (user mode, ACCESS-5), or in system mode in a center moved over.
      */
     @TestVisible
     private without sharing class AsTeacher {
+        /** More teachers than this with one address are nobody: far more than anyone has jobs. */
+        private final Integer MOST_WITH_ONE = 200;
+
         /** Whether this location takes teachers' own mail. */
         Boolean taken(Id here) {
             return [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :here AND Teachers_Email__c = true WITH SYSTEM_MODE] > 0;
@@ -171,21 +190,28 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         void save(String sender, String text, Id here) {
             if (String.isBlank(sender) || String.isBlank(text)) return;
             String address = sender.trim();
+            Integer most = MOST_WITH_ONE + 1;
             List<Kvell_Teacher__c> found = [
                 SELECT Id, Center__c, Center__r.Teachers_Email__c FROM Kvell_Teacher__c
                 WHERE Email__c = :address AND Active__c = true AND (Inactive_From__c = null OR Inactive_From__c > TODAY)
-                WITH SYSTEM_MODE LIMIT 2
+                WITH SYSTEM_MODE LIMIT :most
             ];
-            if (found.size() != 1 || found[0].Center__c != here || found[0].Center__r.Teachers_Email__c != true) return;
-            Kvell_Teacher__c teacher = found[0];
+            Kvell_Teacher__c teacher = null;
+            for (Kvell_Teacher__c t : found) if (t.Center__c == here) teacher = t;
+            if (teacher == null || teacher.Center__r.Teachers_Email__c != true || found.size() == most) return;
+            Set<Id> jobs = new Set<Id>{ teacher.Id };
+            KvellPersonJobs.forget();
+            // Rows that can't be read join nobody.
+            if (KvellPersonJobs.areReadable()) jobs.addAll(KvellPersonJobs.sameAs(teacher.Id));
+            for (Kvell_Teacher__c t : found) if (!jobs.contains(t.Id)) return;
             Integer today = [
-                SELECT COUNT() FROM Kvell_Request__c WHERE Teacher__c = :teacher.Id AND Source__c = 'Teacher email' AND CreatedDate = TODAY WITH SYSTEM_MODE
+                SELECT COUNT() FROM Kvell_Request__c WHERE Teacher__c IN :jobs AND Source__c = 'Teacher email' AND CreatedDate = TODAY WITH SYSTEM_MODE
             ];
             if (today >= PER_TEACHER_PER_DAY) return;
             Database.insert(new Kvell_Request__c(
                 Center__c = teacher.Center__c, Teacher__c = teacher.Id, Source__c = 'Teacher email', Status__c = 'New',
                 Text__c = KvellText.clip(text, MAX_TEXT), From__c = KvellText.clip(address, 255)
-            ), AccessLevel.USER_MODE);
+            ), KvellAccessStore.movedOver() ? AccessLevel.SYSTEM_MODE : AccessLevel.USER_MODE);
         }
     }
 

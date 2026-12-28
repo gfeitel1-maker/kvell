@@ -8,6 +8,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { startKvell, dataFolder, asset } from './server.ts';
 import { openStore } from './store.ts';
+import { memoryDoor } from '../core/door/memoryDoor.js';
 
 const ME = { id: 'here-dana', name: 'Dana' };
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-test-'));
@@ -111,6 +112,39 @@ test('DESK-2 a change is in the file before Kvell says it is saved; one not writ
         assert.equal((await addTeacher(again, again.door().now(), 'Frankie Hazelwick')).body.value.ok, true);
     } finally {
         await again.stop();
+    }
+});
+
+test('DESK-2 in a center moved over, a change to access that could not be written is answered as any change is', async () => {
+    const where = folder();
+    const first = await start(where);
+    await addCenter(first);
+    const { records, history } = first.door();
+    // Moved over by hand, as no call can.
+    const access = { parts: [{ Id: records.centers[0].Id, Under: null }], users: [{ Id: ME.id, Person: 'p1', Super: true, Removed: false }], positions: [], letIns: [], requests: [], record: [], zone: 'America/New_York' };
+    const moved = memoryDoor(records, { me: ME.id, users: { [ME.id]: ME.name }, saved: { ...first.door().state(), history, access } });
+    await first.stop();
+    const store = openStore(path.join(where, 'kvell.db'));
+    store.read();
+    store.write(moved);
+    store.close();
+    let failing = true;
+    const kvell = await startKvell({ folder: where, port: 0, me: ME, open: (file) => {
+        const whole = openStore(file);
+        return { ...whole, write: (door) => (failing ? (() => { throw new Error('disk full'); })() : whole.write(door)) };
+    } });
+    try {
+        const add = () => call(kvell, 'KvellPeople.change', { change: { do: 'addPosition', part: access.parts[0].Id, title: 'Director' } });
+        assert.deepEqual((await add()).body.value, { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed." });
+        assert.deepEqual(kvell.door().state().access, access);
+        // SHOW-853: joining two cards is answered as a change too, never thrown; whose jobs are whose is only read.
+        assert.deepEqual((await call(kvell, 'KvellOnePerson.save', { change: JSON.stringify({ do: 'join', one: 't1', other: 't2', keep: 't1', jobs: ['t1', 't2'], seen: null }) })).body.value,
+            { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed." });
+        assert.deepEqual((await call(kvell, 'KvellOnePerson.jobsOf', { job: 't1' })).body.value.jobs, []);
+        failing = false;
+        assert.equal((await add()).body.value.ok, true);
+    } finally {
+        await kvell.stop();
     }
 });
 
@@ -300,6 +334,47 @@ test('ACCESS-48 DESK-3 a removed location\'s history goes from the file with it,
 });
 
 // DESK-8 HIST-27 HIST-31: erasing a person's details leaves no trace of them in the file, its journal or what it holds.
+test("DESK-8 HIST-30 in a center moved over, a person found by name and erased is taken out of the access record's rows in the file too, each in its place", async () => {
+    const where = folder();
+    const NAME = 'Ellis Gorsemoor';
+    const first = await start(where);
+    await addCenter(first);
+    const { records, history } = first.door();
+    // Moved over by hand, as no call can.
+    const part = records.centers[0].Id;
+    const added = (Position, Title) => ({ At: '2026-01-05T15:00:00.000Z', By: ME.id, What: 'addedPosition', Position, Part: part, Title });
+    const access = { parts: [{ Id: part, Under: null }], users: [{ Id: ME.id, Person: 'p1', Super: true, Removed: false }], positions: [{ Id: 'q1', Part: part, Title: `Lead (${NAME})`, Holders: [] }],
+        letIns: [{ Id: 'l1', User: ME.id, Part: part, From: '2026-01-01', To: null }], requests: [], record: [added('q0', 'Director'), added('q1', `Lead (${NAME})`), added('q2', 'Nurse')], zone: 'America/New_York' };
+    records.teachers.push({ Id: 'ellis', Name: NAME, Center__c: part, Role__c: 'Lead', Active__c: false, Employee_Number__c: '7340159' });
+    const moved = memoryDoor(records, { me: ME.id, users: { [ME.id]: ME.name }, saved: { ...first.door().state(), history, access } });
+    await first.stop();
+    const store = openStore(path.join(where, 'kvell.db'));
+    store.read();
+    store.write(moved);
+    store.close();
+    const holds = () => ['kvell.db', 'kvell.db-wal', 'kvell.db-shm'].map((f) => path.join(where, f)).filter((f) => fs.existsSync(f) && fs.readFileSync(f).toString('latin1').includes(NAME));
+    assert.ok(holds().length > 0, 'the file holds the name before the erasure');
+    const after = [added('q0', 'Director'), added('q1', 'Lead (Former teacher)'), added('q2', 'Nurse')];
+    let kvell = await start(where);
+    try {
+        const { now, ...found } = (await call(kvell, 'KvellPeople.findToErase', { name: NAME, idNumber: null })).body.value;
+        assert.deepEqual(found, { ok: true, found: 'one', id: 'ellis', name: NAME });
+        const erased = (await call(kvell, 'KvellController.applyChange', { change: { erase: found.id, name: NAME, seen: now, elsewhere: true } })).body.value;
+        assert.equal(erased.ok, true, JSON.stringify(erased));
+        assert.deepEqual(kvell.door().state().access.record, after);
+    } finally {
+        await kvell.stop();
+    }
+    assert.deepEqual(holds(), []);
+    kvell = await start(where);
+    try {
+        assert.deepEqual(kvell.door().state().access.record, after);
+        assert.equal(kvell.door().state().access.positions[0].Title, 'Lead (Former teacher)');
+    } finally {
+        await kvell.stop();
+    }
+});
+
 test("DESK-8 HIST-27 HIST-31 after an erasure nothing the file holds, not even its free space or its journal, has the person's name, email, mobile, number or reason", async () => {
     const where = folder();
     const NAME = 'Ellis Gorsemoor';

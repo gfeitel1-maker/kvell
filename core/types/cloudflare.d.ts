@@ -33,6 +33,10 @@ declare module 'kvell/cloudflare' {
         ACCESS_TEAM_DOMAIN?: string;
         ACCESS_AUD?: string;
         KVELL_OVERSEERS?: string;
+        /** A day and one email, which opens a center's move to People and access to them (docs/engineering/access-move.md). */
+        KVELL_MOVE?: string;
+        /** A day, one email, `lost` and every super admin's email: names a super admin when none can sign in (cloudflare/wayBack.ts). */
+        KVELL_NEW_SUPER_ADMIN?: string;
         /** On the Mac under `wrangler dev` only (cloudflare/signin.ts). */
         KVELL_LOCAL_PERSON?: string;
     }

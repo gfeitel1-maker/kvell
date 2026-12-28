@@ -11,6 +11,7 @@
  */
 import { addDays, weekLabel, fullDate } from 'c/kvellDateTime';
 import { dayHours, compareNames } from 'c/kvellRules';
+import { Word } from 'c/kvellWords';
 import type { Records, DateText, Id, Center, PayPeriod, DayHours } from 'kvell/types';
 import type { WriteSheet, WriteCell } from 'c/kvellSheets';
 
@@ -18,12 +19,12 @@ import type { WriteSheet, WriteCell } from 'c/kvellSheets';
 export type Period = { from: DateText, to: DateText };
 /** one person's day, in minutes, time out by reason */
 export type HoursDay = { date: DateText, teacherId: Id, name: string, employeeNumber: string, worked: number, break: number, timeOut: Record<string, number>,
-  usual: number, beyond: number, asNeeded: number, breakLost: boolean, breakLostMinutes: number, breakLostTo: DayHours['breakLostTo'] };
+  usual: number, beyond: number, asNeeded: number, breakLost: boolean, breakLostMinutes: number, breakLostTo: DayHours['breakLostTo'], plannedAway: number };
 /** one person's pay period, in minutes */
 export type HoursTotal = { teacherId: Id, name: string, employeeNumber: string, worked: number, break: number, timeOut: Record<string, number>, beyond: number,
-  asNeeded: number, days: number, breaksLost: number, breakLostMinutes: number };
+  asNeeded: number, days: number, breaksLost: number, breakLostMinutes: number, plannedAway: number };
 /** `employeeNumber` is the teacher's ID number (DATA-63): people who share a name keep their own rows, told apart by it */
-export type Hours = { period: Period, reasons: string[], days: HoursDay[], totals: HoursTotal[], breaksInTotals: boolean };
+export type Hours = { period: Period, reasons: string[], days: HoursDay[], totals: HoursTotal[], breaksInTotals: boolean, anyAway: boolean };
 
 /** LEAVE-500: a pay period is at most 31 days, which every center's choice fits. */
 export const MOST_DAYS = 31;
@@ -112,13 +113,13 @@ export function hoursFor(data: Records, period: Period): Hours {
                 const reason = reasonOf.get(t.absenceId) ?? NO_REASON;
                 timeOut[reason] = (timeOut[reason] ?? 0) + t.minutes;
             }
-            days.push({ date, teacherId: h.teacherId, name: names.get(h.teacherId) ?? '', employeeNumber: numbers.get(h.teacherId) ?? '', worked: h.worked, break: h.break, timeOut, usual: h.usual, beyond: h.beyond, asNeeded: h.asNeeded, breakLost: h.breakLost, breakLostMinutes: h.breakLostMinutes, breakLostTo: h.breakLostTo });
+            days.push({ date, teacherId: h.teacherId, name: names.get(h.teacherId) ?? '', employeeNumber: numbers.get(h.teacherId) ?? '', worked: h.worked, break: h.break, timeOut, usual: h.usual, beyond: h.beyond, asNeeded: h.asNeeded, breakLost: h.breakLost, breakLostMinutes: h.breakLostMinutes, breakLostTo: h.breakLostTo, plannedAway: h.plannedNotHere ?? 0 });
         }
     }
     const breaksInTotals = Boolean(data.center?.breaksInTotals);
     const byPerson: Map<Id, HoursTotal> = new Map();
     for (const d of days) {
-        const t = byPerson.get(d.teacherId) ?? { teacherId: d.teacherId, name: d.name, employeeNumber: d.employeeNumber, worked: 0, break: 0, timeOut: {}, beyond: 0, asNeeded: 0, days: 0, breaksLost: 0, breakLostMinutes: 0 };
+        const t = byPerson.get(d.teacherId) ?? { teacherId: d.teacherId, name: d.name, employeeNumber: d.employeeNumber, worked: 0, break: 0, timeOut: {}, beyond: 0, asNeeded: 0, days: 0, breaksLost: 0, breakLostMinutes: 0, plannedAway: 0 };
         t.worked += d.worked + (breaksInTotals ? d.break : 0);
         t.break += d.break;
         t.beyond += d.beyond;
@@ -126,6 +127,7 @@ export function hoursFor(data: Records, period: Period): Hours {
         if (d.worked > 0) t.days += 1;
         if (d.breakLost) t.breaksLost += 1;
         t.breakLostMinutes += d.breakLostMinutes;
+        t.plannedAway += d.plannedAway;
         for (const [r, m] of Object.entries(d.timeOut)) t.timeOut[r] = (t.timeOut[r] ?? 0) + m;
         byPerson.set(d.teacherId, t);
     }
@@ -141,8 +143,11 @@ export function hoursFor(data: Records, period: Period): Hours {
     const own = held.filter((r) => used.has(r));
     const other = [...used].filter((r) => !own.includes(r) && r !== NO_REASON).sort();
     const reasons = [...own, ...other, ...(used.has(NO_REASON) ? [NO_REASON] : [])];
-    return { period, reasons, days, totals, breaksInTotals };
+    return { period, reasons, days, totals, breaksInTotals, anyAway: days.some((d) => d.plannedAway > 0) };
 }
+
+/** LEAVE-820: the heading of the time a person was planned while they weren't available (R61), shown only when someone was. */
+export const AWAY_HEAD = 'Planned while not available';
 
 /** Minutes as a person reads them: "7 h 30 min", "45 min", "0". */
 export function hoursWords(minutes: number): string {
@@ -176,16 +181,19 @@ export const LOST_NOTE = 'Break lost: the minutes of a scheduled break that a co
  * @param pulled when it was pulled, as a person reads it
  * @param person the center's word for a teacher
  */
-export function hoursSheets(hours: Hours, pulled: string, person: string = 'Teacher'): WriteSheet[] {
+export function hoursSheets(hours: Hours, pulled: string, person: string = Word('teacher')): WriteSheet[] {
     const { reasons, period } = hours;
     const note = `Hours for ${weekLabel(period.from, period.to)}, pulled ${pulled}. Worked out from Kvell's records as they stood then; a later change to a day changes its hours.`;
     const col: (header: string, width?: number) => { header: string, width: number } = (header, width = 14) => ({ header, width });
     const outCols = reasons.map((r) => col(`Time out: ${r}`, 18));
+    // LEAVE-820: a column of its own, only when someone has some, so any other file is as it was.
+    const awayCols = hours.anyAway ? [col(AWAY_HEAD, 28)] : [];
+    const awayCells: (h: { plannedAway: number }) => WriteCell[] = (h) => (hours.anyAway ? [asTime(h.plannedAway)] : []);
     const days = {
         name: 'Days',
-        columns: [col(person, 24), col('ID number', 16), col('Date', 18), col('Worked'), col('Break'), ...outCols, col('Usual'), col('Beyond usual'), col('As needed'), col('Break lost'), col('Break lost to', 16)],
+        columns: [col(person, 24), col('ID number', 16), col('Date', 18), col('Worked'), col('Break'), ...outCols, col('Usual'), col('Beyond usual'), col('As needed'), ...awayCols, col('Break lost'), col('Break lost to', 16)],
         rows: [
-            ...hours.days.map((d) => [d.name, d.employeeNumber, fullDate(d.date), asTime(d.worked), asTime(d.break), ...reasons.map((r) => asTime(d.timeOut[r] ?? 0)), asTime(d.usual), asTime(d.beyond), asTime(d.asNeeded), asTime(d.breakLostMinutes), lostTo(d.breakLostTo)]),
+            ...hours.days.map((d) => [d.name, d.employeeNumber, fullDate(d.date), asTime(d.worked), asTime(d.break), ...reasons.map((r) => asTime(d.timeOut[r] ?? 0)), asTime(d.usual), asTime(d.beyond), asTime(d.asNeeded), ...awayCells(d), asTime(d.breakLostMinutes), lostTo(d.breakLostTo)]),
             [],
             [TIMES_NOTE],
             [LOST_NOTE],
@@ -194,9 +202,9 @@ export function hoursSheets(hours: Hours, pulled: string, person: string = 'Teac
     };
     const totals = {
         name: 'Totals',
-        columns: [col(person, 24), col('ID number', 16), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), col('Days worked'), col('Breaks lost'), col('Break time lost', 16)],
+        columns: [col(person, 24), col('ID number', 16), col(hours.breaksInTotals ? 'Worked, breaks added' : 'Worked', 20), col('Break'), ...outCols, col('Beyond usual'), col('As needed'), ...awayCols, col('Days worked'), col('Breaks lost'), col('Break time lost', 16)],
         rows: [
-            ...hours.totals.map((t) => [t.name, t.employeeNumber, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), t.days, t.breaksLost, asTime(t.breakLostMinutes)]),
+            ...hours.totals.map((t) => [t.name, t.employeeNumber, asTime(t.worked), asTime(t.break), ...reasons.map((r) => asTime(t.timeOut[r] ?? 0)), asTime(t.beyond), asTime(t.asNeeded), ...awayCells(t), t.days, t.breaksLost, asTime(t.breakLostMinutes)]),
             [],
             [TIMES_NOTE],
             [LOST_NOTE],

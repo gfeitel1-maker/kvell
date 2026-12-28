@@ -1,5 +1,7 @@
 import { clock, timeWords, checkTimes } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
+import { sheetOf, hasPiece } from 'c/kvellKinds';
+import type { Sheet } from 'c/kvellKinds';
 import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
 import { lengthOf } from 'c/kvellFieldErrors';
 import type { Room, AgeGroup, Center, Id } from 'kvell/types';
@@ -72,6 +74,16 @@ export function ratioOf(n: unknown): string {
     return `1 to ${figure(n)}`;
 }
 
+/**
+ * The ratio a room's age groups ask of it, the strictest of theirs (D40): "1 to 6", "1 to ?" when one of
+ * them can't be used. "" for a room with need lines (R64): a line may set a ratio in their place, and which
+ * holds is the rules' to say (SETUP-175).
+ */
+export function roomRatio(room: Room, ageGroups: readonly AgeGroup[]): string {
+    if (room.needs?.length) return '';
+    return ratioOf(Math.min(...ageGroups.filter((g) => room.ageGroupIds?.includes(g.id)).map((g) => g.childrenPerTeacher ?? NaN)));
+}
+
 /** An age group's ratio and nap figure: "1 to 4, nap 1 to 8" (no nap figure when it is the same). */
 export function ratioText(ageGroup: AgeGroup, words?: CenterWords): string {
     const nap = ageGroup.napChildrenPerTeacher;
@@ -98,14 +110,15 @@ export function ageGroupsOf(room: Room, ageGroups: readonly AgeGroup[] | null | 
 }
 
 /** "8 children", "1 child", or that it isn't set. */
-export function childText(count: unknown): string {
+export function childText(count: unknown, words?: CenterWords): string {
     // isInteger has said count is a number before it is compared.
-    if (!Number.isInteger(count) || (count as number) < 0) return 'Child count not set';
-    return `${count} ${count === 1 ? 'child' : 'children'}`;
+    if (!Number.isInteger(count) || (count as number) < 0) return `${Word('child', words)} count not set`;
+    return `${count} ${word(count === 1 ? 'child' : 'children', words)}`;
 }
 
-/** "Nap 12:30 PM to 2:30 PM", "No nap", or that the nap times aren't usable. */
-export function napText(room: Room, words?: CenterWords): string {
+/** "Nap 12:30 PM to 2:30 PM", "No nap", or that the nap times aren't usable; nothing where the sheet has no nap (KIND-10). */
+export function napText(room: Room, words?: CenterWords, sheet: Sheet = sheetOf()): string {
+    if (!hasPiece(sheet, 'nap')) return '';
     const { napStart, napEnd } = room;
     if (blank(napStart) && blank(napEnd)) return `No ${word('nap', words)}`;
     // TIME has just matched both, so both are times.
@@ -150,8 +163,8 @@ export function checkRoom(draft: RoomDraft, words: CenterWords, center: Center =
     // null > COUNT_MAX is false, as JavaScript compares it.
     if (Number.isNaN(displayOrder) || (displayOrder as number) > COUNT_MAX) errors.displayOrder = `Display order must be a whole number from 0 to ${COUNT_MAX}, or blank.`;
     const childCount = readWhole(draft.childCount);
-    if (childCount === null) errors.childCount = 'Enter the child count (0 or more).';
-    else if (Number.isNaN(childCount) || childCount > COUNT_MAX) errors.childCount = `Child count must be a whole number from 0 to ${COUNT_MAX}.`;
+    if (childCount === null) errors.childCount = `Enter the ${word('child', words)} count (0 or more).`;
+    else if (Number.isNaN(childCount) || childCount > COUNT_MAX) errors.childCount = `${Word('child', words)} count must be a whole number from 0 to ${COUNT_MAX}.`;
     const nap = Word('nap', words);
     checkTime(draft.napStart, 'napStart', `${nap} start`, errors);
     checkTime(draft.napEnd, 'napEnd', `${nap} end`, errors);
@@ -207,10 +220,10 @@ export function checkAgeGroup(draft: AgeGroupDraft, words: CenterWords): { error
     checkName(draft.name, errors, word('ageGroup', words));
     const per = `per ${word('teacher', words)}`;
     const children = readWhole(draft.childrenPerTeacher);
-    if (children === null) errors.childrenPerTeacher = `Enter children ${per} (1 or more).`;
-    else if (!(children >= 1 && children <= RATIO_MAX)) errors.childrenPerTeacher = `Children ${per} must be a whole number from 1 to ${RATIO_MAX}.`;
+    if (children === null) errors.childrenPerTeacher = `Enter ${word('children', words)} ${per} (1 or more).`;
+    else if (!(children >= 1 && children <= RATIO_MAX)) errors.childrenPerTeacher = `${Word('children', words)} ${per} must be a whole number from 1 to ${RATIO_MAX}.`;
     const nap = readWhole(draft.napChildrenPerTeacher);
-    if (nap !== null && !(nap >= 1 && nap <= RATIO_MAX)) errors.napChildrenPerTeacher = `${Word('nap', words)} children ${per} must be a whole number from 1 to ${RATIO_MAX}, or blank.`;
+    if (nap !== null && !(nap >= 1 && nap <= RATIO_MAX)) errors.napChildrenPerTeacher = `${Word('nap', words)} ${word('children', words)} ${per} must be a whole number from 1 to ${RATIO_MAX}, or blank.`;
     if (Object.keys(errors).length) return { errors, record: null };
     // No errors, so the name is there and the ratio is read; a blank nap figure stays null.
     const record = { name: (draft.name as string).trim(), childrenPerTeacher: children as number, napChildrenPerTeacher: nap };

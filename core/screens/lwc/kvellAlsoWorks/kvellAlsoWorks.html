@@ -1,0 +1,36 @@
+<template>
+    <!-- SHOW-851, SHOW-853 (D320): whether this person has a card in another department too: finding it, or taking the two apart. -->
+    <div class="kv-form also">
+        <template lwc:if={joined}>
+            <template for:each={joined.others} for:item="o">
+                <div key={o.id} data-also={o.id}>
+                    <p class="kv-small-strong">{o.title}</p>
+                    <p class="kv-label">{o.since}</p>
+                </div>
+            </template>
+            <button lwc:if={offersApart} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="two-people" disabled={sending} onclick={ask}>They are two people</button>
+            <div lwc:if={asking} class="kv-ask" role="group" aria-label={joined.question} onkeydown={askKeys}>
+                <p><strong>{joined.question}</strong> {joined.what}</p>
+                <button class="kv-button kv-button_small kv-focus" data-action="apart" disabled={sending} onclick={takeApart}>Take apart</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" disabled={sending} onclick={keep}>Keep</button>
+            </div>
+        </template>
+        <template lwc:if={offers}>
+            <p class="kv-label">Only when both cards are the same person.</p>
+            <label class="kv-field">
+                <span>Department</span>
+                <select class="kv-select" data-field="department" data-value={location} disabled={sending} onchange={chooseDepartment}>
+                    <option value="">Choose a department</option>
+                    <template for:each={offers} for:item="d">
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                    </template>
+                </select>
+            </label>
+            <c-kvell-teacher-picker lwc:if={people} data-field="person" label={personLabel} list-label={personLabel} options={people}
+                search={search} chosen={chosen} chosen-text={chosenText} no-matches-text="No one is called that." ontype={typePerson} onpick={pickPerson}></c-kvell-teacher-picker>
+            <button lwc:if={people} class="kv-button kv-button_small kv-focus" data-action="see-both" disabled={seeDisabled} onclick={seeBoth}>See both cards</button>
+        </template>
+        <p class="kv-label kv-status kv-focus" role="status" tabindex="-1" data-status>{status}</p>
+        <p class="kv-warning kv-status kv-focus" role="alert" tabindex="-1" data-refused>{refused}</p>
+    </div>
+</template>

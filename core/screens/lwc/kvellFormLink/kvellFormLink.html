@@ -5,13 +5,13 @@
         <p lwc:if={problem} class="kv-error" role="alert" data-problem tabindex="-1">{problem}</p>
         <template lwc:if={isSet}>
             <div class="kv-field link-field">
-                <label for="form-link">The form's link for teachers</label>
+                <label for="form-link">{linkLabel}</label>
                 <div class="link-line">
                     <input id="form-link" class="kv-input link" data-field="form-link" value={address} readonly aria-describedby="form-link-hint" />
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-link" onclick={copy}>Copy</button>
                     <button class="kv-button kv-button_text kv-button_small kv-focus" data-action="new-link" aria-expanded={askingExpanded} aria-disabled={makingAria} onclick={askNew}>Make a new link</button>
                 </div>
-                <span id="form-link-hint" class="kv-label">Teachers open it to ask for time off, with no sign-in. Share it only with staff.</span>
+                <span id="form-link-hint" class="kv-label">{linkHint}</span>
             </div>
             <p class="kv-label status" role="status">{copied}{said}</p>
             <!-- SHOW-181: asked in the shared question box, focus on its yes; Keep or Escape go back to the button. -->

@@ -25,14 +25,18 @@ mod file;
 mod form;
 mod history;
 mod kept;
-mod letters;
+mod moving;
 mod numbers;
+mod one_person;
+mod people_and_access;
 mod place;
 mod send;
 mod stand_in_undo;
+mod taken;
 pub mod time;
 mod undo;
 mod validation;
+mod words;
 
 use kvell_rules::TextOrder;
 use kvell_rules::Value;
@@ -97,8 +101,11 @@ pub struct DoorMark {
     id_last: f64,
     me: Value,
     users: Object,
+    emails: Object,
     overseers: Vec<Value>,
     left: Vec<Value>,
+    access: Option<Value>,
+    joined: Option<Value>,
 }
 
 #[derive(Clone)]
@@ -116,9 +123,19 @@ pub struct Door<H: Host> {
     id_last: f64,
     me: Value,
     users: Object,
+    /// The email each signs in with, where the part knows one, by id.
+    emails: Object,
     overseers: Vec<Value>,
     left: Vec<Value>,
+    /// The center's access records (docs/engineering/access-door.md); none in a center not moved over,
+    /// which works as it always has.
+    access: Option<Value>,
+    /// Who has several jobs, a row a job (docs/engineering/access-one-person.md); none until the first two are
+    /// joined.
+    joined: Option<Value>,
     // For the call under way only.
+    /// The records and `joined` as they were before the change under way.
+    was: Option<(Lists, Option<Value>)>,
     words: Value,
     actor: Value,
     here: Value,
@@ -132,7 +149,7 @@ pub struct Door<H: Host> {
 
 impl<H: Host> Door<H> {
     /// A door over `records`, as `memoryDoor(records, options)` makes one. `options` may give `start`,
-    /// `me`, `users`, `overseers`, `left` and `saved` (what `state()` gave, with `history`), as there.
+    /// `me`, `users`, `emails`, `overseers`, `left` and `saved` (what `state()` gave, with `history`), as there.
     pub fn new(records: &Value, options: &Value, host: H) -> Result<Door<H>, String> {
         let saved = options.get("saved");
         let me = match options.get("me") {
@@ -158,7 +175,7 @@ impl<H: Host> Door<H> {
             chosen: Ordered::from_keys(&or_none(saved.get("chosen")))?,
             removed,
         };
-        let users = match options.get("users") {
+        let by_id = |name: &str| match options.get(name) {
             Value::Object(o) => (*o).clone(),
             _ => Object::new(),
         };
@@ -178,8 +195,13 @@ impl<H: Host> Door<H> {
             id_last: crate::numbers::last_of(&saved.get("idLast")),
             overseers: list_of(options.get("overseers"), vec![me.clone()])?,
             left: list_of(options.get("left"), Vec::new())?,
+            // Whatever it holds, null too: one that can't be read opens nothing.
+            access: saved.as_object().and_then(|s| s.get("access").cloned()),
+            joined: saved.as_object().and_then(|s| s.get("joined").cloned()),
             me,
-            users,
+            users: by_id("users"),
+            emails: by_id("emails"),
+            was: None,
             words: Value::Undefined,
             actor: Value::Null,
             here: Value::Null,
@@ -248,6 +270,10 @@ impl<H: Host> Door<H> {
     /// The history entries a place shows, found without reading the rest (see `History::find`):
     /// { location, from, to, areas, most } as host.ts asks.
     pub fn history_find(&self, args: &Value) -> Value {
+        // In a center moved over, no location is nobody's history, not that of the entries with none.
+        if self.access.is_some() && args.get("location").is_nullish() {
+            return history::History::default().find(&Value::Null, 0.0, None, None, 0);
+        }
         let to = args.get("to");
         let areas = args.get("areas");
         let most = args.get("most").to_number();
@@ -280,7 +306,8 @@ impl<H: Host> Door<H> {
     }
 
     /// `state()` for a reader holding it as last read (`since`), as only what changed since ({ patch }:
-    /// time, n, and the steps of `Ordered::edits` for touched, chosen and removed), or all of it ({ full }).
+    /// time, n, the steps of `Ordered::edits` for touched, chosen and removed, `access` whole when the center is
+    /// moved over, and `joined` whole once anyone was), or all of it ({ full }).
     pub fn state_since(&mut self, since: bool) -> Value {
         let edits = [
             self.kept.touched.edits(),
@@ -288,17 +315,17 @@ impl<H: Host> Door<H> {
             self.kept.removed.edits(),
         ];
         match edits {
-            [Some(t), Some(c), Some(r)] if since => record(vec![(
-                "patch",
-                record(vec![
+            [Some(t), Some(c), Some(r)] if since => {
+                let patch = record(vec![
                     ("time", number(self.time)),
                     ("n", number(self.n)),
                     ("idLast", number(self.id_last)),
                     ("touched", t),
                     ("chosen", c),
                     ("removed", r),
-                ]),
-            )]),
+                ]);
+                record(vec![("patch", self.with_access(patch))])
+            }
             _ => record(vec![("full", self.state())]),
         }
     }
@@ -322,8 +349,11 @@ impl<H: Host> Door<H> {
             id_last: self.id_last,
             me: self.me.clone(),
             users: self.users.clone(),
+            emails: self.emails.clone(),
             overseers: self.overseers.clone(),
             left: self.left.clone(),
+            access: self.access.clone(),
+            joined: self.joined.clone(),
         }
     }
 
@@ -339,8 +369,11 @@ impl<H: Host> Door<H> {
         self.id_last = mark.id_last;
         self.me = mark.me;
         self.users = mark.users;
+        self.emails = mark.emails;
         self.overseers = mark.overseers;
         self.left = mark.left;
+        self.access = mark.access;
+        self.joined = mark.joined;
     }
 
     /// `mark` let go: the call it was made for is done.
@@ -371,14 +404,26 @@ impl<H: Host> Door<H> {
 
     /// What the door keeps besides `records` and `history`, as memoryDoor's `state()` gives it.
     pub fn state(&self) -> Value {
-        record(vec![
+        self.with_access(record(vec![
             ("time", number(self.time)),
             ("n", number(self.n)),
             ("touched", self.kept.touched.pairs()),
             ("chosen", self.kept.chosen.keys()),
             ("removed", self.kept.removed.pairs()),
             ("idLast", number(self.id_last)),
-        ])
+        ]))
+    }
+
+    /// `kept` with the access records after it, when the center is moved over, and then who has several jobs,
+    /// once anyone was joined.
+    fn with_access(&self, kept: Value) -> Value {
+        let parts = [("access", &self.access), ("joined", &self.joined)];
+        parts
+            .into_iter()
+            .fold(kept, |kept, (name, part)| match part {
+                Some(part) => kept.with(name, part.clone()),
+                None => kept,
+            })
     }
 
     /// The door's time now, as Salesforce gives it ("2026-12-07T14:00:00.000Z").
@@ -394,6 +439,11 @@ impl<H: Host> Door<H> {
     /// An admin known from now on (or by a new name), as a door's `users` are added to.
     pub fn know(&mut self, id: &str, name: Value) {
         self.users.set(id, name);
+    }
+
+    /// The email someone signs in with, known from now on, as a door's `emails` are added to.
+    pub fn email(&mut self, id: &str, email: Value) {
+        self.emails.set(id, email);
     }
 
     /// What the last call set for the calls after it (the center's words, who asked, the location), taken
@@ -420,6 +470,14 @@ impl<H: Host> Door<H> {
         };
     }
 
+    /// In a center moved over, who may open what is asked for the real day, so a call that doesn't move the
+    /// clock on moves it up to the real one.
+    fn tick_for_access(&mut self) {
+        if self.access.is_some() {
+            self.tick(0.0);
+        }
+    }
+
     /// Who a call is from (CLOUD-3): a call that doesn't say, to a door with no `me`, is its caller's
     /// mistake, never taken as anyone's.
     fn asking(&self, by: Option<&Value>) -> Result<Value, String> {
@@ -441,14 +499,32 @@ impl<H: Host> Door<H> {
         out
     }
 
-    /// The center's word for something, or Kvell's.
-    fn word(&self, key: &str, fallback: &str) -> String {
+    /// The word the center typed for `key`, trimmed, when it typed one.
+    fn own_word(&self, key: &str) -> Option<String> {
         match self.words.get(key) {
             Value::String(s) if !kvell_rules::value::trim(&s).is_empty() => {
-                kvell_rules::value::trim(&s).to_string()
+                Some(kvell_rules::value::trim(&s).to_string())
             }
-            _ => fallback.to_string(),
+            _ => None,
         }
+    }
+
+    /// The word for something as the screens have it (KIND-3, KIND-13): the center's own, else for a
+    /// plural one made from its own singular, else `fallback`. A department's sheet reaches the door in
+    /// the words a screen sends, which hold the sheet's where it differs from `fallback`.
+    fn word(&self, key: &str, fallback: &str) -> String {
+        self.own_word(key)
+            .or_else(|| {
+                words::singular_of(key)
+                    .and_then(|one| self.own_word(one))
+                    .map(|one| words::plural_of(&one))
+            })
+            .unwrap_or_else(|| fallback.to_string())
+    }
+
+    /// `word`, with "a" or "an" before it.
+    fn a_word(&self, key: &str, fallback: &str) -> String {
+        words::with_a(&self.word(key, fallback))
     }
 
     /// The name an admin goes by (memoryDoor's `users[id]`), when they have one.

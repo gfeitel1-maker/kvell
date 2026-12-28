@@ -1,0 +1,40 @@
+<template>
+    <!-- SHOW-852 (D320): two cards side by side, in the middle of the Teachers screen, before anyone says they are one person. -->
+    <section lwc:if={view} class="kv-card kv-surface kv-panel-card kv-enter" aria-labelledby="one-person-title" onkeydown={keys}>
+        <h2 id="one-person-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>Are these one person?</h2>
+        <div class="kv-form two">
+            <template for:each={view.cards} for:item="card">
+                <section key={card.key} class="kv-box kv-form" data-card={card.key} aria-label={card.label}>
+                    <div>
+                        <h3 class="kv-title">{card.name}</h3>
+                        <p class="kv-label">{card.where}</p>
+                    </div>
+                    <dl class="kv-field facts">
+                        <template for:each={card.facts} for:item="fact">
+                            <div key={fact.key} class="fact">
+                                <dt class="kv-small-muted">{fact.name}</dt>
+                                <dd data-fact={fact.key}>{fact.value}</dd>
+                            </div>
+                        </template>
+                    </dl>
+                </section>
+            </template>
+        </div>
+        <fieldset class="kv-fieldset">
+            <legend>Which ID number stays?</legend>
+            <template for:each={view.numbers} for:item="number">
+                <label key={number.id} class="kv-check">
+                    <input type="radio" class="kv-focus" name="keep" value={number.id} checked={number.checked} disabled={sending} onchange={choose} />
+                    <span>{number.label}</span>
+                </label>
+            </template>
+        </fieldset>
+        <p class="kv-label says" data-says>{view.from} <b>Not available</b> {view.when} They aren't told why or where. Days before today don't change. Apart from the ID number, {view.stay} as they are.</p>
+        <p class="kv-warning kv-status kv-focus" role="alert" tabindex="-1" data-refused>{refused}</p>
+        <div class="kv-actions">
+            <button class="kv-button kv-focus" data-action="join" disabled={yesDisabled} onclick={join}>Yes, one person</button>
+            <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" disabled={sending} onclick={cancel}>Cancel</button>
+        </div>
+        <p class="kv-label" role="status" data-hint>{hint}</p>
+    </section>
+</template>

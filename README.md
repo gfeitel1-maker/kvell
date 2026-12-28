@@ -1,5 +1,7 @@
 # Kvell
 
+**Maintaining a delivered installation?** Start with [the owner guide](OWNER.md).
+
 Teacher coverage for early childhood admin teams. Salesforce unmanaged package first, then a
 Windows program with the center's own backend.
 
@@ -63,6 +65,7 @@ Cloudflare Access signing each one in (`cloudflare/`, `docs/protocol/cloud.md`).
 | `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain TypeScript on top of `kvellRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
 | `kvellWhere` | Where a teacher is and why, worded once in the center's words for every screen, the messages and the connector |
+| `kvellKinds` | The department sheets, one file each: what a kind of department calls things and which of Kvell's choices it uses. Early childhood's is the only one so far (`docs/protocol/kinds.md`) |
 | `kvellWords`, `kvellStyles` | The center's words (with its plurals and counts: "3 teachers"), and the one visual system |
 
 The preview (`core/preview/app.js`) stands in for `kvellSalesforceApp`, so everything but loading and

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Asked__c</fullName>
+    <description>The id of the last look or yes, new for each. Its job carries the same one, so a job Salesforce runs late, after another was asked for, finds an id that isn&apos;t its own and ends.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Which look, or which yes, is being worked on. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Asked</label>
+    <length>32</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -3,7 +3,7 @@
  * `npm run door:build`), with the same calls as the door in memory (core/door/memoryDoor.js), so
  * core/door/host.ts and core/door/kept.ts take either as they are (step 4 of the Rust plan, D177).
  *
- * rustDoor(records, { wasm, start, me, users, overseers, left, clock, saved }) -> the door: `wasm` is
+ * rustDoor(records, { wasm, start, me, users, emails, overseers, left, clock, saved }) -> the door: `wasm` is
  * the compiled module (a WebAssembly.Module: Node compiles the file's bytes; Cloudflare, which compiles
  * nothing at run time, imports the file); the rest is as memoryDoor takes it. Each door has its own
  * instance of the module, so doors never share anything.
@@ -16,8 +16,9 @@
  *   as memoryDoor does.
  *
  * Admins added to `users` or `overseers` while the door is open (cloudflare/place.ts `know`, CLOUD-3),
- * and names changed in `users`, are passed on to the keeper before the next call. Removals are not:
- * place.ts never forgets an admin, so nothing removes anyone from either list.
+ * and names or emails changed in `users` and `emails`, are passed on to the keeper before the next call. Removals are not,
+ * but one: a change that takes someone's name out (docs/engineering/access-door.md) takes it out of `users` and
+ * `emails` too, as memoryDoor's does, and one added again since is passed on again.
  *
  * When something the keeper asks of this file throws (the clock, a zone's words, the order of names,
  * the place's way to send while writing its answer), or a call unwinds, the call fails with what was
@@ -51,20 +52,26 @@ const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 /** R35, as kvellEngine's compareNames: names a person reads, then letter case and accents to break ties. */
 const compareNames = (a: string, b: string): number => NAMES.compare(a, b) || a.localeCompare(b, 'en');
 
+/** The date, time and day formats of each time zone asked for: building them costs far more than using them. */
+const formats = new Map<string, Intl.DateTimeFormat[]>();
+
 /** `at` (ms) on the clock of `timeZone`, as memoryDoor's `when` writes it; null for a zone Intl doesn't know. */
 function localWords(at: number, timeZone: string): string | null {
     // Only an unknown zone is none (the constructor throws); a time that can't be written throws, and
     // goes the way any failure of the place does (the call fails, the door as it was before it).
-    let dates: Intl.DateTimeFormat;
-    try {
-        dates = new Intl.DateTimeFormat('en-CA', { timeZone });
-    } catch {
-        return null;
+    let made = formats.get(timeZone);
+    if (!made) {
+        let dates: Intl.DateTimeFormat;
+        try {
+            dates = new Intl.DateTimeFormat('en-CA', { timeZone });
+        } catch {
+            return null;
+        }
+        made = [dates, new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }), new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' })];
+        formats.set(timeZone, made);
     }
-    const date = dates.format(new Date(at));
-    const time = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\s/g, ' ');
-    const day = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(at));
-    return `${date}\n${time}\n${day}`;
+    const [date, time, day] = made.map((format) => format.format(new Date(at)));
+    return `${date}\n${time.replace(/\s/g, ' ')}\n${day}`;
 }
 
 /** What the keeper takes, once its own (`wasm`, `clock`, `whole`) are set aside: as memoryDoor takes them. */
@@ -72,6 +79,7 @@ interface Options {
     start?: number;
     me?: string | null;
     users?: Record<string, string>;
+    emails?: Record<string, string>;
     overseers?: string[];
     left?: string[];
     saved?: Saved;
@@ -98,10 +106,10 @@ interface RecordsAnswer {
 /** One change to an ordered map (Ordered::edits in Rust): an operation 0 to 3, then what it takes. */
 type Edit = unknown[];
 
-/** `state.since`: the state whole, or each map's edits. */
+/** `state.since`: the state whole, or each map's edits; `access` whole either way, and only in a center moved over (docs/engineering/access-door.md); `joined` too, only once anyone was (access-one-person.md). */
 interface StateAnswer {
     full?: DoorState;
-    patch: { time: number; n: number; idLast: number; touched: Edit[]; chosen: Edit[]; removed: Edit[] };
+    patch: { time: number; n: number; idLast: number; touched: Edit[]; chosen: Edit[]; removed: Edit[]; access?: unknown; joined?: unknown };
 }
 
 /** What a call to the place's own answers threw (`place`), or what unwound through the keeper. */
@@ -216,7 +224,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     let stateHeld = whole ? null : stateIn(options.saved);
     let busy = false; // a call to the keeper is under way
     const BUSY = (name: string) => `Kvell's door can't be asked (${name.replace(/\.since$/, '')}) while it is answering another call.`;
-    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'know', 'oversee']);
+    const READS = new Set(['records', 'records.since', 'history', 'history.find', 'history.rewritten', 'state', 'state.since', 'now', 'load', 'accessPage', 'findToErase', 'jobsOf', 'moveLook', 'moveCheck', 'know', 'email', 'oversee']);
 
     /** One call to the keeper: its answer, or what it threw, thrown. */
     // The keeper's answer is JSON: `T` is what that call gives (core/engine/door), which is not checked here.
@@ -260,10 +268,12 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
     }
 
     // CLOUD-3: the admins the keeper was told of, so one added to `users` or `overseers` since (or renamed)
-    // is told too. Removals aren't followed: nothing removes an admin (place.ts never forgets one).
+    // is told too. Removals aren't followed: only a name taken out goes, and the keeper takes it out itself (`forget`).
     const users = options.users && typeof options.users === 'object' ? options.users : null;
     const overseers = Array.isArray(options.overseers) ? options.overseers : null;
+    const emails = options.emails && typeof options.emails === 'object' ? options.emails : null;
     const told = { ...users };
+    const toldEmails = { ...emails };
     let toldOverseers = overseers?.length ?? 0;
     function tell() {
         if (users) {
@@ -273,8 +283,25 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
                 told[id] = name;
             }
         }
+        if (emails) {
+            for (const [id, email] of Object.entries(emails)) {
+                if (toldEmails[id] === email) continue;
+                ask('email', { id, email });
+                toldEmails[id] = email;
+            }
+        }
         if (overseers) {
             for (; toldOverseers < overseers.length; toldOverseers += 1) ask('oversee', { id: overseers[toldOverseers] });
+        }
+    }
+    /** The keeper has just forgotten the name and email of every sign-in of whoever `user` is: so do `users` and `emails`, and what it was told. */
+    function forget(user: unknown) {
+        const held = (readState().access as { users?: unknown } | undefined)?.users;
+        const entries = (Array.isArray(held) ? held : []) as ({ Id?: unknown; Person?: unknown } | null)[];
+        const person = entries.find((e) => e?.Id === user)?.Person;
+        for (const e of entries) {
+            if (e?.Person !== person || typeof e?.Id !== 'string') continue;
+            for (const names of [users, emails, told, toldEmails]) if (names) delete names[e.Id];
         }
     }
     function call<T = unknown>(name: string, args?: unknown): T {
@@ -317,7 +344,7 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         const got = call<StateAnswer>('state.since', { since: stateHeld !== null });
         if (got.full) stateHeld = got.full;
         else {
-            const { time, n, idLast, touched, chosen, removed } = got.patch;
+            const { time, n, idLast, touched, chosen, removed, access, joined } = got.patch;
             // Each edit is [operation, index or key, …] as Ordered::edits writes it, read here by the operation.
             const replay = (items: unknown[], edits: Edit[], keysOnly: boolean) => {
                 for (const e of edits) {
@@ -333,10 +360,10 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
             replay((stateHeld as DoorState).touched, touched, false);
             replay((stateHeld as DoorState).chosen, chosen, true);
             replay((stateHeld as DoorState).removed, removed, false);
-            Object.assign(stateHeld as DoorState, { time, n, idLast });
+            Object.assign(stateHeld as DoorState, { time, n, idLast, access, joined });
         }
-        const { time, n, touched, chosen, removed, idLast } = stateHeld as DoorState; // held, by one way or the other, just above
-        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast };
+        const { time, n, touched, chosen, removed, idLast, access, joined } = stateHeld as DoorState; // held, by one way or the other, just above
+        return { time, n, touched: [...touched], chosen: [...chosen], removed: [...removed], idLast, ...(access === undefined ? {} : { access }), ...(joined === undefined ? {} : { joined }) };
     }
 
     return {
@@ -398,10 +425,29 @@ export function rustDoor(records: GivenLists = {}, { wasm, clock = null, whole =
         form: (request) => call<{ answer: unknown; saved: boolean }>('form', { request }),
         /** SETUP-100, as KvellAccess.whoCanOpen answers; throws as it does. */
         whoCanOpen: (location, { by } = {}) => call('whoCanOpen', { location, by }),
+        /** Who has access, and a change to it, in a center moved over (docs/engineering/access-door.md), as memoryDoor answers them. */
+        accessPage: ({ by } = {}) => call<ReturnType<Door['accessPage']>>('accessPage', { by }),
+        findToErase: (name, number, { by } = {}) => call<ReturnType<Door['findToErase']>>('findToErase', { name, number, by }),
+        changeAccess: (change, { by } = {}) => {
+            const answer = call('changeAccess', { change, by });
+            const asked = change as { do?: unknown; user?: unknown } | null; // what the screen sent: an ok says the keeper could read it
+            if ((answer as { ok?: unknown } | null)?.ok && asked?.do === 'eraseName') forget(asked.user);
+            return answer;
+        },
+        /** One person with several jobs (docs/engineering/access-one-person.md), as memoryDoor answers it. */
+        changePerson: (change, { by } = {}) => call('changePerson', { change, by }),
+        jobsOf: (job, { by } = {}) => call<ReturnType<Door['jobsOf']>>('jobsOf', { job, by }),
+        /** The way back in (docs/engineering/access-move.md), as memoryDoor answers it, for cloudflare/wayBack.ts alone. */
+        nameSuperAdmin: (user) => call<ReturnType<Door['nameSuperAdmin']>>('nameSuperAdmin', { user }),
+        triedToName: () => call<ReturnType<Door['triedToName']>>('triedToName'),
+        /** A center's move to People and access (docs/engineering/access-move.md), as memoryDoor answers it. */
+        moveLook: (answers, { by, old = [], came = [] } = {}) => call('moveLook', { answers, by, old, came }),
+        moveOver: (answers, { by, old = [], came = [], text } = {}) => call('moveOver', { answers, by, old, came, text }),
+        moveCheck: (kept, { by } = {}) => call('moveCheck', { kept, by }),
         /** The Kvell file's side of Salesforce (kvellFile), as KvellFile and changesSince answer. */
         file: {
             part: async (location, list, after, { by } = {}) => call('file.part', { location, list, after, by }),
-            look: async (location, since) => call('file.look', { location, since }),
+            look: async (location, since, { by } = {}) => call('file.look', { location, since, by }),
             soFar: async (group, { by } = {}) => call('file.soFar', { group, by })
         }
     };

@@ -6,6 +6,7 @@ import { heldDay, holdsAll } from 'c/coverageHeld';
 import { spoken, daySummary } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { word, Word, count } from 'c/kvellWords';
+import { plannedAway, NOT_AVAILABLE } from 'c/kvellWhere';
 import type { Records, Id, DateText, TimeText, Stretch, DayPlan } from 'kvell/types';
 
 // Looked up by a key's name (moveAmong): no key is named like something every object has (constructor),
@@ -71,6 +72,8 @@ export type Day = { date: DateText, number: string, className: string, label: st
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellCalendar extends LightningElement {
+    @api assignmentDays?: Record<string, { missing: string[], out: string[] }>;
+
     view: View = emptyView();
     input: Input = { data: undefined, today: undefined, date: undefined, kind: 'week' };
     asked = '';
@@ -130,7 +133,8 @@ export default class KvellCalendar extends LightningElement {
         const monday: (d: DateText) => DateText = (d) => addDays(d, 1 - weekdayOf(d));
         const months: (d: DateText) => number = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
         const weeks = date && today ? Math.round((Date.parse(monday(date)) - Date.parse(monday(today))) / (7 * 86400000)) : 0;
-        this.view = roundUp({ data, today, calendar: true, weeks, months: date && today ? months(date) - months(today) : 0 });
+        // Assignment departments supply their own counts. Only calendar geometry is needed here.
+        this.view = roundUp({ data: this.assignmentDays ? { words: data?.words } : data, today, calendar: true, weeks, months: date && today ? months(date) - months(today) : 0 });
     }
 
     get hasData() {
@@ -189,7 +193,13 @@ export default class KvellCalendar extends LightningElement {
          */
         const marked: Set<number> = new Set();
         return this.view.month.days.map((d, i) => {
-            const day = d.number ? this.withPrograms(d) : d;
+            const assigned = this.assignmentDays?.[d.date];
+            const text = assigned ? (assigned.missing.length ? assigned.missing.length + ' short' : 'Fully staffed') : 'Closed';
+            const day = this.assignmentDays && d.number ? {
+                ...d, label: longDate(d.date) + ', ' + text,
+                className: 'cell kv-focus' + (assigned ? '' : ' kv-mark-closed'),
+                facts: [{ key: 'status', text }]
+            } : d.number ? this.withPrograms(d) : d;
             const week = weeks > 1 && d.number && d.date ? weekOfCycle(center, d.date) : null;
             const first = week !== null && !marked.has(Math.floor(i / 7));
             if (first) marked.add(Math.floor(i / 7));
@@ -199,6 +209,7 @@ export default class KvellCalendar extends LightningElement {
                 className: d.number ? `${day.className}${this.pastClass(d)}` : d.className,
                 // D251: a short day's count in the ink's weight, so it is found by its words, never a stripe.
                 facts: day.facts.map((f) => ({ ...f, className: `cell-fact${/ short$/.test(f.text) ? ' cell-fact_short' : ''}` })),
+                disabled: Boolean(this.assignmentDays && !assigned),
                 tabIndex: d.date === (stop as Day).date ? '0' : '-1',
                 week: first ? `Week ${week}` : '',
                 label: week === null ? day.label : `${day.label}. Week ${week} of ${weeks}`
@@ -223,6 +234,7 @@ export default class KvellCalendar extends LightningElement {
             const d = this.weekDay(tile);
             return {
                 ...d,
+                disabled: Boolean(this.assignmentDays && !this.assignmentDays[tile.date]),
                 className: `day kv-card kv-focus${d.short ? ' day_short' : ''}${d.thin ? ' day_closed' : ''}${tile.className.includes('kv-mark-closed') ? ' kv-mark-closed' : ''}${this.pastClass(tile)}`,
                 nameClass: `day-name${tile.today ? ' kv-today-name' : ''}`,
                 // The date and its line on one line, " · " between; a thin closed day has "Closed" under its date.
@@ -246,6 +258,10 @@ export default class KvellCalendar extends LightningElement {
      * each person out on any day of it once.
      */
     get weekSummary() {
+        if (this.assignmentDays) {
+            const days = this.view.week.flatMap(tile => this.assignmentDays?.[tile.date] ?? []);
+            return 'Short on ' + days.filter(d => d.missing.length).length + ' of ' + days.length + ' days';
+        }
         const { data } = this.input;
         let running = 0;
         let short = 0;
@@ -273,10 +289,18 @@ export default class KvellCalendar extends LightningElement {
     weekDay(tile: Day & { name?: string, special?: string }) {
         const { data } = this.input;
         const words = data?.words;
-        const { plan } = heldDay(data, tile.date);
         const head = `${tile.name} ${tile.number}`;
         const closedWell = tile.className.includes('kv-mark-closed');
-        const base = { key: tile.date, date: tile.date, head, special: tile.special ?? '', rooms: [] as Line[], more: '', out: '', short: false, thin: false };
+        const base = { key: tile.date, date: tile.date, head, special: tile.special ?? '', rooms: [] as Line[], more: '', out: '', away: '', short: false, thin: false };
+        if (this.assignmentDays) {
+            const day = this.assignmentDays[tile.date];
+            const line = day ? (day.missing.length ? day.missing.length + ' short' : 'Fully staffed') : 'Closed';
+            const out = day?.out.length ? 'Out: ' + day.out.join(', ') : '';
+            const rooms = day ? day.missing.map((text, i) => ({ key: String(i), text })) : [];
+            return { ...base, rooms, line, out, thin: !day, short: Boolean(rooms.length),
+                label: [longDay(tile), line, ...day?.missing ?? [], out].filter(Boolean).join(', ') };
+        }
+        const { plan } = heldDay(data, tile.date);
         if (!plan) {
             // Not loaded yet, or one the rules can't plan: the tile's own words.
             const line = tile.facts.map((f) => f.text).join(' · ');
@@ -303,15 +327,18 @@ export default class KvellCalendar extends LightningElement {
         else if (!said.length) said.push('Fully staffed');
         // The programs running, said once: only when some aren't already named as short.
         else if (programs.length > shortPrograms && !closed) said.push(count(programs.length, 'program', words));
-        const absent = absentOn(plan).map((id) => personName(data, id)).sort((a, b) => a.localeCompare(b));
-        const shown = absent.slice(0, OUT_SHOWN);
-        const outMore = absent.length - shown.length;
-        const out = absent.length ? `Out: ${shown.join(', ')}${outMore ? `, +${outMore} more` : ''}` : 'No one out';
+        const named = (ids: Iterable<Id>) => [...ids].map((id) => personName(data, id)).sort((a, b) => a.localeCompare(b));
+        const few = (names: string[]) => `${names.slice(0, OUT_SHOWN).join(', ')}${names.length > OUT_SHOWN ? `, +${names.length - OUT_SHOWN} more` : ''}`;
+        const absent = named(absentOn(plan));
+        const out = absent.length ? `Out: ${few(absent)}` : 'No one out';
+        // SHOW-825: who is planned that day while they aren't available (R61), on a line of its own, only when someone is.
+        const notAvailable = named(new Set(plannedAway(plan, data as Records).map((p) => p.teacherId)));
+        const away = notAvailable.length ? `${NOT_AVAILABLE}: ${few(notAvailable)}` : '';
         const extra = under.length - SHORT_SHOWN;
         const rooms = (extra > 0 ? under.slice(0, SHORT_SHOWN) : under).map((r) => ({ key: r.id, text: `${r.name} ${r.times.map((t) => clockSpan(t.start, t.end)).join(', ')}` }));
         const heard = under.length ? `. Short: ${under.map((r) => `${r.name}, ${r.times.map((t) => spoken(t.start, t.end)).join(' and ')}`).join('; ')}` : '';
-        const label = `${longDay(tile)}: ${said.join(', ')}${heard}. ${absent.length ? `Out: ${absent.join(', ')}` : 'No one out'}${tile.special ? `. ${tile.special}` : ''}. Open this day`;
-        return { ...base, line: said.join(' · '), rooms, more: extra > 0 ? `+${extra} more` : '', out, short: under.length > 0, label };
+        const label = `${longDay(tile)}: ${said.join(', ')}${heard}. ${absent.length ? `Out: ${absent.join(', ')}` : 'No one out'}${away ? `. ${NOT_AVAILABLE}: ${notAvailable.join(', ')}` : ''}${tile.special ? `. ${tile.special}` : ''}. Open this day`;
+        return { ...base, line: said.join(' · '), rooms, more: extra > 0 ? `+${extra} more` : '', out, away, short: under.length > 0, label };
     }
 
     /**
@@ -391,7 +418,12 @@ export default class KvellCalendar extends LightningElement {
         else if (event.key === 'End') next = days[days.length - 1];
         else return;
         event.preventDefault();
-        if (!days.includes(next)) return;
+        if (this.assignmentDays && moves[event.key]) {
+            while (days.includes(next) && !this.assignmentDays[next]) next = addDays(next, moves[event.key]);
+        }
+        if (this.assignmentDays && event.key === 'Home') next = days.find(d => this.assignmentDays?.[d]);
+        if (this.assignmentDays && event.key === 'End') next = [...days].reverse().find(d => this.assignmentDays?.[d]);
+        if (!next || !days.includes(next)) return;
         this.focusDate = next;
         this.focusAfter = true;
     }

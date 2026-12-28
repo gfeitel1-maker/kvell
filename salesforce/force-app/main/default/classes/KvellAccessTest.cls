@@ -290,6 +290,7 @@ private class KvellAccessTest {
             Assert.isTrue(refusal(change(birchId, new List<Object>{ new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => birchId, 'name' => 'Birch Example' } }))
                 .startsWith('This location still has teachers, rooms or time-off requests'));
         }
+        Test.startTest(); // its own count of queries
         Kvell_Request__c asked = new Kvell_Request__c(Center__c = cedarId, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out tomorrow');
         insert asked;
         System.runAs(who('Blake')) {
@@ -297,7 +298,6 @@ private class KvellAccessTest {
         }
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c WHERE Center__c = :cedarId], 'a refusal puts everything back');
         delete asked;
-        Test.startTest(); // its own count of queries
         System.runAs(who('Blake')) {
             Assert.isFalse(Schema.SObjectType.Kvell_Center__c.isDeletable(), 'only through the door');
             Map<String, Object> result = change(cedarId, new List<Object>{ removal });

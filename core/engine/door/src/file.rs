@@ -153,6 +153,7 @@ impl<H: Host> Door<H> {
         by: Option<&Value>,
     ) -> Result<Value, String> {
         let by = self.asking(by)?;
+        self.tick_for_access();
         self.as_by(by, |door| {
             if !door.open().iter().any(|c| c.get("Id").same(location)) {
                 return Err(door.gone());
@@ -196,11 +197,24 @@ impl<H: Host> Door<H> {
         })
     }
 
-    /// What changed at a location after `since` (as changesSince answers), with Salesforce's time now.
-    pub fn file_look(&mut self, location: &Value, since: &Value) -> Result<Value, String> {
-        self.tick(0.0);
+    /// What changed at a location after `since` (as changesSince answers), with Salesforce's time now. In a
+    /// center moved over, `by` is who asks what changed: nothing did at a location they don't open.
+    pub fn file_look(
+        &mut self,
+        location: &Value,
+        since: &Value,
+        by: Option<&Value>,
+    ) -> Result<Value, String> {
+        let is_open = if self.access.is_some() && since.truthy() {
+            let by = self.asking(by)?;
+            self.tick(0.0);
+            self.as_by(by, |door| door.opens_location(location))
+        } else {
+            self.tick(0.0);
+            true
+        };
         let now = self.now()?;
-        let entries: Vec<Value> = if since.truthy() {
+        let entries: Vec<Value> = if since.truthy() && is_open {
             self.history
                 .iter()
                 .filter(|e| e.get("location").same(location) && e.get("at").gt(since))
@@ -209,16 +223,20 @@ impl<H: Host> Door<H> {
         } else {
             Vec::new()
         };
-        Ok(record(vec![
-            ("now", text(&now)),
-            ("entries", list(entries)),
-        ]))
+        let mut answer = vec![("now", text(&now)), ("entries", list(entries))];
+        // Moved over: when someone here can't be was changed elsewhere since, and nothing more of it.
+        let is_asked = self.access.is_some() && since.truthy() && is_open;
+        if let Some(told) = is_asked.then(|| self.told_since(location, since)).flatten() {
+            answer.push(("told", told));
+        }
+        Ok(record(answer))
     }
 
     /// A file being opened by this admin, part way (FILE-5): its location and the records made so far,
     /// by their names in the file; null when there is none, or its location was touched otherwise.
     pub fn file_so_far(&mut self, group: &Value, by: Option<&Value>) -> Result<Value, String> {
         let by = self.asking(by)?;
+        self.tick_for_access();
         self.as_by(by.clone(), |door| {
             let entries: Vec<Value> = door
                 .history
@@ -238,6 +256,9 @@ impl<H: Host> Door<H> {
                 .map(|e| e.get("location"))
                 .unwrap_or_default();
             if !location.truthy() || !door.only_from(&location, group) {
+                return Ok(Value::Null);
+            }
+            if door.access.is_some() && !door.opens_location(&location) {
                 return Ok(Value::Null);
             }
             let mut refs = Object::new();

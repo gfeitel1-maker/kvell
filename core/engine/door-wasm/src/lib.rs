@@ -371,6 +371,10 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
             door.know(&args.get("id").to_text(), args.get("name"));
             Ok(Value::Undefined)
         }
+        "email" => {
+            door.email(&args.get("id").to_text(), args.get("email"));
+            Ok(Value::Undefined)
+        }
         "oversee" => {
             door.oversee(args.get("id"));
             Ok(Value::Undefined)
@@ -398,8 +402,22 @@ fn call(door: &mut Door<PageHost>, name: &str, args: &Value) -> Result<Value, St
             &args.get("list").to_text(),
             Some(&by),
         ),
-        "file.look" => door.file_look(&args.get("location"), &args.get("since")),
+        "file.look" => door.file_look(&args.get("location"), &args.get("since"), Some(&by)),
         "file.soFar" => door.file_so_far(&args.get("group"), Some(&by)),
+        // People and access (docs/engineering/access-door.md), in a center moved over.
+        "accessPage" => door.access_page(Some(&by)),
+        "changeAccess" => door.change_access(&args.get("change"), Some(&by)),
+        "findToErase" => door.find_to_erase(&args.get("name"), &args.get("number"), Some(&by)),
+        // One person with several jobs (docs/engineering/access-one-person.md), in a center moved over.
+        "changePerson" => door.change_person(&args.get("change"), Some(&by)),
+        "jobsOf" => door.jobs_of(&args.get("job"), Some(&by)),
+        // The way back in (docs/engineering/access-move.md), for cloudflare/wayBack.ts alone.
+        "nameSuperAdmin" => door.name_super_admin(&args.get("user")),
+        "triedToName" => door.tried_to_name(),
+        // Moving a center over (docs/engineering/access-move.md), for core/door/moveDesk.ts alone.
+        "moveLook" => door.move_look(&args.get("answers"), args, Some(&by)),
+        "moveOver" => door.move_over(&args.get("answers"), args, Some(&by)),
+        "moveCheck" => door.move_check(&args.get("kept"), Some(&by)),
         // FORM on Cloudflare (CLOUD-550): the teacher form's one call, from no admin.
         "form" => door.form(&args.get("request")),
         other => Err(format!(

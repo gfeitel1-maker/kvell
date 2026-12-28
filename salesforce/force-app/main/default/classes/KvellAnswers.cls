@@ -24,6 +24,10 @@ public with sharing class KvellAnswers {
     @TestVisible
     private static final Integer LOGS_PER_HOUR = 50;
 
+    /** The singular each plural the door says is made from. */
+    private static final Map<String, String> SINGULAR_OF = new Map<String, String>{ 'teachers' => 'teacher', 'rooms' => 'room', 'locations' => 'location', 'messages' => 'message' };
+    private static final Set<String> VOWELS = new Set<String>{ 'a', 'e', 'i', 'o', 'u' };
+    private static final List<String> A_BEFORE = new List<String>{ 'unani', 'uni', 'usu', 'use', 'usa', 'ute', 'uti', 'uran', 'ure', 'euro', 'eu', 'ewe', 'uk', 'once', 'one' };
     private static Map<String, Object> centerWords;
     private static Id wordsOf; // the location whose words are used
     private static Map<String, Object> sentWords = new Map<String, Object>();
@@ -153,7 +157,8 @@ public with sharing class KvellAnswers {
 
     /**
      * The center's word for a term (D48), read from the center record once a request; else the word
-     * a screen sent; else Kvell's own. Unreadable words are Kvell's own.
+     * a screen sent; else Kvell's own. Unreadable words are Kvell's own. A plural neither has is made
+     * from its own singular, as the screens make it (KIND-13).
      */
     public static String word(String key, String fallback) {
         String held = wordIn(heldWords(), key);
@@ -162,7 +167,43 @@ public with sharing class KvellAnswers {
         return sent != null ? sent : fallback;
     }
 
+    /** `word`, with "a" or "an" before it, as the screens' aWord. */
+    public static String aWord(String key, String fallback) {
+        return withA(word(key, fallback));
+    }
+
+    /** "a" or "an" before a word: starts said like "you" or "won" take "a" though spelled with a vowel (kvellWords' A_BEFORE). */
+    @TestVisible
+    private static String withA(String word) {
+        String low = word.toLowerCase('en_US');
+        Boolean an = VOWELS.contains(low.left(1));
+        for (String start : A_BEFORE) if (low.startsWith(start)) an = false;
+        return (an ? 'an ' : 'a ') + word;
+    }
+
+    /** A word with its first letter a capital. */
+    public static String capital(String word) {
+        return word.left(1).toUpperCase('en_US') + word.substring(1);
+    }
+
+    /** A word in the plural by English spelling, as kvellWords' pluralOf. */
+    @TestVisible
+    private static String pluralOf(String term) {
+        String low = term.toLowerCase('en_US');
+        if (low.endsWith('s') || low.endsWith('x') || low.endsWith('z') || low.endsWith('ch') || low.endsWith('sh')) return term + 'es';
+        if (low.length() > 1 && low.endsWith('y') && !VOWELS.contains(low.substring(low.length() - 2, low.length() - 1))) return term.left(term.length() - 1) + 'ies';
+        return term + 's';
+    }
+
     private static String wordIn(Map<String, Object> words, String key) {
+        String own = ownIn(words, key);
+        if (own != null) return own;
+        String singular = SINGULAR_OF.get(key);
+        String one = singular == null ? null : ownIn(words, singular);
+        return one == null ? null : pluralOf(one);
+    }
+
+    private static String ownIn(Map<String, Object> words, String key) {
         Object custom = words.get(key);
         return custom instanceof String && String.isNotBlank((String) custom) ? ((String) custom).trim() : null;
     }
@@ -170,10 +211,16 @@ public with sharing class KvellAnswers {
     private static Map<String, Object> heldWords() {
         if (centerWords == null) {
             centerWords = new Map<String, Object>();
+            Id whose = wordsOf;
+            if (KvellAccessStore.movedOver()) {
+                // Only the words of a location the access question opens; of none, Kvell's own.
+                if (whose == null) whose = KvellLocations.only(KvellLocations.all())?.Id;
+                if (KvellLocations.isRefused(whose)) return centerWords;
+            }
             // Someone who can't read the center gets Salesforce's refusal, answered as no access (isAccess).
-            List<Kvell_Center__c> centers = wordsOf == null
+            List<Kvell_Center__c> centers = whose == null
                 ? [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE LIMIT 2]
-                : [SELECT Words__c FROM Kvell_Center__c WHERE Id = :wordsOf WITH USER_MODE];
+                : [SELECT Words__c FROM Kvell_Center__c WHERE Id = :whose WITH USER_MODE];
             try {
                 if (centers.size() == 1 && String.isNotBlank(centers[0].Words__c)) centerWords = (Map<String, Object>) JSON.deserializeUntyped(centers[0].Words__c);
             } catch (Exception e) {

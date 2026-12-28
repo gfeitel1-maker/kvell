@@ -82,6 +82,14 @@ describe('MSG-501 a cover drafts a message to the room\'s other teachers that da
         expect([back.id, back.changedSinceEdit, back.kvellText]).toEqual(['n1', true, "Hi Dov,\n\nWho's in your room on Mon, Dec 7 is back to how it was. Nothing has changed after all.\n\nThank you,\nSample Center"]);
     });
 
+    test('MSG-501 an edited one\'s "back to how it was" says the center\'s word for a room', () => {
+        const before = { ...center(), words: { room: 'studio' } };
+        const [note] = rooms(placed(before));
+        const edited = { ...withCover(before), messages: [{ ...note, id: 'n1', edited: true }] };
+        const [back] = rooms(draftsFor({ before: edited, after: { ...edited, covers: [] }, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY }));
+        expect(back.kvellText).toContain("Who's in your studio on Mon, Dec 7 is back to how it was.");
+    });
+
     test('MSG-501 after one has gone, a cover taken off starts a new one saying who won\'t be there', () => {
         const before = { ...withCover(center()), messages: [{ id: 'n0', teacherId: 't-dov', date: MONDAY, kind: 'room', status: 'sent' }] };
         const out = rooms(draftsFor({ before, after: { ...before, covers: [] }, change: { type: 'removeRecord', kind: 'cover', id: 'v1' }, today: SUNDAY }));

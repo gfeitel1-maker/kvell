@@ -51,7 +51,7 @@ fn length(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
-fn is_date(s: &str) -> bool {
+pub(crate) fn is_date(s: &str) -> bool {
     let b = s.as_bytes();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return false;

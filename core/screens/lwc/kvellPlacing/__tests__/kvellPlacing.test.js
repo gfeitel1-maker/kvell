@@ -78,6 +78,21 @@ describe('ROOMS-700 ROOMS-701 the board: a column per room by age group, a card 
         ]);
     });
 
+    test('ROOMS-701 DATA-68 a card of someone whose first day is still to come says the day; once they start, or on another\'s card, nothing', () => {
+        const starting = (firstDay, more = {}) => {
+            const data = center(more);
+            return { ...data, teachers: data.teachers.map((t) => (['t-ben', 't-eli'].includes(t.id) ? { ...t, firstDay } : t)) };
+        };
+        const lineOf = (data, id) => cardLine(cardOf(boardOf(data, MONDAY), id), MONDAY);
+        expect([lineOf(starting('2027-01-04'), 't-ben'), lineOf(starting('2027-01-04'), 't-eli'), lineOf(starting('2027-01-04'), 't-ana')])
+            .toEqual(['Assistant · starts Mon, Jan 4, 2027', 'Substitute · starts Mon, Jan 4, 2027', 'Lead']);
+        expect(lineOf(starting(MONDAY), 't-ben')).toBe('Assistant');
+        // A piece starting by then says only the day they start; one starting after it says both.
+        const from = (effectiveFrom) => ({ usualBlocks: [block('b', 't-ben', 'r-tod', 1, '07:00', '18:00', { effectiveFrom })] });
+        expect(lineOf(starting('2027-01-04', from('2027-01-04')), 't-ben')).toBe('Assistant · starts Mon, Jan 4, 2027');
+        expect(lineOf(starting('2027-01-04', from('2027-01-11')), 't-ben')).toBe('Assistant · starts Mon, Jan 4, 2027 · from Mon, Jan 11, 2027');
+    });
+
     test('a room no longer there is no room: its piece is Not placed; an inactive room is drawn only while someone works in it', () => {
         const data = center();
         data.rooms = [...data.rooms, { id: 'r-shut', name: 'Shut', displayOrder: 3, active: false, ageGroupIds: ['pre'] }, { id: 'r-shut2', name: 'Shut too', displayOrder: 4, active: false, ageGroupIds: ['pre'] }];
@@ -385,5 +400,40 @@ describe('ROOMS-701 ROOMS-704 ROOMS-708 weeks that take turns, and a piece that 
         const dov = cardOf(boardOf(data, MONDAY), 't-dov');
         expect(planPlacing(data, MONDAY, { card: dov, to: 'r-tod', from: '2026-12-14' })).toEqual({ ok: false, why: 'This piece starts Mon, Jan 4, 2027. Pick that day or a later one.', field: 'from' });
         expect(planPlacing(data, MONDAY, { card: dov, to: 'r-tod', from: '2027-01-04' }).ok).toBe(true);
+    });
+});
+
+describe('ROOMS-750 the usual counts leave out what a room needs on some dates only', () => {
+    // MONDAY is the date the counts are read on for Mondays, so a line dated for it would pass for the usual.
+    const trip = { name: 'Trip', from: MONDAY, until: MONDAY, atLeast: 5 };
+    const withNeeds = (needs, more = {}) => {
+        const data = center();
+        return { ...data, rooms: data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ...more, needs } : r)) };
+    };
+    const tod = (data) => roomCounts(data, MONDAY).get('r-tod');
+    const usual = tod(center()).need;
+
+    test('ROOMS-750 a line with a first or a last date is left out; one with neither counts', () => {
+        expect(tod(withNeeds([trip])).need).toBe(usual);
+        expect(tod(withNeeds([{ ...trip, until: null }])).need).toBe(usual);
+        expect(tod(withNeeds([{ ...trip, from: '' }])).need).toBe(usual);
+        expect(tod(withNeeds([{ atLeast: 5 }])).need).toBe(5);
+        expect(tod(withNeeds([{ atLeast: 5, weekdays: [1] }])).need).toBe(5);
+        expect(weekCounts(withNeeds([trip]), MONDAY, WEEK).get('r-tod')).toEqual(weekCounts(center(), MONDAY, WEEK).get('r-tod'));
+    });
+
+    test('ROOMS-750 a place with only numbers, all of them dated, needs nobody and is never "?"', () => {
+        expect(tod(withNeeds([trip], { ageGroupIds: [], childCount: null })).need).toBe(0);
+    });
+
+    test('ROOMS-750 a line whose dates can\'t be read is for every day, so the count still says "?" (R65)', () => {
+        expect(tod(withNeeds([{ ...trip, until: 'soon' }])).need).toBeNull();
+        expect(tod(withNeeds([{ ...trip, from: '2027-01-05', until: '2027-01-04' }])).need).toBeNull();
+    });
+
+    test('ROOMS-750 the records held are left as they are', () => {
+        const data = withNeeds([trip]);
+        tod(data);
+        expect(data.rooms.find((r) => r.id === 'r-tod').needs).toEqual([trip]);
     });
 });

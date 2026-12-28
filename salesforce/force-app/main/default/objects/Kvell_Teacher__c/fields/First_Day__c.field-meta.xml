@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>First_Day__c</fullName>
+    <description>First day the teacher counts as active (R5, DATA-68). Blank: always. Before Inactive From when both are set (First_Day_Before_Inactive).</description>
+    <inlineHelpText>Leave blank unless the teacher starts on a later day.</inlineHelpText>
+    <label>First Day</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

@@ -62,7 +62,7 @@ describe('TEACH-669 HIST-25 an erasure sent from the screens', () => {
         app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'erase', teacherId: 't-dov', name: 'dov  test', token: 'erase-1' } } }));
         await settle();
         const sent = JSON.parse(applyChange.mock.calls.at(-1)[0].change);
-        expect(sent).toEqual({ erase: 't-dov', name: 'dov  test', seen: expect.any(String), location: app(el).location });
+        expect(sent).toEqual({ erase: 't-dov', name: 'dov  test', seen: expect.any(String), location: app(el).location, words: {} });
         expect(app(el).saved).toMatchObject({ token: 'erase-1', ok: true, said: "Erased a person's details." });
         expect(app(el).data.teachers.find((t) => t.id === 't-dov')).toMatchObject({ name: 'Former teacher', erased: true });
         expect(app(el).undoable).toBeNull();

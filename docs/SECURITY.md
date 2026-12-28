@@ -37,7 +37,7 @@ in [protocol/access.md](protocol/access.md).
 | A request claims to be from a teacher it isn't. | Linking by address is only a convenience for the admin: an address that matches no active teacher, or more than one, saves with no teacher, and Time off shows it as unmatched. Anyone can type a teacher's address, so the admin still checks every request before accepting it, as with a forwarded email. | FORM-6 |
 | The page is framed by another site, or the link is listed by search engines. | The site file sets clickjack protection to same origin only, and the page asks search engines not to list it and sends no referrer. | FORM-11 |
 | The form is put online by mistake. | Kvell ships no site and no guest assignment; the form needs a person to create the site, give the guest the permission set and activate it. Until then the Apex answers that the form isn't taking requests; and since FORM-24 the location's form is off until it is ticked in Setup. | FORM-11, FORM-24, ACCESS-29 |
-| Someone emails Kvell's address pretending to be a teacher, or floods it. | Only while the location takes teachers' own mail (off by default); the sender's address must match exactly one active teacher; at most 3 a day from each; it lands as a New request for the admin to check, never as an absence. | LEAVE-82, LEAVE-51 |
+| Someone emails Kvell's address pretending to be a teacher, or floods it. | Only while the location takes teachers' own mail (off by default); the sender's address must match exactly one person among the active teachers (someone with several jobs is one); at most 3 a day from each; it lands as a New request for the admin to check, never as an absence. | LEAVE-82, LEAVE-51 |
 
 ### On Cloudflare (CLOUD-550)
 
@@ -98,6 +98,18 @@ The same form, the same checks and the same answers, with Cloudflare's pieces in
 
 One Salesforce may hold several locations, each with its own staff (D119, D126). Salesforce keeps them
 apart (`docs/data.md`, Locations), so a wall doesn't rest on Kvell's own code asking.
+
+This is so in a center not moved over to People and access, and none has been yet. In one that is, super admins decide who
+opens what (ACCESS-54 to ACCESS-72), and Kvell itself refuses everyone else, whatever Salesforce shows them. Moving one:
+
+| Threat | Protection | Statement |
+| --- | --- | --- |
+| Someone moves a center over who shouldn't, or gives themselves access by it. | Only whoever runs the account can open a move, from outside Kvell; the page names every difference, and nothing is moved without a yes to exactly that. Nobody else is shown it. | ACCESS-73, ACCESS-74 |
+| A move that stops half way opens something. | It is one save, all or nothing. | ACCESS-75 |
+| An older Kvell, put there afterwards, forgets who was removed. | On Cloudflare it can't read what is kept, and writes nothing. On Salesforce the org's own test refuses the deploy. Kvell can't stop a deploy with the tests turned off, or Cloudflare's own copy from before the move being put back. | ACCESS-76 |
+| Someone who runs the account makes a super admin quietly. | Only when none can sign in, or on Cloudflare none opened Kvell for 14 days; it works once, and every super admin is shown it. | ACCESS-77 |
+
+In a center not moved over:
 
 | Threat | Protection | Statement |
 | --- | --- | --- |

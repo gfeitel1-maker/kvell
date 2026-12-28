@@ -564,3 +564,14 @@ describe('API-25 HIST-3 HIST-4 two changes through the connector at once go one 
         expect(await session.send(['m1'], { confirm: CODE })).toMatchObject({ ok: false, kind: 'problem', code: 'K7Q-4MX', message: expect.stringContaining('For support: K7Q-4MX.') });
     });
 });
+
+describe('DATA-68 someone whose first day is still to come, through the connector', () => {
+    test('DATA-68 API-8 their week says the day they start, and an absence before it is refused with that day', async () => {
+        const { org, call } = setup();
+        org.records.teachers.push({ Id: 't-noa', Name: 'Noa Later', Role__c: 'Float', Active__c: true, First_Day__c: '2026-12-15' });
+        expect((await call('read_teacher_week', { teacher: 'Noa Later' })).text).toContain('Noa Later\'s week (starts Tue, Dec 15)\n');
+        expect((await call('record_absence', { teacher: 'Noa Later', date: 'today' })).text).toBe('Noa Later starts Tue, Dec 15, so Kvell doesn\'t record an absence for them before that. Nothing was saved.');
+        expect(changes(org)).toEqual([]);
+        expect((await call('record_absence', { teacher: 'Noa Later', date: '2026-12-15' })).text).toContain('Saved: Noa Later, Tue, Dec 15');
+    });
+});

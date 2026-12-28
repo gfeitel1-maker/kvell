@@ -1,4 +1,4 @@
-import { planDay, dayStatus, activeOn } from 'c/kvellRules';
+import { planDay, dayStatus, hasLeft, startsOn } from 'c/kvellRules';
 import { daySummary } from 'c/kvellGrid';
 import { compareNames } from 'c/coveragePlaces';
 import { plain } from 'c/kvellSearch';
@@ -83,7 +83,12 @@ export function recordCheck(f: AbsenceForm, editing: Id | null | undefined, { da
     const errors: Refusal[] = [];
     const add = (field: string | null, text: string) => errors.push({ field, text });
     const keeps = Boolean(editing) && (data?.absences ?? []).some((a) => a.id === editing && a.teacherId === f.teacherId);
-    if (!keeps && !activeTeachers(teachers, f.date).some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', words)}.`);
+    if (!keeps && !activeTeachers(teachers, f.date).some((t) => t.id === f.teacherId)) {
+        // DATA-68: someone who hasn't started by then is said so, as Accept does; the date is what to change.
+        const starts = startsOn(teachers.find((t) => t.id === f.teacherId), f.date);
+        if (starts) add('date', `${teacherName(teachers, f.teacherId)} starts ${shortDate(starts)}. Enter that day or a later one.`);
+        else add('teacherId', `Choose who is ${word('absent', words)}.`);
+    }
     if (!isDate(f.date)) add('date', 'Enter the date.');
     if (!f.wholeDay) timeErrors(f.start, f.end).forEach((text) => add('times', text));
     const record = { ...(editing ? { id: editing } : {}), teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
@@ -118,7 +123,7 @@ export function dayEffect(data: Records, date: DateText, words: CenterWords): st
 export function absenceRows(absences: readonly Absence[], teachers: readonly Teacher[], { query = '', personId = null, editingId, words, data = null }: { query?: string, personId?: Id | null, editingId: Id | null | undefined, words: CenterWords, data?: Records | null }) {
     const typed = plain(query.trim());
     // R5: "(inactive)" as of the absence's own day (D153).
-    const inactiveOn = (id: Id, date: DateText) => teachers.some((t) => t.id === id && !activeOn(t, date));
+    const inactiveOn = (id: Id, date: DateText) => teachers.some((t) => t.id === id && hasLeft(t, date));
     // TEACH-670 (HIST-29): an erased person's absences are read, never opened to change.
     const erased = new Set(teachers.filter((t) => t.erased).map((t) => t.id));
     return absences
@@ -212,7 +217,7 @@ export function recordSearchShown(recordSearch: string | null, id: Id, editingId
     if (recordSearch !== null) return recordSearch;
     // An absence held with no teacher shows as such, rather than as an empty box.
     if (!id) return editingId ? teacherName(teachers, id) : '';
-    const inactive = teachers.some((t) => t.id === id && !activeOn(t, date));
+    const inactive = teachers.some((t) => t.id === id && hasLeft(t, date));
     return `${teacherName(teachers, id)}${inactive ? ' (inactive)' : ''}`;
 }
 

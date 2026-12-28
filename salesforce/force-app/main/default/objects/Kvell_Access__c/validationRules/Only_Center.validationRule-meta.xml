@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Only_Center</fullName>
+    <active>true</active>
+    <description>One record for the whole center: its key is unique, and is never anything but "center".</description>
+    <errorConditionFormula>Key__c &lt;&gt; &quot;center&quot;</errorConditionFormula>
+    <errorDisplayField>Key__c</errorDisplayField>
+    <errorMessage>There is one access record, and its key is center.</errorMessage>
+</ValidationRule>

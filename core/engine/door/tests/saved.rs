@@ -47,7 +47,7 @@ fn call(door: &mut Door<TestHost>, c: &Value) -> Result<Value, String> {
             door.send(&arg("0"), &arg("1"), Some(&by), how)
         }
         "filePart" => door.file_part(&arg("0"), &arg("1").to_text(), Some(&by)),
-        "fileLook" => door.file_look(&arg("0"), &arg("1")),
+        "fileLook" => door.file_look(&arg("0"), &arg("1"), None),
         "fileSoFar" => door.file_so_far(&arg("0"), Some(&by)),
         other => panic!("no call {other}"),
     }

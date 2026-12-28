@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ends_At__c</fullName>
+    <description>When the page of the move is gone: 14 days after it was opened, and 14 days after the center was moved over.</description>
+    <inlineHelpText>Until when the page of the move can be seen. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Ends At</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>DateTime</type>
+</CustomField>

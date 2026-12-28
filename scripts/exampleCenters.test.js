@@ -446,7 +446,7 @@ describe('DATA-60 the preview runs on the real date, its made-up records placed 
         expect(app).not.toMatch(/DEMO_DATE/);
         // The screen check and the morning test fix the day, so their pictures and counts never follow the clock.
         const check = fs.readFileSync(path.join(__dirname, '..', 'skills/test/screen-check/check.mjs'), 'utf8');
-        expect(check).toMatch(/const DAY = '2026-12-07';/);
+        expect(fs.readFileSync(path.join(__dirname, '..', 'skills/test/screen-check/page.mjs'), 'utf8')).toMatch(/const DAY = '2026-12-07';/);
         expect(check).toMatch(/url: `\$\{base\}\?today=\$\{DAY\}/);
         expect(fs.readFileSync(path.join(__dirname, '..', 'skills/test/morning-test/morning.mjs'), 'utf8')).toMatch(/&today=\$\{DAY\}/);
     });

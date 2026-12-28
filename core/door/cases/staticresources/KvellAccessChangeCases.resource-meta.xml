@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Private</cacheControl>
+    <contentType>application/json</contentType>
+    <description>Kvell's access change cases: one table of what each change to access does, and why one is refused (docs/engineering/access-changes.md), that every version of the change must answer alike.</description>
+</StaticResource>

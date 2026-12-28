@@ -2,14 +2,14 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { longDate } from 'c/kvellDateTime';
 import {
-    FIELDS, ownMessages, fieldsIn, isField, formFields, checkWriting, checkWritten, writeMessages, teachersInRoom, fill, fillLine, standardValues
+    FIELDS, ownMessages, fieldsIn, isField, formFields, checkWriting, checkWritten, writeMessages, teachersInRoom, fill, fillLine, standardValues, fieldLabel
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
 import { sortPlaces, NO_NAME } from 'c/coveragePlaces';
 import { keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, failedWords } from 'c/kvellSaveTracker';
 import { hasErrors, summaryWords } from 'c/kvellFieldErrors';
-import { choosable } from 'c/kvellRules';
+import { onTheList } from 'c/kvellRules';
 import type { Records, Id, DateText, MessageTemplate } from 'kvell/types';
 import type { Saves, Answer, Settled } from 'c/kvellSaveTracker';
 import type { FieldErrors } from 'c/kvellFieldErrors';
@@ -150,7 +150,7 @@ export default class KvellWriteMessage extends LightningElement {
     }
 
     get teachers() {
-        return (this.records?.teachers ?? []).filter((t) => choosable(t, this.today)).sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
+        return (this.records?.teachers ?? []).filter((t) => onTheList(t, this.today)).sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')));
     }
 
     get startChoices() {
@@ -205,7 +205,7 @@ export default class KvellWriteMessage extends LightningElement {
         // Drawn only with a form (hasData) (the casts, here and below).
         return formFields((this.form as Form).subject, (this.form as Form).body).map((label, i) => {
             const error = this.errors[`field:${label}`] ?? '';
-            return { key: label, id: `write-field-${i}`, errorId: `write-field-${i}-error`, label: `${label} (required)`, field: label, value: (this.form as Form).values[label] ?? '', error, invalid: error ? 'true' : 'false', describedBy: error ? `write-field-${i}-error` : null };
+            return { key: label, id: `write-field-${i}`, errorId: `write-field-${i}-error`, label: `${fieldLabel(label, this.words)} (required)`, field: label, value: (this.form as Form).values[label] ?? '', error, invalid: error ? 'true' : 'false', describedBy: error ? `write-field-${i}-error` : null };
         });
     }
 
@@ -215,7 +215,7 @@ export default class KvellWriteMessage extends LightningElement {
 
     get chips() {
         // Drawn only with a form (hasData) (the casts).
-        return [FIELDS.firstName, FIELDS.day, FIELDS.center, ...formFields((this.form as Form).subject, (this.form as Form).body)].map((label) => ({ key: label, label, token: `{${label}}`, aria: `Put in the fill-in field ${label}` }));
+        return [FIELDS.firstName, FIELDS.day, FIELDS.center, ...formFields((this.form as Form).subject, (this.form as Form).body)].map((field) => { const label = fieldLabel(field, this.words); return { key: field, label, token: `{${field}}`, aria: `Put in the fill-in field ${label}` }; });
     }
 
     get chipsLabel() {

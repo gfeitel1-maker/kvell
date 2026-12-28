@@ -11,7 +11,7 @@
  */
 
 import { openWeekdays, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/kvellRules';
-import { word, Word, aWord } from 'c/kvellWords';
+import { word, Word, aWord, plural } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { spoken } from 'c/kvellGrid';
 import { clock, isDate, shortDateYear, oneTimeWords, toMinutes, weekdayOf } from 'c/kvellDateTime';
@@ -417,11 +417,11 @@ export function programProblems(d: ProgramDraft, { data, words }: { data: Record
     if (!errors.start && !errors.end && toMinutes(d.end) <= toMinutes(d.start)) errors.end = 'It must end after it starts.';
     if (d.who === 'group') {
         const group = (data?.ageGroups ?? []).find((g) => g.id === d.ageGroupId);
-        if (!group) errors.ageGroupId = 'Choose an age group.';
-        if (!isWhole(d.childCount)) errors.childCount = `Enter how many children, a whole number from 1 to ${COUNT_MAX}.`;
+        if (!group) errors.ageGroupId = `Choose ${aWord('ageGroup', words)}.`;
+        if (!isWhole(d.childCount)) errors.childCount = `Enter how many ${plural('child', words)}, a whole number from 1 to ${COUNT_MAX}.`;
     } else if (d.who === 'staff') {
         if (!isWhole(d.staffNeeded)) errors.staffNeeded = `Enter how many staff it needs, a whole number from 1 to ${COUNT_MAX}.`;
-    } else errors.who = 'Choose an age group or a number of staff.';
+    } else errors.who = `Choose ${aWord('ageGroup', words)} or a number of staff.`;
     return errors;
 }
 

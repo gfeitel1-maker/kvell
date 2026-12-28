@@ -1,0 +1,713 @@
+import './calendar.test.mjs';
+import './readiness.test.mjs';
+// Run with node --test cloudflare/combined/camp.test.mjs from the repository root.
+// Test the actual WebAssembly exports including refused commands with no UI present.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const temp = mkdtempSync(join(tmpdir(), 'kvell-camp-'));
+function compile() {
+    try {
+        const path = join(temp, 'camp.wasm');
+        execFileSync(
+            'rustc',
+            [
+                '--edition',
+                '2024',
+                '--crate-type',
+                'cdylib',
+                '--target',
+                'wasm32-unknown-unknown',
+                '-C',
+                'opt-level=s',
+                '-C',
+                'strip=symbols',
+                'door/examples/camp.rs',
+                '-o',
+                path,
+            ],
+            { cwd: 'core/engine' },
+        );
+        return new WebAssembly.Module(readFileSync(path));
+    } finally {
+        rmSync(temp, { recursive: true, force: true });
+    }
+}
+const module = compile();
+function camp() {
+    const { change, camp_read: read } = new WebAssembly.Instance(module).exports;
+    assert.equal(change(1), 0);
+    assert.equal(change(2), 0);
+    return { change, read };
+}
+test('new jobs stay separate until an owner confirms, even with a candidate ID', () => {
+    const { change, read } = camp();
+    assert.equal(read(6), 0);
+    assert.equal(change(4, 0, 1), 5);
+    assert.equal(change(13, 0, 1), 0);
+    assert.equal(change(4, 0, 0), 8);
+    assert.equal(read(6), 0);
+    assert.equal(change(4, 0, 1), 0);
+    assert.equal(change(4, 0, 1), 8);
+    assert.equal(read(6), 1);
+});
+test('stale and conflicting assignments leave no record, while removal works', () => {
+    const { change, read } = camp();
+    change(13, 0, 1);
+    change(4, 0, 1);
+    assert.equal(change(3, 0, 1, 0), 3);
+    assert.equal(change(14, 0, 1), 3);
+    assert.equal(read(10), 0);
+    change(6);
+    assert.equal(change(3, 0, 1, 2), 4);
+    assert.equal(change(3, 0, 1, 0), 0);
+    change(5);
+    assert.equal(change(3, 0, 0, 0), 0);
+    assert.equal(read(9, 0, 0), 0);
+});
+test('resuming recovery requires every link and cannot bypass authorization', () => {
+    const { change, read } = camp();
+    change(13, 0, 1);
+    change(2);
+    change(4, 0, 1);
+    change(4, 1, 1);
+    assert.equal(change(7), 0);
+    change(8, 0, 1);
+    change(13);
+    assert.equal(change(8, 1, 1), 5);
+    assert.equal(change(9), 5);
+    assert.equal(change(3, 0, 1, 1), 2);
+    change(13, 0, 1);
+    assert.equal(change(9), 6);
+    assert.equal(read(5, 0), 0);
+    assert.equal(read(5, 1), 1);
+    change(8, 1, 1);
+    assert.equal(change(9), 0);
+    assert.equal(change(3, 0, 1, 1), 3);
+});
+test('new work invalidates review and disabling keeps assignments and history', () => {
+    const { change, read } = camp();
+    assert.equal(change(10), 5);
+    change(13, 0, 1);
+    assert.equal(change(11), 6);
+    change(10);
+    change(3, 0, 1, 4);
+    assert.equal(change(11), 6);
+    change(10);
+    assert.equal(change(11), 0);
+    assert.equal(change(3, 0, 0, 4), 2);
+    assert.equal(change(2), 2);
+    assert.equal(read(10), 1);
+    assert.equal(read(11, 0, 2), 1);
+    change(12);
+    assert.equal(read(9, 0, 4), 1);
+});
+
+test('whole weeks are atomic and a late summer change invalidates a prior review', () => {
+    const { change, read } = camp();
+    change(13, 0, 1);
+    change(4, 0, 1);
+    change(6);
+    assert.equal(change(15, 0, 1, 35), 4);
+    assert.equal(read(10), 0);
+    change(10);
+    assert.equal(change(3, 0, 1, 39), 0);
+    assert.equal(change(11), 6);
+    assert.equal(read(9, 0, 0), 0);
+    assert.equal(read(9, 0, 39), 1);
+});
+
+test('clearing a day or a week never cancels time off implicitly', () => {
+    const { change, read } = camp();
+    const off = 0xffffffff;
+    assert.equal(change(15, 0, 1, 0), 0);
+    assert.equal(change(3, 0, off, 1), 0);
+    assert.equal(change(15, 0, 0, 0), 0);
+    assert.equal(read(9, 0, 0), 0);
+    assert.equal(read(9, 0, 1) >>> 0, off);
+    assert.equal(change(3, 0, 0, 1), 7);
+    assert.equal(read(9, 0, 1) >>> 0, off);
+    assert.equal(change(16, 0, 0, 1), 0);
+    assert.equal(read(9, 0, 1), 0);
+    assert.notEqual(change(16, 0, 0, 1), 0);
+});
+test('season availability blocks day and week moves, even after clearing time off', () => {
+    const {change, read} = camp();
+    assert.equal(change(17, 0, 129), 0);
+    assert.equal(read(12,0,0), 1);
+    assert.equal(read(12,0,5), 0);
+    assert.equal(change(3,0,1,5), 9);
+    assert.equal(change(15,0,1,5), 9);
+    assert.equal(change(3,0,4294967295,5), 9);
+    assert.equal(change(16,0,0,5), 9);
+    assert.equal(read(9,0,5), 0);
+    assert.equal(change(15,0,1,35), 0);
+    assert.equal(read(9,0,39), 1);
+    assert.notEqual(change(17,0,1), 0);
+    assert.notEqual(change(17,0,256), 0);
+});
+test('coverage counts only people assigned on that day, with two as baseline and three preferred', () => {
+    const {change, read} = camp();
+    for(let i=0;i<3;i++) {
+        assert.equal(read(13,1,0),i);
+        assert.equal(read(14,1,0), i<2 ? 1 : 0);
+        assert.equal(change(2,0,1),0);
+        assert.equal(change(3,i,1,0),0);
+    }
+    assert.equal(read(13,1,0),3);
+    assert.equal(read(15,1,0),1);
+    assert.equal(change(3,0,4294967295,0),0);
+    assert.equal(read(15,1,0),0);
+    assert.equal(read(14,1,0),0);
+    assert.equal(read(13,1,1),0);
+});
+
+test('call-out restores the actual day and replacement cannot export a gap', () => {
+    const {change,read} = camp();
+    change(1);
+    change(3,0,2,0);
+    change(3,0,0xffffffff,0);
+    assert.equal(read(16,0,0),2);
+    for(let i=1;i<=3;i++){
+        change(2);
+        change(3,i,1,0);
+    }
+    assert.equal(change(19,3,2,0),0);
+    assert.notEqual(change(19,2,2,0),0);
+    assert.equal(read(13,1,0),2);
+    assert.equal(change(18,0,0,0),0);
+    assert.equal(read(9,0,0),2);
+    assert.equal(read(9,3,1),0);
+});
+
+test('stale or conflicting staff do not inflate counts or silently return from leave', () => {
+    const { change, read } = camp();
+    change(3,0,1,2);
+    change(13,0,1);
+    change(4,0,1);
+    assert.equal(read(13,1,2),0);
+    change(3,0,0xffffffff,2);
+    assert.equal(change(18,0,0,2),3);
+    change(6,0);
+    assert.equal(change(18,0,0,2),4);
+    assert.equal(read(9,0,2)>>>0,0xffffffff);
+    assert.equal(change(16,0,0,2),0);
+    assert.equal(read(9,0,2),0);
+});
+
+import { reserve } from './room.ts';
+
+const state={expires:90000,revision:0,monday:'2026-12-28',rows:[]};
+const shift={day:0,person:0,start:0,end:4,department:0,place:1};
+const book=(s,patch={})=>reserve(s,{book:{...shift,...patch},revision:s.revision},123);
+test('shared staffing checks both departments, boundaries and retries',()=>{
+    const initial=book(state);
+    for (const department of [0,1]) {
+        for (const [start,end] of [[0,1],[0,4],[1,3],[3,6],[0,9]])
+            assert.equal(book(initial,{start,end,department}),409);
+        for (const change of [{start:4,end:5},{person:2},{day:39}])
+            assert.equal(book(initial,{...change,department}).rows.length,2);
+    }
+    assert.equal(reserve(initial,{book:shift,revision:0},123),409);
+    assert.equal(reserve(initial,{release:1,revision:0},123),409);
+    assert.equal(reserve(initial,{release:1,revision:1},90000),410);
+    const free=reserve(initial,{release:1,revision:1},124);
+    assert.equal(free.rows.length,0);
+    assert.equal(book(free,{department:1}).rows.length,1);
+    assert.equal(initial.rows.length,1);
+});
+test('Front Desk shares real dates and keeps Saturday separate from weekdays',()=>{
+    const desk={department:2,day:1};
+    const saved=book(state,desk);
+    assert.equal(saved.rows.length,1);
+    for(const department of [0,1,2]){
+        assert.equal(book(saved,{department,day:1}),409);
+        assert.equal(book(saved,{department,day:1,start:4,end:6}).rows.length,2);
+    }
+    assert.equal(book(saved,{...desk,day:40}).rows.length,2);
+    assert.equal(book(saved,{...desk,day:47}).rows.length,2);
+    for(const day of [0,5,35,48])assert.equal(book(state,{...desk,day}),400);
+    for(const department of [0,1])assert.equal(book(state,{department,day:40}),400);
+    assert.equal(book(state,{...desk,place:2}),400);
+    assert.equal(book(state,{...desk,department:3}),400);
+});
+test('only bounded synthetic shifts enter storage',()=>{
+    for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:10,department:1},
+        {day:40},{person:0.1},{person:'0'},{person:3},{note:'extra'}])assert.equal(book(state,patch),400);
+});
+test('Board times retain legacy indices and compare by clock across departments',async()=>{
+    const {times}=await import('./room.ts');
+    const book={person:0,day:0,department:0,place:0,start:times.indexOf('08:30'),end:times.indexOf('16:30')};
+    const next=reserve({revision:0,expires:200,rows:[]},{revision:0,book},1);
+    const school={...book,department:1,place:9,end:9};
+    assert.equal(reserve(next,{revision:1,book:{...school,start:8}},1),409);
+    assert.equal(reserve(next,{revision:1,book:{...school,start:book.end}},1).rows.length,2);
+});
+
+test('A local job with a matching name stays local, detached shared records fail closed',async()=>{
+    const {floatIndex,saveSchool,projectSchool}=await import('./shared.ts');
+    const local={teacherId:'t-001',name:'Alex River',roomId:'room-05'};
+    assert.equal(floatIndex(local.teacherId),-1);
+    assert.equal(saveSchool({type:'addCover',cover:local}),undefined);
+    assert.equal(saveSchool({type:'addCover',cover:{...local,teacherId:'shared-float-0'}}).ok,false);
+    assert.equal(saveSchool({type:'removeRecord',kind:'cover',id:'shared-cover-1'}).ok,false);
+    assert.deepEqual(projectSchool({teachers:[local]}),{teachers:[local]});
+});
+
+test('assignment targets are fixed before seeding and drive the actual staffing engine', () => {
+    const { change, camp_read: read } = new WebAssembly.Instance(module).exports;
+    for (const [min, ideal] of [[0,1],[3,2],[1,65536]]) assert.notEqual(change(20,min,ideal),0);
+    assert.equal(change(20,1,2),0);
+    assert.notEqual(change(20,2,3),0);
+    assert.equal(change(1),0);
+    assert.equal(change(1),0);
+    for (let i=0; i<2; i++) {
+        assert.equal(change(2),0);
+        assert.equal(change(3,i,1,0),0);
+        assert.equal(read(14,1,0),0);
+        assert.equal(read(15,1,0),i);
+        if (!i) assert.notEqual(change(19,i,2,0),0);
+    }
+    assert.equal(change(19,1,2,0),0);
+    assert.equal(read(13,1,0),1);
+    assert.equal(read(13,2,0),1);
+    assert.notEqual(camp().change(20,1,2),0);
+});
+
+test('only the built-in seed can share identities, and invalid profile data fails closed', async () => {
+    const { assignmentProfile, campProfile } = await import('./department.ts');
+    assert.equal(assignmentProfile(campProfile).shared, true);
+    assert.equal(assignmentProfile({...campProfile}).shared, false);
+    for (const fields of [{minimum:0},{minimum:1.5},{ideal:1},{ideal:65536},{imports:'yes'},{words:{}},{name:'<script>'}])
+        assert.throws(() => assignmentProfile({...campProfile,...fields}));
+});
+
+test('show shared-dependent relief for review without promising an unsafe local move', async () => {
+    const { reliefDecision } = await import('./department.ts');
+    for (const minimum of [1,2,4]) {
+        assert.equal(reliefDecision(minimum,minimum,1),'review');
+        assert.equal(reliefDecision(minimum,minimum,0),'blocked');
+        assert.equal(reliefDecision(minimum,minimum-1,1),'blocked');
+        assert.equal(reliefDecision(minimum,minimum+1,0),'assign');
+    }
+});
+
+test('season edits remove only reviewed placements, preserve absences and leave new weeks unassigned',()=>{
+    const {change,read}=camp();
+    assert.equal(change(1),0);
+    assert.equal(change(17,0,255),0);
+    assert.equal(change(3,0,1,0),0);
+    assert.equal(change(3,0,2,5),0);
+    assert.equal(change(3,0,2,6),0);
+    assert.equal(change(3,0,0xffffffff,6),0);
+    const before=read(10);
+    assert.equal(change(21,0,2,254),6);
+    assert.equal(change(22,0,2,252),7);
+    assert.equal(read(8),0);
+    assert.equal(read(10),before);
+    assert.equal(read(9,0,0),1);
+    assert.equal(change(22,0,2,254),0);
+    assert.equal(read(8),2);
+    assert.equal(read(12,0,0),0);
+    assert.equal(read(9,0,0),0);
+    assert.equal(read(9,0,5),2);
+    assert.equal(read(9,0,6)>>>0,0xffffffff);
+    assert.equal(change(3,0,2,0),9);
+    assert.equal(change(21,0,2,255),0);
+    assert.equal(read(9,0,0),0);
+    assert.equal(change(18,0,0,6),0);
+    assert.equal(read(9,0,6),2);
+});
+test('staff creation and week changes fail atomically for invalid, closed and stale edits',()=>{
+    const {change,read}=camp();
+    for (const mask of [0,256]) assert.notEqual(change(21,1,1,mask),0);
+    assert.equal(change(21,1,2,128),1);
+    assert.equal(read(12,1,0),0);
+    assert.equal(change(21,1,1,128),0);
+    assert.equal(read(12,1,0),0);
+    assert.equal(read(12,1,39),1);
+    assert.equal(read(9,1,39),0);
+    assert.equal(change(13,0,1),0);
+    assert.equal(change(4,1,1),0);
+    assert.equal(change(22,1,0,255),3);
+    assert.equal(read(8,1),1);
+    assert.equal(change(7),0);
+    assert.equal(change(21,2,1,128),2);
+});
+
+function dutyFixture(){
+    const {change,read}=camp();
+    for(let i=1;i<6;i++)assert.equal(change(2),0);
+    for(const i of [0,1]){
+        assert.equal(change(23,i,1),0);
+        assert.equal(change(3,i,0xffffffff,1),0);
+    }
+    for(const i of [2,3,4]) assert.equal(change(3,i,1,1),0);
+    return {change,read};
+}
+test('one-day duty withdraws a spare exactly once and cancellation restores the original team',()=>{
+    const {change,read}=dutyFixture();
+    assert.notEqual(change(24,0,2,0),0);
+    assert.equal(change(24,0,2,1),0);
+    assert.equal(read(17,0,1),3);
+    assert.equal(read(18,2,1),1);
+    assert.equal(read(9,2,1),0);
+    assert.equal(read(13,1,1),2);
+    assert.equal(read(17,0,2),0);
+    assert.notEqual(change(24,1,3,1),0);
+    assert.notEqual(change(24,1,2,1),0);
+    assert.notEqual(change(24,0,5,1),0);
+    assert.notEqual(change(15,2,1,0),0);
+    assert.equal(read(9,2,0),0);
+    assert.notEqual(change(21,2,0,254),0);
+    assert.equal(change(18,0,0,1),0);
+    assert.equal(read(17,0,1),0);
+    assert.equal(read(9,2,1),1);
+    assert.equal(read(13,1,1),3);
+});
+test('a second absence, unavailable week or stale link cannot silently supply duty cover',()=>{
+    const {change,read}=dutyFixture();
+    assert.equal(change(24,0,2,1),0);
+    assert.equal(change(3,2,0xffffffff,1),0);
+    assert.equal(read(17,0,1),0);
+    assert.equal(change(18,2,0,1),0);
+    assert.equal(read(9,2,1),1);
+    assert.equal(change(21,5,0,254),0);
+    assert.notEqual(change(24,0,5,1),0);
+    assert.equal(change(21,5,0,255),0);
+    assert.equal(change(24,0,5,1),0);
+    assert.equal(change(25,0,0,1),0);
+    assert.equal(read(18,5,1),0);
+    assert.equal(change(24,0,5,1),0);
+    assert.equal(change(13,0,1),0);
+    assert.equal(change(4,5,1),0);
+    assert.equal(read(17,0,1),0);
+    assert.notEqual(change(24,0,5,1),0);
+    assert.notEqual(change(24,0,5,40),0);
+});
+
+test('the duty picker and command use the same current local minimum',()=>{
+    const {change,read}=dutyFixture();
+    assert.equal(read(19,2,1),1);
+    assert.equal(change(24,0,2,1),0);
+    for(const i of [0,1,2,3,4]) {
+        assert.equal(read(19,i,1),0);
+        assert.notEqual(change(24,1,i,1),0);
+    }
+    assert.equal(read(19,5,1),1);
+    assert.equal(change(24,1,5,1),0);
+    assert.notEqual(change(17,5,1),0);
+    assert.equal(change(25,0,0,1),0);
+    assert.equal(read(19,3,1),1);
+    assert.equal(read(19,3,40),0);
+    assert.equal(change(13,0,1),0);
+    assert.equal(change(7),0);
+    assert.equal(read(19,3,1),0);
+    assert.notEqual(change(24,0,3,1),0);
+});
+
+test('a recipient has one pending change per day and a new update after sending',async()=>{
+    const { nextNotice }=await import('./assignmentMessages.ts');
+    const a={place:'Acorns',hours:'08:30–16:30'}, b={...a,place:'Maples'}, c={...a,place:'Archery'};
+    const first=nextNotice(a,b);
+    assert.equal(first.kind,'new');
+    const second=nextNotice(b,c,first);
+    assert.deepEqual(second.baseline,a);
+    assert.equal(second.kind,'new');
+    assert.equal(nextNotice(c,a,second).action,'discard');
+    assert.equal(nextNotice(c,a,{...second,edited:true}).action,'review');
+    const sent=nextNotice(c,a,{...second,status:'sent'});
+    assert.equal(sent.kind,'update');
+    assert.deepEqual(sent.baseline,c);
+    assert.equal(nextNotice(a,c,sent).action,'discard');
+    assert.equal(nextNotice(a,a,sent).action,'same');
+});
+test('no stale cover instructions when a substitute goes off or the director edited the draft',async()=>{
+    const {nextNotice}=await import('./assignmentMessages.ts');
+    const a={place:'Acorns',hours:'8–4'}, b={...a,place:'Maples'}, off={place:'Time off',hours:'',away:true};
+    const first=nextNotice(a,b);
+    assert.equal(nextNotice(b,off,first).action,'discard');
+    assert.equal(nextNotice(b,off,{...first,edited:true}).action,'review');
+    assert.equal(nextNotice(b,off,{...first,status:'sent'}).kind,'update');
+    assert.equal(nextNotice(b,{...b,hours:'9–5'},{...first,edited:true}).action,'review');
+    assert.equal(nextNotice(b,a,{...first,status:'discarded'}).action,'draft');
+});
+
+test('canceling a second absence does not invent a message for a duty that was never sent',async()=>{
+    const {nextNotice}=await import('./assignmentMessages.ts');
+    const regular={place:'Acorns',hours:'8–4'}, duty={...regular,place:'Archery'}, off={place:'Time off',hours:'',away:true};
+    const initial=nextNotice(regular,duty);
+    const away=nextNotice(duty,off,initial);
+    assert.equal(away.action,'discard');
+    const back=nextNotice(off,regular,{...away,status:'discarded'});
+    assert.equal(back.action,'discard');
+    const again=nextNotice(regular,duty,{...away,status:'discarded'});
+    assert.equal(again.action,'draft');
+    assert.equal(nextNotice(duty,regular,again).action,'discard');
+});
+
+const dates=['2026-07-09','2026-07-10','2026-07-13'];
+const pending={id:'r',teacherId:'1',status:'new'};
+const accepted={...pending,status:'accepted',startDate:dates[0],endDate:dates[2]};
+const request=record=>({type:'saveRecord',kind:'request',record});
+const absence=date=>({type:'saveRecord',kind:'absence',record:{date,teacherId:'1',requestId:'r'}});
+const leaveState={dates,requests:[pending],absences:[],available:(i,d)=>i===0&&d>=0&&d<3};
+test('full-day request batches validate every day before saving and preserve overlapping records',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const batch=[...dates.map(absence),request(accepted)];
+    assert.throws(()=>planLeave(batch,{...leaveState,available:(_,d)=>d<2}),/working week/i);
+    assert.throws(()=>planLeave([...batch,absence(dates[0])],leaveState));
+    assert.throws(()=>planLeave([absence(dates[0]),request(accepted)],leaveState));
+    assert.throws(()=>planLeave([request({...accepted,startDate:'2025-12-31'})],leaveState),/season/i);
+    assert.throws(()=>planLeave([request({...accepted,start:'08:00'})],leaveState),/full day/i);
+    const existing={id:'old',teacherId:'1',date:dates[0]};
+    const plan=planLeave(batch.slice(1),{...leaveState,absences:[existing]});
+    assert.equal(plan.absences.length,3);
+    assert.deepEqual(plan.absences[0],existing);
+    assert.equal(plan.requests[0].status,'accepted');
+    assert.equal(leaveState.requests[0].status,'new');
+    assert.deepEqual(leaveState.absences,[]);
+    assert.equal(planLeave([request(accepted)],{...leaveState,absences:plan.absences}).absences.length,3);
+});
+test('a replacement or cancellation only removes the earlier request’s own dates',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const old={...accepted,id:'old'};
+    const current={...pending,replacesId:'old'};
+    const linked={id:'linked',teacherId:'1',date:dates[0],requestId:'old'};
+    const separate={id:'separate',teacherId:'1',date:dates[1]};
+    const before={...leaveState,requests:[old,current],absences:[linked,separate]};
+    const cancel=[{type:'removeRecord',kind:'absence',id:'linked'},request({id:'old',status:'replaced'}),request({...current,status:'accepted'})];
+    assert.throws(()=>planLeave([{...cancel[0],id:'separate'},...cancel.slice(1)],before));
+    assert.throws(()=>planLeave(cancel.slice(1),before));
+    const plan=planLeave(cancel,before);
+    assert.deepEqual(plan.absences,[separate]);
+    assert.deepEqual(plan.requests.map(r=>r.status),['replaced','accepted']);
+    const revised=planLeave([cancel[1],request({...current,status:'accepted',startDate:dates[0]})],before);
+    assert.equal(revised.absences[0].requestId,'r');
+});
+
+test('moving time off and marking the original day off again preserves both identities',async()=>{
+    const {planLeave,absenceDetail}=await import('./seasonalLeave.ts');
+    const map=new Map();
+    const seeded=absenceDetail(map,'0-0');
+    assert.equal(absenceDetail(map,'0-0').id,seeded.id);
+    const first={teacherId:'1',date:dates[0],...seeded};
+    const move={type:'saveRecord',kind:'absence',record:{...first,date:dates[1]}};
+    const moved=planLeave([move],{...leaveState,absences:[first]});
+    map.delete('0-0');
+    const fresh={teacherId:'1',date:dates[0],...absenceDetail(map,'0-0')};
+    assert.notEqual(first.id,fresh.id);
+    const result=planLeave([{type:'removeRecord',kind:'absence',id:first.id}],
+        {...leaveState,absences:[fresh,...moved.absences]});
+    assert.deepEqual(result.absences,[fresh]);
+});
+test('a request cannot remove another person’s leave after reassignment',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const linked={teacherId:'1',date:dates[0],requestId:'old',id:'a'};
+    const before={...leaveState,available:()=>true,absences:[linked],
+        requests:[{...accepted,id:'old'},{...pending,replacesId:'old'}]};
+    assert.throws(()=>planLeave([{type:'saveRecord',kind:'absence',
+        record:{id:'a',teacherId:'2',date:dates[0]}}],before));
+    assert.throws(()=>planLeave([{type:'removeRecord',kind:'absence',id:'a'},
+        request({id:'old',status:'replaced'}),request({...pending,status:'accepted'})],
+        {...before,absences:[{...linked,teacherId:'2'}]}));
+});
+
+const columns = {room:'group',roles:['Counselor','Unit head'],groups:['Unassigned','Acorns','Maples']};
+test('staff paste maps labeled columns, optional home and unique case matches',async()=>{
+    const {staffRows}=await import('./staffRows.ts');
+    const expected=[{name:'Lee',role:'Unit head',group:1},{name:'Jo',role:'Counselor',group:0}];
+    assert.deepEqual(staffRows('GROUP\tName\tJob / role\r\nacorns\tLee\tunit HEAD\r\n\tJo\tCounselor',columns),expected);
+    assert.deepEqual(staffRows('Lee\tUnit head\tAcorns\nJo\tCounselor',columns),expected);
+    assert.equal(staffRows('Role\tName\nCounselor\tJo',columns)[0].group,0);
+    assert.equal(staffRows('Team\tName\tJob\nMaples\tJo\tCounselor',{...columns,room:'team'})[0].group,2);
+    assert.equal(staffRows('Jo\tCounselor\tACORNS',{...columns,groups:['Unassigned','Acorns','acorns']})[0].group,-1);
+});
+test('staff paste refuses unexpected headers and cells before preview',async()=>{
+    const {staffRows}=await import('./staffRows.ts');
+    for(const paste of ['Name\tJob\tDay\nLee\tCounselor\tFriday','Name\tRole\tRole\nLee\tCounselor\tCounselor',
+        'Name\tRole\nLee\tCounselor\tMaples','Name\tGroup\nLee\tAcorns','Name\tRole\n\tCounselor',
+        'Lee\tCounselor\n'.repeat(101),'Lee\tCounselor\t'+'a'.repeat(24000)])
+        assert.throws(()=>staffRows(paste,columns));
+});
+
+test('a time off cancellation belongs to Absences once, even when restored unassigned',async()=>{
+    const {placementHistory}=await import('./staffHistory.ts');
+    const move=placementHistory();
+    const event=(id,day,to)=>move(id,day,'Alex','Tuesday',to);
+    assert.equal(event(1,2,null).area,'Absences');
+    assert.equal(event(1,3,'Pines').area,'Schedules');
+    assert.equal(event(2,2,'Pines').area,'Schedules');
+    assert.equal(event(1,2,'Unassigned').area,'Absences');
+    assert.equal(event(1,2,'Acorns').area,'Schedules');
+});
+test('history names decisions without copying private request text',async()=>{
+    const {requestHistory}=await import('./staffHistory.ts');
+    const label=status=>requestHistory(pending,{...accepted,status,text:'private'},'Alex',d=>d);
+    assert.equal(label('notApproved'),'Declined request, Alex · 2026-07-09 – 2026-07-13');
+    assert.equal(label('accepted'),'Accepted request, Alex · 2026-07-09 – 2026-07-13');
+});
+
+test('daily plan shares assignments but limits absence names to the summary',async()=>{
+    const {staffPlan}=await import('./staffPlan.ts');
+    const day={center:'Workshop',rooms:'teams',date:'Tue',hours:'08:00–15:00',breakLabel:'30-minute break',minimum:1,
+        groups:[{name:'Blue',people:['Ray'],count:1}],duties:[{label:'Art (cover)',name:'Kim'}],
+        uncovered:[],absent:['Sky'],unassigned:['Sam']};
+    const {all,summary}=staffPlan(day);
+    assert.doesNotMatch(all,/Sky|Sam/);
+    assert.match(summary,/Absent: Sky/);
+    assert.match(summary,/Unassigned: Sam/);
+    assert.match(summary,/All teams meet the minimum of 1/);
+    for(const text of [all,summary]){
+        assert.match(text,/Blue: Ray/);
+        assert.equal(text.split("30-minute break").length,2);
+        assert.match(text,/Art \(cover\): Kim/);
+    }
+    assert.match(staffPlan({...day,minimum:2}).summary,/Blue · 1 short of 2 · 08:00–15:00/);
+});
+
+test('future review skips elapsed and empty days without shifting the week',async()=>{
+    const {futureWork}=await import('./futureWork.ts');
+    const dates=['2026-07-06','2026-07-07','2026-07-08','2026-07-09','2026-07-10','2026-07-13'];
+    const placements=day=>day===4?[]:[{name:'Pat',assignment:'Art'}];
+    const work=futureWork(dates,dates[3],placements);
+    assert.deepEqual(work.map(w=>[w.week,w.days.map(d=>d.day)]),[[1,[3]],[2,[5]]]);
+    assert.deepEqual(futureWork(dates,'2026-07-14',placements),[]);
+});
+
+test('break length must fit the day and never implies scheduled relief',async()=>{
+    const {breakPolicy}=await import('./staffPlan.ts');
+    for(const index of [-1,1.5,5,NaN,Infinity])assert.equal(breakPolicy(index,'09:30','16:30'),undefined);
+    assert.equal(breakPolicy(0,'09:30','09:31'),'No breaks');
+    for(const index of [1,2,3,4]){
+        assert.equal(breakPolicy(index,'09:30','16:30'),index*15+'-minute break · time not assigned');
+    }
+    assert.equal(breakPolicy(2,'09:45','10:15'),undefined);
+    assert.equal(breakPolicy(2,'09:45','10:14'),undefined);
+    assert.ok(breakPolicy(2,'09:45','10:16'));
+});
+
+test('staff requests stay on the saved job and protect existing time off',async()=>{
+    const {staffRequest,planLeave}=await import('./seasonalLeave.ts');
+    const dates=['2027-01-04','2027-01-05','2027-01-06'];
+    const season={dates,requests:[],absences:[],available:(_,d)=>d!==2};
+    const email='staff0@example.invalid';
+    const input={email,kind:'other',wholeDay:true,firstDay:dates[0],lastDay:dates[1],note:'',extra:''};
+    const send=(patch={},data=season)=>staffRequest({...input,...patch},0,email,dates[0],data);
+    for(const change of [{email:'staff1@example.invalid'},{wholeDay:false},{extra:'bot'},{firstDay:'2026-12-01'},{lastDay:dates[2]}])
+        assert.throws(()=>send(change));
+    const record=send();
+    assert.equal(record.teacherId,'1');
+    const saved=planLeave([{type:'saveRecord',kind:'request',record}],season);
+    assert.equal(saved.requests.length,1);
+    assert.equal(saved.absences.length,0);
+    assert.throws(()=>send({}, {...season,...saved}),/overlap/);
+    assert.throws(()=>send({}, {...season,absences:[{teacherId:'1',date:dates[1]}]}),/overlap/);
+});
+
+test('approval includes existing time off without adopting or reviving it',async()=>{
+    const {approvedDays}=await import('./seasonalLeave.ts');
+    const q={id:'q',teacherId:'1',startDate:'2027-01-04',endDate:'2027-01-05'};
+    const manual={id:'manual',date:q.startDate,teacherId:'1'};
+    const owned={id:'owned',date:q.endDate,teacherId:'1',requestId:'q'};
+    const snapshot=approvedDays(q,[manual,owned,{...manual,id:'other',teacherId:'2'},{...owned,date:'2027-01-06'}]);
+    assert.deepEqual([...snapshot],[[q.startDate,'manual'],[q.endDate,'owned']]);
+    assert.equal(manual.requestId,undefined);
+    manual.id='replacement';
+    assert.notEqual(snapshot.get(q.startDate),manual.id);
+    assert.deepEqual([...approvedDays(q,[owned])],[[q.endDate,'owned']]);
+});
+
+test('staff decisions separate canceled dates, including replacement records',async()=>{
+    const {decisionRanges}=await import('./seasonalLeave.ts');
+    const days=['2027-01-08','2027-01-11','2027-01-12','2027-01-13'];
+    const saved=new Map(days.map(d=>[d,d]));
+    const current=new Map(saved);
+    current.delete(days[2]);
+    current.set(days[3],'replacement');
+    assert.deepEqual(decisionRanges(days,saved,d=>current.get(d)),[
+        {first:days[0],last:days[1],active:true},{first:days[2],last:days[3],active:false},
+    ]);
+    assert.equal(decisionRanges(days,saved,d=>d).length,1);
+    assert.equal(decisionRanges(days,saved,()=>undefined)[0].active,false);
+});
+
+test('a shared handoff closes only its exact staffing gap',async()=>{
+    const {coverageIntervals}=await import('./staffPlan.ts');
+    const morning={start:'09:00',end:'12:00'}, afternoon={start:'12:00',end:'17:00'};
+    const check=shifts=>coverageIntervals('08:30','16:30',1,2,shifts);
+    assert.deepEqual(check([morning]).under,[{start:'08:30',end:'09:00',short:1},{start:'12:00',end:'16:30',short:1}]);
+    assert.deepEqual(check([morning,afternoon]).under,[{start:'08:30',end:'09:00',short:1}]);
+    assert.equal(check([{...morning,start:'08:00'},afternoon]).lowest,2);
+    assert.equal(check([{start:'07:30',end:'08:30'}]).lowest,1);
+});
+
+test('pool windows subtract both departments and never extend beyond opening hours',async()=>{
+    const {unbooked}=await import('./staffPlan.ts');
+    const gaps=rows=>unbooked('08:30','16:30',rows);
+    assert.deepEqual(gaps([]),['08:30–16:30']);
+    assert.deepEqual(gaps([{start:'12:00',end:'16:00'},{start:'09:00',end:'12:00'}]),['08:30–09:00','16:00–16:30']);
+    assert.deepEqual(gaps([{start:'07:00',end:'18:00'}]),[]);
+});
+
+test('post coverage splits changes in demand, tours and relief at exact boundaries', async () => {
+    const {coverageIntervals, staffPlan}=await import('./staffPlan.ts');
+    const check=shifts=>coverageIntervals('15:00','17:00',1,2,shifts,{start:'16:00',need:3});
+    const staff=[{start:'15:00',end:'15:45',person:1},{start:'16:15',end:'17:00',person:1},
+        {start:'16:00',end:'17:00',person:2}];
+    const result=check(staff);
+    assert.deepEqual(result.under,[
+        {start:'15:45',end:'16:00',short:1,need:2},
+        {start:'16:00',end:'16:15',short:1,need:3},
+    ]);
+    const relief={start:'15:45',end:'16:00',person:3};
+    assert.deepEqual(check([...staff,relief,relief]).under,result.under.slice(1));
+    assert.equal(check([...staff,relief,relief]).staffing[0].have,2);
+    assert.deepEqual(check([...staff,{...relief,end:'16:15'}]).under,[]);
+    const {summary}=staffPlan({center:'Desk',date:'Sat',hours:'15:00–17:00',minimum:2,rooms:'posts',
+        groups:[{name:'Welcome',people:[],count:1,gaps:result.under}],duties:[],absent:[],unassigned:[],uncovered:[]});
+    assert.match(summary,/1 short of 3 · 16:00–16:15/);
+});
+
+test('desk edits cross the WASM boundary atomically and stay scoped to the post and day',()=>{
+    const {change, camp_read:read, desk_shift:shift, desk_need:need, desk_hours:hours}=new WebAssembly.Instance(module).exports;
+    const act=(op,id=0,v=0,d=0)=>assert.equal(change(op,id,v,d),0);
+    act(1);act(1);act(2);act(2);
+    const snapshot=()=>[read(9,0,4),read(30,0,4),read(31,0,4)];
+    assert.equal(shift(0,4,1,960,975,510,990),0);
+    assert.deepEqual(snapshot(),[1,960,975]);
+    assert.equal(read(9,0,3),0);
+    assert.equal(read(9,0,9),0);
+    for(const [g,a,b] of [[1,500,960],[1,900,991],[2,960,975],[1,960,960],[1,975,960],[0,960,975]])
+        assert.notEqual(shift(0,4,g,a,b,510,990),0);
+    assert.deepEqual(snapshot(),[1,960,975]);
+    act(3,0,0xffffffff,4);
+    assert.notEqual(shift(0,4,1,900,960,510,990),0);
+    assert.notEqual(hours(510,970),0);
+    act(18,0,0,4);
+    assert.deepEqual(snapshot(),[1,960,975]);
+    act(3,0,2,4);
+    assert.deepEqual(snapshot(),[2,960,975]);
+    act(3,0,0,4);
+    assert.deepEqual(snapshot(),[0,0,0]);
+    assert.equal(hours(510,970),0);
+    assert.equal(need(2,3,750,1),0);
+    assert.notEqual(need(2,0,750,3),0);
+    for(const [g,expected] of [[1,[0,0,0]],[2,[3,750,1]]])
+        assert.deepEqual([32,33,34].map(key=>read(key,g,0)),expected);
+});
+
+test('desk attendance clips tours to the scheduled shift and counts distinct jobs',async()=>{
+    const {postPresence,coverageIntervals}=await import('./staffPlan.ts');
+    const tour={person:0,start:'15:45',end:'16:15',label:'Tour'};
+    const block=(person,start,end)=>postPresence(person,{start,end},tour);
+    assert.deepEqual(block(0,'15:50','16:10').spans,[]);
+    assert.equal(block(0,'08:30','15:45').note,'');
+    assert.equal(block(1,'15:55','16:05').note,'');
+    const shifts=[block(0,'08:30','16:30'),block(1,'08:30','16:30'),block(2,'16:00','16:30'),block(3,'15:45','16:10')];
+    assert.deepEqual(coverageIntervals('08:30','16:30',0,2,shifts.flatMap(s=>s.spans),{start:'16:00',need:3}).under,
+        [{start:'16:10',end:'16:15',short:1,need:3}]);
+});

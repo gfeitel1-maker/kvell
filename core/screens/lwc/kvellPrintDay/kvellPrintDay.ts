@@ -14,6 +14,7 @@ import { heldDay } from 'c/coverageHeld';
 import { word, Word, plural, Plural } from 'c/kvellWords';
 import { NO_NAME, spoken, problemStretches, needsText, closedDayText, programsRunText, programPlaceText, underLine, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder, compareNames } from 'c/coveragePlaces';
+import { plannedAway, NOT_AVAILABLE } from 'c/kvellWhere';
 import { longDate, fullDate, toMinutes, toTime } from 'c/kvellDateTime';
 import type { Records, DayPlan, Hours, Frozen, UsualRoomBlock, Id, DateText, TimeText, Stretch } from 'kvell/types';
 import type { Planned } from 'c/coveragePlaces';
@@ -21,14 +22,14 @@ import type { Planned } from 'c/coveragePlaces';
 export type Line = { key: string, text: string };
 /** a room's line on the day's sheet */
 export type SheetRoom = { id: Id, name: string, needs: string, today: string, under: string, problem: boolean };
-export type DaySheet = { closed: boolean, note?: string, out: string[], covers: Line[], under: Line[], rooms: SheetRoom[] };
+export type DaySheet = { closed: boolean, note?: string, out: string[], away: string[], covers: Line[], under: Line[], rooms: SheetRoom[] };
 /** a stretch of a room's page */
 export type Row = { key: TimeText, time: string, staffing: string, who: string, problem: boolean };
 /** a room's page */
 export type PlanRoom = { id: Id, name: string, what: string, needs: string, hours: string, rows: Row[] };
 export type DailyPlan = { date: string, center: string, title: string, heading: string, rooms: PlanRoom[], note: string, dayNote: string };
 export type SheetHead = { date: string, center: string, title: string, note: string };
-export type Summary = SheetHead & { dayNote: string, outHead: string, dayHead: string, out: string, coversHead: string, covers: Line[], noCovers: string, underHead: string, under: Line[], noUnder: string, roomsHead: string, roomHead: string, caption: string, rooms: SheetRoom[] };
+export type Summary = SheetHead & { dayNote: string, outHead: string, dayHead: string, out: string, awayHead: string, away: string, coversHead: string, covers: Line[], noCovers: string, underHead: string, under: Line[], noUnder: string, roomsHead: string, roomHead: string, caption: string, rooms: SheetRoom[] };
 /** a summary that is only its note (loading, closed or not plannable): none of the parts */
 export type SummaryNote = SheetHead & { [K in Exclude<keyof Summary, keyof SheetHead>]?: undefined };
 export type Plan = Frozen<DayPlan>;
@@ -68,7 +69,7 @@ export function daySheet(data: Records, today: DateText, now: DateText | null = 
     const words = data.words;
     const w = (k: string) => word(k, words);
     const status = dayStatus(plan);
-    if (status === 'closed') return { closed: true, out: [], covers: [], under: [], rooms: [] };
+    if (status === 'closed') return { closed: true, out: [], away: [], covers: [], under: [], rooms: [] };
     const roomsById = placesById(data); // rooms, and special programs after them (R27)
     const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
     const roomName = (id: Id) => placeName(data, id);
@@ -78,6 +79,9 @@ export function daySheet(data: Records, today: DateText, now: DateText | null = 
     const clip = (s: Stretch) => spoken(toTime(Math.max(toMinutes(s.start), day.start)), toTime(Math.min(toMinutes(s.end), day.end)));
     const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(compareNames);
     const away = awayFrom(data, today, plan);
+    // SETUP-820: who is planned that day while they aren't available (R61), and where they would be, never why.
+    const notHere = plannedAway(plan, data);
+    const named = (ids: Iterable<Id>) => [...ids].map(teacherName).sort(compareNames);
     const covers = plan.teachers
         // A cover's stretch is always in a place: the rules write its roomId with its coverId.
         .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ teacherId: t.teacherId, who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(s.roomId as Id)}, ${clip(s)}` })))
@@ -96,15 +100,18 @@ export function daySheet(data: Records, today: DateText, now: DateText | null = 
             const covering = by.length ? `; ${w('covering')}: ${by.join(', ')}` : '';
             const missing = [...(away.get(planned.roomId) ?? [])].map(teacherName).sort(compareNames);
             const outHere = missing.length ? `; ${w('absent')}: ${missing.join(', ')}` : '';
+            const goneIds = new Set(notHere.filter((p) => p.roomIds.includes(planned.roomId)).map((p) => p.teacherId));
+            const goneHere = goneIds.size ? `; ${NOT_AVAILABLE.toLowerCase()}: ${named(goneIds).join(', ')}` : '';
             const under = short.length ? underLine(short, planned, words) : '';
             const said = under || (unknown ? "Need can't be worked out" : 'Fully staffed');
-            return { id: planned.roomId, name, needs: needsText(planned, words, roomsById.get(planned.roomId)), today: `${said}${outHere}${covering}`, under, problem: Boolean(under) || unknown };
+            return { id: planned.roomId, name, needs: needsText(planned, words, roomsById.get(planned.roomId)), today: `${said}${outHere}${goneHere}${covering}`, under, problem: Boolean(under) || unknown };
         });
     return {
         closed: false,
         // SHOW-123: on a closed day with a special program running, the closed-day sentence and the programs.
         ...(status === 'programsOnly' ? { note: `${closedDayText(data, today)} ${programsRunText(data, plan, today === now ? 'today' : 'that day')}` } : {}),
         out,
+        away: named(new Set(notHere.map((p) => p.teacherId))),
         covers: covers.map((c, i) => ({ key: `c${i}`, text: c.text })),
         under: rooms.filter((r) => r.under).map((r) => ({ key: r.id, text: `${r.name}: ${r.under}` })),
         rooms
@@ -238,6 +245,9 @@ export function summarySheet(data: Records | null | undefined, today: DateText |
         outHead: isToday ? `${Word('absent', words)} today` : Word('absent', words),
         dayHead: isToday ? 'Today' : 'The day',
         out: day.out.length ? day.out.join(', ') : 'Nobody',
+        // SETUP-820: only when someone is, so any other day's page is as it was.
+        awayHead: day.away.length ? `${NOT_AVAILABLE}${isToday ? ' today' : ''}` : '',
+        away: day.away.join(', '),
         coversHead: Plural('cover', words),
         covers: day.covers,
         noCovers: `No ${plural('cover', words)} placed.`,
@@ -269,6 +279,7 @@ export function planText(data: Records | null | undefined, today: DateText | nul
             ...(s.dayNote ? ['', s.dayNote] : []),
             '',
             `${s.outHead}: ${s.out}`,
+            ...(s.away ? ['', `${s.awayHead}: ${s.away}`] : []),
             '',
             `${s.coversHead}:`,
             // Past the note, the summary has every part (a note-only one is loading, closed or not plannable): its covers,

@@ -1,6 +1,7 @@
 import { specialDaysOn, dayStatus, nextOpenDay, isUsableRatio, standInFor, openWeekdays } from 'c/kvellRules';
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, aWord, count, plural } from 'c/kvellWords';
+import { plannedAway, NOT_AVAILABLE } from 'c/kvellWhere';
 import { NO_NAME, daySummary, placesUnder, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, unworkableShort, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear, addDays, weekdayOf, toMinutes, toTime } from 'c/kvellDateTime';
@@ -131,7 +132,10 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
     const coversById = new Map((data.covers ?? []).map((c) => [c.id, c]));
     // `open` holds only with a plan; a coverDuringAbsence names its cover (docs/rules.md, "Problem kinds").
     const absentCovers = new Set(open ? (plan as Plan).problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => ((p as NamedProblem).coverId as Id)) : []);
-    for (const coverId of absentCovers) {
+    // R61 (SHOW-826): so does a cover while its teacher isn't available, said the same way and never why.
+    const awayCovers = new Set((open ? plannedAway(plan, data) : []).flatMap((p) => p.coverIds));
+    // Once each: one cover can fall partly in an absence and partly in such a time.
+    for (const coverId of new Set([...absentCovers, ...awayCovers])) {
         // The plan is of these records, so the cover it names is among them.
         const cover = coversById.get(coverId) as import('kvell/types').Cover;
         const placeId = coverPlaceId(cover); // a special program's cover names the program (R29)
@@ -140,7 +144,7 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
             id: `absent-cover-${coverId}`,
             mark: 'kv-mark-cover',
             title: teacherName(cover.teacherId),
-            detail: `${Word('covering', words)} ${roomName(placeId)}, ${clip(cover)}, but ${w('absent')}`,
+            detail: `${Word('covering', words)} ${roomName(placeId)}, ${clip(cover)}, but ${absentCovers.has(coverId) ? w('absent') : NOT_AVAILABLE.toLowerCase()}`,
             tag: '',
             actions: [{ key: 'grid', label: 'Open in Coverage', roomId: placeId }]
         });
@@ -183,7 +187,7 @@ export function roundUp({ data, today, calendar = false, weeks = 0, months = 0 }
                 id: `ratio-${g.id}`,
                 mark: 'kv-mark-unknown',
                 title: g.name?.trim() || NO_NAME,
-                detail: `Children per ${w('teacher')} must be 1 or more`,
+                detail: `${Word('children', words)} per ${w('teacher')} must be 1 or more`,
                 tag: 'Setup',
                 actions: [fixInRooms({ ageGroupId: g.id })]
             });
@@ -426,6 +430,8 @@ export function weekCounts({ data, week, view }: { data: Records, week: { roomsS
  * isn't closed, else null (a week the center is closed throughout).
  *   days    { date, name, short, out, closed, chosen, current (aria-current), today, className, label, facts }
  *   out     { teacherId, initials, name, days: { date, when, detail, allDay }[], label }, in name order
+ *   away    { teacherId, name, days: { date, when, detail }[] }[]: who is planned that week while they aren't
+ *           available (R61, SHOW-826), with those times; in name order
  *   label   the week's dates ("Dec 21 to 27, 2026"); from, to: its Monday and Sunday
  *   roomsShort, programsShort  the rooms and the special programs short on any open day of it, each once (D83, D237)
  * D289: only a shortage that can still be fixed is counted, on a day or in the week's count: none on a day before
@@ -448,6 +454,7 @@ export function weekPlace({ data, today, week, chosen: asked = null, now = null 
     };
     const chosen = asked && dates.includes(asked) && !closedOn(asked) ? asked : (dates.find((d) => !closedOn(d)) ?? null);
     const people: Map<Id, { teacherId: Id, name: string, days: { date: DateText, when: string, detail: string, allDay: boolean }[] }> = new Map();
+    const awayPeople: Map<Id, { teacherId: Id, id: string, name: string, weekOf: DateText, days: { date: DateText, detail: string }[] }> = new Map();
     /**
      * D237: each place short on any day of the week, once (D83), and whether it is a program
      */
@@ -465,6 +472,21 @@ export function weekPlace({ data, today, week, chosen: asked = null, now = null 
             const person = people.get(teacherId) ?? { teacherId, name: r.title, days: [] };
             person.days.push({ date, when, detail: r.detail, allDay: Boolean(r.standIn) });
             people.set(teacherId, person);
+        }
+        // SHOW-826: each day's times joined where they meet, so one afternoon in two rooms is one time.
+        const times: Map<Id, Stretch[]> = new Map();
+        for (const p of view ? plannedAway(held.plan, data) : []) {
+            const list = times.get(p.teacherId) ?? [];
+            const last = list[list.length - 1];
+            if (last && last.end === p.start) last.end = p.end;
+            else list.push({ start: p.start, end: p.end });
+            times.set(p.teacherId, list);
+        }
+        for (const [teacherId, list] of times) {
+            const name = (data.teachers ?? []).find((t) => t.id === teacherId)?.name?.trim() || NO_NAME;
+            const person = awayPeople.get(teacherId) ?? { teacherId, id: `away-${teacherId}`, name, weekOf: date, days: [] };
+            person.days.push({ date, detail: `${when}: ${list.map((t) => spoken(t.start, t.end)).join(' and ')}` });
+            awayPeople.set(teacherId, person);
         }
         // Counted as Coverage's Week counts its days (SHOW-19): rooms under, then any with no lead.
         const whole = view && held.plan ? dayCounts(held.plan as Plan, leadCheck) : null;
@@ -517,7 +539,8 @@ export function weekPlace({ data, today, week, chosen: asked = null, now = null 
         for (const r of placesUnder(plan)) if ((!closed || r.kind === 'program') && canStillFix(r, date, today, nowAt)) shortPlaces.set(r.roomId, r.kind === 'program');
     }
     const programsShort = [...shortPlaces.values()].filter(Boolean).length;
-    return { days, out, chosen, hasOut: out.length > 0, label: weekLabel(monday, sunday), from: monday, to: sunday, roomsShort: shortPlaces.size - programsShort, programsShort };
+    const away = [...awayPeople.values()].sort((a, b) => compareNames(a.name, b.name));
+    return { days, out, away, chosen, hasOut: out.length > 0, hasAway: away.length > 0, label: weekLabel(monday, sunday), from: monday, to: sunday, roomsShort: shortPlaces.size - programsShort, programsShort };
 }
 
 /**

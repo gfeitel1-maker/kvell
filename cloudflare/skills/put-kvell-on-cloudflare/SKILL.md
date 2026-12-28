@@ -38,7 +38,8 @@ Access works; that is the center's to decide (above).
 4. **Look before putting it there.** In the center's dashboard, Workers & Pages: if a Worker named
    `kvell` is already there, this is a newer Kvell going onto it: download a Kvell file from Setup, "Back
    up or move", first; step 5 keeps its records, its Access and its settings, so after it skip steps
-   6 and 7. If something else of theirs is named `kvell`, stop and ask.
+   6 and 7. If that center is moved over to People and access, put only a version there that knows it: an older one shows "Kvell couldn't
+   read what it keeps" and saves nothing, until the newer one is put back. If something else of theirs is named `kvell`, stop and ask.
 5. **Put it there.** In `cloudflare/`, `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler deploy`. It prints
    Kvell's address, ending in `.workers.dev`. The first time, Kvell answers nobody yet:
    `curl -s -o /dev/null -w '%{http_code}\n' <address>` says `403` (CLOUD-1). A newer Kvell going onto
@@ -65,6 +66,8 @@ Access works; that is the center's to decide (above).
      domain such as `@example.org`: Kvell then lets nobody oversee and writes "KVELL_OVERSEERS must
      list admins' emails" in the Worker's log (CLOUD-8). Empty, nobody oversees every location.
    They stay when Kvell is put there again.
+   **In a center moved over to People and access** the third does nothing: leave it out. Letting someone past Access opens nothing there either; a
+   super admin lets each person in. Moving one over, and `KVELL_MOVE` and `KVELL_NEW_SUPER_ADMIN`, are in [move-over-cloudflare](../move-over-cloudflare/SKILL.md).
 8. **Check Access is in front.** `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' <address>`
    now says `302` and a `cloudflareaccess.com` login address; `curl -s <the certs address>` answers
    with `keys`. A `403` means Access isn't in front: go back to step 6. This doesn't check step 7's
@@ -149,4 +152,5 @@ plan allows one such rule. Kvell's own limits hold without it.
 For the form key and overseers step by step, with a check after: [set-up-security](../../../skills/deliver/set-up-security/SKILL.md).
 
 **Taking it back.** The center deletes the Worker `kvell` in its dashboard, which deletes what it
-keeps too: download a Kvell file first. Turning Access off is on step 6's screen.
+keeps too: download a Kvell file first. Turning Access off is on step 6's screen. Never put back Cloudflare's own copy (it keeps 30 days)
+from before a center was moved over to People and access: the old rules would come back, and everyone removed since with them.

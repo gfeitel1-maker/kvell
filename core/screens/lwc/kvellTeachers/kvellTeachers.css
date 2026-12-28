@@ -10,6 +10,11 @@
     overflow: hidden;
 }
 
+/* SHOW-852: out of sight while two cards are compared, and kept. */
+.teachers[hidden] {
+    display: none;
+}
+
 /* A row is the shared list row (kv-row); a long name wraps rather than spills. */
 .teacher {
     overflow-wrap: anywhere;

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Answers__c</fullName>
+    <description>The answers, as one JSON text (docs/engineering/access-move.md, &quot;What the move is given&quot;), those about a person at a location kept by person. A person erased is taken out of the names and titles typed there. Once the center is moved over, without the names and titles that were typed.</description>
+    <inlineHelpText>What was answered. Kvell keeps it; it can&apos;t be changed by hand.</inlineHelpText>
+    <label>Answers</label>
+    <length>131072</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>
