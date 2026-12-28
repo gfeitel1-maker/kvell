@@ -29,6 +29,7 @@ export async function verify(out) {
     // Hold one department's engine while the other is ready. Neither menu is safe yet.
     let release;
     const pending = new Promise(resolve => { release = resolve; });
+    let stale, served;
     const server = createServer(async (request, response) => {
         const name = request.url.split('?')[0].slice(1) || 'index.html';
         if (request.method !== 'GET' || !files.has(name) || name === '_headers') {
@@ -47,7 +48,14 @@ export async function verify(out) {
                 `<meta name="assignment-profile" content='${JSON.stringify(fixture)}'></head>`));
             return;
         }
-        response.end(readFileSync(join(out, name)));
+        const bytes = readFileSync(join(out, name));
+        // Still executable, but from a different build. Only integrity checks should reject these.
+        if (stale === name) {
+            served = name;
+            response.end(Buffer.concat([bytes, name === 'camp.js' ? Buffer.from('\n') : Buffer.from([0, 1, 0])]));
+            return;
+        }
+        response.end(bytes);
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -77,6 +85,30 @@ export async function verify(out) {
             release();
         }
         await waitFor('#summer:not([hidden]) [data-overview]');
+        const rejected = new Set();
+        chrome.on('Log.entryAdded', ({ entry }) => {
+            if (/integrity/i.test(entry.text)) {
+                for (const asset of ['camp.js', 'camp.wasm']) {
+                    if (entry.text.includes(url + asset)) rejected.add(asset);
+                }
+            }
+        });
+        await chrome.send('Log.enable');
+        for (const asset of ['camp.js', 'camp.wasm']) {
+            stale = asset;
+            await chrome.send('Page.navigate', { url: url + 'front-desk.html?stale=' + asset });
+            for (let i = 0; i < 100 && !rejected.has(asset); i++) await sleep(50);
+            assert.equal(served, asset);
+            assert(rejected.has(asset), 'Browser did not reject ' + asset);
+            assert(await chrome.js(`return document.querySelector('#loading a')?.getClientRects().length > 0 &&
+                ['school','summer'].every(id => !document.getElementById(id).getClientRects().length)`), 'Mixed build opened ' + asset);
+            stale = undefined;
+            await chrome.js("document.querySelector('#loading a').click()");
+            await waitFor('#summer:not([hidden]) a[href="/camp"]');
+            await waitFor('.day-slot button');
+            assert(await chrome.js("return deep(document,'.day-slot button').some(b => b.getClientRects().length) && !document.querySelector('#loading')"));
+        }
+        await chrome.send('Log.disable');
         for (const width of [1280, 768, 375]) {
             await chrome.send('Emulation.setDeviceMetricsOverride', {
                 width,

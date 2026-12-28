@@ -22,7 +22,9 @@ type Engine = {
     change(op: number, id: number, v: number, d: number): number;
     camp_read(key: number, id: number, d: number): number;
 };
-const { instance } = await WebAssembly.instantiateStreaming(fetch('/camp.wasm'));
+const integrity = document.querySelector<HTMLScriptElement>('script[data-engine]')?.dataset['engine'];
+if (!integrity) throw new Error('Reload Kvell to update its startup files.');
+const { instance } = await WebAssembly.instantiateStreaming(fetch('/camp.wasm', { integrity }));
 const engine = instance.exports as unknown as Engine;
 const configured = document.querySelector<HTMLMetaElement>('meta[name="assignment-profile"]');
 const installation = ['/front-desk','/front-desk.html'].includes(location.pathname) ? deskProfile : campProfile;

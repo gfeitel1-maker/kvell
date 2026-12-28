@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Run from the repository root with an empty output path. The trial stays separate.
 import { execFileSync as run } from 'node:child_process';
 import { readFileSync as read, writeFileSync as write, mkdirSync, copyFileSync, appendFileSync } from 'node:fs';
@@ -25,15 +26,6 @@ appendFileSync(
     '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar{height:auto;position:static;min-height:var(--kv-target-touch)}.bar header{flex-wrap:wrap;row-gap:var(--kv-space-1)}.bar ~ :is(#app,#camp-app){--kv-host-top:0}.bar #status{display:none}.picker select{max-width:35vw}}',
 );
 const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').replaceAll(':host', ':root');
-write(
-    file('camp.html'),
-    read('cloudflare/combined/camp.html', 'utf8').replace(
-        '/* shared */',
-        () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
-    ),
-);
-copyFileSync(file('camp.html'), file('index.html'));
-write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
 // The preview uses the same TypeScript checks, erasure and LWC compiler as the application.
 run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
 const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
@@ -66,4 +58,18 @@ run(
     { cwd: 'core/engine', stdio: 'inherit' },
 );
 
+// Bind each document to the module and engine built together.
+const integrity = (name) => 'sha256-' + createHash('sha256').update(read(file(name))).digest('base64');
+write(
+    file('camp.html'),
+    read('cloudflare/combined/camp.html', 'utf8')
+        .replace('SCRIPT_HASH', integrity('camp.js'))
+        .replace('ENGINE_HASH', integrity('camp.wasm'))
+        .replace(
+        '/* shared */',
+        () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
+    ),
+);
+copyFileSync(file('camp.html'), file('index.html'));
+write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
 await verify(out);
