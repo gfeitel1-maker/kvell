@@ -27,3 +27,16 @@ assert(host.includes("createElement('c-kvell-daily-view'") && host.includes("cre
     'Use the shared Coverage grid and placement board');
 for(const sample of ['<button>Save</button>', '<input class="custom">','<h2>Heading</h2>',
     '<style>.box{padding:13px}</style>', 'button.style.width="100%"'])assert.throws(()=>controls(sample));
+
+// An assignment adapter supplies policy and records to the installed screen components.
+function checkScreens(source) {
+    for (const name of ['daily-view','calendar','school-year','setup']) {
+        const tag = 'c-kvell-' + name;
+        assert(read('core/screens/lwc/kvellApp/kvellApp.html').replace(/\s+/g,' ').includes('<'+tag+' '), tag);
+        assert(source.includes("createElement('" + tag + "'"), 'Missing shared screen ' + tag);
+    }
+    assert.doesNotMatch(source, /createElement\('c-kvell-(?:history|month-days)'/, 'Open History through Setup and Calendar through the year screen');
+}
+checkScreens(host);
+for(const name of ['daily-view','calendar','school-year','setup'])
+    assert.throws(()=>checkScreens(host.replace("createElement('c-kvell-"+name+"'", "createElement('c-local'")));

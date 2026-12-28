@@ -38,6 +38,8 @@
                 </section>
 
                 <!-- SETUP-82: the center's special programs (D106), set up once here and then placed on days. -->
+                <template lwc:if={season}><slot></slot></template>
+                <template lwc:else>
                 <section class="kv-card kv-surface programs" aria-labelledby="programs-title">
                     <div class="kv-list-head">
                         <h2 id="programs-title" class="kv-title">{programsTitle}</h2>
@@ -75,10 +77,12 @@
                         </ul>
                     </template>
                 </section>
+                </template>
             </div>
 
             <!-- D218: the side panel: the Calendar's own tools (Add special program), then the year's special days or the day chosen. -->
-            <div class="kv-side">
+            <div lwc:if={season} class="kv-side"><slot name="season"></slot></div>
+            <div lwc:else class="kv-side">
             <!-- D218: Add special program, the Calendar's own tool, as wide as the column. A special day is added on its day,
                  so "Add special day" stays in the day chosen. -->
             <div class="kv-card kv-surface kv-side-actions" data-panel="actions">

@@ -226,6 +226,33 @@ export type Errors = FieldErrors & { openWeekdays?: string };
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellSetup extends LightningElement {
+    @api assignmentSection?: string;
+    @api assignmentPeriod = '';
+    @api breakIndex = 0;
+    assignmentDraft?: CenterValues;
+    assignmentBreak?: number;
+
+    get assignmentSubpage() {
+        return this.assignmentSection && this.assignmentSection !== 'setup';
+    }
+
+    get breakOptions() {
+        return [0, 15, 30, 45, 60].map((minutes, value) => ({
+            value, label: minutes ? minutes + ' minutes' : 'No breaks', selected: value === (this.assignmentBreak ?? this.breakIndex)
+        }));
+    }
+
+    chooseBreak(event: { target: { value: string } }) {
+        this.assignmentBreak = Number(event.target.value);
+        this.saveAssignment();
+    }
+
+    saveAssignment() {
+        const { name, openTime, closeTime } = this.centerDraft;
+        this.dispatchEvent(new CustomEvent('assignmentsettings', { detail: {
+            name, start: openTime, end: closeTime, breaks: this.assignmentBreak ?? this.breakIndex
+        } }));
+    }
     @api today: DateText | undefined;
     @api from: DateText | '' = ''; // SETUP-109: the first day of a new school year being prepared (the frame holds it), or ''
     @api history: unknown; // Setup's History section's entries, from whatever holds the records (R16, D151)
@@ -310,7 +337,7 @@ export default class KvellSetup extends LightningElement {
     }
     set data(value: Records | undefined) {
         this.source = value;
-        this.takeRecords();
+        if (!this.assignmentSection) this.takeRecords();
     }
 
     /**
@@ -456,6 +483,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get centerDraft(): CenterValues {
+        if (this.assignmentSection) return this.assignmentDraft ?? storedOf('center', this.source) as CenterValues;
         // The center's editor holds a draft in storedOf's shape (the cast).
         return this.draftOf('center') as CenterValues;
     }
@@ -560,8 +588,12 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** D151: History, Setup's last section (HIST-12); D262: the day's changes, then Back up or move (FILE-9). */
+    get showBackup() {
+        return !this.assignmentSection;
+    }
+
     get isHistory() {
-        return this.section === 'history';
+        return (this.assignmentSection ?? this.section) === 'history';
     }
 
     /**
@@ -747,6 +779,7 @@ export default class KvellSetup extends LightningElement {
      * waiting goes to the frame, which answers it (SHOW-134): nothing is lost with the screen.
      */
     disconnectedCallback() {
+        if (this.assignmentSection) return;
         let away = this.saves;
         for (const key of this.keys) {
             const st = this.edits[key];
@@ -765,6 +798,7 @@ export default class KvellSetup extends LightningElement {
      * section takes its own back and nothing is sent twice (SHOW-134).
      */
     connectedCallback() {
+        if (this.assignmentSection) return;
         this.takeSaves();
         // Setup may be closing in this same step, and hands over what it held only once it has gone:
         // look again then.
@@ -911,6 +945,7 @@ export default class KvellSetup extends LightningElement {
 
     /** Enter in a box finishes the section's change at once, focus going to anything left to fix. */
     sectionKey(event: KeyboardEvent & { target: HTMLElement | null }) {
+        if (this.assignmentSection) return;
         const target = event.target;
         if (target?.classList?.contains('new-location')) return;
         // One of SECTIONS, checked here (the casts).
@@ -946,6 +981,10 @@ export default class KvellSetup extends LightningElement {
      * @param event a box of the center's (data-field)
      */
     typeCenter(event: { target: { dataset: { field: string }, value: string } }) {
+        if (this.assignmentSection) {
+            this.assignmentDraft = { ...this.centerDraft, [event.target.dataset.field]: event.target.value };
+            return;
+        }
         this.typeIn('center', event.target.dataset.field, event.target.value);
     }
 
@@ -955,6 +994,11 @@ export default class KvellSetup extends LightningElement {
      */
     finishCenter(event: { target: { dataset: { field: keyof CenterValues }, value: string } }) {
         const { field } = event.target.dataset;
+        if (this.assignmentSection) {
+            this.assignmentDraft = { ...this.centerDraft, [field]: event.target.value };
+            this.saveAssignment();
+            return;
+        }
         if (event.target.value !== this.centerDraft[field]) this.typeIn('center', field, event.target.value);
         this.finishSection('center');
     }
@@ -1840,6 +1884,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get sectionTitle() {
+        if (this.assignmentSection) return 'Your ' + word('center', this.words);
         return this.sections.find((s) => s.key === this.section)?.label;
     }
 
@@ -1852,6 +1897,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.assignmentSection) return;
         // D226: the frame draws the sections as tabs in Setup's top bar, told again whenever they change.
         const told = JSON.stringify(this.sections);
         if (told !== this.sectionsTold) {

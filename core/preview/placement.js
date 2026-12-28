@@ -1,8 +1,11 @@
 // Only the preview host creates custom elements. Both departments mount the same screens.
 import { createElement } from 'lwc';
 import DailyView from 'c/kvellDailyView';
-import MonthDays from 'c/kvellMonthDays';
-import History from 'c/kvellHistory';
+import Calendar from 'c/kvellCalendar';
+import SchoolYear from 'c/kvellSchoolYear';
+import Setup from 'c/kvellSetup';
+import DayLine from 'c/kvellDayLine';
+import ShiftSwitch from 'c/kvellShiftSwitch';
 import Leave from 'c/kvellLeave';
 import ToSend from 'c/kvellToSend';
 import App from 'c/kvellApp';
@@ -28,7 +31,7 @@ let rooms;
 const filters = new Map();
 frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(id !== undefined && key === 'day' ? key : pages[key] ?? key, id));
 startWorkspace(
-    ({ target, grid, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
+    ({ target, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
         if (screen !== 'Groups' || !target) filters.clear();
         let toolbar;
         const bind = view => {
@@ -53,20 +56,24 @@ startWorkspace(
         rooms = null;
         const key = ['History', 'Import'].includes(screen) ? 'setup' : Object.keys(pages).find(k => pages[k] === screen);
         if (!key) throw new Error('Unknown department screen');
+        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView } : undefined;
+        const sections = key === 'setup' && target ? ['Setup', 'Import', 'History'].map(section => ({
+            key: section, label: section === 'Setup' ? 'Your Camp' : section, current: screen === section ? 'true' : null, unsaved: ''
+        })) : undefined;
+        document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
         frame.department = {
+            coverage, sections,
             name,
             title: screen,
             key,
             records: data,
-            bar: screen === 'Coverage' && target && canCompare()
-                ? { actions: [{ key: 'shared-staffing', label: 'Shared staffing' }] }
-                : null,
+            bar: null,
             badges: {
                 day: days.find(d => d.chosen).missing.length,
                 leave: data.requests?.filter(r => r.status === 'new').length,
                 tosend: data.messages?.filter(m => m.status === 'draft').length,
             },
-            dates: ['home', 'day', 'calendar', 'leave', 'tosend'].includes(key)
+            dates: ['home', 'calendar', 'leave', 'tosend'].includes(key)
                 ? {
                       label: week,
                       previous: 'Previous week',
@@ -94,22 +101,52 @@ startWorkspace(
             });
         };
         if (screen === 'Calendar') {
-            const month = createElement('c-kvell-month-days', { is: MonthDays });
-            month.value = today;
-            month.today = TODAY;
-            month.addEventListener('pick', e => onNavigate('Coverage', e.detail.value));
-            target.append(month);
+            const year = createElement('c-kvell-school-year', { is: SchoolYear });
+            year.season = season;
+            year.today = TODAY;
+            year.words = data.words;
+            year.data = data;
+            connect(year);
+            target.lastElementChild.slot = 'season';
+            year.append(...target.childNodes);
+            target.append(year);
             return;
         }
-        if (screen === 'History') {
-            const view = createElement('c-kvell-history', { is: History });
+        if (sections) {
+            const view = createElement('c-kvell-setup', { is: Setup });
+            view.assignmentSection = screen.toLowerCase();
+            view.assignmentPeriod = season.title + ' · Monday through Friday';
+            view.breakIndex = breaks;
+            view.addEventListener('assignmentsettings', event => onSettings(event.detail));
             view.today = TODAY;
             view.data = data;
             view.addEventListener('needhistory', ({ detail: { day, area } }) => {
                 view.history = { day, area, entries: day === TODAY ? entries.filter(e => !area || e.area === area) : [] };
             });
+            view.append(...target.childNodes);
             target.append(view);
             return;
+        }
+        if (assignmentDays) {
+            const calendar = createElement('c-kvell-calendar', { is: Calendar });
+            calendar.assignmentDays = assignmentDays;
+            calendar.data = data;
+            calendar.today = TODAY;
+            calendar.date = today;
+            calendar.kind = coverageView;
+            connect(calendar);
+            target.append(calendar);
+            return;
+        }
+        if (coverage) {
+            const shared = document.querySelector('[data-action="room"]');
+            if (shared) {
+                shared.hidden = !canCompare();
+                shared.onclick = event => {
+                    event.stopPropagation();
+                    openRoom();
+                };
+            }
         }
         if (screen === 'Time off' || screen === 'To send') {
             const queue = screen === 'Time off' ? createElement('c-kvell-leave', { is: Leave })
@@ -172,13 +209,25 @@ startWorkspace(
             daily.plan = grid;
             const open = ({ detail: { roomId } }) => {
                 onNavigate('placements', roomId);
-                const board = document.querySelector('c-kvell-usual-rooms');
-                const column = board?.shadowRoot.querySelector('[data-column="' + roomId + '"]');
-                column?.scrollIntoView({ block: 'center', inline: 'center' });
-                column?.querySelector('button')?.focus();
+                queueMicrotask(() => {
+                    const board = document.querySelector('c-kvell-usual-rooms');
+                    const column = board?.shadowRoot.querySelector('[data-column="' + roomId + '"]');
+                    column?.scrollIntoView({ block: 'center', inline: 'center' });
+                    column?.querySelector('button')?.focus();
+                });
             };
             for (const event of ['openroom', 'assigncover', 'showcovers']) daily.addEventListener(event, open);
-            target.append(daily);
+            const line = createElement('c-kvell-day-line', { is: DayLine });
+            const corner = createElement('c-kvell-shift-switch', { is: ShiftSwitch });
+            corner.slot = 'corner';
+            corner.corner = true;
+            // Full-day assignment policy has no hourly switches or early break requests.
+            for (const control of [line, corner]) {
+                control.date = today;
+                control.today = TODAY;
+            }
+            daily.append(corner);
+            target.append(line, daily);
             return;
         }
         if (screen !== 'Staff' && screen !== 'Coverage') throw new Error('Missing department view');

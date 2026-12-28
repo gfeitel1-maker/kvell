@@ -117,6 +117,8 @@ export default class KvellApp extends LightningElement {
     /** A host supplies the department's data and content. The frame still owns navigation,
      * the heading, responsive menu, search, dates and the space around every screen. */
     @api department?: {
+        coverage?: { date: DateText, today: DateText, start: DateText, view: string },
+        sections?: KvellApp['setupSections'],
         title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
         dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
     };
@@ -1063,7 +1065,7 @@ export default class KvellApp extends LightningElement {
 
     @api
     get today() {
-        return this.state.today;
+        return this.department?.coverage?.today ?? this.state.today;
     }
     /**
      * A new today (after midnight) moves the chosen day with it while that day was today, unless the
@@ -1109,16 +1111,22 @@ export default class KvellApp extends LightningElement {
         return this.state.focusRoom;
     }
 
+    get slottedPage() {
+        return this.department && !this.isDay && !this.isSetup;
+    }
+
     get isWaiting() {
+        if (this.department) return false;
         return !this.state.data || this.leaving;
     }
 
     get isHome() {
+        if (this.department) return false;
         return this.screen === 'home';
     }
 
     get isDay() {
-        return this.screen === 'day';
+        return this.department ? Boolean(this.department.coverage) : this.screen === 'day';
     }
 
     get isCalendar() {
@@ -1126,13 +1134,17 @@ export default class KvellApp extends LightningElement {
     }
 
     /** Coverage's view now (D90, D184): the day's board, the week or the month. */
+    get activeView() {
+        return this.department?.coverage?.view ?? this.state.view;
+    }
+
     get coverageView(): View {
         // The view is always one of VIEWS' keys: the default, or one of its tabs (setView) (the cast).
-        return VIEWS.find((v) => v.key === this.state.view) as View;
+        return VIEWS.find((v) => v.key === this.activeView) as View;
     }
 
     get isRoomsView() {
-        return this.isDay && this.state.view === 'rooms';
+        return this.isDay && this.activeView === 'rooms';
     }
 
     /** The Week or Month view: the calendar's days (D58), moved here from Calendar. */
@@ -1185,7 +1197,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get date() {
-        return this.state.date;
+        return this.department?.coverage?.date ?? this.state.date;
     }
 
     /** R5 (D153): the teachers as held, for what is about one date (a cover's panel), which judges that date. */
@@ -1208,7 +1220,7 @@ export default class KvellApp extends LightningElement {
     get viewTabs() {
         const tabs: Record<string, { label: string, selected: string, tabIndex: string }> = {};
         for (const v of VIEWS) {
-            const chosen = v.key === this.state.view;
+            const chosen = v.key === this.activeView;
             tabs[v.key] = { label: this.viewName(v), selected: String(chosen), tabIndex: chosen ? '0' : '-1' };
         }
         return tabs;
@@ -1233,6 +1245,7 @@ export default class KvellApp extends LightningElement {
     }
 
     setView(view: string) {
+        if (this.department) return this.departmentAction('view', view);
         if (view === this.state.view) return;
         this.cameFrom = null;
         this.cover = quiet(this.cover);
@@ -1241,7 +1254,7 @@ export default class KvellApp extends LightningElement {
 
     /** Arrow keys, Home and End move between the views, choosing as they go (the ARIA tabs pattern). */
     moveView(event: KeyboardEvent) {
-        const at = VIEWS.findIndex((v) => v.key === this.state.view);
+        const at = VIEWS.findIndex((v) => v.key === this.activeView);
         // Looked up by the key's name; a keydown's key is never a name every object has (constructor), so
         // only these four find a move (the cast).
         const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: VIEWS.length - 1 } as Record<string, number | undefined>)[event.key];
@@ -1323,7 +1336,7 @@ export default class KvellApp extends LightningElement {
 
     /** The tabs, as Coverage's views are drawn (kv-tabs, roving tabindex): a long name by its short one, said whole. */
     get setupTabs() {
-        return this.setupSections.map((s) => {
+        return (this.department?.sections ?? this.setupSections).map((s) => {
             const chosen = Boolean(s.current);
             return {
                 key: s.key,
@@ -1338,11 +1351,12 @@ export default class KvellApp extends LightningElement {
 
     /** The section's panel is named by its tab: "Words". */
     get setupPanelLabel() {
-        return this.setupSections.find((s) => s.current)?.label ?? 'Setup';
+        return (this.department?.sections ?? this.setupSections).find((s) => s.current)?.label ?? 'Setup';
     }
 
     /** A section chosen: Setup opens it, finishing the one open as choosing it always has (SETUP-7). */
     openSetupSection(key: string) {
+        if (this.department) return this.departmentAction(key);
         // c-kvell-setup is drawn with Setup, and has its own openSection (the casts).
         ((this.template as ShadowRoot).querySelector('c-kvell-setup') as unknown as { openSection(key: string): void } | null)?.openSection(key);
         // Marked at once, so the arrow keys' focus finds the new tab even before Setup tells it again.
@@ -1358,7 +1372,7 @@ export default class KvellApp extends LightningElement {
 
     /** Arrow keys, Home and End move between Setup's sections, choosing as they go, as Coverage's views do (moveView). */
     moveSetupTab(event: KeyboardEvent) {
-        const list = this.setupSections;
+        const list = this.department?.sections ?? this.setupSections;
         const at = list.findIndex((s) => s.current);
         // Looked up by the key's name, as moveView does (the cast).
         const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 } as Record<string, number | undefined>)[event.key];
@@ -1385,7 +1399,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get isSetup() {
-        return this.screen === 'setup';
+        return this.department ? Boolean(this.department.sections) : this.screen === 'setup';
     }
 
     get isRoom() {
@@ -1482,7 +1496,7 @@ export default class KvellApp extends LightningElement {
     /** The date shown: the day, or on Week and Month the week or month holding it (SHOW-41). */
     get dateLabel() {
         // This week says its week in the top bar, as its own dates (SHOW-741); only Coverage's date is the frame's.
-        const date = this.state.date;
+        const date = this.date;
         if (!date || !this.isDay) return '';
         const unit = this.coverageView.unit;
         if (unit === 'week') {
@@ -1528,11 +1542,13 @@ export default class KvellApp extends LightningElement {
 
     /** D194: another day, week or month shown: the mark after the arrow goes back to today. */
     get awayFromToday() {
+        if (this.department?.coverage) return this.date !== this.department.coverage.start;
         return Boolean(this.state.date && this.state.today) && !this.todayInView;
     }
 
     /** SHOW-640: the day Coverage and This week open on: today, or the next open day when today is closed. */
     get startDate(): DateText {
+        if (this.department?.coverage) return this.department.coverage.start;
         const { data, today } = this.state;
         // Worked out once for each records and today, so a new today arriving before its records plans nothing (ACT-15).
         const kept = this.startKept.last;
@@ -1545,7 +1561,7 @@ export default class KvellApp extends LightningElement {
 
     /** D194, SHOW-640: the Today button's spoken name: back to today, or to the next open day when today is closed. */
     get todayLabel() {
-        const { today } = this.state;
+        const today = this.today;
         const start = this.startDate;
         return start === today ? 'Back to today' : `Back to ${shortDate(start, today)}`;
     }
@@ -1574,6 +1590,7 @@ export default class KvellApp extends LightningElement {
     /** A day chosen in the month: Coverage moves to it, in the view shown (SHOW-41). */
     pickDate(event: CustomEvent<{ value: DateText }>) {
         this.monthOpen = false;
+        if (this.department) return this.departmentAction('pick', event.detail.value);
         this.goTo(event.detail.value);
         this.focusDate();
     }
@@ -1974,11 +1991,13 @@ export default class KvellApp extends LightningElement {
 
     /** Previous and Next move the date by the view's unit: a day, a week or a month (SHOW-41). */
     previousDay() {
+        if (this.department) return this.departmentAction('previous');
         // Drawn only on Coverage, with records, so with the date shown (the cast).
         this.goTo(moveBy(this.state.date as DateText, this.coverageView.unit, -1));
     }
 
     nextDay() {
+        if (this.department) return this.departmentAction('next');
         // As Previous (the cast).
         this.goTo(moveBy(this.state.date as DateText, this.coverageView.unit, 1));
     }
@@ -1988,6 +2007,7 @@ export default class KvellApp extends LightningElement {
      * today is closed, SHOW-640), as it does from This week; focus on the date, as the mark goes.
      */
     backToToday() {
+        if (this.department) return this.departmentAction('today');
         // Drawn only on Coverage, with records, so with today (the cast).
         const start = this.startDate;
         if (this.state.date !== start) this.goTo(start);
