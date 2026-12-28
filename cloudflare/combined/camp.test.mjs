@@ -973,6 +973,6 @@ test('owner review survives an intervening hours check before disable and restar
     assert.equal(engine.desk_hours(510,1020),0);
     assert.equal(engine.change(11,0,0,0),0);
     const reopened = trackEngine(fresh(),journal);
-    assert.equal(reopened.camp_read(1,0,0),engine.camp_read(1,0,0));
+    assert.equal(reopened.camp_read(2,0,0),1);
     assert.equal(reopened.camp_read(3,0,0),0);
 });
