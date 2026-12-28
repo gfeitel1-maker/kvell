@@ -47,7 +47,10 @@ const commands:Command[] = saved?.commands ?? [];
 const {posts}=profile;
 const { minimum, ideal, canImport } = profile;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
-const get = (key: number, i = 0, d = 0) => engine.camp_read(key, i, d) >>> 0;
+let paint:{get:typeof read;pool:typeof readPool;coverage:typeof calculateCoverage;segments:typeof readSegments;post:typeof readPost} | undefined;
+const read=(key:number,i=0,d=0)=>engine.camp_read(key,i,d) >>> 0;
+// Camp has no timed posts. Its inexpensive roster reads cost less than cache lookups.
+const get:typeof read = posts ? (key,i=0,d=0)=>(paint?.get ?? read)(key,i,d) : read;
 const isClosed = () => Boolean(get(1) || get(2));
 const el = (id: string) => document.getElementById(id)!;
 // Command and field IDs follow the tiny Camp ABI in door/examples/camp.rs.
@@ -92,7 +95,6 @@ const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: s
 const messages: Message[] = posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 let recorded=0;
-let paint:{pool:typeof readPool;coverage:typeof calculateCoverage;segments:typeof readSegments}|undefined;
 const describePlacement=placementHistory();
 function remember(seed=false) {
     while (recorded < get(10)) {
@@ -268,7 +270,8 @@ function readSegments(id:number,d:number){
         const read=(key:number)=>engine.desk_read(id,d,index,key);
         const group=index ? read(0) : primary;
         if(index && !group)break;
-        const hours=posts && group && read(2) ? {start:toTime(read(1)),end:toTime(read(2))} : {start,end};
+        const until=posts && group && read(2);
+        const hours=until ? {start:toTime(read(1)),end:toTime(until)} : {start,end};
         const presence=away.length ? postPresence(id,hours,...away) : undefined;
         const note=presence?.note ?? '';
         const label=posts ? ' · '+clockSpan(hours.start,hours.end)+(note?' · '+note:'') : '';
@@ -298,34 +301,37 @@ function requirement(g:number){
     return get(32,g) ? {base:get(32,g),at:serviceTime(toTime(get(33,g))),peak:get(34,g)} :
         {base:minimum,at:serviceTime(posts!.peak.start),peak:posts!.peak.need};
 }
-function postStaff(g:number,d:number){
+function readPost(g:number,d:number){
     return staff.flatMap((p,i)=>availableOn(i,d) && !busy(i,d) ?
         segments(i,d).filter(s=>s.group===g).map(s=>({...s,name:p.name})):[]);
 }
-const localStaff = (g:number,d:number) => postStaff(g,d).flatMap(p=>p.spans);
+function postStaff(g:number,d:number){return (paint?.post ?? readPost)(g,d);}
 function calculateCoverage(g:number,d:number){
     const full=reliefNames(g,d),partial=partialFor(g,d);
     const relief=full.concat(partial.map(s=>s.name+' (shared) '+s.window));
+    const local=posts ? postStaff(g,d).flatMap(p=>p.spans) : [];
     if (session?.post===g) {
-        const local=localStaff(g,d);
         const windows=sessions(d).map(t=>coverageIntervals(t.start,t.end,0,t.need,local));
         return {staffing:windows.flatMap(w=>w.staffing),under:windows.flatMap(w=>w.under),
             lowest:windows.length?Math.min(...windows.map(w=>w.lowest)):0,relief};
     }
     const need=posts ? requirement(g) : undefined;
     const fixed=posts ? 0 : get(13,g,d);
-    const local=posts ? localStaff(g,d) : [];
     // Local and pool IDs both start at zero. Never deduplicate one against the other.
     const shifts=[...local,...partial.map(s=>({...s,person:-1-s.person}))];
     const peak=need && {start:need.at,need:need.peak};
     return {...coverageIntervals(start,end,fixed+full.length,need?.base??minimum,shifts,peak),relief};
 }
 // Share results only during a synchronous paint. Actions and outbound plans always read current data.
-function snapshot<T>(read:(id:number,d:number)=>T){
+function renderReads(){
+    return {get:snapshot(read),pool:snapshot(readPool),coverage:snapshot(calculateCoverage),
+        segments:snapshot(readSegments),post:snapshot(readPost)};
+}
+function snapshot<T>(read:(id:number,d:number,key:number)=>T){
     const values=new Map<string,T>();
-    return (id:number,d=0)=>{
-        const key=id+':'+d;
-        if(!values.has(key))values.set(key,read(id,d));
+    return (id:number,d=0,field=0)=>{
+        const key=id+':'+d+':'+field;
+        if(!values.has(key))values.set(key,read(id,d,field));
         return values.get(key)!;
     };
 }
@@ -1127,7 +1133,7 @@ function show() {
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
     const today=localToday(), open=currentOpenDay(today);
     el('notice').textContent = message || (week===weekOf(open) && seasonDates[open]!==today ? 'Not open today. Showing the next working week.' : '');
-    paint={pool:snapshot(readPool),coverage:snapshot(calculateCoverage),segments:snapshot(readSegments)};
+    paint=renderReads();
     try {
         el('content').innerHTML = view();
         present(document.getElementById('shared'));

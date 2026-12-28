@@ -225,3 +225,43 @@ test('additional recurring Fitness rows keep their own days and trainer', () => 
     assert.deepEqual(saved.sessions.map(s=>[s.label,s.days]),[['Spin',[3]],['Cycle',[1]]]);
     assert.deepEqual(saved.training.map(s=>s.person),[1,2]);
 });
+
+test('Coverage agrees with a minute-by-minute roster at every boundary', async () => {
+    const { coverageIntervals } = await import('./staffPlan.ts');
+    const clock = n => '09:' + String(n).padStart(2,'0');
+    // Fixed examples in minutes after 09:00. Local and shared IDs use opposite signs.
+    for (const shifts of [
+        [], [[0,0,30]], [[1,5,20]], [[1,0,15],[2,15,30]], [[1,0,15],[1,10,25]],
+        [[0,3,18],[0,7,16],[-1,3,18]], [[1,0,30],[2,10,20]], [[0,10,10],[2,25,5]],
+        [[2,0,5],[3,25,30]], [[2,0,30],[2,10,15],[-3,10,26],[1,16,18]],
+    ]) {
+        const actual = coverageIntervals(clock(5),clock(25),1,2,
+            shifts.map(([person,a,b])=>({person,start:clock(a),end:clock(b)})),{start:clock(15),need:3});
+        const counts=[];
+        for(let minute=5;minute<25;minute++){
+            const present=new Set();
+            for(const [person,a,b] of shifts)if(a<=minute && minute<b)present.add(person);
+            const have=1+present.size, need=minute<15?2:3;
+            const here=s=>s.start<=clock(minute) && clock(minute)<s.end;
+            counts.push(have);
+            assert.deepEqual(actual.staffing.filter(here).map(s=>[s.have,s.need]),[[have,need]]);
+            assert.deepEqual(actual.under.filter(here).map(s=>s.short),have<need?[need-have]:[]);
+        }
+        assert.equal(actual.lowest,Math.min(...counts));
+    }
+});
+
+test('Coverage looks up relief only for gaps and checks each choice once per post', async () => {
+    const { deskEditor }=await import('./deskEditor.ts');
+    const calls=[], checks=[];
+    const post={name:'Gate',base:1,at:'12:00',peak:2,people:[]};
+    const html=deskEditor({day:0,open:'08:00',close:'16:00',
+        spares:id=>{calls.push(id);return [{id:4,name:'Kai'},{id:5,name:'Lou'}];},
+        eligible:(id,g)=>{checks.push([id,g]);return id===4;},
+        posts:[{...post,id:1,gaps:[]},{...post,id:2,gaps:[
+            {start:'09:00',end:'10:00',short:1},{start:'13:00',end:'14:00',short:1}]}]});
+    assert.deepEqual(calls,[2]);
+    assert.deepEqual(checks,[[4,2],[5,2]]);
+    assert.equal(html.match(/disabled[^>]*>Lou/g)?.length,2);
+    assert.equal(html.match(/data-action="relieve:2:0:[01]"/g)?.length,2);
+});
