@@ -1,3 +1,5 @@
+import { openStorage } from './storage.ts';
+import { readState, restoreThreads, trackEngine, type Command, type StaffingState } from './staffingState.ts';
 import { departmentCalendar } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
@@ -11,7 +13,7 @@ import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecis
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
-// Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
+// Only reserved fixture IDs can enter a shared room.
 type Engine = {
     desk_read(id:number,day:number,index:number,key:number):number;
     desk_leg(id:number,day:number,index:number,post:number,start:number,end:number,open:number,close:number):number;
@@ -25,7 +27,7 @@ type Engine = {
 const integrity = document.querySelector<HTMLScriptElement>('script[data-engine]')?.dataset['engine'];
 if (!integrity) throw new Error('Reload Kvell to update its startup files.');
 const { instance } = await WebAssembly.instantiateStreaming(fetch(new URL('camp.wasm', import.meta.url), { integrity }));
-const engine = instance.exports as unknown as Engine;
+let engine = instance.exports as unknown as Engine;
 declare global {
     interface ImportMeta { readonly kvellEdition: boolean; readonly kvellProfile: ReturnType<typeof assignmentProfile> }
 }
@@ -36,6 +38,10 @@ function combinedProfile(){
 }
 export const edition = import.meta.kvellEdition;
 export const profile = edition ? import.meta.kvellProfile : combinedProfile();
+const department = document.documentElement.dataset['edition']!;
+const storage = import.meta.kvellInstalled ? await openStorage(department) : null;
+const saved = storage && storage.value!==null ? readState(storage.value,department) : null;
+const commands:Command[] = saved?.commands ?? [];
 const {posts}=profile;
 const { minimum, ideal, canImport } = profile;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
@@ -62,9 +68,11 @@ function act(op: number, i = 0, v = 0, d = 0) {
 }
 const off = 4294967295;
 const { seasonWeeks, offsets, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
-    labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays);
-let week = 0;
-let days = weekDays(0);
+    labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays,saved ? new Date(saved.first+'T12:00:00') : undefined);
+// Stored assignments use fixed slots. Never move them onto another week on reload.
+const initial = saved ? currentOpenDay() : firstDay;
+let week = weekOf(initial<0 ? seasonDates.length-1 : initial);
+let days = weekDays(week);
 const roles = posts?.roles ?? ['Counselor', 'Unit head', 'Director', 'Specialist', 'Counselor in training'];
 let camp = profile.name,
     start = '08:30',
@@ -98,11 +106,11 @@ function remember(seed=false) {
         const i=recorded++;
         const dest=get(11,i,2),person=get(11,i),d=get(11,i,1);
         const entry=describePlacement(person,d,staff[person].name,labelDay(d),
-            dest===off?null:dest?itinerary(person,d):'Unassigned');
+            dest===off?null:dest&&!seed?itinerary(person,d):'Unassigned');
         if(!seed)record(entry.area,entry.label);
     }
 }
-let day = firstDay,
+let day = initial<0 ? offsets.length-1 : dayOf(initial),
     page = 'home',
     message = '',
     draft = '',
@@ -519,6 +527,7 @@ function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
             overrides:[],noLead:[]};
     })};
 }
+let settingsEdit=0;
 let coverageView='rooms';
 let viewDay=true;
 let review='';
@@ -680,7 +689,7 @@ function personal(i:number){
     return '<div data-personal>'+expand('Staff preview','Week '+(week+1),
         '<p>'+esc(staff[i].name)+' · '+clockSpan(start,end)+' · '+currentBreak()+'</p>'+shifts+decisions+
         (notices?'<h3 class="kv-title">Messages</h3>'+notices:'')+
-        '<p>Full days only · Use '+exampleEmail(i)+' · Fictional data stays in this tab.</p><div data-request-form></div>')+'</div>';
+        '<p>Full days only · Use '+exampleEmail(i)+' · '+(storage?'Requests are saved in this installation.':'Fictional data stays in this tab.')+'</p><div data-request-form></div>')+'</div>';
 }
 function people() {
     const editing = selected >= 0 && selected < staff.length;
@@ -713,7 +722,7 @@ function structure() {
 function intake() {
     return card(
         'Import '+campWords.teachers,
-        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Include headings to change the column order. Each row creates a separate job in this tab. Imported jobs stay out of Shared staffing.</p>' +
+        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Include headings to change the column order. Each row creates a separate job '+(storage?'in this installation.':'in this tab. Imported jobs stay out of Shared staffing.')+'</p>' +
             '<div class="kv-actions tabs">' +
             btn('Use example', 'example') +
             '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09'+encodeURIComponent(cap(campWords.room))+'%0A">Download template</a></div>' +
@@ -759,7 +768,7 @@ function future(){
     const weeks=upcoming();
     const ready=get(4) && reviewedWork===workKey(weeks);
     return card('Disable '+profile.words.center,
-        '<p>Review today and the remaining season · '+clockSpan(start,end)+' · '+currentBreak()+'. Disabling affects this tab only. Assignments and history stay available when you reopen.</p>'+
+        '<p>Review today and the remaining season · '+clockSpan(start,end)+' · '+currentBreak()+'. '+(storage?'Disabling affects this installation.':'Disabling affects this tab only.')+' Assignments and history stay available when you reopen.</p>'+
         (profile.shared?'<p>Shared bookings are shown for reference. Manage them in Shared staffing.</p>':'')+
         (weeks.map(({week,days})=>expand('Week '+week,days.length+(days.length===1?' day':' days'),
             days.map(({day,entries})=>expand(labelDay(day),entries.length+' to review',
@@ -998,13 +1007,13 @@ function queueAction(change: QueueAction) {
         return invalid();
     });
     apply.forEach(save => save());
-    return 'Message saved in the preview.';
+    return storage ? 'Message updated. Wait for Saved.' : 'Message saved in the preview.';
 }
 
 type SharedScreen = {
     target: HTMLElement | null;
     history: Entry[];
-    submitRequest?:(request:StaffRequest)=>{outcome:string;message?:string};
+    submitRequest?:(request:StaffRequest)=>Promise<{outcome:string;message?:string}>;
     grid?:DayPlan[];
     coverageView:string;
     season:{dates:string[]; title:string};
@@ -1014,8 +1023,8 @@ type SharedScreen = {
     week: string;
     name: string;
     breaks:number;
-    onSettings(values:{name:string;start:string;end:string;breaks:number}):void;
-    onQueue(change: QueueAction, settle:(ok:boolean,said:string)=>void): void;
+    onSettings(values:{name:string;start:string;end:string;breaks:number}): Promise<void>;
+    onQueue(change: QueueAction, settle:(ok:boolean,said:string)=>void): Promise<void>;
     onNavigate(key: string, id?: string): void;
     screen: string;
     data: Records;
@@ -1084,18 +1093,21 @@ function present(target: HTMLElement | null) {
     const closed = Boolean(get(1) || get(2));
     const employee=selected;
     mount({
-        submitRequest:page==='teachers'&&staff[employee]&&!closed ? request=>{
+        submitRequest:page==='teachers'&&staff[employee]&&!closed ? async request=>{
             if(!target?.isConnected || page!=='teachers'||employee!==selected || get(1)||get(2))return {outcome:'closed'};
             try{
                 const entry=staffRequest(request,employee,exampleEmail(employee),localToday(),{
                     dates:seasonDates,absences:absences(),requests,available:availableOn});
                 saveLeave([{type:'saveRecord',kind:'request',record:entry}],'Staff form');
+                checkpoint();
+                if(storage)await storage.flush();
                 return {outcome:'sent'};
             }catch(error){return {outcome:'refused',message:error instanceof Error?error.message:'Check the request.'};}
         }:undefined,
         target, breaks,
-        onSettings(values){
+        async onSettings(values){
             if(get(1)||get(2)||page!=='setup')return;
+            const edit=++settingsEdit;
             const name=values.name.trim();
             const notice=el('notice');
             if(!name||!validClock(values.start)||!validClock(values.end)||values.start===values.end||
@@ -1119,6 +1131,12 @@ function present(target: HTMLElement | null) {
                 end=closing;
                 breaks=values.breaks;
                 record('Setup',profile.words.center+' settings saved · '+camp+' · '+clockSpan(start,end)+' · '+currentBreak());
+                checkpoint();
+            }
+            if(storage){
+                notice.textContent='Saving…';
+                await storage.flush();
+                if(edit!==settingsEdit || page!=='setup')return;
             }
             notice.textContent=profile.words.center+' settings saved.'+(profile.overnight?' '+clockSpan(start,end):'');
         },
@@ -1137,17 +1155,22 @@ function present(target: HTMLElement | null) {
         plan: plans(),
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + weekRange(week),
-        onQueue(change,settle) {
+        async onQueue(change,settle) {
             let ok=false;
             try {
                 message = queueAction(change);
-                ok=true;
                 data.absences=absences();
                 if(change.type==='sendMessages'||(change.type==='saveRecords'?change.changes[0]:change).kind==='message')
                     record('Messages',message);
+                reconcile();
+                remember();
+                checkpoint();
+                if(storage)await storage.flush();
+                ok=true;
             } catch (error) {
                 message = error instanceof Error ? error.message : 'Check this action.';
             }
+            if (!target?.isConnected) return;
             el('notice').textContent=message;
             settle(ok,message);
             const editing=change.type==='saveRecord' && change.record.id && (
@@ -1251,6 +1274,7 @@ function show() {
     try {
         el('content').innerHTML = view();
         present(document.getElementById('shared'));
+        checkpoint();
     } finally { paint=undefined; }
 }
 let batch: { name: string; role: string; group: number }[] = [];
@@ -1619,6 +1643,7 @@ function action(a: string, f = new FormData()) {
                         groups.some((g, k) => k !== i && g.name.toLowerCase() === name.toLowerCase())
                     )
                         throw new Error('Choose a unique '+campWords.room+' name.');
+                    if (!Number.isInteger(+val('unit')) || !units[+val('unit')]) throw new Error(err[1]);
                     if (i === groups.length) act(1);
                     groups[i] = { name, unit: +val('unit') };
                     editingGroup = null;
@@ -1704,6 +1729,53 @@ el('workspace').addEventListener('input', (e) => {
 el('access').onclick = () => run('access');
 let isRoute: (key: string) => boolean;
 let printPlan:(text:string)=>void;
+// The engine owns placements. The host owns the labels, queues and history.
+// Save them together, excluding UI state, import drafts and access controls.
+function staffingSnapshot():StaffingState {
+    return {
+        version:1, department, first:seasonDates[0], commands, camp, start, end, breaks,
+        units, groups, staff, log, requests, messages, absenceDetails:[...absenceDetails], dutyLog:[...dutyLog],
+        approvals:[...approvals].map(([id,days])=>[id,[...days]]),
+        conversations:[...conversations.values()].map(({notice,...thread})=>({...thread,notice:notice?.id})),
+    };
+}
+let baseline:string|undefined;
+function checkpoint() {
+    if(!storage)return;
+    const state=staffingSnapshot();
+    // A first visit must not compete with a director's actual first save.
+    const next=JSON.stringify(state);
+    if(baseline!==undefined && next!==baseline)storage.save(state);
+    baseline=next;
+}
+if(storage){
+    engine=trackEngine(engine,commands);
+    if(saved){
+        let jobs=staff.length,locations=groups.length;
+        let open=toMinutes(start),close=toMinutes(end);
+        for(const [key,op,i] of commands){
+            if(key==='desk_hours'){open=op;close=i;}
+            if(key!=='change')continue;
+            if(op===1)locations++;
+            if(op===2 || ((op===21||op===22)&&i===jobs))jobs++;
+        }
+        if(saved.first!==seasonDates[0] || jobs!==saved.staff.length || locations!==saved.groups.length ||
+            saved.staff.some(p=>!roles.includes(p.role)) || (!profile.overnight && saved.end>='24:00') ||
+            (posts && (toTime(open)!==saved.start || toTime(close)!==saved.end)))throw new Error('The saved staffing profile has changed.');
+        ({camp,start,end,breaks}=saved);
+        units.splice(0,units.length,...saved.units);
+        groups.splice(0,groups.length,...saved.groups);
+        staff.splice(0,staff.length,...saved.staff);
+        log.push(...saved.log);
+        requests.splice(0,requests.length,...saved.requests);
+        messages.splice(0,messages.length,...saved.messages);
+        for(const [key,m] of restoreThreads(saved))conversations.set(key,m);
+        for(const [key,d] of saved.dutyLog)dutyLog.set(key,d);
+        for(const [key,a] of saved.absenceDetails)absenceDetails.set(key,a);
+        for(const [id,days] of saved.approvals)approvals.set(id,new Map(days));
+        remember(true);
+    }
+}
 export function startWorkspace(accept: typeof isRoute, render: typeof mount, print:typeof printPlan) {
     printPlan = print;
     isRoute = accept;

@@ -52,6 +52,64 @@ Open departments in separate tabs to keep work visible. No shared staffing or pe
 is included. Never combine this output with a previous installation or room worker.
 Verify each selected link and confirm the output contains no unselected department folders.
 
+### Persist an independent installation
+
+Use `node cloudflare/combined/build.mjs ../my-site --install camp front-desk` with
+any selected departments. Keep the pinned Node runtime. Serve the fresh directory
+at its own HTTPS origin and route the paths below to your authenticated backend.
+A static host alone cannot save. The combined site and `--only` examples stay ephemeral.
+
+Start with fictional data. This is a trusted owner workspace with example jobs and
+one fixed school. Every writer can replace a whole department. The role switch
+demonstrates workflows and grants no server authority. Keep this build private.
+For staff self-service, add server-enforced per-action permissions and validation
+before granting anyone access. No installation credentials belong in the bundle.
+
+**Host contract.** For each enabled department use `/api/kvell/v1/departments/{id}`.
+Authenticate every request. Derive installation scope from the authenticated
+session and server configuration. Deny disabled departments and unauthorized
+reads and writes. Enforce same-origin writes, JSON, a 2 MiB request limit before
+buffering and no caching. A host can implement these methods in any language.
+
+- GET returns HTTP 200 with `{"revision":0,"value":null}` only for a genuinely
+  new department. Otherwise return its positive revision and saved JSON object.
+  A failed read must return an error. Never substitute empty data.
+- PUT receives the complete versioned object with the proposed next revision.
+  Validate it and atomically save only if the current revision is one lower.
+  The initial insert must also be conditional. Return HTTP 200 with the committed
+  revision after durable success, or 409 for a stale writer. Do not retry blindly.
+  The client blocks editing on a failed or uncertain write. Reload and check history
+  before reapplying the last change.
+
+[storage.ts](cloudflare/combined/storage.ts) provides a Fetch handler, a
+`DepartmentStore` interface and a SQLite example. Bind the request to your host's
+own authorization and storage. For example, inside an authenticated request handler
+
+```ts
+return departmentRequest(request, async (id, write) => {
+    if (!session.isOwner || !installation.enabled.has(id)) return null;
+    if (write && installation.readOnly) return null;
+    return sqliteDepartment(installation.privateDatabase, id);
+});
+```
+
+Pass a separate database per installation, outside web assets. Alternatively
+provide `load()` and transactional `commit(expected, value)` through your own
+database. Preserve all JSON fields. Staffing documents tie accepted commands to
+a fixed eight-week calendar and the matching engine seed. School documents use
+the existing record history. Back up the exact software revision with the data.
+Test restore in isolation before upgrades. Never silently shift expired dates.
+There is no automatic season rollover or command-history compaction.
+
+**Acceptance check.** Start two sessions, edit Setup in the first and wait for
+Saved. A conflicting save in the other must prompt a reload. Restart the backend
+and reopen both sessions. Confirm the first change, history and unchanged other
+departments. Repeat with refused access, unavailable storage and an invalid saved
+document. Each must block editing. Check an overnight split after restart and
+confirm owner mode did not return. Use a fresh test installation and discard only
+its synthetic records. Run `node --test cloudflare/combined/camp.test.mjs` and
+`npm test -- --runTestsByPath scripts/previewCenter.test.js` before handoff.
+
 ## Extend a department
 
 Use the [department template](docs/engineering/department-template.md) with your maintainer or AI.
