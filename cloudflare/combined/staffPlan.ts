@@ -52,3 +52,12 @@ export function staffPlan(day:Day){
 export function unbooked(start:string,end:string,bookings:readonly Span[]){
     return coverageIntervals(start,end,0,1,bookings).under.map(s=>s.start+'–'+s.end);
 }
+
+// An assignment stays visible while a timed duty removes only its overlap from post coverage.
+export function postPresence(person:number, shift:Span, away:Span & {person:number;label:string}) {
+    const start=shift.start>away.start?shift.start:away.start;
+    const end=shift.end<away.end?shift.end:away.end;
+    if(person!==away.person || start>=end)return {spans:[{person,...shift}],note:''};
+    const spans=[{person,start:shift.start,end:start},{person,start:end,end:shift.end}].filter(s=>s.start<s.end);
+    return {spans,note:away.label+' '+start+'–'+end};
+}

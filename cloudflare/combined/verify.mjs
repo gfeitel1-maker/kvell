@@ -271,6 +271,39 @@ export async function verify(out) {
         assert.match(await deskText(),/1 of 2 posts covered/);
         await deskClick('[data-action="day:4"]');
         assert.match(await deskText(),/2 of 2 posts covered/);
+        const saveDesk=async (action,fields)=>chrome.js(`
+            const form=document.querySelector('form[data-action="'+${JSON.stringify(action)}+'"]');
+            if(!form)throw Error('Missing desk editor');
+            for(let p=form.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+            for(const [key,value] of Object.entries(${JSON.stringify(fields)}))form.elements.namedItem(key).value=value;
+            form.requestSubmit();
+            return document.getElementById('notice').textContent;
+        `);
+        await deskClick('[data-action="day:3"]');
+        assert.match(await saveDesk('relieve:1:3:0',{}),/Choose available/);
+        assert.match(await saveDesk('relieve:1:3:0',{person:'1',start:'15:00',end:'15:30'}),/covers part/);
+        await saveDesk('relieve:1:3:0',{person:'1',start:'16:00',end:'16:10'});
+        assert.match(await deskText(),/16:10–16:15 · 1 short of 3/);
+        assert.match(await deskText(),/No unassigned staff/);
+        assert.equal(await chrome.js(`return !!document.querySelector('form[data-action^="relieve:"]')`),false);
+        assert.match(await saveDesk('shift:6:1:3',{end:'15:55'}),/start before/);
+        await saveDesk('shift:6:1:3',{end:'16:15'});
+        assert.match(await deskText(),/2 of 2 posts covered/);
+        await deskClick('[data-screen="leave"]');
+        await deskClick('[data-action="away:6"]');
+        assert.match(await deskText(),/16:00–16:15 · 1 short of 3/);
+        await deskClick('[data-action="clear:6"]');
+        assert.doesNotMatch(await deskText(),/short of/);
+        assert.match(await saveDesk('need:2',{base:'0'}),/1 to 99/);
+        await saveDesk('need:2',{base:'2',at:'13:30',peak:'4'});
+        for(const index of [4,3]){
+            await deskClick('[data-action="day:'+index+'"]');
+            assert.match(await deskText(),/13:30–16:30 · 1 short of 4/);
+            assert.doesNotMatch(await deskText(),/short of 3/);
+        }
+        await deskClick('[data-screen="day"]');
+        assert.match(await deskText(),/1 of 2 posts covered/);
+        console.log('Front Desk relief expiry, shift edits, absence recovery and post requirements passed');
         await deskClick('[data-screen="teachers"]');
         await deskClick('[data-bar=add]');
         await waitFor('form[data-action^="staff:"]');

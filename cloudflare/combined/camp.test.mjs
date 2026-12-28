@@ -695,3 +695,43 @@ test('post coverage splits changes in demand, tours and relief at exact boundari
         groups:[{name:'Welcome',people:[],count:1,gaps:result.under}],duties:[],absent:[],unassigned:[],uncovered:[]});
     assert.match(summary,/1 short of 3 · 16:00–16:15/);
 });
+
+test('desk edits cross the WASM boundary atomically and stay scoped to the post and day',()=>{
+    const {change, camp_read:read, desk_shift:shift, desk_need:need, desk_hours:hours}=new WebAssembly.Instance(module).exports;
+    const act=(op,id=0,v=0,d=0)=>assert.equal(change(op,id,v,d),0);
+    act(1);act(1);act(2);act(2);
+    const snapshot=()=>[read(9,0,4),read(30,0,4),read(31,0,4)];
+    assert.equal(shift(0,4,1,960,975,510,990),0);
+    assert.deepEqual(snapshot(),[1,960,975]);
+    assert.equal(read(9,0,3),0);
+    assert.equal(read(9,0,9),0);
+    for(const [g,a,b] of [[1,500,960],[1,900,991],[2,960,975],[1,960,960],[1,975,960],[0,960,975]])
+        assert.notEqual(shift(0,4,g,a,b,510,990),0);
+    assert.deepEqual(snapshot(),[1,960,975]);
+    act(3,0,0xffffffff,4);
+    assert.notEqual(shift(0,4,1,900,960,510,990),0);
+    assert.notEqual(hours(510,970),0);
+    act(18,0,0,4);
+    assert.deepEqual(snapshot(),[1,960,975]);
+    act(3,0,2,4);
+    assert.deepEqual(snapshot(),[2,960,975]);
+    act(3,0,0,4);
+    assert.deepEqual(snapshot(),[0,0,0]);
+    assert.equal(hours(510,970),0);
+    assert.equal(need(2,3,750,1),0);
+    assert.notEqual(need(2,0,750,3),0);
+    for(const [g,expected] of [[1,[0,0,0]],[2,[3,750,1]]])
+        assert.deepEqual([32,33,34].map(key=>read(key,g,0)),expected);
+});
+
+test('desk attendance clips tours to the scheduled shift and counts distinct jobs',async()=>{
+    const {postPresence,coverageIntervals}=await import('./staffPlan.ts');
+    const tour={person:0,start:'15:45',end:'16:15',label:'Tour'};
+    const block=(person,start,end)=>postPresence(person,{start,end},tour);
+    assert.deepEqual(block(0,'15:50','16:10').spans,[]);
+    assert.equal(block(0,'08:30','15:45').note,'');
+    assert.equal(block(1,'15:55','16:05').note,'');
+    const shifts=[block(0,'08:30','16:30'),block(1,'08:30','16:30'),block(2,'16:00','16:30'),block(3,'15:45','16:10')];
+    assert.deepEqual(coverageIntervals('08:30','16:30',0,2,shifts.flatMap(s=>s.spans),{start:'16:00',need:3}).under,
+        [{start:'16:10',end:'16:15',short:1,need:3}]);
+});
