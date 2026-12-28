@@ -192,13 +192,14 @@ export async function verify(out) {
                 relief.requestSubmit();
                 return true;
             `),'Only a qualified substitute can take the class');
+            await openShifts(chrome,5);
             await waitFor('[data-action="shift:5:3:0"]');
             assert(await chrome.js(`
                 const later=document.querySelector('[data-action="relieve:3:0:0"]');
                 if(later.elements.start.value!=='13:00' || later.elements.end.value!=='14:00')return false;
                 later.elements.person.value='2';
                 later.requestSubmit();
-                return !!document.querySelector('[data-action="shift:5:3:0:1"]');
+                return !!document.querySelector('template[data-shift="5:3:0:1"]');
             `),'The same substitute can cover a second class without filling the break');
             await chrome.js(`deep(document,'[data-screen="setup"]')[0].click()`);
             await waitFor('[data-action="fitness"]');
@@ -429,19 +430,25 @@ export async function verify(out) {
         `);
         assert.deepEqual(deskRoom,{weekday:1,department:'2',dates:['1','2','3','4','40','6'],code:'desk',visible:true});
         assert.doesNotMatch(await deskText(),/Alex River/);
-        const saveDesk=async (action,fields)=>chrome.js(`
-            const form=document.querySelector('form[data-action="'+${JSON.stringify(action)}+'"]');
-            if(!form)throw Error('Missing desk editor');
-            for(let p=form.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
-            for(const [key,value] of Object.entries(${JSON.stringify(fields)}))form.elements.namedItem(key).value=value;
-            form.requestSubmit();
-            return document.getElementById('notice').textContent;
-        `);
+        const saveDesk=async (action,fields)=>{
+            if(/^(shift|leg|remove|split):/.test(action))await openShifts(chrome,Number(action.split(':')[1]));
+            return chrome.js(`
+                const form=document.querySelector('form[data-action="'+${JSON.stringify(action)}+'"]');
+                if(!form)throw Error('Missing desk editor');
+                for(let p=form.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+                for(const [key,value] of Object.entries(${JSON.stringify(fields)}))form.elements.namedItem(key).value=value;
+                form.requestSubmit();
+                return document.getElementById('notice').textContent;
+            `);
+        };
         await deskClick('[data-action="day:3"]');
-        const shifts=()=>chrome.js(`
-            const forms=[...document.querySelectorAll('form[data-action^="shift:0:"]')];
-            return forms.map(f=>f.elements.start.value+'–'+f.elements.end.value).join(', ');
-        `);
+        const shifts=async()=>{
+            await openShifts(chrome,0);
+            return chrome.js(`
+                const forms=[...document.querySelectorAll('form[data-action^="shift:0:"]')];
+                return forms.map(f=>f.elements.start.value+'–'+f.elements.end.value).join(', ');
+            `);
+        };
         await saveDesk('split:0:1:3:0',{post:'2',at:'12:00'});
         assert.match(await shifts(),/08:30–12:00/);
         assert.match(await shifts(),/12:00–16:30/);
@@ -1562,8 +1569,40 @@ async function verifySeries(chrome, waitFor) {
     `),'Removing the middle class preserves its neighbors and a later absence blocks rescheduling');
     await click('[data-screen="leave"]');
     await click('[data-action="day:0"]');
+    assert(await chrome.js(`return !document.querySelector('form[data-action^="shift:"]')`));
+    await openShifts(chrome,3);
     assert.deepEqual(await chrome.js(`
         return [...document.querySelectorAll('form[data-action^="shift:3:3:5"]')]
             .map(({elements:f})=>[f.start.value,f.end.value]);
     `),[['10:00','11:00'],['13:00','14:00']],'Wednesday conflict leaves both Monday shifts intact');
+    assert(await chrome.js(`
+        const form=document.querySelector('form[data-action="shift:3:3:5"]');
+        const fold=form.closest('details'),summary=fold.querySelector('summary');
+        form.elements.start.value='10:15';
+        summary.focus();
+        for(const open of [false,true]){
+            const changed=new Promise(resolve=>fold.addEventListener('toggle',resolve,{once:true}));
+            summary.click();
+            await changed;
+            if(fold.open!==open)return false;
+        }
+        return document.activeElement===summary && form.isConnected && form.elements.start.value==='10:15'
+            && fold.querySelectorAll('form').length===3 && document.querySelector('template[data-shift]')!==null;
+    `),'Reopening keeps focus and unsaved times without mounting unrelated shifts');
+}
+
+async function openShifts(chrome,id) {
+    const selector=JSON.stringify('template[data-shift^="'+id+':"]');
+    await chrome.js(`
+        for(const slot of document.querySelectorAll(${selector})){
+            const fold=slot.parentElement;
+            fold.parentElement.closest('details').open=true;
+            fold.querySelector('summary').click();
+        }
+    `);
+    for(let i=0;i<50;i++){
+        if(await chrome.js(`return !document.querySelector(${selector})`))return;
+        await sleep(20);
+    }
+    assert.fail('Shift controls did not open for '+id);
 }

@@ -84,12 +84,17 @@ test('Overnight shifts count patrol only where it overlaps each date', async () 
 
 test('The shift editor shows the next day and submits ordinary wall times for handoffs and relief', async () => {
     const { deskEditor } = await import('./deskEditor.ts');
-    const html=deskEditor({
+    const pending=new Map();
+    const initial=deskEditor({
         day:4,open:'22:00',close:'30:00',spares:()=>[{id:6,name:'Ivy'}],eligible:()=>true,
         posts:[{id:2,name:'Gate',base:1,at:'25:00',peak:2,
             people:[{id:3,index:1,name:'Kai',start:'24:30',end:'30:00'}],
             gaps:[{start:'25:00',end:'26:30',short:1}]}],
-    });
+    },pending);
+    assert.doesNotMatch(initial,/data-action="(?:shift|split|remove):/);
+    assert.match(initial,/Kai/);
+    assert.deepEqual([...pending.keys()],['3:2:4:1']);
+    const html=initial+pending.get('3:2:4:1')();
     const fields=Array.from(html.matchAll(/<input [^>]*name="([^"]+)" value="([^"]*)"/g), ([,key,value])=>[key,value]);
     assert.match(html,/class="kv-field"/);
     assert.match(html,/00:30–06:00 next day/);
@@ -259,7 +264,7 @@ test('Coverage looks up relief only for gaps and checks each choice once per pos
         spares:id=>{calls.push(id);return [{id:4,name:'Kai'},{id:5,name:'Lou'}];},
         eligible:(id,g)=>{checks.push([id,g]);return id===4;},
         posts:[{...post,id:1,gaps:[]},{...post,id:2,gaps:[
-            {start:'09:00',end:'10:00',short:1},{start:'13:00',end:'14:00',short:1}]}]});
+            {start:'09:00',end:'10:00',short:1},{start:'13:00',end:'14:00',short:1}]}]},new Map());
     assert.deepEqual(calls,[2]);
     assert.deepEqual(checks,[[4,2],[5,2]]);
     assert.equal(html.match(/disabled[^>]*>Lou/g)?.length,2);

@@ -13,7 +13,7 @@ type Post = {
     gaps: (Times & { short: number; need?: number })[];
 };
 type Model = { day: number; open: string; close: string; posts: Post[]; spares(post:number): Person[]; eligible(id:number,post:number):boolean };
-export function deskEditor(model: Model): string {
+export function deskEditor(model: Model, pending: Map<string, () => string>): string {
     const posts = ['Choose post', ...model.posts.map(post => post.name)];
 
     const range = ({ start, end }: Times) => esc(clockSpan(start,end));
@@ -23,18 +23,21 @@ export function deskEditor(model: Model): string {
     return model.posts.map(post => {
         const target = `${post.id}:${model.day}`;
         const shifts = post.people.map(person => {
-            const destination = select('Post', 'post', posts, 0, id => model.eligible(person.id, id));
             const assignment = `${person.id}:${target}`;
             const segment = `${assignment}:${person.index}`;
-            const primary = person.index === 0;
-            const edit = form(`shift:${primary ? assignment : segment}`, hours(person), 'Save shift');
-            const handoff = expand('Handoff', 'Move to another post for the rest of this shift',
-                form(`split:${segment}`, destination + field('Switch at', 'at', '', 'time'), 'Save handoff'));
-            const extra = primary
-                ? expand('Add shift', 'Choose hours outside existing shifts',
-                    form(`leg:${assignment}`, destination + hours({ start: '', end: '' }), 'Add shift'))
-                : form(`remove:${segment}`, '', 'Remove this shift');
-            return expand(esc(person.name), range(person), edit + handoff + extra);
+            pending.set(segment, () => {
+                const destination = select('Post', 'post', posts, 0, id => model.eligible(person.id, id));
+                const primary = person.index === 0;
+                const edit = form(`shift:${primary ? assignment : segment}`, hours(person), 'Save shift');
+                const handoff = expand('Handoff', 'Move to another post for the rest of this shift',
+                    form(`split:${segment}`, destination + field('Switch at', 'at', '', 'time'), 'Save handoff'));
+                const extra = primary
+                    ? expand('Add shift', 'Choose hours outside existing shifts',
+                        form(`leg:${assignment}`, destination + hours({ start: '', end: '' }), 'Add shift'))
+                    : form(`remove:${segment}`, '', 'Remove this shift');
+                return edit + handoff + extra;
+            });
+            return expand(esc(person.name), range(person), `<template data-shift="${segment}"></template>`);
         }).join('');
         const spares=post.gaps.length ? model.spares(post.id) : [];
         const options = ['Choose staff', ...spares.map(person => person.name)];
