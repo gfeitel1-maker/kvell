@@ -69,7 +69,7 @@ staffing, and import availability. Supply a trusted assignment-profile meta elem
 the installation HTML as shown in the loopback Workshop test in `cloudflare/combined/verify.mjs`.
 Keep screen IDs stable when changing labels. The combined example lets Camp, ECLC and Front Desk join
 a synthetic staffing room. Custom profiles keep assignments local.
-Run `node --test cloudflare/combined/room.test.mjs` from the delivery root with
+Run `node --test cloudflare/combined/readiness.test.mjs` from the delivery root with
 the pinned Node version to rehearse competing assignments, privacy, release,
 retry and expiry offline. This uses the real worker with temporary in-memory storage.
 The example reuses eight weeks of fictional Camp records. Installed permissions and identity

@@ -199,7 +199,6 @@ test('stale or conflicting staff do not inflate counts or silently return from l
 });
 
 import { reserve } from './room.ts';
-import './room.test.mjs';
 
 const state={expires:90000,revision:0,monday:'2026-12-28',rows:[]};
 const shift={day:0,person:0,start:0,end:4,department:0,place:1};
