@@ -438,6 +438,22 @@ async function verifyTools(chrome, waitFor) {
     await click('button[data-date]');
     await waitFor('c-kvell-daily-view');
     await waitFor('[data-room-id="2"]');
+    assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /of 15 groups covered/);
+    const printed = await chrome.js(`
+        const before=window.print;
+        let text='';
+        try {
+            window.print=()=>{text=deep(document,'c-kvell-app')[0].shadowRoot.querySelector('.print-plan')?.textContent || '';};
+            const tool=deep(document,'[data-tool="print"]')[0];
+            if(!tool || tool.disabled)throw Error('Print day unavailable');
+            tool.click();
+            await new Promise(resolve=>setTimeout(resolve,60));
+            window.dispatchEvent(new Event('afterprint'));
+            return text;
+        } finally {window.print=before;}
+    `);
+    assert.match(printed,/Maples/);
+    assert.match(printed,/Mika Green/);
     await click('button[data-room-id="2"]');
     await waitFor('c-kvell-usual-rooms');
     await click('[data-action="room"]');

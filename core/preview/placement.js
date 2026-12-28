@@ -56,7 +56,7 @@ startWorkspace(
         rooms = null;
         const key = ['History', 'Import'].includes(screen) ? 'setup' : Object.keys(pages).find(k => pages[k] === screen);
         if (!key) throw new Error('Unknown department screen');
-        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView } : undefined;
+        const coverage = key === 'day' && target ? { date: today, today: TODAY, start: initialDay, view: coverageView, summary: blocked ? undefined : plan.all } : undefined;
         const sections = key === 'setup' && target ? ['Setup', 'Import', 'History'].map(section => ({
             key: section, label: section === 'Setup' ? 'Your Camp' : section, current: screen === section ? 'true' : null, unsaved: ''
         })) : undefined;

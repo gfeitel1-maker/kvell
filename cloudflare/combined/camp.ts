@@ -314,15 +314,17 @@ function board() {
         return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
     });
     return (
-        (viewDay ? '<div id="shared"></div>' : dates()) +
-        '<div class="kv-actions">'+(viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1'))+
+        (viewDay ? '' : dates()) +
+        '<div class="kv-actions"><span class="kv-small-strong" data-day-summary>'+ (groups.length-missingGroups(day).length) +
+        ' of '+groups.length+' groups covered · '+atGoal(day)+' with 3+</span>'+(viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1'))+
         btn('Shared staffing','room')+'</div>'+review+
+        (viewDay ? '<div id="shared"></div>' : '')+
         (partial.length?card('Shared shifts outside the full-day count',partial.map(t=>row(t.name,esc(groups[t.group].name)+' · '+t.window)).join('')):'') +
         (viewDay ? '' : '<div class="kv-actions">' +
         tab('This day', 'scope:0', !wholeWeek) +
         tab('Whole week', 'scope:1', wholeWeek) +
         '</div><div id="shared"></div>') +
-        relief() + '<p class="kv-label">2 per group · 3 preferred · ' + atGoal(day) + ' of ' + groups.length + ' at goal</p>' +
+        relief() +
         (gaps.length ? card('Below two this week', gaps.join('')) : '') +
         card(
             'Time off',

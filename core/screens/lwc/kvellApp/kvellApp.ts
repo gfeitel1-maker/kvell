@@ -117,7 +117,7 @@ export default class KvellApp extends LightningElement {
     /** A host supplies the department's data and content. The frame still owns navigation,
      * the heading, responsive menu, search, dates and the space around every screen. */
     @api department?: {
-        coverage?: { date: DateText, today: DateText, start: DateText, view: string },
+        coverage?: { date: DateText, today: DateText, start: DateText, view: string, summary?: string },
         sections?: KvellApp['setupSections'],
         title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
         dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
@@ -174,7 +174,7 @@ export default class KvellApp extends LightningElement {
     // D248, PRINT-7: the browser's own Print on Coverage's Day view prints what Print day does, the day on one page:
     // the board only works on a screen. Drawn before the browser lays the page out (LWC renders before it goes on).
     beforePrint = () => {
-        if (this.isDayView && this.plan && !this.printing) this.printing = true;
+        if (this.isDayView && this.canPrintDay && !this.printing) this.printing = true;
     };
 
     @api location: Id | undefined; // the id of the location shown (D119)
@@ -1162,7 +1162,16 @@ export default class KvellApp extends LightningElement {
         return this.printing && this.isDayView;
     }
 
+    get assignmentLines() {
+        return this.department?.coverage?.summary?.split('\n').map((text, key) => ({ text, key })) ?? [];
+    }
+
+    get canPrintDay() {
+        return this.department ? Boolean(this.department.coverage?.summary) : Boolean(this.plan);
+    }
+
     get printDayTitle() {
+        if (this.department) return this.canPrintDay ? 'The day on one page.' : 'Refresh staff availability before printing.';
         if (!this.plan) return this.isUnworkable ? this.unworkableNote : 'This day is still loading.';
         return 'The day on one page.';
     }
@@ -1182,7 +1191,7 @@ export default class KvellApp extends LightningElement {
      * opens the browser's print once it has rendered; it is taken down after printing.
      */
     printDay() {
-        if (!this.plan) return;
+        if (!this.canPrintDay) return;
         // Already drawn (a browser that never said printing ended): print it again straight away.
         if (this.printing) {
             window.print();
@@ -1417,7 +1426,7 @@ export default class KvellApp extends LightningElement {
     /** D194: History, and on Coverage's Day view Print day, at the foot of the list of screens. */
     get navTools() {
         const tools: { key: string, label: string, icon: string, disabled?: boolean, why?: string }[] = [{ key: 'history', label: 'History', icon: 'history' }];
-        if (this.isDayView) tools.push({ key: 'print', label: 'Print day', icon: 'print', disabled: !this.plan, why: this.printDayTitle });
+        if (this.isDayView) tools.push({ key: 'print', label: 'Print day', icon: 'print', disabled: !this.canPrintDay, why: this.printDayTitle });
         return tools;
     }
 
@@ -1425,11 +1434,12 @@ export default class KvellApp extends LightningElement {
      * @param event a tool at the foot of the list
      */
     useTool(event: CustomEvent<{ key: string }>) {
-        if (this.department) return this.departmentAction(event.detail.key);
         if (event.detail.key === 'print') {
+            this.menuOpen = false;
             this.printDay();
             return;
         }
+        if (this.department) return this.departmentAction(event.detail.key);
         // As a screen chosen from the list: the phone's menu closes, an import still saving says so first (SHOW-35).
         this.menuOpen = false;
         if (this.mustStay('history', 'History')) return;

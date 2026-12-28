@@ -271,7 +271,14 @@
             </template>
             </div>
             <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->
-            <c-kvell-print-plan lwc:if={printsDay} class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
+            <template lwc:if={printsDay}>
+                <div lwc:if={department} class="print-plan">
+                    <template for:each={assignmentLines} for:item="line">
+                        <div key={line.key} class="kv-label">{line.text}</div>
+                    </template>
+                </div>
+                <c-kvell-print-plan lwc:else class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
+            </template>
         </main>
         <!-- A room at a time chosen on Coverage's board, or a room short chosen on This week: the room's pop-up
              over the screen (D187, D188, D236), the whole screen on a phone (SHOW-70, SHOW-88). -->
