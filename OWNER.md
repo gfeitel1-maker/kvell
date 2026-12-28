@@ -44,7 +44,7 @@ destination and sign-in separately. Record gaps and remove temporary access with
 
 ## Choose independent departments
 
-Run `node cloudflare/combined/select.mjs ../my-site security front-desk` with one or more
+Run `node cloudflare/combined/build.mjs ../my-site --only security front-desk` with one or more
 of `eclc`, `camp`, `front-desk`, `security` in display order. Use a fresh directory and serve
 its root over HTTP with directory indexes. A single selection opens directly. Multiple
 selections share a department menu. Leaving a department resets its fictional data.

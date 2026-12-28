@@ -1,5 +1,5 @@
-import './assets.test.mjs';
-import './editions.test.mjs';
+import { publish } from './build.mjs';
+import { selection } from './editions.ts';
 import './calendar.test.mjs';
 import './readiness.test.mjs';
 // Run with node --test cloudflare/combined/camp.test.mjs from the repository root.
@@ -7,7 +7,7 @@ import './readiness.test.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const temp = mkdtempSync(join(tmpdir(), 'kvell-camp-'));
@@ -843,4 +843,61 @@ test('only owners can change clearance and every restorable assignment protects 
     assert.equal(change(11),0);
     assert.equal(clearance(1),2);
     assert.equal(read(35,0,2),0);
+});
+
+test('old and new documents load their own startup files across one rollout', t => {
+    const files = ['camp.js', 'camp.wasm', 'kvellRules.wasm'];
+    function build(changed, previous, standalone = false) {
+        const out = mkdtempSync(join(tmpdir(), 'kvell-release-'));
+        t.after(() => rmSync(out, {recursive:true, force:true}));
+        for (const name of files) writeFileSync(join(out, name), name === changed ? 'new' : name);
+        const template = readFileSync('cloudflare/combined/camp.html', 'utf8');
+        const page = publish(out, template, standalone, previous);
+        writeFileSync(join(out, 'index.html'), page);
+        return {out, src: page.match(/src="(\/[^"]*camp\.js)"/)[1]};
+    }
+    const first = build();
+    function checkVersion(src) {
+        const [root, folder, file, ...extra] = src.split('/');
+        assert.match(folder, /^v-[a-f0-9]{64}$/);
+        assert.deepEqual([root, file, ...extra], ['', 'camp.js']);
+    }
+    checkVersion(first.src);
+    assert.equal(build().src, first.src);
+    for (const changed of files) {
+        const next = build(changed, first.out);
+        checkVersion(next.src);
+        assert.notEqual(first.src, next.src);
+        for (const name of files) {
+            for (const src of [first.src, next.src]) {
+                const path = new URL(name, 'https://example.invalid' + src).pathname;
+                assert.equal(readFileSync(join(next.out, path), 'utf8'), src === next.src && name === changed ? 'new' : name);
+            }
+        }
+        const third = build(changed, next.out);
+        assert.deepEqual(readdirSync(third.out).sort(), ['index.html', next.src.split('/')[1]]);
+    }
+    const legacy = build(undefined, undefined, true);
+    assert.equal(legacy.src, '/camp.js');
+    const migrated = build('camp.js', legacy.out);
+    assert.equal(readFileSync(join(migrated.out, 'camp.js'), 'utf8'), 'camp.js');
+    const linked = mkdtempSync(join(tmpdir(), 'kvell-link-'));
+    t.after(() => rmSync(linked, {recursive:true, force:true}));
+    writeFileSync(join(linked, 'index.html'), readFileSync(join(first.out, 'index.html')));
+    const dir = first.src.split('/')[1];
+    symlinkSync(join(first.out, dir), join(linked, dir), 'junction');
+    assert.throws(() => build('camp.js', linked), /directory/i);
+    writeFileSync(join(first.out, first.src), 'unexpected');
+    assert.throws(() => build('camp.js', first.out), /previous/i);
+});
+
+test('only selected departments appear in owner order with no implicit dependency', () => {
+    const ids = ['security', 'camp', 'eclc', 'front-desk'];
+    for (let mask = 1; mask < 16; mask++) {
+        const chosen = ids.filter((_, i) => mask & (1 << i));
+        assert.deepEqual([...selection(chosen).keys()], chosen);
+    }
+    for (const invalid of [[], ['camp', 'camp'], ['unknown'], ['../camp'], ['eclc', '']]) {
+        assert.throws(() => selection(invalid));
+    }
 });

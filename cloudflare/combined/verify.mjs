@@ -13,8 +13,8 @@ export async function verify(out) {
         .filter(entry => entry.isFile())
         .map(entry => relative(out, join(entry.parentPath, entry.name)).split(sep).join('/')));
     const script = readFileSync(join(out, 'index.html'), 'utf8').match(/src="\/(v-[a-f0-9]{64}\/camp\.js)"/)[1];
-    const engine = script.replace(/\.js$/, '.wasm');
-    for (const bundle of [...files].filter(name => name.endsWith('.js'))) {
+    const engine = script.replace('camp.js', 'camp.wasm');
+    for (const bundle of [...files].filter(name => /\.[cm]?[jt]s$/.test(name))) {
         assert.doesNotMatch(
             readFileSync(join(out, bundle), 'utf8'),
             /\b(localStorage|sessionStorage|indexedDB|XMLHttpRequest|sendBeacon|WebSocket)\b/,
