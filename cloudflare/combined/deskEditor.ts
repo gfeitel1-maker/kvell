@@ -1,3 +1,4 @@
+import {expand,row,field,form,select,esc} from './controls.ts';
 import { clockSpan, wallTime } from './staffPlan.ts';
 type Person = { id: number; name: string };
 type Times = { start: string; end: string };
@@ -11,17 +12,7 @@ type Post = {
     gaps: (Times & { short: number; need?: number })[];
 };
 type Model = { day: number; open: string; close: string; posts: Post[]; spares: Person[]; eligible(id:number,post:number):boolean };
-type Controls = {
-    expand(title: string, detail: string, body: string): string;
-    row(title: string, detail: string): string;
-    field(label: string, key: string, value: string, type: string): string;
-    form(action: string, body: string, label: string): string;
-    select(label: string, key: string, options: string[], value: number, allowed?: (option:number)=>boolean): string;
-    esc(value: string): string;
-};
-
-export function deskEditor(model: Model, ui: Controls): string {
-    const { expand, row, field, form, select, esc } = ui;
+export function deskEditor(model: Model): string {
     const options = ['Choose staff', ...model.spares.map(person => person.name)];
     const posts = ['Choose post', ...model.posts.map(post => post.name)];
 
