@@ -180,3 +180,10 @@ test('Fitness rejects invalid times, weekdays and trainer choices without changi
     }
     assert.deepEqual(checkedFitness(defaults),defaults);
 });
+
+test('a former trainer may have a disabled block but cannot be scheduled', () => {
+    const migrated = {...defaults,away:{...defaults.away,days:[]}};
+    const staff = [{name:'A',role:'Attendant'},{name:'B',role:'Attendant'}];
+    assert.deepEqual(validateFitness(migrated,'10:00','16:00',staff),migrated);
+    assert.throws(()=>validateFitness(defaults,'08:00','16:00',staff),/trainer/);
+});

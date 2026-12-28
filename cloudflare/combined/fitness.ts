@@ -16,7 +16,8 @@ export function validateFitness(value:unknown, open:string, close:string, staff:
     const person = settings?.away?.person;
     if (typeof label !== 'string' || !label.trim() || label.length > 75 || /[\r\n]/.test(label))
         throw new Error('Enter a class name of up to 75 characters.');
-    if (!Number.isInteger(person) || staff[person]?.role !== 'Trainer')
+    if (!Number.isInteger(person) || !staff[person] ||
+        (settings.away.days?.length && staff[person].role !== 'Trainer'))
         throw new Error('Choose a trainer for the training block.');
     const time = (s:string) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
     function block({start,end,days}:Block, title:string):Block {
@@ -47,7 +48,8 @@ export function fitnessForm(value:Fitness, staff:Team):string {
     return form('fitness',
         '<p class="kv-small-muted">These times repeat weekly. Clear all days to turn off a class or training block.</p>' +
         field('Class name', 'classLabel', value.session.label) + schedule('session', 'Class') +
-        select('Trainer', 'trainer', staff.map(p => p.name), value.away.person, i => staff[i].role === 'Trainer') +
+        select('Trainer', 'trainer', staff.map((p,i) => i===value.away.person && p.role!=='Trainer' ? 'Choose a trainer' : p.name),
+            value.away.person, i => staff[i].role === 'Trainer' || (!value.away.days.length && value.away.person===i)) +
         schedule('away', 'Training'), 'Save Fitness schedule');
 }
 
