@@ -1,9 +1,11 @@
 // Only IDs from this closed synthetic fixture can enter the shared service.
-export const departments = ['Camp', 'ECLC', 'Front Desk'] as const;
+export const departments = ['Camp', 'ECLC', 'Front Desk', 'Fitness'] as const;
 export const locations = [
     ['Acorns','Maples','Willows','Oaks','Cedars','Pines','Otters','Herons','Foxes','Hawks','Falcons','Eagles','Orion','Polaris'],
     ['Ones 2','Twos 1','Threes 1','Infants 1','Infants 2','Infants 3','Ones 1','Twos 2','Threes 2','Pre-K'],
-    ['Welcome desk','Check-in']
+    ['Welcome desk','Check-in'],
+    // Shared floats can support operations, never teach a Studio class.
+    ['Fitness desk','Gym floor']
 ];
 export const people = ['Alex River','Cam Harper','Jess Lake'];
 export const times = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00'];

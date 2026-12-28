@@ -22,7 +22,7 @@ function dialog(t){
     let expire;
     const requests=[];
     const globals={
-        document:{getElementById:field,querySelector:s=>field(s.slice(1)),querySelectorAll:()=>[field('invite-0'),field('invite-1')]},
+        document:{getElementById:field,querySelector:s=>field(s.slice(1)),querySelectorAll:()=>[0,1,2,3].map(i=>field('invite-'+i))},
         Option:class {constructor(text,value){this.text=text;this.value=value;}},
         window:{setTimeout:callback=>{expire=callback;},clearTimeout:()=>{expire=undefined;}},
     };
@@ -30,7 +30,7 @@ function dialog(t){
     t.after(()=>{for(const name of Object.keys(globals))delete globalThis[name];});
     t.mock.method(globalThis,'fetch',(_,init)=>new Promise(resolve=>requests.push({resolve,body:JSON.parse(init.body)})));
     sharedStaffing(()=>monday,()=>0,()=>{})();
-    const schedule={monday,expires:Date.now()+60000,revision:0,department:-1,codes:['owner','camp','school'],rows:[]};
+    const schedule={monday,expires:Date.now()+60000,revision:0,department:-1,codes:['owner','camp','school','desk','fitness'],rows:[]};
     function reply(data=schedule,status=200){
         requests.shift().resolve({ok:status===200,status,json:async()=>data});
     }
@@ -43,6 +43,11 @@ test('expiry during refresh clears the form and ignores the late reply',async t=
     reply();
     await create;
     assert.equal(available(),3);
+    assert.equal(field('invite-3').value,'fitness');
+    field('department').value='3';
+    field('department').onchange();
+    assert.deepEqual(field('place').options.map(o=>o.text),['Fitness desk','Gym floor']);
+    assert.equal(field('day').options.length,40);
     const refresh=field('refresh-room').onclick();
     assert.equal(available(),0);
     assert.equal(await checkCampPlan(),false);
@@ -57,6 +62,7 @@ test('expiry during refresh clears the form and ignores the late reply',async t=
     assert.equal(field('room-active').hidden,true);
     assert.equal(field('room-create').disabled,false);
     assert.equal(field('invite-0').value,'');
+    assert.equal(field('invite-3').value,'');
     assert.equal(available(),0);
     assert.match(field('room-status').textContent,/expired/);
 });
@@ -137,8 +143,16 @@ test('two requests see one serialized schedule, a fresh instance reads it, alarm
     const create={create:monday.toISOString().slice(0,10)};
     assert.equal((await call(create,'https://outside.invalid')).status,403);
     const {codes}=await (await call(create)).json();
-    assert.equal(codes.length,4);
+    assert.equal(codes.length,5);
     const access={room:codes[0]};
+    // An active room from before Fitness keeps all of its original invitations.
+    stored.keys.pop();
+    const legacy=await (await call(access)).json();
+    assert.deepEqual(legacy.codes.slice(0,4),codes.slice(0,4));
+    assert.equal(legacy.codes.length,5);
+    room=new StaffingRoom(context);
+    assert.deepEqual((await (await call(access)).json()).codes,legacy.codes);
+    const fitness={room:legacy.codes[4]};
     const outcomes=await Promise.all([0,1].map(department=>call({...access,command:{revision:0,book:{...shift,department}}})));
     assert.deepEqual(outcomes.map(r=>r.status).sort(),[200,409]);
     room=new StaffingRoom(context);
@@ -159,6 +173,17 @@ test('two requests see one serialized schedule, a fresh instance reads it, alarm
     assert.deepEqual(Object.keys(held.rows[0]).sort(),['day','end','person','start']);
     assert.equal((await call({...desk,command:{revision:1,release:1}})).status,403);
     assert.equal((await call({...desk,command:{revision:1,book:shift}})).status,403);
+    const fitnessView=await (await call(fitness)).json();
+    assert.equal(fitnessView.department,3);
+    assert(!fitnessView.codes && !fitnessView.keys);
+    assert.deepEqual(fitnessView.rows,held.rows);
+    const request=command=>call({...fitness,command}).then(response=>response.status);
+    assert.equal(await request({revision:1,release:1}),403);
+    assert.equal(await request({revision:1,book:shift}),403);
+    const book=patch=>request({revision:1,book:{...shift,department:3,...patch}});
+    assert.equal(await book({}),409);
+    assert.equal(await book({day:40}),400);
+    assert.equal(await book({place:2}),400);
     const tuesday={...shift,day:1};
     const race=await Promise.all([2,1,0].map(department=>call({room:codes[department+1],command:{revision:1,book:{...tuesday,department}}})));
     assert.deepEqual(race.map(r=>r.status).sort(),[200,409,409]);
@@ -179,6 +204,14 @@ test('two requests see one serialized schedule, a fresh instance reads it, alarm
     room=new StaffingRoom(context);
     const restored=await (await call(access)).json();
     assert.deepEqual(restored.rows.filter(r=>r.day===1).map(r=>[r.start,r.end]),[[0,4],[4,5]]);
+    for(const [revision,day,place] of [[5,0,0],[6,39,1]]){
+        assert.equal(await request({revision,book:{...shift,person:1,department:3,day,place}}),200);
+    }
+    room=new StaffingRoom(context);
+    const front=await (await call(desk)).json();
+    assert.deepEqual(front.rows.at(-1),{day:39,person:1,start:0,end:4});
+    assert.equal((await call({...desk,command:{revision:7,release:7}})).status,403);
+    assert.equal(await request({revision:7,release:7}),200);
     await room.alarm();
     assert.equal((await call(access)).status,410);
 });
