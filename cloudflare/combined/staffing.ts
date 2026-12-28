@@ -49,7 +49,8 @@ const { minimum, ideal, canImport } = profile;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
 let paint:{get:typeof read;pool:typeof readPool;coverage:typeof calculateCoverage;segments:typeof readSegments;post:typeof readPost} | undefined;
 const read=(key:number,i=0,d=0)=>engine.camp_read(key,i,d) >>> 0;
-const get=(key:number,i=0,d=0)=>(paint?.get ?? read)(key,i,d);
+// Camp has no timed posts. Its inexpensive roster reads cost less than cache lookups.
+const get:typeof read = posts ? (key,i=0,d=0)=>(paint?.get ?? read)(key,i,d) : read;
 const isClosed = () => Boolean(get(1) || get(2));
 const el = (id: string) => document.getElementById(id)!;
 // Command and field IDs follow the tiny Camp ABI in door/examples/camp.rs.
