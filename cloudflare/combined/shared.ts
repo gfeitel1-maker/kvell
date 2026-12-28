@@ -9,6 +9,7 @@ export const floatIndex=(id:string)=>floatIds.indexOf(id);
 let currentRoom:VisibleSchedule|undefined;
 // Only an explicit output action checks the room. No refresh, form reset or
 // writes while the director is editing. Local installations stay synchronous.
+export let needsCampCheck:()=>boolean=()=>false;
 export let checkCampPlan:()=>Promise<boolean>|undefined=()=>undefined;
 let send:(command:Command)=>Promise<boolean>;
 const allowed=(department:number)=>currentRoom && currentRoom.expires>Date.now() &&
@@ -211,10 +212,10 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
             document.getElementById('room-active')!.hidden=!room;
         }
     }
+    needsCampCheck=()=>pending || Boolean(room && state?.department!==1);
     checkCampPlan=()=>{
-        if(!room && !pending)return undefined;
+        if(!needsCampCheck())return undefined;
         if(!state || pending || state.expires<=Date.now())return Promise.resolve(false);
-        if(state.department===1)return undefined;
         const snapshot=state;
         return fetch('/api/staffing',{method:'POST',headers:{'Content-Type':'application/json'},
             body:JSON.stringify({room}),signal:AbortSignal.timeout(10000)})
