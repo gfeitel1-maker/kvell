@@ -1,4 +1,4 @@
-import { reserve } from './room.ts';
+import { departments, reserve } from './room.ts';
 import type { Command, Schedule } from './room.ts';
 
 type Stored=Schedule & {keys:string[]};
@@ -32,7 +32,7 @@ export class StaffingRoom {
             const current=await db.get<Stored>('schedule');
             const now=Date.now();
             if(input.create && !current){
-                const state={keys:[crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()],expires:now+30*60000,revision:0,rows:[],monday:input.create};
+                const state={keys:Array.from({length:departments.length+1},()=>crypto.randomUUID()),expires:now+30*60000,revision:0,rows:[],monday:input.create};
                 await db.setAlarm(state.expires);
                 await db.put('schedule',state);
                 return present(state,0,input.room,201);

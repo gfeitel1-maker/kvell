@@ -153,7 +153,7 @@ export async function verify(out) {
                 assert.deepEqual(actual, screens, 'Shared route, toolbar or token drift at ' + width);
                 if(desk) {
                     assert.deepEqual(metrics.dates.map(date=>date.slice(0,3)),['Tue','Wed','Thu','Fri','Sat']);
-                    assert.equal(await chrome.js("return document.querySelectorAll('[data-overview],[data-action=room]').length"),0);
+                    assert.equal(await chrome.js("return document.querySelectorAll('#summer [data-overview]').length"),1);
                 } else assert.deepEqual(metrics.dates,reference.dates,'Week dates must follow ECLC across year boundaries');
                 assert.deepEqual(metrics.panels,reference.panels,'Weekly panel order at ' + width);
                 assert.deepEqual(metrics.nav.filter(k=>k!=='people'),reference.nav.filter(k=>k!=='people'),'Menu order at ' + width);
@@ -248,8 +248,11 @@ export async function verify(out) {
             await waitFor(selector);
             await chrome.js('deep(document,'+JSON.stringify(selector)+')[0].click()');
         };
-        await deskClick('[data-screen="day"]');
+        await deskClick('.room[data-room-id="1"]');
         await waitFor('c-kvell-daily-view');
+        await sleep(100);
+        assert.equal(await chrome.js("return deep(document,'c-kvell-daily-view')[0].shadowRoot.activeElement?.dataset.roomId"),'1',
+            'This week must focus the selected post in Coverage');
         const deskText=()=>chrome.js("return document.getElementById('content').innerText");
         assert.match(await deskText(),/16:00–16:15 · 1 short of 3/);
         assert.match(await deskText(),/1 of 2 posts covered/);
@@ -271,6 +274,31 @@ export async function verify(out) {
         assert.match(await deskText(),/1 of 2 posts covered/);
         await deskClick('[data-action="day:4"]');
         assert.match(await deskText(),/2 of 2 posts covered/);
+        // A Saturday booking changes the actual Tuesday–Saturday board.
+        const deskRoom=await chrome.js(`
+            const original=window.fetch;
+            try {
+                let monday;
+                window.fetch=async (_,options)=>{
+                    monday=JSON.parse(options.body).create;
+                    return Response.json({monday,codes:['owner','camp','school','desk'],department:-1,
+                        expires:Date.now()+60000,rows:[{id:1,person:0,day:40,start:1,end:4,department:2,place:1}],revision:1},{status:201});
+                };
+                document.querySelector('[data-action="room"]').click();
+                document.getElementById('room-create').click();
+                for(let i=0;i<50 && document.getElementById('refresh-room').disabled;i++)await new Promise(resolve=>setTimeout(resolve,20));
+                const fields=document.getElementById('booking').elements;
+                const result={weekday:new Date(monday).getUTCDay(),department:fields.department.value,
+                    dates:[...fields.day.options].slice(0,6).map(o=>o.value),
+                    code:document.getElementById('invite-2').value,
+                    visible:document.getElementById('content').innerText.includes('Alex River')};
+                document.getElementById('room-leave').click();
+                document.getElementById('room-close').click();
+                return result;
+            } finally {window.fetch=original;}
+        `);
+        assert.deepEqual(deskRoom,{weekday:1,department:'2',dates:['1','2','3','4','40','6'],code:'desk',visible:true});
+        assert.doesNotMatch(await deskText(),/Alex River/);
         const saveDesk=async (action,fields)=>chrome.js(`
             const form=document.querySelector('form[data-action="'+${JSON.stringify(action)}+'"]');
             if(!form)throw Error('Missing desk editor');

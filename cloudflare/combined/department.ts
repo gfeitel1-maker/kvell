@@ -1,3 +1,4 @@
+import { locations } from './room.ts';
 import { openWeekdays, type Weekdays } from './calendar.ts';
 
 // Installation data only. The host owns navigation, authority and rendering.
@@ -27,7 +28,7 @@ export const deskProfile: AssignmentProfile = {
 const deskExample = {
     roles:['Associate','Supervisor','On call'],
     units:['Member services'],
-    posts:[['Welcome desk','Check-in']],
+    posts:[locations[2]],
     teams:[['Robin West','Drew Fox','Mika Green'],['Kai Bell','Zoe Cole','Leo Price']],
     relief:['Ivy Hart'],
     peak:{start:'16:00',need:3},
@@ -41,8 +42,9 @@ export function assignmentProfile(profile: AssignmentProfile) {
         ![name, ...Object.keys(campProfile.words).map(key => words[key as keyof typeof words])].every(
             word => typeof word === 'string' && /^[A-Za-z][A-Za-z -]{0,60}$/.test(word)
         )) throw new Error('Invalid assignment profile');
-    // The public room service knows only the seeded Camp fixture identities.
-    return { posts: profile===deskProfile ? deskExample : undefined, minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays), canImport: imports === 'allowed', shared: profile === campProfile };
+    // Only explicit fixtures have a shared pool. Job links remain a separate capability.
+    const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
+    return { posts: profile===deskProfile ? deskExample : undefined, minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays), canImport: imports === 'allowed', room, shared: room!==undefined };
 }
 
 // A shared booking can be released by another director. The local engine
