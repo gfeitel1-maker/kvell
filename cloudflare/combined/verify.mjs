@@ -445,7 +445,7 @@ async function verifyTools(chrome, waitFor) {
         try {
             window.print=()=>{text=deep(document,'c-kvell-app')[0].shadowRoot.querySelector('.print-plan')?.textContent || '';};
             const tool=deep(document,'[data-tool="print"]')[0];
-            if(!tool || tool.disabled)throw Error('Print day unavailable');
+            if(!tool || tool.disabled || tool.getAttribute('aria-disabled')==='true')throw Error('Print day unavailable');
             tool.click();
             await new Promise(resolve=>setTimeout(resolve,60));
             window.dispatchEvent(new Event('afterprint'));
