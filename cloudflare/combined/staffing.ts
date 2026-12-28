@@ -62,7 +62,7 @@ const err = [
     'Confirm this link first.',
     'Not working this week.',
     'Check duty coverage. Release the substitute before changing their placement, duty or working week.',
-    'This post requires clearance. Choose a cleared officer or another post.',
+    'This post requires clearance. Choose a qualified staff member or another post.',
 ];
 function act(op: number, i = 0, v = 0, d = 0) {
     const code = engine.change(op, i, v, d);
@@ -129,6 +129,14 @@ for (const [index, { person, home, weeks }] of seedJobs.entries()) {
     staff.push(person);
     act(17, index, weeks);
     if (person.activity || person.headOf !== undefined) act(23, index, 1);
+}
+const session = posts?.session;
+if (session) {
+    const instructor = seedJobs.findIndex(job=>job.home===session.post);
+    for (const d of seasonDates.keys()) {
+        if (engine.desk_shift(instructor,d,session.post,toMinutes(session.start),toMinutes(session.end),toMinutes(start),toMinutes(end)))
+            throw new Error('Check the instructor and session hours.');
+    }
 }
 if (!posts) act(3, 1, off, 1);
 remember(true); // Seed absence, not a director action.
@@ -269,12 +277,14 @@ function postStaff(g:number,d:number){
     return staff.flatMap((p,i)=>availableOn(i,d) && !busy(i,d) ?
         segments(i,d).filter(s=>s.group===g).map(s=>({...s,name:p.name})):[]);
 }
+const localStaff = (g:number,d:number) => postStaff(g,d).flatMap(p=>p.spans);
 function calculateCoverage(g:number,d:number){
     const full=reliefNames(g,d),partial=partialFor(g,d);
     const relief=full.concat(partial.map(s=>s.name+' (shared) '+s.window));
+    if (session?.post===g) return {...coverageIntervals(session.start,session.end,0,session.need,localStaff(g,d)),relief};
     const need=posts ? requirement(g) : undefined;
     const fixed=posts ? 0 : get(13,g,d);
-    const local=posts ? postStaff(g,d).flatMap(p=>p.spans) : [];
+    const local=posts ? localStaff(g,d) : [];
     // Local and pool IDs both start at zero. Never deduplicate one against the other.
     const shifts=[...local,...partial.map(s=>({...s,person:-1-s.person}))];
     const peak=need && {start:need.at,need:need.peak};
@@ -320,9 +330,9 @@ function relief() {
     if(posts){
         const i=posts.away.person;
         const note=segments(i,d).map(s=>s.note).filter(Boolean).join(', ');
-        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
+        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),session:session?.post===k+1 ? session : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
         const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
-            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No cleared officers')).join('');
+            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
         return card('Post coverage',clearances+(note?row(person(i),note):'')+
             deskEditor({day:d,open:start,close:end,posts:model,spares:deskSpares(d),eligible}));
     }
@@ -958,6 +968,10 @@ function present(target: HTMLElement | null) {
                 notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
                 return;
             }
+            if(session && (values.start>session.start || closing<session.end)){
+                notice.textContent='Keep the session within opening hours. Changes were not saved.';
+                return;
+            }
             if(posts && engine.desk_hours(open,close)){
                 notice.textContent='These hours would cut off a saved shift. Edit the shift first.';
                 return;
@@ -1135,6 +1149,7 @@ function saveDesk(action:string,val:(key:string)=>string){
     if(!posts || !post || !['leave','day'].includes(page))throw new Error(err[1]);
     const time=(key:string)=>validClock(val(key))?serviceTime(val(key)):'';
     if(op==='need'){
+        if (session?.post===g) throw new Error('This post follows its session hours.');
         const base=Number(val('base')),peak=Number(val('peak')),at=time('at');
         if(![base,peak].every(n=>Number.isInteger(n)&&n>=1&&n<=99))
             throw new Error('Enter 1 to 99 staff for each part of the day.');

@@ -1,4 +1,4 @@
-export const editions = new Map([['camp', 'Camp'], ['front-desk', 'Front Desk'], ['security', 'Security']]);
+export const editions = new Map([['camp', 'Camp'], ['front-desk', 'Front Desk'], ['security', 'Security'], ['fitness', 'Fitness']]);
 
 export function selection(ids: readonly string[]) {
     const available = new Map([...editions, ['eclc', 'ECLC']]);

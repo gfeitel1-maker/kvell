@@ -892,8 +892,8 @@ test('old and new documents load their own startup files across one rollout', t 
 });
 
 test('only selected departments appear in owner order with no implicit dependency', () => {
-    const ids = ['security', 'camp', 'eclc', 'front-desk'];
-    for (let mask = 1; mask < 16; mask++) {
+    const ids = ['security', 'camp', 'eclc', 'front-desk', 'fitness'];
+    for (let mask = 1; mask < (1 << ids.length); mask++) {
         const chosen = ids.filter((_, i) => mask & (1 << i));
         assert.deepEqual([...selection(chosen).keys()], chosen);
     }
@@ -1029,4 +1029,20 @@ test('department examples keep stable job order, weekly rotations and independen
         example.groups[0].name = 'Edited';
         assert.notEqual(localProfile(id).example.groups[0].name, 'Edited');
     }
+});
+
+test('Fitness desk, gym and class share a schedule without double counting a trainer', async () => {
+    const {localProfile} = await import('./department.ts');
+    const {postPresence, coverageIntervals} = await import('./staffPlan.ts');
+    const {example, posts, restrictions, shared} = localProfile('fitness');
+    assert.equal(shared, false);
+    assert.deepEqual(example.groups.map(g=>g.name), ['Fitness desk','Gym floor','Studio A']);
+    assert.deepEqual(example.jobs.map(j=>j.home), [1,2,2,3,0,0]);
+    assert.equal(example.jobs[posts.away.person].person.role,'Trainer');
+    assert.deepEqual(restrictions,[{post:3,jobs:[4,6]}]);
+    const spans = postPresence(1,{start:'08:30',end:'16:30'},posts.away).spans;
+    assert.deepEqual(spans.map(s=>[s.start,s.end]),[['08:30','09:00'],['10:00','16:30']]);
+    const {start,end,need} = posts.session;
+    assert.deepEqual(coverageIntervals(start,end,0,need,[]).under,[{start,end,short:1}]);
+    assert.deepEqual(coverageIntervals(start,end,0,need,[{person:5,start,end}]).under,[]);
 });
