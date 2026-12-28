@@ -162,8 +162,41 @@ impl Camp {
         }
         Ok(())
     }
+    // Preview and commit use the same eligible weekdays, beginning no earlier than today.
+    fn open_days(&self, id: usize, first: usize) -> u32 {
+        let Some(job) = self.jobs.get(id) else {
+            return 0;
+        };
+        if !job.available(first)
+            || job.group == 0
+            || job.stale
+            || job.has_duty
+            || self.open().is_err()
+        {
+            return 0;
+        }
+        (first..(first / 5 + 1) * 5)
+            .filter(|&d| {
+                job.week[d] == 0 && job.conflict != Some(d % 5) && self.covering(id, d).is_none()
+            })
+            .fold(0, |mask, d| mask | (1 << (d % 5)))
+    }
     fn command(&mut self, op: u32, id: usize, value: u32, day: usize) -> Result {
         match op {
+            26 => {
+                self.open()?;
+                if value == 0 || self.open_days(id, day) != value {
+                    return Err(Error::Invalid);
+                }
+                let mut next = self.clone();
+                let group = next.jobs[id].group;
+                for d in day..(day / 5 + 1) * 5 {
+                    if value & (1 << (d % 5)) != 0 {
+                        next.assign(id, d, group)?;
+                    }
+                }
+                *self = next;
+            }
             23 => {
                 self.open()?;
                 if value > 1
@@ -466,6 +499,7 @@ pub extern "C" fn camp_read(key: u32, id: usize, day: usize) -> u32 {
     CAMP.with_borrow(|c| {
         let j = c.jobs.get(id);
         match key {
+            20 => c.open_days(id, day),
             19 => c.can_spare(id, day) as u32,
             1 => c.recovering as u32,
             2 => c.disabled as u32,
@@ -507,6 +541,33 @@ fn main() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fill_only_the_reviewed_open_days() {
+        let mut c = Camp::default();
+        for _ in 0..2 {
+            c.command(1, 0, 0, 0).unwrap();
+        }
+        c.command(2, 0, 1, 0).unwrap();
+        c.command(3, 0, 2, 1).unwrap();
+        c.jobs[0].conflict = Some(2);
+        let mask = c.open_days(0, 1);
+        assert_eq!(mask, 24);
+        c.command(3, 0, OFF, 3).unwrap();
+        assert_eq!(c.command(26, 0, mask, 1), Err(Error::Invalid));
+        assert_eq!(c.jobs[0].week[4], 0);
+        c.command(26, 0, 16, 1).unwrap();
+        assert_eq!(c.jobs[0].week[..6], [0, 2, 0, OFF, 1, 0]);
+        assert!(c.command(26, 0, 16, 1).is_err());
+        c.jobs[0].stale = true;
+        assert_eq!(c.open_days(0, 5), 0);
+        c.jobs[0].stale = false;
+        c.jobs[0].has_duty = true;
+        assert_eq!(c.open_days(0, 5), 0);
+        c.jobs[0].has_duty = false;
+        c.jobs[0].weeks = 1;
+        assert_eq!(c.open_days(0, 5), 0);
+        assert_eq!(c.open_days(0, DAYS), 0);
+    }
     #[test]
     fn decisions_survive_retries() {
         let mut c = Camp::default();
