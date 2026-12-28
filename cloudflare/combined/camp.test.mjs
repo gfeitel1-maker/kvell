@@ -278,3 +278,31 @@ test('A local job with a matching name stays local, detached shared records fail
     assert.equal(saveSchool({type:'removeRecord',kind:'cover',id:'shared-cover-1'}).ok,false);
     assert.deepEqual(projectSchool({teachers:[local]}),{teachers:[local]});
 });
+
+test('assignment targets are fixed before seeding and drive the actual staffing engine', () => {
+    const { change, camp_read: read } = new WebAssembly.Instance(module).exports;
+    for (const [min, ideal] of [[0,1],[3,2],[1,65536]]) assert.notEqual(change(20,min,ideal),0);
+    assert.equal(change(20,1,2),0);
+    assert.notEqual(change(20,2,3),0);
+    assert.equal(change(1),0);
+    assert.equal(change(1),0);
+    for (let i=0; i<2; i++) {
+        assert.equal(change(2),0);
+        assert.equal(change(3,i,1,0),0);
+        assert.equal(read(14,1,0),0);
+        assert.equal(read(15,1,0),i);
+        if (!i) assert.notEqual(change(19,i,2,0),0);
+    }
+    assert.equal(change(19,1,2,0),0);
+    assert.equal(read(13,1,0),1);
+    assert.equal(read(13,2,0),1);
+    assert.notEqual(camp().change(20,1,2),0);
+});
+
+test('only the built-in seed can share identities, and invalid profile data fails closed', async () => {
+    const { assignmentProfile, campProfile } = await import('./department.ts');
+    assert.equal(assignmentProfile(campProfile).shared, true);
+    assert.equal(assignmentProfile({...campProfile}).shared, false);
+    for (const fields of [{minimum:0},{minimum:1.5},{ideal:1},{ideal:65536},{imports:'yes'},{words:{}},{name:'<script>'}])
+        assert.throws(() => assignmentProfile({...campProfile,...fields}));
+});

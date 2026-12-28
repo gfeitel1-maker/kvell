@@ -1,3 +1,4 @@
+import { assignmentProfile, campProfile } from './department.ts';
 import type { DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
@@ -7,13 +8,17 @@ type Engine = {
 };
 const { instance } = await WebAssembly.instantiateStreaming(fetch('/camp.wasm'));
 const engine = instance.exports as unknown as Engine;
+const configured = document.querySelector<HTMLMetaElement>('meta[name="assignment-profile"]');
+export const profile = assignmentProfile(configured ? JSON.parse(configured.content) : campProfile);
+const { minimum, ideal, canImport } = profile;
+if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
 const get = (key: number, i = 0, d = 0) => engine.camp_read(key, i, d) >>> 0;
 const el = (id: string) => document.getElementById(id)!;
 // Command and field IDs follow the tiny Camp ABI in door/examples/camp.rs.
 const err = [
     '',
     'Check this selection.',
-    'Camp is closed.',
+    profile.words.center+' is closed.',
     'Refresh availability before assigning this person.',
     'Unavailable on Wednesday.',
     'Only the owner can do this.',
@@ -45,19 +50,11 @@ const weekDays = (w: number) =>
         .map((d) => d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + ' ' + d.getUTCDate());
 let days = weekDays(0);
 const roles = ['Counselor', 'Unit head', 'Director', 'Specialist', 'Counselor in training'];
-let camp = 'Willow Day Camp',
+let camp = profile.name,
     start = '08:30',
     end = '16:30',
     breaks = 0;
-export const campWords = {
-        center: 'Camp',
-        teacher: 'staff member',
-        teachers: 'staff',
-        room: 'group',
-        rooms: 'groups',
-        ageGroup: 'unit',
-        ageGroups: 'units',
-    };
+export const campWords = profile.words;
 const units = ['Sprouts', 'Trailblazers', 'Explorers', 'Pathfinders', 'Voyagers'];
 const groups = [
     ['Acorns', 'Maples', 'Willows'],
@@ -76,7 +73,7 @@ function record(area:string,label:string){
 const absenceDetails=new Map<string,{reason?:string;requestId?:string}>();
 const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: datesOfSeason[3].toISOString().slice(0,10), endDate: datesOfSeason[3].toISOString().slice(0,10), status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
 const messages: Message[] = [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
-    subject: 'Camp check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
+    subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
 let recorded=0;
 function remember() {
     while (recorded < get(10)) {
@@ -86,7 +83,7 @@ function remember() {
     }
 }
 let day = firstDay,
-    page = 'This week',
+    page = 'home',
     message = '',
     draft = '',
     pasted = '',
@@ -158,9 +155,11 @@ const card = (title: string, body: string) =>
 const row = (a: string, b = '') => `<div class="kv-row row kv-small-muted"><strong>${a}</strong>${b}</div>`;
 const btn = (label: string, action: string, cls = 'kv-button kv-button_secondary') =>
     `<button class="${cls}" data-action="${action}">${label}</button>`;
+const minimumLabel = minimum === 2 ? 'two' : String(minimum);
+const cap = (word: string) => word.charAt(0).toUpperCase()+word.slice(1);
 const tab = (s: string, a: string, current: boolean) =>
     `<button class="kv-button kv-button_text kv-focus ${current ? 'kv-selected' : ''}" aria-current="${current}" data-action="${a}">${s}</button>`;
-const nav = (list: string[]) => list.map((s) => tab(s, 'go:' + s, page === s)).join('');
+
 const select = (label: string, key: string, opts: string[], value: number) =>
     `<label class="kv-field">${label}<select class="kv-select" name="${key}">${opts.map((s, i) => `<option value="${i}" ${i === value ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`;
 const field = (label: string, key: string, value = '', type = 'text') =>
@@ -231,13 +230,13 @@ function matrix() {
 }
 let wholeWeek = false;
 function missingGroups(d: number) {
-    return groups.flatMap((_, k) => count(k+1,week*5+d)<2 ? [String(k + 1)] : []);
+    return groups.flatMap((_, k) => count(k+1,week*5+d)<minimum ? [String(k + 1)] : []);
 }
 function atGoal(d: number) {
-    return groups.filter((_, k) => count(k+1,week*5+d)>=3).length;
+    return groups.filter((_, k) => count(k+1,week*5+d)>=ideal).length;
 }
 const busy = (i:number,d:number) => get(7,i) || (get(6,i) && d%5===2);
-const sharedAt=(d:number)=>campFloats(datesOfSeason[d].toISOString().slice(0,10),start,end);
+const sharedAt=(d:number)=>!profile.shared ? [] : campFloats(datesOfSeason[d].toISOString().slice(0,10),start,end);
 const reliefNames=(g:number,d:number)=>sharedAt(d).filter(t=>t.group===g).map(t=>t.name);
 const count = (g:number,d:number) => get(13,g,d)+reliefNames(g,d).length;
 function relief() {
@@ -247,16 +246,16 @@ function relief() {
     const shortages=missingGroups(day).map(Number).map(g=>{
         const candidates=staff.flatMap((p,i)=>{
             const source=job(i);
-            if(p.role!=='Counselor'||!working(i)||busy(i,d)||source===off||source===g|| (source && count(source,d)<=2))return [];
+            if(p.role!=='Counselor'||!working(i)||busy(i,d)||source===off||source===g|| (source && get(13,source,d)<=minimum))return [];
             const rank=!source?0:groups[source-1].unit===groups[g-1].unit?1:2;
             return [{i,rank,source}];
         }).sort((a,b)=>a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
         const options=candidates.map(({i,source})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
             staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(reliefNames(source,d)).join(', ')+')':'')+
             btn('Assign '+person(i),'relief:'+i+':'+g)));
-        return card(group(g)+' · '+count(g,d)+' of 2 · '+days[day],
+        return card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
-            (!options.length?'<p>No free counselor or group with a spare. Review duties in Coverage.</p>':''));
+            (!options.length?'<p>No free counselor or '+campWords.room+' with a spare. Review duties in Coverage.</p>':''));
     });
     return shortages.join('')+(duties.length?card('Duties to review',duties.join('')):'');
 }
@@ -265,7 +264,7 @@ function notify(i:number,d:number,g:number) {
     const id='cover-'+i+'-'+d+'-'+get(10);
     const body=labelDay(d)+' · Please cover '+groups[g-1].name+'.';
     changes.set(id,{i,d,g,name:groups[g-1].name});
-    messages.push({kind:'new',channel:'email',before:'[]',id,teacherId:String(i+1),subject:'Camp coverage',body,kvellText:body,
+    messages.push({kind:'new',channel:'email',before:'[]',id,teacherId:String(i+1),subject:profile.words.center+' coverage',body,kvellText:body,
         status:'draft',edited:false,changedSinceEdit:false});
 }
 function reconcile(){
@@ -283,7 +282,7 @@ function impact(i:number,target:number,span:boolean) {
         const source=job(i,k), d=week*5+k;
         if(target && (busy(i,d)||source===off)) return ''; // engine refuses the entire move
         if(source===target || source===off)continue;
-        if(source && !busy(i,d) && count(source,d)<=2)
+        if(source && !busy(i,d) && count(source,d)<=minimum)
             warnings.push(days[k]+': '+group(source)+' would have '+(count(source,d)-1)+' left.');
         if(!source && target && duty(staff[i]))
             warnings.push(days[k]+': '+esc(roleName(staff[i]))+' would need cover.');
@@ -295,7 +294,7 @@ function coveragePlan(date:string): DayPlan {
     const hours={open:start,close:end};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
         const have=count(k+1,week*5+day);
-        const need=2;
+        const need=minimum;
         const interval={start,end};
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required:[{...interval,need}],
             staffing:[{...interval,need,have}],under:have<need?[{...interval,short:need-have}]:[],
@@ -308,7 +307,7 @@ const seasonDates=datesOfSeason.map(d=>d.toISOString().slice(0,10));
 let review='';
 function board() {
     if(coverageView!=='rooms')return '<div id="shared"></div>';
-    const partial=partialCamp(datesOfSeason[week*5+day].toISOString().slice(0,10),start,end);
+    const partial=!profile.shared ? [] : partialCamp(datesOfSeason[week*5+day].toISOString().slice(0,10),start,end);
     const gaps = days.flatMap((label, d) => {
         const missing = missingGroups(d);
         return missing.length ? [row(missing.map(id => group(Number(id))).join(', '), btn('View ' + label, 'edit:' + d))] : [];
@@ -316,8 +315,8 @@ function board() {
     return (
         (viewDay ? '' : dates()) +
         '<div class="kv-actions"><span class="kv-small-strong" data-day-summary>'+ (groups.length-missingGroups(day).length) +
-        ' of '+groups.length+' groups covered · '+atGoal(day)+' with 3+</span>'+(viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1'))+
-        btn('Shared staffing','room')+'</div>'+review+
+        ' of '+groups.length+' '+campWords.rooms+' covered · '+atGoal(day)+' with '+ideal+'+</span>'+(viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1'))+
+        (profile.shared ? btn('Shared staffing','room') : '')+'</div>'+review+
         (viewDay ? '<div id="shared"></div>' : '')+
         (partial.length?card('Shared shifts outside the full-day count',partial.map(t=>row(t.name,esc(groups[t.group].name)+' · '+t.window)).join('')):'') +
         (viewDay ? '' : '<div class="kv-actions">' +
@@ -325,7 +324,7 @@ function board() {
         tab('Whole week', 'scope:1', wholeWeek) +
         '</div><div id="shared"></div>') +
         relief() +
-        (gaps.length ? card('Below two this week', gaps.join('')) : '') +
+        (gaps.length ? card('Below '+minimumLabel+' this week', gaps.join('')) : '') +
         card(
             'Time off',
             staff.map((_, i) => (job(i) === off ? row(person(i), btn('Cancel time off', 'clear:' + i)) : '')).join('') ||
@@ -341,8 +340,8 @@ function edit(i: number) {
             Array.from({length: 8}, (_, w) => get(12,i,w*5) ? w+1 : null).filter(Boolean).join(', ') + '</p>' : '') +
             field('Name', 'name', p?.name) +
             select('Job / role', 'role', roles, p ? roles.indexOf(p.role) : 0) +
-            select('Home group', 'group', picks(), p ? get(8, i) : 0),
-        p ? 'Save' : 'Add staff',
+            select('Home '+campWords.room, 'group', picks(), p ? get(8, i) : 0),
+        p ? 'Save' : 'Add '+campWords.teachers,
     );
 }
 let selected = -1;
@@ -351,12 +350,12 @@ function people() {
     return (
         '<div class="kv-actions">' +
 
-        btn('Import staff', 'go:Import') +
+        (canImport ? btn('Import '+campWords.teachers, 'go:import') : '') +
         '</div>' +
         '<div id="shared">' +
         card(
-            editing ? person(selected) : selected === staff.length ? 'Add staff' : 'Staff details',
-            selected < 0 ? '<p>Select a person to edit their job or home group.</p>' : edit(selected),
+            editing ? person(selected) : selected === staff.length ? 'Add '+campWords.teachers : cap(campWords.teachers)+' details',
+            selected < 0 ? '<p>Select a person to edit their job or home '+campWords.room+'.</p>' : edit(selected),
         ) +
         '</div>'
     );
@@ -367,27 +366,28 @@ function structure() {
     const { kind, index } = editingGroup;
     const unit = kind === 'unit';
     const name = unit ? units[index] : groups[index]?.name;
-    const title = name ? esc(name) : 'New ' + kind;
-    const fields = unit ? field('Unit', 'name', name) :
-        field('Group', 'name', name) + select('Unit', 'unit', units, groups[index]?.unit ?? editingGroup.unit);
-    return '<div id="shared">' + card(title, form(kind + ':' + index, fields, name ? 'Save' : 'Add ' + kind) +
+    const noun = unit ? campWords.ageGroup : campWords.room;
+    const title = name ? esc(name) : 'New ' + noun;
+    const fields = unit ? field(cap(campWords.ageGroup), 'name', name) :
+        field(cap(campWords.room), 'name', name) + select(cap(campWords.ageGroup), 'unit', units, groups[index]?.unit ?? editingGroup.unit);
+    return '<div id="shared">' + card(title, form(kind + ':' + index, fields, name ? 'Save' : 'Add ' + noun) +
         btn('Close', 'closegroup')) + '</div>';
 }
 function intake() {
     return card(
-        'Import staff',
-        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional Group, separated by tabs. Each row creates a separate job. Link people separately in Owner review.</p>' +
+        'Import '+campWords.teachers,
+        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Each row creates a separate job. Link people separately in Owner review.</p>' +
             '<div class="kv-actions tabs">' +
             btn('Use example', 'example') +
-            '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09Group%0A">Download template</a></div>' +
+            '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09'+encodeURIComponent(cap(campWords.room))+'%0A">Download template</a></div>' +
             form(
                 'paste',
-                '<label class="kv-field">Staff rows<textarea class="kv-textarea" name="rows" required maxlength="24000">' +
+                '<label class="kv-field">'+cap(campWords.teachers)+' rows<textarea class="kv-textarea" name="rows" required maxlength="24000">' +
                     esc(pasted) +
                     '</textarea></label>',
                 'Check rows',
             ) +
-            (draft ? form('commit', draft, 'Add to staff') : ''),
+            (draft ? form('commit', draft, 'Add to '+campWords.teachers) : ''),
     );
 }
 function future() {
@@ -408,7 +408,7 @@ function future() {
 function owner() {
     if (!get(3))
         return card(
-            get(1) ? 'Scheduling closed for recovery' : get(2) ? 'Camp disabled' : 'Owner review',
+            get(1) ? 'Scheduling closed for recovery' : get(2) ? profile.words.center+' disabled' : 'Owner review',
             '<p>Switch to the owner example to manage links, recovery and departments.</p>',
         );
     if (get(1))
@@ -422,9 +422,9 @@ function owner() {
                             : '',
                     )
                     .join('') +
-                btn('Reopen Camp', 'reopen'),
+                btn('Reopen '+profile.words.center, 'reopen'),
         );
-    if (get(2)) return card('Camp is disabled', btn('Enable Camp', 'enable'));
+    if (get(2)) return card(profile.words.center+' is disabled', btn('Enable '+profile.words.center, 'enable'));
     return (
         card(
             'Review job links',
@@ -450,22 +450,22 @@ function owner() {
                 btn('Start reconciliation', 'recover'),
         ) +
         card(
-            'Disable Camp',
+            'Disable '+profile.words.center,
             '<p>Review assignments across the season. Disabling preserves assignments and history.</p>' +
                 future() +
                 btn('I reviewed future work', 'review') +
-                (get(4) ? btn('Disable Camp', 'disable') : ''),
+                (get(4) ? btn('Disable '+profile.words.center, 'disable') : ''),
         )
     );
 }
 function view() {
-    if (page === 'History')
+    if (page === 'history')
         return '<div id="shared"></div>';
     if(get(1)||get(2))return owner();
-    if(page==='Owner review')return owner();
-    if (page === 'Calendar')
+    if(page==='people')return owner();
+    if (page === 'calendar')
         return '<div id="shared">'+matrix() + card(
-            'Staff by day',
+            cap(campWords.teachers)+' by day',
             staff
                 .map((p, i) =>
                     expand(
@@ -476,15 +476,15 @@ function view() {
                 )
                 .join(''),
         )+'</div>';
-    if (page === 'Coverage') return board();
-    if (page === 'Staff') return people() + card('Without a home group',
+    if (page === 'day') return board();
+    if (page === 'teachers') return people() + card('Without a home '+campWords.room,
         staff.map((p, i) => !get(8,i) && !duty(p) ? row(person(i), btn('Edit staff', 'editstaff:' + i)) : '').join('') ||
-            '<p>All staff have home groups.</p>');
-    if (page === 'Groups') return structure();
-    if (page === 'Import') return '<div id="shared">'+intake()+'</div>';
-    if (page === 'Setup')
-        return '<div id="shared"><div slot="team" class="kv-actions">'+nav(['Groups','Staff'])+'</div></div>';
-    if (page === 'Time off')
+            '<p>All '+campWords.teachers+' have home '+campWords.rooms+'.</p>');
+    if (page === 'rooms') return structure();
+    if (page === 'import') return '<div id="shared">'+intake()+'</div>';
+    if (page === 'setup')
+        return '<div id="shared"><div slot="team" class="kv-actions">'+tab(cap(campWords.rooms),'go:rooms',false)+tab(cap(campWords.teachers),'go:teachers',false)+'</div></div>';
+    if (page === 'leave')
         return (
             dates() + relief() + '<div id="shared"></div>' +
             card(
@@ -500,16 +500,16 @@ function view() {
                     .join(''),
             )
         );
-    if (page === 'To send' && staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))))
+    if (page === 'tosend' && staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))))
         return (
             dates() +
             card(
                 'Check availability',
                 '<p>Refresh availability and resolve conflicts before sharing this day.</p>' +
-                    btn('Check coverage', 'go:Coverage'),
+                    btn('Check coverage', 'go:day'),
             )
         );
-    if (page === 'To send')
+    if (page === 'tosend')
         return (
             '<div id="shared"></div>' + dates() +
             card(
@@ -539,7 +539,7 @@ type QueueAction = {type:'removeRecord'; kind:'absence'; id:string} | Edit | { t
 
 // No transport. Validate a whole request before changing any assignment.
 function queueAction(change: QueueAction) {
-    const invalid = () => { throw new Error('Check this action. Camp supports full days in the current season.'); };
+    const invalid = () => { throw new Error('Check this action. '+campWords.center+' supports full days in the current season.'); };
     if (get(1) || get(2)) return invalid();
     if(change.type==='removeRecord'){
         const match=/^absence-(\d+)-(\d+)$/.exec(change.id);
@@ -624,11 +624,11 @@ function present(target: HTMLElement | null) {
     const today = date(day);
     const words = campWords;
     const teachers = staff.flatMap((p, i) =>
-        page === 'Coverage' && (!working(i) || job(i) === off)
+        page === 'day' && (!working(i) || job(i) === off)
             ? []
             : [{ id: String(i + 1), name: p.name, role: roleName(p), active: true, email: 'staff' + i + '@example.invalid' }],
     );
-    const shared=page==='Coverage'&&!wholeWeek?sharedAt(week*5+day):[];
+    const shared=page==='day'&&!wholeWeek?sharedAt(week*5+day):[];
     const data: Records = {
         words,
         center: { name:camp, channels: ['email', 'copy'], defaultChannel: 'email', openWeekdays: [1, 2, 3, 4, 5], openTime: start, closeTime: end },
@@ -644,8 +644,8 @@ function present(target: HTMLElement | null) {
         })),
         usualBlocks: [...teachers,...shared].flatMap((t) => {
             const i = Number(t.id) - 1,
-                group = 'group' in t ? t.group : page === 'Staff' || page === 'Groups' ? get(8, i) : job(i);
-            return (page === 'Groups' ? [1, 2, 3, 4, 5] : [day + 1]).map(weekday => ({
+                group = 'group' in t ? t.group : page === 'teachers' || page === 'rooms' ? get(8, i) : job(i);
+            return (page === 'rooms' ? [1, 2, 3, 4, 5] : [day + 1]).map(weekday => ({
                 id: 'shift-' + t.id + '-' + weekday,
                 teacherId: t.id,
                 weekday,
@@ -671,7 +671,7 @@ function present(target: HTMLElement | null) {
             date: date(d),
             name: labelDay(week * 5 + d),
             missing, absent,
-            line: (missing.length ? missing.length + ' below 2' : '2+ per group') + ' · ' + away + ' absent'+(uncovered(d).length?' · Review duties':''),
+            line: (missing.length ? missing.length + ' below '+minimum : minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(uncovered(d).length?' · Review duties':''),
             chosen: d === day,
         };
     });
@@ -679,7 +679,7 @@ function present(target: HTMLElement | null) {
     mount({
         target, breaks,
         onSettings(values){
-            if(get(1)||get(2)||page!=='Setup')return;
+            if(get(1)||get(2)||page!=='setup')return;
             const name=values.name.trim();
             const valid=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
             const notice=el('notice');
@@ -692,17 +692,17 @@ function present(target: HTMLElement | null) {
                 start=values.start;
                 end=values.end;
                 breaks=values.breaks;
-                record('Setup','Camp settings saved · '+camp+' · '+start+'–'+end);
+                record('Setup',profile.words.center+' settings saved · '+camp+' · '+start+'–'+end);
             }
-            notice.textContent='Camp settings saved.';
+            notice.textContent=profile.words.center+' settings saved.';
         },
         history:log, coverageView, initialDay:seasonDates[firstDay],
         season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(39)},
-        assignmentDays:page==='Coverage' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
-            missing:groups.filter((_,k)=>count(k+1,d)<2).map(g=>g.name),
+        assignmentDays:page==='day' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
+            missing:groups.filter((_,k)=>count(k+1,d)<minimum).map(g=>g.name),
             out:staff.filter((_,i)=>get(9,i,d)===off).map(p=>p.name)
         }])):undefined,
-        grid:!closed && page==='Coverage' && coverageView==='rooms' && viewDay ? coveragePlan(today):undefined,
+        grid:!closed && page==='day' && coverageView==='rooms' && viewDay ? coveragePlan(today):undefined,
         screen: page,
         data: closed ? { words, teachers: [], rooms: [] } : data,
         today,
@@ -744,9 +744,9 @@ function present(target: HTMLElement | null) {
                 run('layout:0');
                 return;
             }
-            if (key === 'add' && page==='Staff') return run('editstaff:'+staff.length);
+            if (key === 'add' && page==='teachers') return run('editstaff:'+staff.length);
             if (key === 'previous' || key === 'next' || key === 'today') {
-                if(page==='Coverage'){
+                if(page==='day'){
                     const dir=key==='next'?1:-1;
                     let next=week*5+day+dir*(coverageView==='week'?5:1);
                     if(coverageView==='month'){
@@ -769,7 +769,7 @@ function present(target: HTMLElement | null) {
                 run('week:' + n);
                 return;
             }
-            if (key === 'Coverage' && id) {
+            if (key === 'day' && id) {
                 const selectedDay = datesOfSeason.findIndex(d => d.toISOString().slice(0,10) === id);
                 if (selectedDay < 0) {
                     el('notice').textContent='Choose a weekday from '+labelDay(0)+' to '+labelDay(39)+'.';
@@ -779,11 +779,11 @@ function present(target: HTMLElement | null) {
                 days=weekDays(week);
                 day=selectedDay%5;
             }
-            if (key === 'Groups' && id) return run('editgroup:' + (Number(id) - 1));
+            if (key === 'rooms' && id) return run('editgroup:' + (Number(id) - 1));
             if (key === 'add-room') return run('editgroup:' + groups.length + ':' + (id || '1'));
             if (key === 'add-age-group') return run('editunit:' + units.length);
             if (key === 'unit' && id) return run('editunit:' + (Number(id) - 1));
-            if (key === 'Staff' && id) run('editstaff:' + (Number(id) - 1));
+            if (key === 'teachers' && id) run('editstaff:' + (Number(id) - 1));
             else run('go:' + key);
         },
         onDay(value) {
@@ -796,9 +796,9 @@ function present(target: HTMLElement | null) {
             run('editstaff:' + (Number(id) - 1));
         },
         onMove(id, room) {
-            const person= floatIndex(id);
+            const person= profile.shared ? floatIndex(id) : -1;
             if(person>=0){
-                if(page!=='Coverage'||wholeWeek||get(1)||get(2))return;
+                if(page!=='day'||wholeWeek||get(1)||get(2))return;
                 void placeFloat(person,today,start,end,Number(room)).then(ok=>{
                     message=ok?(room?'Shared assignment saved.':'Shared assignment released.'):'Open Shared staffing to refresh or release the existing assignment.';
                     if(document.getElementById('content'))show();
@@ -808,7 +808,7 @@ function present(target: HTMLElement | null) {
             const form = new FormData();
             form.set('group', room ?? '0');
             form.set('span', wholeWeek ? '1' : '0');
-            run((page === 'Groups' ? 'home:' : 'assign:') + (Number(id) - 1), form);
+            run((page === 'rooms' ? 'home:' : 'assign:') + (Number(id) - 1), form);
         },
     });
 }
@@ -835,7 +835,7 @@ function checkRows() {
     batch = rows.map(([name, role, g, ...extra], i) => {
         const k = g ? picks().indexOf(g) : 0;
         if (extra.length || name.length > 75 || !name || !role)
-            throw new Error('Check row ' + (i + 1) + '. Enter a name and job, plus an optional group.');
+            throw new Error('Check row ' + (i + 1) + '. Enter a name and job, plus an optional '+campWords.room+'.');
         return { name, role, group: k };
     });
     draft = batch
@@ -850,13 +850,14 @@ function checkRows() {
                     [...roles, 'Check ' + b.role],
                     roles.includes(b.role) ? roles.indexOf(b.role) : roles.length,
                 ) +
-                select('Group', 'group' + i, [...picks(), 'Check group'], b.group < 0 ? picks().length : b.group) +
+                select(cap(campWords.room), 'group' + i, [...picks(), 'Check '+campWords.room], b.group < 0 ? picks().length : b.group) +
                 '</div>',
         )
         .join('');
 }
 function action(a: string, f = new FormData()) {
     const [op, x] = a.split(':');
+    if (!canImport && ['example','paste','commit'].includes(op)) return;
     const i = Number(x);
     const val = (k: string) => String(f.get(k) ?? '').trim();
     const name = val('name');
@@ -866,18 +867,19 @@ function action(a: string, f = new FormData()) {
         case 'editgroup':
         case 'editunit':
             editingGroup = { kind: op === 'editgroup' ? 'group' : 'unit', index: i, unit: Number(a.split(':')[2] ?? 1) - 1 };
-            page = 'Groups';
+            page = 'rooms';
             break;
         case 'closegroup':
             editingGroup = null;
             break;
         case 'go':
+            if (!isRoute(x)) return;
             coverageView='rooms';
             viewDay=true;
             editingGroup = null;
             selected = -1;
             wholeWeek = false;
-            page = x === 'Camp' ? 'This week' : x;
+            page = x;
             pending = -1;
             draft = '';
             batch = [];
@@ -896,7 +898,7 @@ function action(a: string, f = new FormData()) {
             break;
         case 'editstaff':
             selected = i;
-            page = 'Staff';
+            page = 'teachers';
             break;
         case 'day':
             day = i;
@@ -905,7 +907,7 @@ function action(a: string, f = new FormData()) {
             coverageView='rooms';
             viewDay=true;
             day = i;
-            page = 'Coverage';
+            page = 'day';
             break;
         case 'access':
             act(13, 0, 1 - get(3));
@@ -964,11 +966,11 @@ function action(a: string, f = new FormData()) {
             break;
         case 'disable':
             act(11);
-            record('Setup','Camp disabled after review');
+            record('Setup',profile.words.center+' disabled after review');
             break;
         case 'enable':
             act(12);
-            record('Setup','Camp enabled');
+            record('Setup',profile.words.center+' enabled');
             break;
         default:
             if (get(1) || get(2)) throw new Error(err[2]);
@@ -976,7 +978,7 @@ function action(a: string, f = new FormData()) {
             switch (op) {
                 case 'home':
                     act(14, i, +val('group'));
-                    message = 'Home group updated. Daily coverage is unchanged.';
+                    message = 'Home '+campWords.room+' updated. Daily coverage is unchanged.';
                     break;
                 case 'relief': {
                     const g=Number(a.split(':')[2]), d=week*5+day;
@@ -1021,26 +1023,26 @@ function action(a: string, f = new FormData()) {
                         act(14, i, g);
                         staff[i] = staff[i].role === role ? { ...staff[i], name } : { name, role };
                     }
-                    message = 'Staff saved.';
+                    message = cap(campWords.teachers)+' saved.';
                     break;
                 }
                 case 'unit':
                     if (units.some((u, k) => k !== i && u.toLowerCase() === name.toLowerCase()))
-                        throw new Error('That unit already exists.');
+                        throw new Error('That '+campWords.ageGroup+' already exists.');
                     units[i] = name;
                     editingGroup = null;
-                    message = 'Unit saved.';
+                    message = cap(campWords.ageGroup)+' saved.';
                     break;
                 case 'group':
                     if (
                         ['unassigned', 'time off'].includes(name.toLowerCase()) ||
                         groups.some((g, k) => k !== i && g.name.toLowerCase() === name.toLowerCase())
                     )
-                        throw new Error('Choose a unique group name.');
+                        throw new Error('Choose a unique '+campWords.room+' name.');
                     if (i === groups.length) act(1);
                     groups[i] = { name, unit: +val('unit') };
                     editingGroup = null;
-                    message = 'Group saved.';
+                    message = cap(campWords.room)+' saved.';
                     break;
                 case 'example':
                     pasted = 'Alex Reed\tUnit head\t' + groups[0].name + '\nSam Lee\tCounselor';
@@ -1056,14 +1058,14 @@ function action(a: string, f = new FormData()) {
                         const r = val('role' + n),
                             g = val('group' + n);
                         if (!r || !g || !roles[+r] || !picks()[+g])
-                            throw new Error('Check the role and group on row ' + (n + 1) + '. Nothing added.');
+                            throw new Error('Check the role and '+campWords.room+' on row ' + (n + 1) + '. Nothing added.');
                         return { name: b.name, role: roles[+r], group: +g };
                     });
                     accepted.forEach((b) => add(b.name, b.role, b.group));
                     message = batch.length + ' jobs added. No links created.';
                     draft = pasted = '';
                     batch = [];
-                    page = 'Staff';
+                    page = 'teachers';
                     break;
                 }
                 default:
@@ -1109,7 +1111,9 @@ el('workspace').addEventListener('input', (e) => {
     }
 });
 el('access').onclick = () => run('access');
-export function startWorkspace(render: typeof mount) {
+let isRoute: (key: string) => boolean;
+export function startWorkspace(accept: typeof isRoute, render: typeof mount) {
+    isRoute = accept;
     mount = render;
     show();
 }
@@ -1122,6 +1126,6 @@ export function campSummary() {
         const conflicts=staff.filter((_,i)=>working(i,k)&&job(i,k)!==off&&busy(i,d)).length;
         return {label,date:datesOfSeason[d].toISOString().slice(0,10),
             text:get(1)||get(2)?'Closed for review':
-            missingGroups(k).length+' below two · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' duties to review'};
+            missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' duties to review'};
     });
 }

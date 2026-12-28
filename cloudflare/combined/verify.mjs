@@ -37,6 +37,16 @@ export async function verify(out) {
         }
         if (name === 'camp.wasm') await pending;
         response.writeHead(200, { 'Content-Type': mime[name.split('.').at(-1)], 'Content-Security-Policy': csp });
+        if (request.url === '/camp.html?fixture') {
+            // Only this loopback server provides a second installation. No public query switch.
+            const fixture = {
+                name: 'Workshop', minimum: 1, ideal: 2, imports: 'disabled',
+                words: {center:'Workshop', teacher:'maker', teachers:'makers', room:'studio', rooms:'studios', ageGroup:'team', ageGroups:'teams'}
+            };
+            response.end(readFileSync(join(out, name),'utf8').replace('</head>',
+                `<meta name="assignment-profile" content='${JSON.stringify(fixture)}'></head>`));
+            return;
+        }
         response.end(readFileSync(join(out, name)));
     });
     server.listen(0, '127.0.0.1');
@@ -169,6 +179,35 @@ export async function verify(out) {
                 console.log('Shared screens and equal day boxes passed at ' + width);
             }
         }
+        await chrome.send('Page.navigate', { url: url + 'camp.html?fixture' });
+        await waitFor('meta[name="assignment-profile"]');
+        await waitFor('c-kvell-home');
+        for (const [key, component] of [
+            ['rooms','rooms'], ['day','daily-view'], ['teachers','teachers'], ['calendar','school-year'],
+            ['leave','leave'], ['tosend','to-send'], ['setup','setup'], ['home','home']
+        ]) {
+            await chrome.js(`deep(document,'[data-screen="${key}"]')[0].click()`);
+            await waitFor('#summer c-kvell-app');
+            await waitFor('c-kvell-'+component);
+            assert(await chrome.js(`
+                const find = sel => deep(document,sel).find(el=>el.getClientRects().length);
+                return !!find('c-kvell-${component}') && !find('[data-action="room"],[data-action="go:import"],[data-section="import"],[data-overview]');
+            `), 'Unexpected workshop screen or capabilities on '+key);
+            if (key === 'teachers') {
+                await chrome.js("deep(document,'[data-bar=add]')[0].click()");
+                await waitFor('form[data-action^="staff:"]');
+                assert(await chrome.js(`
+                    const form=document.querySelector('form[data-action^="staff:"]');
+                    if (!form.textContent.includes('Home studio')) return false;
+                    form.querySelector('[name=name]').value='Taylor Sample';
+                    form.querySelector('[name=group]').value='1';
+                    form.requestSubmit();
+                    return document.getElementById('notice').textContent.includes('Makers saved');
+                `), 'Workshop must be able to add a local maker with a home studio');
+            }
+            if (key === 'day') assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /14 of 14 studios covered · [0-9]+ with 2[+]/);
+        }
+        console.log('Workshop inherited the assignment screens with independent targets and restricted capabilities');
     } finally {
         if (chrome) await chrome.close();
         server.close();
@@ -179,11 +218,11 @@ export async function verify(out) {
 async function verifyIntake(chrome, waitFor, width) {
     const staff = async () => {
         await chrome.js(`deep(document,'[data-screen="teachers"]')[0].click()`);
-        await waitFor('button[data-action="go:Import"]');
+        await waitFor('button[data-action="go:import"]');
     };
     const open = async () => {
         await staff();
-        await chrome.js(`document.querySelector('[data-action="go:Import"]').click()`);
+        await chrome.js(`document.querySelector('[data-action="go:import"]').click()`);
         await waitFor('textarea[name="rows"]');
     };
     const fill = (text) => chrome.js(`
@@ -471,7 +510,7 @@ async function verifyTools(chrome, waitFor) {
     `);
     assert.match(await rename(''), /not saved/);
     assert.match(await rename('Summer Example'), /settings saved/);
-    await click('[data-section="History"]');
+    await click('[data-section="history"]');
     await waitFor('c-kvell-history');
     assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Summer Example')"));
     assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Mika Green')"));
