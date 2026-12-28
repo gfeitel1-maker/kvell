@@ -242,10 +242,13 @@ async function verifyIntake(chrome, waitFor, width) {
     await fill('\tCounselor\tAcorns');
     await submit();
     assert(await chrome.js(`return !document.querySelector('.intake') && document.querySelector('#notice').textContent.includes('row 1')`), 'Missing name shifted columns');
+    await fill('Name\tRole\tDay\nPat Test\tCounselor\tMonday');
+    await submit();
+    assert(await chrome.js(`return !document.querySelector('.intake') && document.querySelector('#notice').textContent.includes('columns')`),'Day must never become a home group');
     await fill('Pat Test\tCounselor');
     await submit();
     await waitFor('.intake');
-    const corrected = 'Casey Test\tUnit head\tAcornz\nRobin Example\tCounselor';
+    const corrected = 'Group\tName\tJob / role\nAcornz\tCasey Test\tunit head\n\tRobin Example\tCounselor';
     await fill(corrected);
     assert(await chrome.js(`return !document.querySelector('form[data-action="commit"]')`), 'Stale rows can be committed');
     await open();

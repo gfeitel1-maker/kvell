@@ -1,3 +1,4 @@
+import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
 import { clock } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
@@ -517,13 +518,13 @@ function structure() {
 function intake() {
     return card(
         'Import '+campWords.teachers,
-        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Each row creates a separate job. Link people separately in Owner review.</p>' +
+        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Include headings to change the column order. Each row creates a separate job. Link people separately in Owner review.</p>' +
             '<div class="kv-actions tabs">' +
             btn('Use example', 'example') +
             '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09'+encodeURIComponent(cap(campWords.room))+'%0A">Download template</a></div>' +
             form(
                 'paste',
-                '<label class="kv-field">'+cap(campWords.teachers)+' rows<textarea class="kv-textarea" name="rows" required maxlength="24000">' +
+                '<label class="kv-field">'+cap(campWords.teachers)+' rows<textarea class="kv-textarea" name="rows" required>' +
                     esc(pasted) +
                     '</textarea></label>',
                 'Check rows',
@@ -985,19 +986,7 @@ let batch: { name: string; role: string; group: number }[] = [];
 function checkRows() {
     draft = '';
     batch = [];
-    // Tabs are columns. Trimming the entire paste can turn a job into a name.
-    const rows = pasted
-        .replace(/^[\r\n]+|[\r\n]+$/g, '')
-        .split(/\r?\n/)
-        .map((s) => s.split('\t').map((v) => v.trim()));
-    if (rows[0][0].toLowerCase() === 'name' && /role|job/i.test(rows[0][1])) rows.shift();
-    if (!rows.length || rows.length > 100) throw new Error('Use 1 to 100 rows.');
-    batch = rows.map(([name, role, g, ...extra], i) => {
-        const k = g ? picks().indexOf(g) : 0;
-        if (extra.length || name.length > 75 || !name || !role)
-            throw new Error('Check row ' + (i + 1) + '. Enter a name and job, plus an optional '+campWords.room+'.');
-        return { name, role, group: k };
-    });
+    batch = staffRows(pasted,{room:campWords.room,roles,groups:picks()});
     draft = batch
         .map(
             (b, i) =>
