@@ -214,6 +214,10 @@ export async function verify(out) {
             }
             if (key === 'day') assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /14 of 14 studios covered · [0-9]+ with 2[+]/);
         }
+        await chrome.js(`deep(document,'[data-screen="people"]')[0].click();document.getElementById('access').click();`);
+        await waitFor('[data-action="review"]');
+        assert(await chrome.js(`return !document.querySelector('#content [data-action^="match:"],#content [data-action^="stale:"],#content [data-action="recover"]')`),
+            'A standalone profile cannot inherit Camp job links');
         console.log('Workshop inherited the assignment screens with independent targets and restricted capabilities');
     } finally {
         if (chrome) await chrome.close();
@@ -272,6 +276,32 @@ async function verifyIntake(chrome, waitFor, width) {
         const el=document.querySelector('#camp-status');
         return el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
     `), 'Clipped preview notice at ' + width);
+    await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
+    await waitFor('#content .kv-card');
+    assert(!await chrome.js("return !!document.querySelector('[data-action^=\"match:\"]')"));
+    await chrome.js("document.getElementById('access').click()");
+    await waitFor('[data-action="match:0"]');
+    assert(await chrome.js(`
+        const rows=[...document.querySelectorAll('#content .row')];
+        return !rows.some(row=>/Casey Test|Robin Example/.test(row.textContent)&&row.querySelector('[data-action^="match:"]'));
+    `),'A pasted job cannot be a verified fixture candidate');
+    await chrome.js(`
+        const click=action=>document.querySelector('[data-action="'+action+'"]').click();
+        click('match:0');
+        click('decline');
+        click('match:0');
+        click('recover');
+        click('restore:56');
+        click('reopen');
+    `);
+    await waitFor('[data-action="refresh:56"]');
+    assert(!await chrome.js("return !!document.querySelector('[data-action^=\"link:\"]')"),'Pending matches must not survive recovery');
+    await chrome.js(`
+        document.querySelector('[data-action="refresh:56"]').click();
+        document.getElementById('access').click();
+        deep(document,'[data-screen="teachers"]')[0].click();
+    `);
+    await waitFor('c-kvell-teachers');
 }
 
 // Follow a real decision through the shared dialogs, then check its effects on the other surfaces.
