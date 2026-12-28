@@ -273,6 +273,26 @@ async function verifyIntake(chrome, waitFor, width) {
     const names = await chrome.js(`return deep(document,'.teacher b').map(el=>el.textContent)`);
     for (const name of ['Casey Test', 'Robin Example']) assert.equal(names.filter(n=>n===name).length,1);
     assert(!names.includes('Pat Test'));
+    await chrome.js("deep(document,'button[data-id=\"62\"][aria-pressed]')[0].click()");
+    await waitFor('[data-action^="placeOpen:61:1:"]');
+    await chrome.js(`document.querySelector('[data-action^="placeOpen:61:1:"]').click()`);
+    assert(await chrome.js(`
+        return document.getElementById('notice').textContent.includes('5 days') &&
+            !document.querySelector('[data-action^="placeOpen:61:1:"]') &&
+            !!document.querySelector('[data-action^="placeOpen:61:2:"]');
+    `),'One explicit home placement affects only its chosen week');
+    assert(await chrome.js(`
+        const Native=Date, tuesday=new Native();
+        const dow=(tuesday.getDay()+6)%7;
+        tuesday.setDate(tuesday.getDate()+(dow<5?-dow:7-dow)+15);
+        try {
+            window.Date=class extends Native {constructor(...args){super(...(args.length?args:[tuesday.getTime()]));}};
+            const choice=()=>document.querySelector('[data-action^="placeOpen:61:2:"]');
+            choice().click();
+            return document.getElementById('notice').textContent.includes('Review') &&
+                choice()?.textContent==='Assign 4 days';
+        } finally { window.Date=Native; }
+    `),'An open tab must reject elapsed dates and refresh the displayed weekdays');
     assert(await chrome.js(`
         const el=document.querySelector('#camp-status');
         return el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;

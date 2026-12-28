@@ -448,6 +448,25 @@ function board() {
     );
 }
 const seasonWeeks = Array.from({length:8}, (_,w)=>w);
+function placementDays(i:number,w:number){
+    const today=localToday();
+    const first=seasonDates.findIndex((date,d)=>d>=w*5 && d<w*5+5 && date>=today);
+    const mask=first<0?0:get(20,i,first);
+    const dates=seasonDates.slice(w*5,w*5+5).flatMap((_,k)=>mask&(1<<k)?[w*5+k]:[]);
+    return {first,mask,dates};
+}
+function placementChoices(i:number){
+    const home=get(8,i);
+    if(!home)return '';
+    const options=seasonWeeks.map(w=>{
+        const {first,mask,dates}=placementDays(i,w);
+        if(!mask)return '';
+        const range=dates.length===5 ? labelDay(first)+' – '+labelDay(first+4) : dates.map(labelDay).join(', ');
+        return row('Week '+(w+1)+' · '+range,
+            btn('Assign '+dates.length+(dates.length===1?' day':' days'),'placeOpen:'+i+':'+w+':'+home+':'+mask));
+    }).join('');
+    return options?'<div data-fill>'+expand('Assign open days',group(home),options)+'</div>':'';
+}
 function edit(i: number) {
     const p = staff[i];
     const weeks = seasonWeeks.map(w => {
@@ -466,9 +485,11 @@ function edit(i: number) {
         '<span class="kv-small-muted">New weeks start without daily placements.</span></fieldset>'+
         '<div class="kv-small-strong" role="status" data-week-review hidden></div>',
         p ? 'Save' : 'Add '+campWords.teachers,
-    );
+    )+(p?placementChoices(i):'');
 }
 function staffFields(editor: HTMLFormElement) {
+    const choices=editor.parentElement?.querySelector<HTMLElement>('[data-fill]');
+    if(choices)choices.hidden=true;
     const role=roles[Number(editor.querySelector<HTMLSelectElement>('[name=role]')!.value)];
     editor.querySelector<HTMLElement>('[data-activity]')!.hidden=role!=='Specialist';
     editor.querySelector<HTMLElement>('[data-head]')!.hidden=role!=='Unit head';
@@ -564,9 +585,12 @@ function intake() {
     );
 }
 let reviewedWork='';
-function upcoming(){
+function localToday(){
     const now=new Date();
-    const today=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
+    return new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
+}
+function upcoming(){
+    const today=localToday();
     const bookings=profile.shared?campBookings():[];
     return futureWork(seasonDates,today,d=>{
         const entries=staff.flatMap((p,i)=>{
@@ -1228,6 +1252,19 @@ function action(a: string, f = new FormData()) {
             if (get(1) || get(2)) throw new Error(err[2]);
             if (['group', 'unit', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
             switch (op) {
+                case 'placeOpen': {
+                    const [,,w,home,expected]=a.split(':').map(Number);
+                    const {first,mask,dates}=placementDays(i,w);
+                    if(page!=='teachers'||selected!==i||!seasonWeeks.includes(w)||!mask||mask!==expected||
+                        home!==get(8,i)||!el('content').querySelector('[data-fill]:not([hidden])'))
+                        throw new Error('Review the saved job and open days again.');
+                    const before=dates.map(d=>destination(i,d));
+                    act(26,i,mask,first);
+                    dates.forEach((d,n)=>trackDay(i,d,before[n]));
+                    message=staff[i].name+' · '+groups[home-1].name+' · Week '+(w+1)+' · '+dates.length+
+                        (dates.length===1?' day':' days')+'. Check To send.';
+                    break;
+                }
                 case 'home':
                     act(14, i, +val('group'));
                     message = 'Home '+campWords.room+' updated. Daily coverage is unchanged.';
@@ -1301,6 +1338,8 @@ function action(a: string, f = new FormData()) {
                     if(prior && prior.name===name && prior.role===role && next.activity===prior.activity &&
                         next.headOf===prior.headOf && g===get(8,i) &&
                         seasonWeeks.every(w=>Boolean(get(12,i,w*5))===Boolean(mask&(1<<w)))){
+                        const choices=el('content').querySelector<HTMLElement>('[data-fill]');
+                        if(choices)choices.hidden=false;
                         el('notice').textContent='No changes to save.';
                         return;
                     }
@@ -1371,7 +1410,7 @@ function run(a: string, f?: FormData) {
     try {
         action(a, f);
     } catch (e) {
-        if (/^(assign|proceed|home|relief):/.test(a)) show();
+        if (/^(assign|proceed|home|relief|placeOpen):/.test(a)) show();
         el('notice').textContent = e instanceof Error ? e.message : 'Check this action.';
         el('notice').scrollIntoView({ block: 'nearest' });
     }
