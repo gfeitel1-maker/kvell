@@ -4,8 +4,8 @@ import type { Absence, LeaveRequest, Message } from 'kvell/types';
 import type { Assignment } from './assignmentMessages.ts';
 import { breakPolicy } from './staffPlan.ts';
 
-type Staff = { name:string; role:string; activity?:string; rotation?:number; headOf?:number };
-type Entry = {day:string;id:string;area:string;label:string;at:number;by:string};
+export type Staff = { name:string; role:string; activity?:string; rotation?:number; headOf?:number };
+export type Entry = {day:string;id:string;area:string;label:string;at:number;by:string};
 type Thread = {i:number;d:number;last:Assignment;baseline:Assignment;notice?:string};
 const arity = {change:4,desk_hours:2,desk_need:4,desk_leg:8,desk_shift:7,desk_split:7};
 type Operation = keyof typeof arity;

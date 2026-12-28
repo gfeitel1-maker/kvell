@@ -155,14 +155,14 @@ function listen() {
     app.addEventListener('addlocation', async (e) => {
         const { name, token } = e.detail;
         const answer = door.apply({ ...newLocationChange(name, center.data(), door.now()), location: center.location() });
-        if (storage) await storage.flush();
+        if (storage && !(await storage.confirmed())) return;
         if (answer.ok) showLocation(Object.values(answer.ids)[0]);
         else app.saved = { token, ok: false, error: answer.message, said: null };
     });
     app.addEventListener('removelocation', async (e) => {
         const here = center.location();
         const answer = door.apply({ ...removeLocationChange(center.data(), door.now()), location: here });
-        if (storage) await storage.flush();
+        if (storage && !(await storage.confirmed())) return;
         if (answer.ok) showLocation(center.locations().find((l) => l.id !== here).id);
         else app.saved = { token: e.detail.token, ok: false, error: answer.message, said: null };
     });
@@ -215,7 +215,7 @@ function listen() {
     app.addEventListener('save', async (e) => {
         const { change } = e.detail;
         const result = await (sharedBoard?.saveSchool(change) ?? saver.save(change));
-        if (storage) await storage.flush();
+        if (storage && !(await storage.confirmed())) return;
         // Every change sent with a token is answered, so no screen waits for ever (SHOW-134).
         if (!result || result.asked) {
             if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "That change wasn't saved.", said: null };

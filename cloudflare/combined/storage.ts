@@ -168,6 +168,9 @@ export async function openStorage(id:string) {
                     void pending.catch(() => stop());
                 } catch (error) { stop(); throw error; }
             },
+            // DOM event listeners have no caller to handle a rejected save.
+            // stop() owns recovery. Only a confirmed save can resume the editor.
+            confirmed: () => pending.then(() => !failed, () => false),
             flush: () => pending,
         };
     } catch (error) { stop(); throw error; }

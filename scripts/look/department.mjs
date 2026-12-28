@@ -27,10 +27,16 @@ function stableRoutes(source) {
         'Route by screen ID, never by translated text');
 }
 stableRoutes(host);
-stableRoutes(read(root+'camp.ts'));
+stableRoutes(read(root+'staffing.ts'));
 for (const mutation of ["page === 'Groups'", "onNavigate(pages[key])", "Object.keys(pages).find(k => pages[k] === screen)"])
     assert.throws(() => stableRoutes(mutation));
-assert.doesNotMatch(read(root+'department.ts'), /createElement|document\.|<button|<style/, 'Department profiles contain data only');
+function dataOnly(source) {
+    assert.doesNotMatch(source, /createElement|document\.|<\/?(?:c-|div|button|style|span)|--kv-|\.css\b|className\s*=/i,
+        'Department profiles contain data only');
+}
+dataOnly(read(root+'department.ts'));
+for (const sample of ["import './desk.css'", "'--kv-space-2'", "'<c-local>'", "element.className = 'local'"])
+    assert.throws(() => dataOnly(sample));
 assert.doesNotMatch(host,/const pages = \{|\?\? 'setup'/,'No duplicate department menu or silent fallback');
 assert(host.includes("createElement('c-kvell-daily-view'") && host.includes("createElement('c-kvell-usual-rooms'"),
     'Use the shared Coverage grid and placement board');
@@ -38,21 +44,24 @@ for(const sample of ['<button>Save</button>', '<input class="custom">','<h2>Head
     '<style>.box{padding:13px}</style>', 'button.style.width="100%"'])assert.throws(()=>controls(sample));
 
 // An assignment adapter supplies policy and records to the installed screen components.
+const screens = ['home','daily-view','day-line','calendar','school-year','rooms','usual-rooms',
+    'teachers','leave','shift-switch','to-send','setup'];
 function checkScreens(source) {
-    for (const name of ['daily-view','calendar','school-year','setup']) {
+    for (const name of screens) {
         const tag = 'c-kvell-' + name;
-        assert(read('core/screens/lwc/kvellApp/kvellApp.html').replace(/\s+/g,' ').includes('<'+tag+' '), tag);
+        const parent = name==='usual-rooms' ? 'kvellRooms' : 'kvellApp';
+        assert(read('core/screens/lwc/'+parent+'/'+parent+'.html').replace(/\s+/g,' ').includes('<'+tag+' '), tag);
         assert(source.includes("createElement('" + tag + "'"), 'Missing shared screen ' + tag);
     }
     assert.doesNotMatch(source, /createElement\('c-kvell-(?:history|month-days)'/, 'Open History through Setup and Calendar through the year screen');
 }
 checkScreens(host);
-for(const name of ['daily-view','calendar','school-year','setup'])
+for(const name of screens)
     assert.throws(()=>checkScreens(host.replace("createElement('c-kvell-"+name+"'", "createElement('c-local'")));
 
 // The WASM slots are mapped in calendar.ts. Another date conversion can drift on Saturdays.
 function calendarSlots(source) {
     assert.doesNotMatch(source,/\b(?:week|day|index|d|i|w)\s*[*%/]\s*5\b/, 'Use the department calendar for season slots');
 }
-for (const file of ['camp.ts','shared.ts','futureWork.ts','seasonalLeave.ts']) calendarSlots(read(root+file));
+for (const file of ['staffing.ts','shared.ts','futureWork.ts','seasonalLeave.ts']) calendarSlots(read(root+file));
 for (const sample of ['week * 5 + day', 'i%5', 'Math.floor(day / 5)']) assert.throws(()=>calendarSlots(sample));

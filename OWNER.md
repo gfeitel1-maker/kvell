@@ -181,7 +181,19 @@ dependency, access and restore reviews. Import external changes only when reques
 
 ## Recover
 
-Follow [backup and move](skills/move/move-kvell/SKILL.md). Keep source, settings, access configuration
+For an `--install` edition, History is an activity log. Use the owner's storage
+service to stop writes and take a consistent snapshot of the whole installation,
+including every department and its revision. For SQLite use its backup API or
+close all connections before copying a fully checkpointed database. Keep the
+previous build, department IDs, configuration and access policy with the backup.
+Restore to separate private storage. Start the previous build against the copy,
+check each department's saved assignments, dates, history and revisions, then
+repeat with the candidate build. Save a change on the copy, restart the host,
+confirm it persisted and check that the original is unchanged. Verify denied
+access and competing edits before switching. On failure keep writes paused and
+reopen the previous build with its matching data after reconciling later edits.
+
+For editions with location file exports, follow [backup and move](skills/move/move-kvell/SKILL.md). Keep source, settings, access configuration
 and data separately. One location export cannot recover every location or its sign-in settings.
 Stop writes, preserve the current state and restore into a separate target. Compare counts, assignments
 and supported history. Recheck access and denial. Reconcile newer changes before an approved switch.
