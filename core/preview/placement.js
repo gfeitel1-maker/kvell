@@ -31,6 +31,23 @@ let navigate;
 let rooms;
 const filters = new Map();
 frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(key, id));
+function printPlan(planText) {
+    const print = document.createElement('iframe');
+    print.title = 'Daily plan';
+    document.body.append(print);
+    try {
+        const doc = print.contentDocument;
+        // Inherit the same page margins, tokens and type as Coverage.
+        doc.head.append(document.head.querySelector('style').cloneNode(true));
+        for (const text of planText.split('\n')) {
+            const line = doc.createElement('div');
+            line.className = 'kv-label';
+            line.textContent = text;
+            doc.body.append(line);
+        }
+        print.contentWindow.print();
+    } finally { print.remove(); }
+}
 startWorkspace(
     key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
     ({ target, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, weekIndex, name, onNavigate }) => {
@@ -174,21 +191,7 @@ startWorkspace(
             const calendar = days.map(d => ({ ...d, name: shortDate(d.date, TODAY) }));
             home.assignmentWeek = { data, today: TODAY, days: calendar, blocked, plan };
             connect(home);
-            home.addEventListener('printassignment', ({ detail }) => {
-                const print = document.createElement('iframe');
-                print.title = 'Daily plan';
-                document.body.append(print);
-                const doc = print.contentDocument;
-                // Inherit the same page margins, tokens and type as Coverage.
-                doc.head.append(document.head.querySelector('style').cloneNode(true));
-                for (const text of detail.text.split('\n')) {
-                    const line = doc.createElement('div');
-                    line.className = 'kv-label';
-                    line.textContent = text;
-                    doc.body.append(line);
-                }
-                try { print.contentWindow.print(); } finally { print.remove(); }
-            });
+            home.addEventListener('printassignment', ({ detail }) => printPlan(detail.text));
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
             // Keep the shared weekly calendar's current and elapsed date treatments.
@@ -268,6 +271,7 @@ startWorkspace(
         target.append(view);
         if (list) target.querySelector('input[name="name"]')?.focus();
     },
+    printPlan,
 );
 
 // Keep both live roots in this document. A reload intentionally resets the preview.
