@@ -5,9 +5,24 @@ export function breakPolicy(index:number,open:string,close:string){
     return index ? index*15+'-minute break · time not assigned' : 'No breaks';
 }
 
+type Span={start:string;end:string};
+export function coverageIntervals(start:string,end:string,base:number,need:number,shifts:readonly Span[]){
+    const within=shifts.filter(s=>s.start<end && start<s.end && s.start<s.end);
+    const edges=[...new Set([start,end,...within.flatMap(s=>[s.start,s.end]).filter(t=>start<t&&t<end)])].sort();
+    const staffing:(Span & {need:number;have:number})[]=[];
+    for(const [i,from] of edges.slice(0,-1).entries()){
+        const have=base+within.filter(s=>s.start<=from&&from<s.end).length;
+        const prior=staffing.at(-1);
+        if(prior?.have===have)prior.end=edges[i+1];
+        else staffing.push({start:from,end:edges[i+1],need,have});
+    }
+    const under=staffing.flatMap(s=>s.have<need?[{start:s.start,end:s.end,short:need-s.have}]:[]);
+    return {staffing,under,lowest:Math.min(...staffing.map(s=>s.have))};
+}
+
 type Day = {
     center:string; date:string; hours:string; breakLabel:string; minimum:number; rooms:string;
-    groups:{name:string; people:string[]; count:number}[];
+    groups:{name:string; people:string[]; count:number; gaps?:(Span & {short:number})[]}[];
     duties:{label:string; name:string}[];
     uncovered:string[]; absent:string[]; unassigned:string[];
 };
@@ -20,8 +35,9 @@ export function staffPlan(day:Day){
         ...day.duties.map(d=>d.label+': '+d.name),
         ...day.uncovered,
     ];
-    const short=day.groups.filter(g=>g.count<day.minimum).map(g=>
-        g.name+' · '+(day.minimum-g.count)+' short of '+day.minimum+' · '+day.hours);
+    const short=day.groups.flatMap(g=>g.gaps?
+        g.gaps.map(s=>g.name+' · '+s.short+' short of '+day.minimum+' · '+s.start+'–'+s.end):
+        g.count<day.minimum?[g.name+' · '+(day.minimum-g.count)+' short of '+day.minimum+' · '+day.hours]:[]);
     return {
         all:['Assignments · '+day.date,title,...assignments].join('\n'),
         summary:['Day summary · '+day.date,title,'Absent: '+(day.absent.join(', ')||'None'),
@@ -29,4 +45,8 @@ export function staffPlan(day:Day){
             ...day.unassigned.length?['Unassigned: '+day.unassigned.join(', ')]:[],
             ...assignments].join('\n'),
     };
+}
+
+export function unbooked(start:string,end:string,bookings:readonly Span[]){
+    return coverageIntervals(start,end,0,1,bookings).under.map(s=>s.start+'–'+s.end);
 }

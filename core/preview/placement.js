@@ -19,7 +19,7 @@ import { rulesReady } from 'c/kvellRules';
 import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
+import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWindows, directorShifts, campSummary, profile, campWords, seasonStart } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -381,6 +381,44 @@ function openSummary() {
             summary.append(line);
         }
     }
+    const shifts=directorShifts();
+    if(shifts.length){
+        const title=document.createElement('h3');
+        title.className='kv-title';
+        title.textContent='Shared shifts · last refresh';
+        summary.append(title);
+        for(const shift of shifts){
+            const line=document.createElement('div');
+            line.className='kv-row kv-small-muted';
+            line.textContent=[days.find(d=>d.date===shift.date).label,shift.name,shift.hours,shift.department,shift.place].join(' · ');
+            summary.append(line);
+        }
+    }
+    const windows=directorWindows();
+    if(windows.length){
+        const title=document.createElement('h3');
+        title.className='kv-title';
+        title.textContent='Shared pool · unbooked during Camp hours';
+        const hint=document.createElement('p');
+        hint.className='kv-small-muted';
+        hint.textContent='Room bookings at last refresh. Check Shared staffing before assigning.';
+        summary.append(title,hint);
+        for(const item of windows){
+            const fold=document.createElement('details');
+            fold.className='kv-fold';
+            const heading=document.createElement('summary');
+            heading.className='kv-fold-head';
+            heading.textContent=days.find(d=>d.date===item.date).label;
+            fold.append(heading);
+            for(const person of item.staff){
+                const line=document.createElement('div');
+                line.className='kv-row kv-small-muted';
+                line.textContent=person.name+' · '+(person.windows.join(', ')||'Fully booked');
+                fold.append(line);
+            }
+            summary.append(fold);
+        }
+    }
     overview.showModal();
 }
 for (const root of [school, summer]) {
@@ -403,6 +441,8 @@ for (const root of [school, summer]) {
 }
 document.getElementById('close').onclick = () => overview.close();
 const openRoom = !profile.shared ? () => {} : sharedStaffing(() => seasonStart, () => summer.isConnected ? 0 : 1, () => {
+    if(overview.open)overview.close();
+    summary.replaceChildren();
     refreshSchool({ projectSchool, saveSchool });
     if (summer.isConnected) refreshCamp();
 });

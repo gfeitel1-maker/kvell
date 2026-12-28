@@ -656,3 +656,21 @@ test('staff decisions separate canceled dates, including replacement records',as
     assert.equal(decisionRanges(days,saved,d=>d).length,1);
     assert.equal(decisionRanges(days,saved,()=>undefined)[0].active,false);
 });
+
+test('a shared handoff closes only its exact staffing gap',async()=>{
+    const {coverageIntervals}=await import('./staffPlan.ts');
+    const morning={start:'09:00',end:'12:00'}, afternoon={start:'12:00',end:'17:00'};
+    const check=shifts=>coverageIntervals('08:30','16:30',1,2,shifts);
+    assert.deepEqual(check([morning]).under,[{start:'08:30',end:'09:00',short:1},{start:'12:00',end:'16:30',short:1}]);
+    assert.deepEqual(check([morning,afternoon]).under,[{start:'08:30',end:'09:00',short:1}]);
+    assert.equal(check([{...morning,start:'08:00'},afternoon]).lowest,2);
+    assert.equal(check([{start:'07:30',end:'08:30'}]).lowest,1);
+});
+
+test('pool windows subtract both departments and never extend beyond opening hours',async()=>{
+    const {unbooked}=await import('./staffPlan.ts');
+    const gaps=rows=>unbooked('08:30','16:30',rows);
+    assert.deepEqual(gaps([]),['08:30–16:30']);
+    assert.deepEqual(gaps([{start:'12:00',end:'16:00'},{start:'09:00',end:'12:00'}]),['08:30–09:00','16:00–16:30']);
+    assert.deepEqual(gaps([{start:'07:00',end:'18:00'}]),[]);
+});

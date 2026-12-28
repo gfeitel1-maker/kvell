@@ -1,5 +1,5 @@
 import { futureWork } from './futureWork.ts';
-import { staffPlan, breakPolicy } from './staffPlan.ts';
+import { coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
@@ -8,7 +8,7 @@ import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
-import { campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
+import { poolWindows, sharedWeek, campBookings, checkCampPlan, campFloats, partialCamp, floatIndex, placeFloat } from './shared.ts';
 // Local staff stay in this tab. Only reserved fixture IDs can enter a shared room.
 type Engine = {
     change(op: number, id: number, v: number, d: number): number;
@@ -215,8 +215,8 @@ function plans(){
     return staffPlan({
         center:camp,date:labelDay(d),hours:start+'–'+end,breakLabel:currentBreak(),minimum,rooms:campWords.rooms,
         groups:groups.map((g,k)=>({
-            name:g.name,count:count(k+1,d),
-            people:staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(reliefNames(k+1,d)),
+            name:g.name,count:count(k+1,d),gaps:intervals(k+1,d).under,
+            people:staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(rosterRelief(k+1,d)),
         })),
         duties:onDuty(day),uncovered:uncovered(day),
         absent:staff.filter((_,i)=>job(i)===off).map(p=>p.name),
@@ -232,7 +232,7 @@ function roster(d: number) {
                     esc(g.name),
                     staff
                         .map((_, i) => (job(i, d) === k + 1 ? person(i) : ''))
-                        .filter(Boolean).concat(reliefNames(k+1,week*5+d))
+                        .filter(Boolean).concat(rosterRelief(k+1,week*5+d))
                         .join(', ') || '<small>No assignment</small>',
                 ),
             )
@@ -255,14 +255,14 @@ function matrix() {
                             g.unit === k
                                 ? expand(
                                       esc(g.name),
-                                      staff.filter((_, i) => days.some((_, d) => job(i, d) === n + 1)).length + new Set(days.flatMap((_,j)=>reliefNames(n+1,week*5+j))).size + ' staff',
+                                      staff.filter((_, i) => days.some((_, d) => job(i, d) === n + 1)).length + new Set(days.flatMap((_,j)=>reliefNames(n+1,week*5+j).concat(partialFor(n+1,week*5+j).map(s=>s.name+' (shared)')))).size + ' staff',
                                       days
                                           .map((d, j) =>
                                               row(
                                                   d,
                                                   staff
                                                       .map((_, i) => (job(i, j) === n + 1 ? person(i) : ''))
-                                                      .filter(Boolean).concat(reliefNames(n+1,week*5+j))
+                                                      .filter(Boolean).concat(rosterRelief(n+1,week*5+j))
                                                       .join(', ') || 'No assignment',
                                               ),
                                           )
@@ -285,7 +285,10 @@ function atGoal(d: number) {
 const busy = (i:number,d:number) => get(7,i) || (get(6,i) && d%5===2);
 const sharedAt=(d:number)=>!profile.shared ? [] : campFloats(datesOfSeason[d].toISOString().slice(0,10),start,end);
 const reliefNames=(g:number,d:number)=>sharedAt(d).filter(t=>t.group===g).map(t=>t.name);
-const count = (g:number,d:number) => get(13,g,d)+reliefNames(g,d).length;
+const partialFor=(g:number,d:number)=>profile.shared?partialCamp(seasonDates[d],start,end).filter(s=>s.group===g-1):[];
+const rosterRelief=(g:number,d:number)=>reliefNames(g,d).concat(partialFor(g,d).map(s=>s.name+' (shared) '+s.window));
+const intervals=(g:number,d:number)=>coverageIntervals(start,end,get(13,g,d)+reliefNames(g,d).length,minimum,partialFor(g,d));
+const count = (g:number,d:number) => intervals(g,d).lowest;
 function dutyChoices(d:number){
     return staff.flatMap((p,i)=>{
         const g=get(9,i,d);
@@ -319,7 +322,7 @@ function relief() {
             return [{i,rank,source,decision}];
         }).sort((a,b)=>Number(a.decision==='review')-Number(b.decision==='review') || a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
         const options=candidates.map(({i,source,decision})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
-            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(reliefNames(source,d)).join(', ')+')':'')+
+            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(rosterRelief(source,d)).join(', ')+')':'')+
             (decision==='review' ? 'Refresh shared staffing before moving. '+btn('Review in Coverage','edit:'+day) : btn('Assign '+person(i),'relief:'+i+':'+g))));
         return card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
@@ -409,11 +412,11 @@ function impact(i:number,target:number,span:boolean) {
 function coveragePlan(date:string): DayPlan {
     const hours={open:start,close:end};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
-        const have=count(k+1,week*5+day);
+        const {staffing,under}=intervals(k+1,week*5+day);
         const need=minimum;
         const interval={start,end};
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required:[{...interval,need}],
-            staffing:[{...interval,need,have}],under:have<need?[{...interval,short:need-have}]:[],
+            staffing,under,
             overrides:[],noLead:[]};
     })};
 }
@@ -434,7 +437,7 @@ function board() {
         ' of '+groups.length+' '+campWords.rooms+' covered · '+atGoal(day)+' with '+ideal+'+</span>'+(viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1'))+
         (profile.shared ? btn('Shared staffing','room') : '')+'</div>'+review+
         (viewDay ? '<div id="shared"></div>' : '')+
-        (partial.length?card('Shared shifts outside the full-day count',partial.map(t=>row(t.name,esc(groups[t.group].name)+' · '+t.window)).join('')):'') +
+        (partial.length?card('Shared shifts by time',partial.map(t=>row(t.name,esc(groups[t.group].name)+' · '+t.window)).join('')):'') +
         (viewDay ? '' : '<div class="kv-actions">' +
         tab('This day', 'scope:0', !wholeWeek) +
         tab('Whole week', 'scope:1', wholeWeek) +
@@ -1522,6 +1525,12 @@ export function startWorkspace(accept: typeof isRoute, render: typeof mount, pri
 }
 
 export const seasonStart=datesOfSeason[0].toISOString().slice(0,10);
+export function directorWindows(){
+    return profile.shared && !get(1) && !get(2)?poolWindows(seasonDates.slice(week*5,week*5+5),start,end):[];
+}
+export function directorShifts(){
+    return profile.shared && !get(1) && !get(2)?sharedWeek(seasonDates.slice(week*5,week*5+5),groups.map(g=>g.name)):[];
+}
 export function campSummary() {
     return days.map((label,k)=>{
         const d=week*5+k;

@@ -1,3 +1,4 @@
+import { unbooked } from './staffPlan.ts';
 import { schoolRooms, departments, locations, people, times } from './room.ts';
 import type { Command, VisibleSchedule } from './room.ts';
 
@@ -38,11 +39,27 @@ export function campBookings(){
     return shifts(0).map(r=>({date:calendar[r.day],name:people[r.person]+' (shared)',
         group:r.place,hours:times[r.start]+'–'+times[r.end]}));
 }
+export function poolWindows(week:string[],start:string,end:string){
+    if(!allowed(0)||!allowed(1))return [];
+    const calendar=dates(),bookings=[...shifts(0),...shifts(1)];
+    return week.filter(date=>calendar.includes(date)).map(date=>({date,staff:people.map((name,person)=>({
+        name,windows:unbooked(start,end,bookings.filter(b=>b.day===calendar.indexOf(date)&&b.person===person)
+            .map(b=>({start:times[b.start],end:times[b.end]}))),
+    }))}));
+}
+export function sharedWeek(week:string[],campGroups:string[]){
+    if(!allowed(0)||!allowed(1))return [];
+    const calendar=dates();
+    return [...shifts(0),...shifts(1)].filter(r=>week.includes(calendar[r.day]))
+        .sort((a,b)=>a.day-b.day||a.person-b.person||times[a.start].localeCompare(times[b.start]))
+        .map(r=>({date:calendar[r.day],name:people[r.person],hours:times[r.start]+'–'+times[r.end],
+            department:departments[r.department],place:(r.department===0?campGroups:locations[1])[r.place]}));
+}
 export function partialCamp(date:string,start:string,end:string){
     const day=dates().indexOf(date);
     if(!allowed(0))return [];
-    return shifts(0).filter(r=>r.day===day&&(times[r.start]>start||times[r.end]<end))
-        .map(r=>({name:people[r.person],group:r.place,window:times[r.start]+'–'+times[r.end]}));
+    return shifts(0).filter(r=>r.day===day&&times[r.start]<end&&times[r.end]>start&&(times[r.start]>start||times[r.end]<end))
+        .map(r=>({name:people[r.person],group:r.place,start:times[r.start],end:times[r.end],window:times[r.start]+'–'+times[r.end]}));
 }
 export async function placeFloat(person:number,date:string,start:string,end:string,group:number){
     const day=dates().indexOf(date);
