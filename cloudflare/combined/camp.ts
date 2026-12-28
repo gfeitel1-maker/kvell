@@ -74,10 +74,10 @@ const groups = [
 ].flatMap((names, unit) => names.map(name => ({ name, unit })));
 type Staff = { name: string; role: string; activity?: string; rotation?: number; headOf?: number };
 const staff: Staff[] = [];
-type Entry={id:string;area:string;label:string;at:number;by:string};
+type Entry={day:string;id:string;area:string;label:string;at:number;by:string};
 const log:Entry[]=[];
 function record(area:string,label:string){
-    log.unshift({id:'event-'+log.length,area,label,at:Date.now(),by:get(3)?'Owner':'Director'});
+    log.unshift({day:localToday(),id:'event-'+log.length,area,label,at:Date.now(),by:get(3)?'Owner':'Director'});
 }
 const absenceDetails=new Map<string,Pick<Absence,'id'|'reason'|'requestId'>>();
 const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: datesOfSeason[3].toISOString().slice(0,10), endDate: datesOfSeason[3].toISOString().slice(0,10), status: 'new', checked: true, source: 'manual', text: 'Please may I take Thursday off?' }];
@@ -336,12 +336,13 @@ function destination(i:number,d:number):Assignment {
     return {place:groups[g-1]?.name ?? (dutyLabel(i,d)||'Unassigned'),hours:clock(start)+'–'+clock(end)};
 }
 function trackDay(i:number,d:number,before:Assignment){
-    if(d<firstDay)return;
+    if(seasonDates[d]<localToday())return;
     const key=i+':'+d;
     if(!conversations.has(key))conversations.set(key,{i,d,last:before,baseline:before});
 }
 function refreshNotice(thread:Conversation){
     const {i,d,last,notice}=thread;
+    if(seasonDates[d]<localToday())return;
     const now=destination(i,d);
     const result=nextNotice(last,now,notice && {baseline:thread.baseline,status:notice.status,edited:notice.edited,kind:notice.kind});
     if(result.action==='same')return;
@@ -589,6 +590,10 @@ function localToday(){
     const now=new Date();
     return new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
 }
+function currentOpenDay(){
+    const now=localToday();
+    return seasonDates.findIndex(d=>d>=now);
+}
 function upcoming(){
     const today=localToday();
     const bookings=profile.shared?campBookings():[];
@@ -825,6 +830,8 @@ function queueAction(change: QueueAction) {
     if (change.type === 'sendMessages') {
         const drafts = change.ids.map(id => messages.find(m => m.id === id && m.status === 'draft'));
         if (!drafts.length || drafts.some(m => !m)) return invalid();
+        if(drafts.some(m=>m?.id?.startsWith('cover-') && m.date && m.date<localToday()))
+            throw new Error('This assignment is in the past. Discard its draft before continuing.');
         if(new Set(change.ids).size!==change.ids.length || drafts.some(m=>!canSimulate(m!)))return invalid();
         drafts.forEach(m => Object.assign(m!, { status: 'sent', result: 'Simulated', sentAt: new Date().toISOString() }));
         return 'Preview only. No messages were sent.';
@@ -854,9 +861,9 @@ type SharedScreen = {
     coverageView:string;
     season:{dates:string[]; title:string};
     initialDay:string;
+    currentDate:string;
     assignmentDays?:Record<string,{missing:string[];out:string[]}>;
     week: string;
-    weekIndex: number;
     name: string;
     breaks:number;
     onSettings(values:{name:string;start:string;end:string;breaks:number}):void;
@@ -952,7 +959,7 @@ function present(target: HTMLElement | null) {
             }
             notice.textContent=profile.words.center+' settings saved.';
         },
-        history:log, coverageView, initialDay:seasonDates[firstDay],
+        history:log, coverageView, initialDay:seasonDates[currentOpenDay()]??localToday(),currentDate:localToday(),
         season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(39)},
         assignmentDays:page==='day' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
             missing:groups.filter((_,k)=>count(k+1,d)<minimum).map(g=>g.name),
@@ -968,7 +975,6 @@ function present(target: HTMLElement | null) {
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
             { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '–' + datesOfSeason[week * 5 + 4].toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),
-        weekIndex: week,
         onQueue(change,settle) {
             let ok=false;
             try {
@@ -1015,14 +1021,14 @@ function present(target: HTMLElement | null) {
                         const choices=seasonDates.filter(d=>dir>0?d.slice(0,7)>month:d.slice(0,7)<month);
                         next=seasonDates.indexOf(choices[dir>0?0:choices.length-1]);
                     }
-                    if(key==='today')next=firstDay;
+                    if(key==='today')next=currentOpenDay();
                     if(!seasonDates[next]){el('notice').textContent='Outside the season.';return;}
                     week=Math.floor(next/5);
                     days=weekDays(week);
                     run('day:'+next%5);
                     return;
                 }
-                const n = key === 'today' ? 0 : week + (key === 'next' ? 1 : -1);
+                const n = key === 'today' ? Math.floor(currentOpenDay()/5) : week + (key === 'next' ? 1 : -1);
                 if (n < 0 || n > 7) {
                     el('notice').textContent = 'Outside the season.';
                     return;
@@ -1078,7 +1084,7 @@ function show() {
     reconcile();
     remember();
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
-    el('notice').textContent = message || (weekday>=5 && week===0 ? 'Not open today. Showing the next working week.' : '');
+    el('notice').textContent = message || (week===Math.floor(currentOpenDay()/5) && seasonDates[currentOpenDay()]!==localToday() ? 'Not open today. Showing the next working week.' : '');
     el('content').innerHTML = view();
     present(document.getElementById('shared'));
 }
@@ -1169,7 +1175,7 @@ function action(a: string, f = new FormData()) {
         case 'week':
             week = i;
             days = weekDays(i);
-            day = i===0 ? firstDay : 0;
+            day = i===Math.floor(currentOpenDay()/5) ? currentOpenDay()%5 : 0;
             break;
         case 'layout':
             viewDay=i===1;
@@ -1282,7 +1288,7 @@ function action(a: string, f = new FormData()) {
                     record('Schedules',label);
                     dutyLog.set(i+':'+d,{holder:i,sub,d,label});
                     trackDay(sub,d,before);
-                    message=label+'.'+(d>=firstDay?' Check To send.':'');
+                    message=label+'.'+(seasonDates[d]>=localToday()?' Check To send.':'');
                     break;
                 }
                 case 'relief': {
@@ -1291,7 +1297,7 @@ function action(a: string, f = new FormData()) {
                     const before=destination(i,d);
                     act(19,i,g,d);
                     trackDay(i,d,before);
-                    message=staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(d>=firstDay?' Check To send.':'');
+                    message=staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(seasonDates[d]>=localToday()?' Check To send.':'');
                     break;
                 }
                 case 'proceed':
@@ -1310,7 +1316,7 @@ function action(a: string, f = new FormData()) {
                     if(span)act(15,i,g,week*5);
                     else act(3,i,g,week*5+day);
                     moved.forEach((k,n)=>trackDay(i,week*5+k,prior[n]));
-                    message = 'Assignment updated.'+(moved.some(k=>week*5+k>=firstDay)?' Check To send.':'');
+                    message = 'Assignment updated.'+(moved.some(k=>seasonDates[week*5+k]>=localToday())?' Check To send.':'');
                     break;
                 }
                 case 'away':

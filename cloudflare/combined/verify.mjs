@@ -1076,6 +1076,18 @@ async function verifyRecipient(chrome, waitFor, url) {
     assert.doesNotMatch(output.printed,/Hi Mika|example\.invalid|Previous plan|To send/);
     assert.match(output.warning,/Clipboard unavailable/);
     assert.equal(output.leaked,false);
+    assert(await chrome.js(`
+        const Native=Date,future=new Native();
+        future.setDate(future.getDate()+42);
+        try {
+            window.Date=class extends Native {constructor(...args){super(...(args.length?args:[future.getTime()]));}};
+            deep(document,'[data-action="send"]')[0].click();
+            await new Promise(resolve=>setTimeout(resolve,30));
+            return document.getElementById('notice').textContent.includes('past');
+        } finally { window.Date=Native; }
+    `),'An open assignment draft must not be sent after the work date');
+    await leave();
+    assert.match(await open(),/Archery/);
     await click('[data-action="send"]:enabled');
     await leave();
     await click('[data-action="release-duty:42"]');
@@ -1158,4 +1170,25 @@ async function verifySeasonalLeave(chrome, waitFor, url) {
     assert.match(requests.join(' '),/Accepted request.*Kai Bell.*Thu.*Fri/);
     assert(requests.some(row=>row.includes('Outside season')));
     assert(!requests.join(' ').includes('Please may'));
+    // Advance an already open tab, leaving the original season and event dates intact.
+    const expected=await chrome.js(`
+        window.nativeClock=Date;
+        const tuesday=new Date(), dow=(tuesday.getDay()+6)%7;
+        tuesday.setDate(tuesday.getDate()+(dow<5?-dow:7-dow)+8);
+        window.Date=class extends nativeClock {constructor(...args){super(...(args.length?args:[tuesday.getTime()]));}};
+        return tuesday.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    `);
+    try {
+        await click('[data-screen="day"]');
+        await click('[data-nav="today"]');
+        await click('[data-screen="tosend"]');
+        await waitFor('[data-action="copy"]');
+        assert(await chrome.js("return document.getElementById('content').innerText.includes("+JSON.stringify(expected)+")"),'Today must follow the new week and weekday');
+        await click('[data-screen="setup"]');
+        await click('[data-section="history"]');
+        await waitFor('c-kvell-history');
+        assert.deepEqual(await entries('Absences'),[],'Past events must stay on the day recorded');
+    } finally {
+        await chrome.js('window.Date=window.nativeClock;delete window.nativeClock;');
+    }
 }
