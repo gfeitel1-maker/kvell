@@ -26,9 +26,16 @@ const integrity = document.querySelector<HTMLScriptElement>('script[data-engine]
 if (!integrity) throw new Error('Reload Kvell to update its startup files.');
 const { instance } = await WebAssembly.instantiateStreaming(fetch('/camp.wasm', { integrity }));
 const engine = instance.exports as unknown as Engine;
-const configured = document.querySelector<HTMLMetaElement>('meta[name="assignment-profile"]');
-const installation = ['/front-desk','/front-desk.html'].includes(location.pathname) ? deskProfile : campProfile;
-export const profile = assignmentProfile(configured ? JSON.parse(configured.content) : installation);
+declare global {
+    interface ImportMeta { readonly kvellEdition: boolean; readonly kvellProfile: ReturnType<typeof assignmentProfile> }
+}
+function combinedProfile(){
+    const configured = document.querySelector<HTMLMetaElement>('meta[name="assignment-profile"]');
+    const installation = ['/front-desk','/front-desk.html'].includes(location.pathname) ? deskProfile : campProfile;
+    return assignmentProfile(configured ? JSON.parse(configured.content) : installation);
+}
+export const edition = import.meta.kvellEdition;
+export const profile = edition ? import.meta.kvellProfile : combinedProfile();
 const {posts}=profile;
 const { minimum, ideal, canImport } = profile;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
@@ -1679,14 +1686,16 @@ export function roomMonday(w:number){
 }
 export function directorWeek(){
     const monday=roomMonday(week);
-    const pool=poolWeek(profile.room,monday,weekDates(week),groups,start,end);
+    const closed=get(1)||get(2);
     const summary=days.map((label,k)=>{
-        const d=slot(week, k);
-        const out=staff.filter((_,i)=>job(i,k)===off).length;
-        const conflicts=staff.filter((_,i)=>working(i,k)&&job(i,k)!==off&&busy(i,d)).length;
-        return {label,date:seasonDates[d],
-            text:get(1)||get(2)?'Closed for review':
-            missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' duties to review'};
+        const d=slot(week,k), date=seasonDates[d];
+        if(closed)return {label,date,text:'Closed for review'};
+        let out=0,conflicts=0;
+        for(let i=0;i<staff.length;i++){
+            if(job(i,k)===off)out++;
+            else if(working(i,k)&&busy(i,d))conflicts++;
+        }
+        return {label,date,text:missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' duties to review'};
     });
-    return {days:summary,monday,...(get(1)||get(2)?{windows:[],shifts:[]}:pool)};
+    return {days:summary,monday,...(closed?{windows:[],shifts:[]}:poolWeek(profile.room,monday,weekDates(week),groups,start,end))};
 }

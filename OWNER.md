@@ -48,11 +48,30 @@ Use the [department template](docs/engineering/department-template.md) with your
 Record the enabled departments, the supported hosts and the tests you ran. A preview alone does
 not establish that a department can save or that a host supports it.
 
+### Build a single department
+
+With the pinned toolchain and dependencies installed, run
+`node cloudflare/combined/build.mjs ../my-preview camp` from the repository root.
+Use an unused output directory. Replace `camp` with `front-desk` or `security`
+for a post-based example. Omitting the department builds the combined preview.
+Serve only the selected output on a separate static origin. No room worker,
+API bindings or other department pages are needed. Never overlay an older output.
+Open the root, choose a different day and visit Coverage, Staff and Setup.
+Check that only the selected department appears and that reload clears changes.
+
+These are fictional, tab-only demonstrations. Security demonstrates daytime
+post coverage. It does not verify credentials, authorize officers or cover
+overnight shifts. A real installation needs its own persistence and access controls.
+
 For a synthetic full-day assignment preview, start with `campProfile` in
 `cloudflare/combined/department.ts`. Set the department words, minimum and preferred
 staffing, and import availability. Supply a trusted assignment-profile meta element in
 the installation HTML as shown in the loopback Workshop test in `cloudflare/combined/verify.mjs`.
-Keep screen IDs stable when changing labels. Only the original Camp fixture uses shared rooms.
+Keep screen IDs stable when changing labels. The combined example lets Camp, ECLC and Front Desk join
+a synthetic staffing room. Custom profiles keep assignments local.
+Run `node --test cloudflare/combined/room.test.mjs` from the delivery root with
+the pinned Node version to rehearse competing assignments, privacy, release,
+retry and expiry offline. This uses the real worker with temporary in-memory storage.
 The example reuses eight weeks of fictional Camp records. Installed permissions and identity
 mapping require a separate host review.
 

@@ -7,11 +7,16 @@ import { verify } from './verify.mjs';
 import { screens } from '../../core/build/screens.mjs';
 import { rollup } from 'rollup';
 import { combinedPreview } from '../trial/rollup.config.mjs';
+import replace from '@rollup/plugin-replace';
+import { localProfile } from './department.ts';
+import { editions, localOnly, standalonePage, checkLocal } from './standalone.mjs';
+const edition = process.argv[3];
+if (process.argv.length > 4 || (edition !== undefined && !editions.has(edition))) throw new Error('Unknown department');
 const out = resolve(process.argv[2]);
 mkdirSync(out);
 const file = (name) => join(out, name);
 const input = combinedPreview();
-write(file('app.js'), "import './camp.js';");
+if (!edition) write(file('app.js'), "import './camp.js';");
 for (const [name, source] of Object.entries({
     'kvell-mark.svg': 'core/brand/kvell-mark.svg',
     'kvell-logo.svg': 'core/brand/kvell-logo.svg',
@@ -30,7 +35,11 @@ const shared = read('core/screens/lwc/kvellStyles/kvellStyles.css', 'utf8').repl
 run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
 const { output: target, ...options } = screens('core/preview/placement.js', file('camp.js'), {
     part: 'core/preview/part.js',
-    first: [input.plugins[0]],
+    first: [
+        replace({preventAssignment:true, 'import.meta.kvellEdition': String(Boolean(edition)), 'import.meta.kvellProfile': edition ? JSON.stringify(localProfile(edition)) : 'undefined'}),
+        ...(edition ? [localOnly] : []),
+        input.plugins[0],
+    ],
 });
 const workspace = await rollup(options);
 try {
@@ -60,16 +69,19 @@ run(
 
 // Bind each document to the module and engine built together.
 const integrity = (name) => 'sha256-' + createHash('sha256').update(read(file(name))).digest('base64');
-write(
-    file('camp.html'),
-    read('cloudflare/combined/camp.html', 'utf8')
+const page = read('cloudflare/combined/camp.html', 'utf8')
         .replace('SCRIPT_HASH', integrity('camp.js'))
         .replace('ENGINE_HASH', integrity('camp.wasm'))
         .replace(
         '/* shared */',
         () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
-    ),
-);
-copyFileSync(file('camp.html'), file('index.html'));
-write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
-await verify(out);
+    );
+if (edition) {
+    write(file('index.html'), standalonePage(page, edition));
+    checkLocal(file, edition);
+} else {
+    write(file('camp.html'), page);
+    copyFileSync(file('camp.html'), file('index.html'));
+    write(file('front-desk.html'),read(file('camp.html'),'utf8').replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
+    await verify(out);
+}

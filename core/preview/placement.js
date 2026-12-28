@@ -19,7 +19,7 @@ import { rulesReady } from 'c/kvellRules';
 import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
 import { SCREENS, PEOPLE, labelOf } from '../screens/lwc/kvellApp/screens.ts';
-import { withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWeek, profile, campWords, roomMonday } from '../../cloudflare/combined/camp.ts';
+import { edition, withVerifiedPlan, outputPlan, startWorkspace, refreshCamp, directorWeek, profile, campWords, roomMonday } from '../../cloudflare/combined/camp.ts';
 
 await rulesReady();
 const frame = createElement('c-kvell-app', { is: App });
@@ -179,6 +179,18 @@ startWorkspace(
                 const { roomId } = detail;
                 daily.focusRoom = roomId;
                 const first = daily.plan.rooms.find(r => r.roomId === roomId)?.under[0];
+                // Expand only the shortage the director chose. Keep keyboard focus on the board.
+                if (first && profile.posts) {
+                    const forms = document.querySelectorAll('form[data-action^="relieve:"]');
+                    for (const form of forms) {
+                        if (form.dataset.action.split(':')[1] === String(roomId) &&
+                            form.elements.namedItem('start').value === first.start &&
+                            form.elements.namedItem('end').value === first.end) {
+                            form.closest('details').open = true;
+                            break;
+                        }
+                    }
+                }
                 queueMicrotask(() => daily.focusStretch({ roomId, ...first }));
             });
             view.addEventListener('navigate', ({ detail }) => {
@@ -347,6 +359,16 @@ startWorkspace(
     printPlan,
 );
 
+let openRoom;
+if (edition) {
+    document.title = campWords.center + ' · Kvell';
+    document.getElementById('summer').hidden = false;
+    document.getElementById('loading').remove();
+} else {
+    mountCombined();
+}
+
+function mountCombined() {
 // Keep both live roots in this document. A reload intentionally resets the preview.
 const school = document.getElementById('school');
 const summer = document.getElementById('summer');
@@ -434,7 +456,7 @@ for (const root of [school, summer]) {
     link.after(both);
 }
 document.getElementById('close').onclick = () => overview.close();
-const openRoom = !profile.shared ? () => {} : sharedStaffing(() => roomMonday(0), () => summer.isConnected ? profile.room : 1, () => {
+openRoom = !profile.shared ? () => {} : sharedStaffing(() => roomMonday(0), () => summer.isConnected ? profile.room : 1, () => {
     if(overview.open)overview.close();
     summary.replaceChildren();
     refreshSchool({ projectSchool, saveSchool });
@@ -447,3 +469,4 @@ document.getElementById('open-room').onclick = () => {
 document.getElementById('loading').remove();
 window.addEventListener('popstate', switchView);
 switchView();
+}

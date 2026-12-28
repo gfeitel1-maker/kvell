@@ -35,6 +35,20 @@ const deskExample = {
     away:{person:0,start:'15:45',end:'16:15',label:'Tour'},
 };
 
+const securityProfile: AssignmentProfile = {
+    ...deskProfile, name:'Campus Security', weekdays:[1,2,3,4,5],
+    words:{...deskProfile.words,center:'Security',teacher:'officer',teachers:'officers'},
+};
+const securityExample = {
+    ...deskExample, roles:['Officer','Supervisor','On call'], units:['Campus'],
+    posts:[['Main entrance','Visitor gate']], away:{...deskExample.away,label:'Patrol'},
+};
+export function localProfile(id:string) {
+    const selected = id==='security' ? securityProfile : id==='camp' ? campProfile : id==='front-desk' ? deskProfile : undefined;
+    if (!selected) throw new Error('Unknown department');
+    return {...assignmentProfile(selected), room:undefined, shared:false};
+}
+
 export function assignmentProfile(profile: AssignmentProfile) {
     const { minimum, ideal, words, name, imports } = profile;
     if (![minimum, ideal].every(Number.isSafeInteger) || minimum < 1 || ideal < minimum || ideal > 0xffff ||
@@ -44,7 +58,7 @@ export function assignmentProfile(profile: AssignmentProfile) {
         )) throw new Error('Invalid assignment profile');
     // Only explicit fixtures have a shared pool. Job links remain a separate capability.
     const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
-    return { posts: profile===deskProfile ? deskExample : undefined, minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays), canImport: imports === 'allowed', room, shared: room!==undefined };
+    return { posts: profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : undefined, minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays), canImport: imports === 'allowed', room, shared: room!==undefined };
 }
 
 // A shared booking can be released by another director. The local engine
