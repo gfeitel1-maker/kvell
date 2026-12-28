@@ -147,11 +147,17 @@ const activities = ['Archery', 'Arts and crafts', 'Swimming', 'Music', 'Drama', 
     .forEach((name, headOf) => seasonal({ name, role: 'Unit head', headOf }));
 act(3, 1, off, 1);
 remember(true); // Seed absence, not a director action.
-act(13, 0, 1);
-const sharedHead = staff.findIndex(p => p.headOf === 0);
-act(4, sharedHead, 1);
-act(6, sharedHead);
-act(13);
+// These are the local rehearsal's original counterparts. The WASM job
+// indexes are append-only. Later jobs never acquire a counterpart by name.
+const exampleJobs=profile.shared ? staff.map(({name},id)=>({id,name})) : [];
+if(exampleJobs.length){
+    // An already reconciled example for the Wednesday conflict scenario.
+    act(13, 0, 1);
+    const head=staff.findIndex(p=>p.headOf===0);
+    act(4, head, 1);
+    act(6, head);
+    act(13);
+}
 const esc = (v: string) =>
     v.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const person = (i: number) => esc(staff[i].name);
@@ -539,7 +545,7 @@ function structure() {
 function intake() {
     return card(
         'Import '+campWords.teachers,
-        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Include headings to change the column order. Each row creates a separate job. Link people separately in Owner review.</p>' +
+        '<p>Paste fictional rows from Excel. Use Name, Job / role and optional '+cap(campWords.room)+', separated by tabs. Include headings to change the column order. Each row creates a separate job in this tab. Imported jobs stay out of Shared staffing.</p>' +
             '<div class="kv-actions tabs">' +
             btn('Use example', 'example') +
             '<a download="camp-staff.tsv" href="data:text/tab-separated-values,Name%09Job%20%2F%20role%09'+encodeURIComponent(cap(campWords.room))+'%0A">Download template</a></div>' +
@@ -573,16 +579,16 @@ function owner() {
     if (!get(3))
         return card(
             get(1) ? 'Scheduling closed for recovery' : get(2) ? profile.words.center+' disabled' : 'Owner review',
-            '<p>Switch to the owner example to manage links, recovery and departments.</p>',
+            '<p>Switch to the owner example to manage '+(exampleJobs.length?'links, recovery and departments':'this department')+'.</p>',
         );
     if (get(1))
         return card(
             'Reconcile before reopening',
             '<p>Scheduling is closed. Verify each restored link.</p>' +
-                staff
-                    .map((_, i) =>
+                exampleJobs
+                    .map(({id:i,name}) =>
                         get(5, i)
-                            ? row(person(i) + ' ↔ ECLC example ' + (i + 1), btn('Confirm restored link', 'restore:' + i))
+                            ? row(person(i) + ' ↔ ECLC example · ' + esc(name), btn('Confirm restored link', 'restore:' + i))
                             : '',
                     )
                     .join('') +
@@ -590,11 +596,11 @@ function owner() {
         );
     if (get(2)) return card(profile.words.center+' is disabled', btn('Enable '+profile.words.center, 'enable'));
     return (
-        card(
+        (exampleJobs.length ? card(
             'Review job links',
-            '<p>These fictional ECLC candidates have verified IDs. Confirm each match yourself. The second job occupies Wednesday.</p>' +
-                staff
-                    .map((_, i) =>
+            '<p>Practice confirming a second job in ECLC. These examples block Wednesdays in this tab only. Shared staffing uses separate sample jobs.</p>' +
+                exampleJobs
+                    .map(({id:i,name}) =>
                         row(
                             person(i) + ' · #' + (i + 1),
                             get(6, i)
@@ -602,17 +608,17 @@ function owner() {
                                     ? btn('Refresh availability', 'refresh:' + i)
                                     : btn('Simulate stale availability', 'stale:' + i)
                                 : pending === i
-                                  ? 'ECLC #' + (i + 1) + btn('Confirm link', 'link:' + i) + btn('Keep separate', 'decline')
+                                  ? 'ECLC example · '+esc(name)+' '+btn('Confirm link', 'link:' + i) + btn('Keep separate', 'decline')
                                   : btn('Review match', 'match:' + i),
                         ),
                     )
                     .join(''),
-        ) +
-        card(
+        ) : '') +
+        (exampleJobs.length ? card(
             'Recovery rehearsal',
             '<p>Close scheduling and reconcile the current sample links. This exercise uses the active roster in this tab.</p>' +
                 btn('Start reconciliation', 'recover'),
-        ) +
+        ) : '') +
         card(
             'Disable '+profile.words.center,
             '<p>Review assignments across the season. Disabling preserves assignments and history.</p>' +
@@ -1134,13 +1140,14 @@ function action(a: string, f = new FormData()) {
             return;
         }
         case 'match':
+            if(page!=='people' || !get(3) || get(1) || get(2) || !exampleJobs[i] || get(6,i))throw new Error(err[8]);
             pending = i;
             break;
         case 'decline':
             pending = -1;
             break;
         case 'link':
-            if (pending !== i) throw new Error(err[8]);
+            if (page!=='people' || !exampleJobs[i] || pending !== i) throw new Error(err[8]);
             act(4, i, 1);
             pending = -1;
             message = 'Linked. Refresh availability before assigning.';
@@ -1157,6 +1164,7 @@ function action(a: string, f = new FormData()) {
             break;
         case 'recover':
             act(7);
+            pending = -1;
             break;
         case 'restore':
             act(8, i, 1);
@@ -1171,6 +1179,7 @@ function action(a: string, f = new FormData()) {
             break;
         case 'disable':
             act(11);
+            pending = -1;
             record('Setup',profile.words.center+' disabled after review');
             break;
         case 'enable':
