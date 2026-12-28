@@ -693,6 +693,24 @@ async function verifyManualMove(chrome, waitFor) {
     `);
     assert.equal(attempts.length,1);
     assert.match(attempts[0],/Day summary · Tue/);
+    await click('#access');
+    await click('[data-screen="people"]');
+    await click('[data-action="match:0"]');
+    await click('[data-action="link:0"]');
+    await click('[data-screen="leave"]');
+    await click('[data-action="day:0"]');
+    await click('[data-screen="day"]');
+    await waitFor('[data-tool="print"][aria-disabled="true"]');
+    assert(await chrome.js(`
+        window.fetch=async ()=>Response.json({...window.sampleRoom,revision:2,rows:[]});
+        const app=document.querySelector('#camp-app');
+        const shared=app.innerText.includes('Alex River') || deep(document,'c-kvell-daily-view').length>0;
+        window.dispatchEvent(new Event('beforeprint'));
+        await new Promise(resolve=>setTimeout(resolve,40));
+        const protectedPage=app.hidden && document.body.innerText.includes('Refresh staff availability');
+        window.dispatchEvent(new Event('afterprint'));
+        return shared && protectedPage && !app.hidden;
+    `),'Native print must hide blocked Coverage and restore it afterwards');
 }
 
 async function verifyStaffWeeks(chrome, waitFor, url) {

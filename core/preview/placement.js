@@ -51,6 +51,21 @@ function printPlan(planText) {
 // Native print cannot wait for a room read. The explicit Print day action
 // uses the same checked, isolated output as the weekly screen.
 let daySummary;
+let blockedCoverage = false;
+const campApp = document.getElementById('camp-app');
+const printWarning = document.createElement('p');
+printWarning.className = 'kv-label';
+printWarning.textContent = 'Refresh staff availability before printing.';
+window.addEventListener('beforeprint', () => {
+    if (!blockedCoverage || !campApp.isConnected) return;
+    campApp.hidden = true;
+    campApp.after(printWarning);
+});
+window.addEventListener('afterprint', () => {
+    if (!printWarning.parentNode) return;
+    printWarning.remove();
+    campApp.hidden = false;
+});
 let approvedLink;
 frame.addEventListener('click', event => {
     if (!profile.shared || !needsCampCheck()) return;
@@ -105,6 +120,7 @@ startWorkspace(
         rooms = null;
         const key = Object.hasOwn(sectionsOfSetup, screen) ? 'setup' : screen;
         if (!Object.hasOwn(pages, key)) throw new Error('Unknown department screen');
+        blockedCoverage = key === 'day' && blocked;
         daySummary = key === 'day' && target && !blocked ? plan.summary : undefined;
         const summary = daySummary && profile.shared && needsCampCheck()
             ? 'Use Print day to verify shared staffing before printing.' : daySummary;
