@@ -1,5 +1,5 @@
 import { futureWork } from './futureWork.ts';
-import { staffPlan } from './staffPlan.ts';
+import { staffPlan, breakPolicy } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
@@ -207,10 +207,13 @@ function onDuty(d: number) {
 function planBlocked(){
     return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,week*5+day));
 }
+function currentBreak(){
+    return breakPolicy(breaks,start,end) ?? 'Check break length';
+}
 function plans(){
     const d=week*5+day;
     return staffPlan({
-        center:camp,date:labelDay(d),hours:start+'–'+end,minimum,rooms:campWords.rooms,
+        center:camp,date:labelDay(d),hours:start+'–'+end,breakLabel:currentBreak(),minimum,rooms:campWords.rooms,
         groups:groups.map((g,k)=>({
             name:g.name,count:count(k+1,d),
             people:staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(reliefNames(k+1,d)),
@@ -585,7 +588,7 @@ function future(){
     const weeks=upcoming();
     const ready=get(4) && reviewedWork===workKey(weeks);
     return card('Disable '+profile.words.center,
-        '<p>Review today and the remaining season · '+start+'–'+end+'. Disabling affects this tab only. Assignments and history stay available when you reopen.</p>'+
+        '<p>Review today and the remaining season · '+start+'–'+end+' · '+currentBreak()+'. Disabling affects this tab only. Assignments and history stay available when you reopen.</p>'+
         (profile.shared?'<p>Shared bookings are shown for reference. Manage them in Shared staffing.</p>':'')+
         (weeks.map(({week,days})=>expand('Week '+week,days.length+(days.length===1?' day':' days'),
             days.map(({day,entries})=>expand(labelDay(day),entries.length+' to review',
@@ -721,7 +724,7 @@ function view() {
                     ' · ' +
                     start +
                     '–' +
-                    end +
+                    end + ' · ' + currentBreak() +
                     '</p>' +
                     roster(day) +
                     btn('Print', 'print') +
@@ -912,12 +915,16 @@ function present(target: HTMLElement | null) {
                 notice.textContent='Enter a name and valid hours with a later closing time. Changes were not saved.';
                 return;
             }
+            if(!breakPolicy(values.breaks,values.start,values.end)){
+                notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
+                return;
+            }
             if(name!==camp||start!==values.start||end!==values.end||breaks!==values.breaks){
                 camp=name;
                 start=values.start;
                 end=values.end;
                 breaks=values.breaks;
-                record('Setup',profile.words.center+' settings saved · '+camp+' · '+start+'–'+end);
+                record('Setup',profile.words.center+' settings saved · '+camp+' · '+start+'–'+end+' · '+currentBreak());
             }
             notice.textContent=profile.words.center+' settings saved.';
         },

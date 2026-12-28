@@ -555,6 +555,19 @@ async function verifyTools(chrome, waitFor) {
     `);
     assert.match(await rename(''), /not saved/);
     assert.match(await rename('Summer Example'), /settings saved/);
+    assert(await chrome.js(`
+        const select=deep(document,'c-kvell-setup')[0].shadowRoot.querySelector('select');
+        const options=[...select.options];
+        if(options.map(o=>o.text).join('|')!=='No breaks|15 minutes|30 minutes|45 minutes|60 minutes')return false;
+        select.value='2';
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        return select.selectedOptions[0].text==='30 minutes';
+    `),'Setup duration must agree with the staff plan');
+    await click('[data-screen="tosend"]');
+    await waitFor('[data-action="copy"]');
+    assert(await chrome.js("return document.getElementById('content').innerText.includes('30-minute break · time not assigned')"));
+    await click('[data-screen="setup"]');
+    await waitFor('c-kvell-setup');
     await click('[data-section="history"]');
     await waitFor('c-kvell-history');
     assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Summer Example')"));
