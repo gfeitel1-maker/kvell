@@ -693,6 +693,7 @@ function saveLeave(edits:LeaveEdit[]){
     const plan=planLeave(edits,{dates:seasonDates,requests,absences:before,
         available:(i,d)=>Boolean(staff[i] && get(12,i,d))});
     const key=(a:Absence)=>(Number(a.teacherId)-1)+'-'+seasonDates.indexOf(a.date);
+    const previous=new Map(before.map(a=>[key(a),a]));
     const next=new Set(plan.absences.map(key));
     let focus:number|undefined;
     for(const a of before){
@@ -708,6 +709,9 @@ function saveLeave(edits:LeaveEdit[]){
             act(3,i,off,d);
             focus??=d;
         }
+        const old=previous.get(key(a));
+        if(old && (old.reason??'')!==(a.reason??''))
+            record('Absences','Edited time off, '+staff[i].name+' · '+labelDay(d));
         absenceDetails.set(key(a),{id:a.id,reason:a.reason,requestId:a.requestId});
     }
     for(const edit of edits){

@@ -830,6 +830,16 @@ async function verifySeasonalLeave(chrome, waitFor, url) {
     await chrome.send('Page.navigate',{url:url+'camp.html?leave'});
     await waitFor('#summer:not([hidden]) [data-overview]');
     await click('[data-screen="leave"]');
+    // Exercise the shared save contract even when the sample has no reason choices.
+    for(let attempt=0;attempt<2;attempt++){
+        await waitFor('c-kvell-leave');
+        await chrome.js(`
+            const leave=deep(document,'c-kvell-leave')[0];
+            const {id,date,teacherId}=leave.data.absences[0];
+            const change={type:'saveRecord',kind:'absence',record:{id,date,teacherId,reason:'private fixture'}};
+            leave.dispatchEvent(new CustomEvent('save',{detail:{change}}));
+        `);
+    }
     await click('.kv-row');
     const field='c-kvell-date-field[data-field="endDate"]';
     for(const offset of [60,4]){
@@ -858,11 +868,14 @@ async function verifySeasonalLeave(chrome, waitFor, url) {
         return chrome.js(`return [...deep(document,'c-kvell-history')[0].shadowRoot.querySelectorAll('.kv-row-what')].map(row=>row.textContent)`);
     };
     const absences=await entries('Absences');
-    assert.equal(absences.length,3);
+    assert.equal(absences.length,4);
+    assert.match(absences[3],/Edited time off.*Drew Fox.*Tue/);
+    assert(!absences.join(' ').includes('private fixture'));
     assert.match(absences[0],/Canceled time off.*Kai Bell.*Thu.*Maples/);
     assert.equal(absences.filter(row=>row.startsWith('Added time off')).length,2);
     assert.deepEqual(await entries('Schedules'),[]);
     const requests=await entries('Requests');
+    assert(requests.every(row=>row.includes('Kai Bell')));
     assert.equal(requests.filter(row=>row.startsWith('Accepted request')).length,1);
     assert.match(requests.join(' '),/Accepted request.*Kai Bell.*Thu.*Fri/);
     assert(requests.some(row=>row.includes('Outside season')));
