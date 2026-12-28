@@ -572,3 +572,20 @@ test('history names decisions without copying private request text',async()=>{
     assert.equal(label('notApproved'),'Declined request, Alex · 2026-07-09 – 2026-07-13');
     assert.equal(label('accepted'),'Accepted request, Alex · 2026-07-09 – 2026-07-13');
 });
+
+test('daily plan shares assignments but limits absence names to the summary',async()=>{
+    const {staffPlan}=await import('./staffPlan.ts');
+    const day={center:'Workshop',rooms:'teams',date:'Tue',hours:'08:00–15:00',minimum:1,
+        groups:[{name:'Blue',people:['Ray'],count:1}],duties:[{label:'Art (cover)',name:'Kim'}],
+        uncovered:[],absent:['Sky'],unassigned:['Sam']};
+    const {all,summary}=staffPlan(day);
+    assert.doesNotMatch(all,/Sky|Sam/);
+    assert.match(summary,/Absent: Sky/);
+    assert.match(summary,/Unassigned: Sam/);
+    assert.match(summary,/All teams meet the minimum of 1/);
+    for(const text of [all,summary]){
+        assert.match(text,/Blue: Ray/);
+        assert.match(text,/Art \(cover\): Kim/);
+    }
+    assert.match(staffPlan({...day,minimum:2}).summary,/Blue · 1 short of 2 · 08:00–15:00/);
+});

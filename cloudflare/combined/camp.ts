@@ -1,3 +1,4 @@
+import { staffPlan } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
@@ -194,6 +195,19 @@ function onDuty(d: number) {
     return staff.flatMap((p,i)=>{
         const label=dutyLabel(i,week*5+d);
         return label && working(i,d) && !job(i,d) && !busy(i,week*5+d) ? [{label,name:p.name}] : [];
+    });
+}
+function plans(){
+    const d=week*5+day;
+    return staffPlan({
+        center:camp,date:labelDay(d),hours:start+'–'+end,minimum,rooms:campWords.rooms,
+        groups:groups.map((g,k)=>({
+            name:g.name,count:count(k+1,d),
+            people:staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(reliefNames(k+1,d)),
+        })),
+        duties:onDuty(day),uncovered:uncovered(day),
+        absent:staff.filter((_,i)=>job(i)===off).map(p=>p.name),
+        unassigned:staff.filter((_,i)=>working(i)&&!job(i)&&!dutyLabel(i,d)&&!busy(i,d)).map(p=>p.name),
     });
 }
 function roster(d: number) {
@@ -880,11 +894,7 @@ function present(target: HTMLElement | null) {
         today,
         days: summaries,
         blocked: staff.some((_, i) => job(i) > 0 && job(i) !== off && (get(7, i) || (get(6, i) && day === 2))),
-        plan: {
-            all: [camp, labelDay(week * 5 + day), ...groups.map((g,k) =>
-                g.name + ': ' + (staff.filter((_,i)=>job(i)===k+1).map(p=>p.name).concat(reliefNames(k+1,week*5+day)).join(', ') || 'No assignment')), ...onDuty(day).map(p => p.label + ': ' + p.name), ...uncovered(day)].join('\n'),
-            summary: [camp, labelDay(week * 5 + day), ...sharedAt(week*5+day).filter(t=>t.group).map(t=>t.name+' · '+groups[t.group-1].name), ...staff.flatMap((p,i)=>working(i) ? [p.name + ' · ' + assignment(i)] : []),...uncovered(day)].join('\n'),
-        },
+        plan: plans(),
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + datesOfSeason[week * 5].toLocaleDateString('en-US',
             { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '–' + datesOfSeason[week * 5 + 4].toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),
@@ -1087,9 +1097,7 @@ function action(a: string, f = new FormData()) {
             return;
         case 'copy':
             navigator.clipboard
-                .writeText(
-                    [camp, labelDay(week * 5 + day), ...staff.flatMap((p, n) => working(n) ? [p.name + ' · ' + assignment(n)] : []),...uncovered(day)].join('\n'),
-                )
+                .writeText(plans().summary)
                 .then(() => {
                     el('notice').textContent = 'Summary copied.';
                 })
