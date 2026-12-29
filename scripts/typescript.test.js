@@ -257,3 +257,12 @@ test('a name with a folder in it is stale only when the `.ts` is there and the `
         fs.rmSync(dir, { recursive: true, force: true });
     }
 });
+
+test('every shared screen bundle has the deployment metadata for its erased JavaScript', () => {
+    const lwc = path.join(root, 'core/screens/lwc');
+    const bundles = fs.readdirSync(lwc, { withFileTypes: true }).filter(entry => entry.isDirectory());
+    expect(bundles.length).toBeGreaterThan(0);
+    expect(bundles.map(entry => entry.name).filter(name =>
+        !fs.existsSync(path.join(lwc, name, name + '.js-meta.xml'))
+    )).toEqual([]);
+});
