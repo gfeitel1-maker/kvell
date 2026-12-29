@@ -2825,7 +2825,8 @@ button.day-mark[aria-pressed='true']:hover {
     .kv-placement .kv-tray .kv-unit-title { font-size: var(--kv-text-sm); }
     .kv-placement .column_out .kv-tray { padding-inline: var(--kv-space-1); }
     .kv-picker:has(.kv-step) .kv-select { padding: 0; }
-    .bar-picks[data-board] .kv-picker:has(.kv-step) .kv-select { font-size: var(--kv-text-sm); }
+    .bar-picks[data-board] .kv-picker .kv-select { font-size: var(--kv-text-sm); }
+    .bar-picks[data-board] .kv-picker:not(:has(.kv-step)) .kv-select { padding-inline: var(--kv-space-2) calc(2 * var(--kv-space-4)); }
     .kv-board-date:has(.today) { flex-wrap: wrap; }
     .kv-placement .board { overflow: visible; }
     .kv-placement .lanes .column.column_out {
@@ -2847,7 +2848,7 @@ button.day-mark[aria-pressed='true']:hover {
     .screen-head .bar-picks[data-board] .kv-picker:has(.kv-step) { min-width: calc(var(--kv-field-short) + var(--kv-target-touch)); }
 }
 
-@media screen and (max-width: 540px) {
+@media screen and (max-width: 599.98px) {
     .view-bar .kv-board-date.date-nav {
         display: grid;
         grid-template-columns: var(--kv-target-touch) minmax(0,1fr) var(--kv-target-touch);

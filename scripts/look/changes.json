@@ -1068,25 +1068,25 @@
         "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
     },
     {
-        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-board-date.date-nav",
+        "what": "rule @media screen and (max-width: 599.98px) { .view-bar .kv-board-date.date-nav",
         "to": "display: grid; grid-template-columns: var(--kv-target-touch) minmax(0,1fr) var(--kv-target-touch)",
         "decision": "D354",
         "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
     },
     {
-        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-board-date .today",
+        "what": "rule @media screen and (max-width: 599.98px) { .view-bar .kv-board-date .today",
         "to": "grid-column: 1 / -1",
         "decision": "D354",
         "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
     },
     {
-        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-board-date .date-button",
+        "what": "rule @media screen and (max-width: 599.98px) { .view-bar .kv-board-date .date-button",
         "to": "white-space: normal; overflow-wrap: anywhere",
         "decision": "D354",
         "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
     },
     {
-        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-view-picker",
+        "what": "rule @media screen and (max-width: 599.98px) { .view-bar .kv-view-picker",
         "to": "align-self: start",
         "decision": "D354",
         "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
@@ -1108,5 +1108,35 @@
         "to": "display: none",
         "decision": "D354",
         "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "order",
+        "to": "47f79b837cb7725a",
+        "decision": "D354",
+        "why": "Match both compact filter labels to the day selector at phone widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .bar-picks[data-board] .kv-picker:has(.kv-step) .kv-select",
+        "to": null,
+        "decision": "D354",
+        "why": "Match both compact filter labels to the day selector at phone widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .bar-picks[data-board] .kv-picker .kv-select",
+        "to": "font-size: var(--kv-text-sm)",
+        "decision": "D354",
+        "why": "Match both compact filter labels to the day selector at phone widths"
+    },
+    {
+        "what": "order",
+        "to": "353bd78bb1c24ea3",
+        "decision": "D354",
+        "why": "Leave the native selector room for the department label and inset arrow"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .bar-picks[data-board] .kv-picker:not(:has(.kv-step)) .kv-select",
+        "to": "padding-inline: var(--kv-space-2) calc(2 * var(--kv-space-4))",
+        "decision": "D354",
+        "why": "Leave the native selector room for the department label and inset arrow"
     }
 ]

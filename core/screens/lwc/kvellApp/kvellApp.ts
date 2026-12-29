@@ -481,7 +481,7 @@ export default class KvellApp extends LightningElement {
             ...p,
             id: `bar-pick-${p.key}`,
             day: this.placementBar && p.key === 'day',
-            choices: p.choices.map((c) => ({ ...c, label: this.placementBar && p.key === 'ageGroup' && c.label === 'All' ? (p.label.toLowerCase() === 'age group' ? 'All ages' : 'All ' + p.label.toLowerCase() + 's') : c.label, key: `${p.key}-${c.value}`, selected: c.value === p.value }))
+            choices: p.choices.map((c) => ({ ...c, label: this.placementBar && p.key === 'ageGroup' && c.label === 'All' ? (p.label.toLowerCase() === word('ageGroup') ? 'All ages' : 'All ' + word('ageGroups', this.words)) : c.label, key: `${p.key}-${c.value}`, selected: c.value === p.value }))
         }));
     }
 

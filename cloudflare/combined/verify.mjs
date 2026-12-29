@@ -1011,7 +1011,7 @@ async function screenContract(chrome, waitFor, recordHeader) {
         if (component === 'c-kvell-daily-view') {
             await waitFor('c-kvell-room-card c-kvell-person-card .person');
             recordHeader(await boardHeader(chrome));
-            if (await chrome.js('return innerWidth <= 540')) {
+            if (await chrome.js('return innerWidth < 600')) {
                 await click('[data-nav="next"]');
                 await waitFor('.kv-board-date .today');
                 assert(await chrome.js(`
