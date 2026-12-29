@@ -19,6 +19,7 @@
                     <slot name="tools"></slot>
                     <template lwc:if={showRoster}><slot name="corner"></slot></template>
                 </c-kvell-board-tools>
+                <c-kvell-person-popup lwc:if={showRoster} oneditperson={editPerson}></c-kvell-person-popup>
                 <div lwc:if={showRoster} class="kv-coverage-roster">
                     <details open for:each={rosterUnits} for:item="unit" key={unit.name} class="kv-unit">
                         <summary class="kv-unit-title kv-focus"><span class="kv-icon kv-icon_forward" aria-hidden="true"></span>{unit.name}<span class="kv-small-muted">{unit.total}</span></summary>
@@ -29,7 +30,12 @@
                         <button slot="openings" for:each={place.gaps} for:item="gap" key={gap.key} class="kv-person-name kv-link kv-focus" data-gap data-room-id={place.id}
                             data-assign={gap.assign} data-start={gap.start} data-end={gap.end} title={gap.ariaLabel} onclick={handleStretch}>Cover {gap.time}</button>
                         <c-kvell-person-card for:each={place.staff} for:item="person" key={person.key} class="kv-person">
-                            <div class="person kv-person-name">
+                            <button lwc:if={person.editable} type="button" class="person kv-person-name kv-focus"
+                                data-id={person.id} data-group={place.name} aria-haspopup="dialog" onclick={openPerson}>
+                                <span>{person.name}</span>
+                                <span lwc:if={person.note} class="kv-small-muted">{person.note}</span>
+                            </button>
+                            <div lwc:else class="person kv-person-name">
                                 <span>{person.name}</span>
                                 <span lwc:if={person.note} class="kv-small-muted">{person.note}</span>
                             </div>

@@ -33,6 +33,15 @@ function nav(name) { const b = sr('c-kvell-nav').querySelector('button[data-scre
 function sheetSaid(key, own) { const w = deep(document, 'c-kvell-app')[0]?.data?.words ?? {}; return w[key] ?? (key.endsWith('s') && w[key.slice(0, -1)] ? w[key.slice(0, -1)] + 's' : own); }
 function named(name) { return window.kvellNamed ? window.kvellNamed(name) : name; }
 function view(key) { sr('c-kvell-app').querySelector('[data-view=' + key + ']').click(); }
+async function openStaffRecord(person) {
+    const directory = sr('c-kvell-teachers');
+    const row = person instanceof RegExp ? [...directory.querySelectorAll('button.teacher')].find(b => person.test(b.textContent.trim())) : person;
+    row.scrollIntoView({ block: 'center' });
+    row.click();
+    await settle();
+    directory.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+    await settle();
+}
 function clickText(host, re) { const b = [...sr(host).querySelectorAll('button,[role=button],a')].find((x) => re.test(x.textContent.trim()) || re.test(x.getAttribute('aria-label') || '')); if (!b) throw new Error('no ' + re + ' in ' + host); b.click(); }
 function blurAll() { let e = document.activeElement; while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement; if (e && e.blur) e.blur(); }`;
 

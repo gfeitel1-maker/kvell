@@ -30,6 +30,8 @@ async function render(data = center()) {
     document.body.appendChild(el);
     withCard(el).$('.kv-row[data-id="t-ana"]').click();
     await flush();
+    el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+    await flush();
     lay(el);
     return el;
 }

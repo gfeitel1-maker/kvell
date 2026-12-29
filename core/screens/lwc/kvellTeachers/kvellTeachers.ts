@@ -3,7 +3,7 @@ import { openWeekdays, repeatOf, everyFewWeeks, hasLeft, startsOn, teachersAsOf 
 import { NO_NAME } from 'c/kvellGrid';
 import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay, longDate, isDate } from 'c/kvellDateTime';
-import { word, Word, count, Plural, yearWord } from 'c/kvellWords';
+import { word, Word, yearWord } from 'c/kvellWords';
 import { sheetOf, hasPiece } from 'c/kvellKinds';
 import { currentBlocks } from 'c/kvellUsualSchedule';
 import { keptKeys } from 'c/kvellDraft';
@@ -12,6 +12,7 @@ import { plain } from 'c/kvellSearch';
 import { roleLabel, kindLabel, LIMITS, workingDay } from 'c/kvellTeacherCard';
 import { tellBar, focusBar } from 'c/kvellBar';
 import type { Records, Id, DateText, Room, UsualBlock } from 'kvell/types';
+import type Popup from 'c/kvellPersonPopup';
 import type { CenterWords } from 'c/kvellWords';
 import type { Person, PersonWork } from 'c/kvellPersonDesk';
 
@@ -31,15 +32,8 @@ export type Card = HTMLElement & { data?: Records, today?: DateText, from?: Date
   open: (id: Id) => void, add: () => void, focusAlso: () => void };
 
 /**
- * The Teachers screen (D76): every teacher in a list on the left, with their usual rooms, their role
- * and, when the role doesn't say it, whether they are qualified as lead (a separate thing, D74),
- * their contact details in the editor beside it; those with no
- * room on their usual schedule gathered as "Not placed in rooms", like the tray of the unplaced on
- * Melding's staff board. Choosing one shows their card beside the list to change (the house pattern, D72):
- * the teacher's card (kvellTeacherCard, TEACH-660, D211), the same piece the usual-rooms board opens in place,
- * which holds their details, usual schedule, saving and block forms. This screen holds the list, Add, the
- * summary with nothing chosen, and the side panel's status line, which says what the card tells it.
- * Nothing is suggested (D23): the list is in name order.
+ * One alphabetical staff directory. A name opens the shared person popup.
+ * Editing still goes through the existing card or the host's assignment editor.
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error } (the answer
  * to a change sent with a token, passed to the card), `teacherId` (optional: that
@@ -102,6 +96,7 @@ export default class KvellTeachers extends LightningElement {
         return this.state.data;
     }
     set data(value: Records | undefined) {
+        this.popup?.close();
         this.set({ data: value });
         const card = this.card;
         if (card) card.data = value;
@@ -155,7 +150,10 @@ export default class KvellTeachers extends LightningElement {
         return this.state.query;
     }
     set query(value: string | null | undefined) {
-        if ((value ?? '') !== this.state.query) this.asksToCompare = ''; // the list it looks through is shown again
+        if ((value ?? '') !== this.state.query) {
+            this.asksToCompare = '';
+            this.popup?.close();
+        }
         this.set({ query: value ?? '' });
     }
 
@@ -200,15 +198,64 @@ export default class KvellTeachers extends LightningElement {
         this.addTeacher();
     }
 
+    get popup() {
+        return (this.template as ShadowRoot).querySelector<HTMLElement & Popup>('c-kvell-person-popup');
+    }
+
+    showPerson(event: MouseEvent) {
+        const anchor = event.currentTarget as HTMLElement;
+        const row = this.view.rows.find(r => r.id === anchor.dataset['id']);
+        if (row) this.popup?.open(anchor, row.person, row.where);
+    }
+
+    editPerson(event: CustomEvent<{ id: Id, field: string }>) {
+        if (this.view.rows.some(row => row.id === event.detail.id)) this.edit(event.detail.id, event.detail.field);
+    }
+
+    // The trail moves with the names. Dragging it covers the whole list in one viewport.
+    drag: { y: number, top: number, speed: number } | null = null;
+    moved = false;
+    startTrail(event: PointerEvent) {
+        if (event.button !== 0 || !event.isPrimary) return;
+        const trail = event.currentTarget as HTMLElement;
+        const height = trail.closest('.list')?.clientHeight || 0;
+        this.moved = false;
+        this.drag = { y: event.clientY, top: window.scrollY, speed: Math.max(1, height / window.innerHeight - 1) };
+        (event.target as HTMLElement).setPointerCapture(event.pointerId);
+    }
+
+    moveTrail(event: PointerEvent) {
+        if (!this.drag || !event.isPrimary) return;
+        const distance = this.drag.y - event.clientY;
+        if (!this.moved && Math.abs(distance) < 4) return;
+        this.moved = true;
+        window.scrollTo(0, this.drag.top + distance * this.drag.speed);
+    }
+
+    endTrail() {
+        this.drag = null;
+    }
+
+    /** Tap a letter to bring that part of the directory into view. */
+    jump(event: MouseEvent) {
+        if (event.detail && this.moved) return;
+        const group = (event.currentTarget as HTMLElement).closest('.group');
+        group?.scrollIntoView({ block: 'start' });
+    }
+
     /**
      * @param event a teacher's row, or a name in the summary (data-id)
      */
     choose(event: { currentTarget: { dataset: { id: Id } } }) {
+        this.edit(event.currentTarget.dataset.id);
+    }
+
+    edit(teacherId: Id, field?: string) {
         if (this.assignmentEditor) {
-            this.dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: event.currentTarget.dataset.id } }));
+            this.dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId, field } }));
             return;
         }
-        this.card?.open(event.currentTarget.dataset.id);
+        this.card?.open(teacherId);
     }
 
     addTeacher() {
@@ -309,7 +356,7 @@ export function buildView(state: State) {
         .map((t) => {
             const roomIds = roomsOf(t.id);
             const placed = roomIds.some(isActiveRoom);
-            // Two lines: the name, then their rooms and role. Qualified as lead (separate, D74) is said
+            // Accessible description. Qualified as lead (separate, D74) is said
             // only when the role doesn't already say it; contact details are in the editor.
             const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
                 .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
@@ -321,12 +368,17 @@ export function buildView(state: State) {
             const first = startsOn(t, today);
             const starts = first ? `, starts ${monthDay(first)}` : '';
             const chosen = t.id === chosenId;
+            const name = nameOf(t);
+            const role = roleLabel(t.role, words);
+            const firstName = name.split(/\s/, 1)[0];
+            const active = !hasLeft(t, today);
             return {
                 id: t.id,
-                name: nameOf(t),
-                facts: `${where} · ${roleLabel(t.role, words)}${qualified}${starts}${stops}`,
+                name, firstName, rest: name.slice(firstName.length), where,
+                person: { id: t.id, name, role, placementFacts: t.placementFacts },
+                facts: `${where} · ${role}${qualified}${starts}${stops}${active ? '' : ', inactive'}`,
                 // R5: as of the day the screen works from (a new school year's first day, TEACH-58).
-                active: !hasLeft(t, today),
+                active,
                 placed,
                 // The role, when those in it are called in: a substitute, or an admin (TEACH-61, D163), with no usual week.
                 calledIn: calledIn.includes(t.role as string) ? (t.role as string) : null,
@@ -336,16 +388,14 @@ export function buildView(state: State) {
             };
         });
     const rows = allRows.filter((r) => !wanted || plain(r.name).includes(wanted));
-    /** Headed "Placed in rooms · 90", as every list card is (U12), read as "Placed in rooms, 90 teachers". */
-    const group = <R>(key: string, title: string, list: R[]) => ({ key, title, rows: list, count: String(list.length), spoken: `${title}, ${count(list.length, 'teacher', words)}` });
-    const groups = [
-        // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
-        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.calledIn && r.placed)),
-        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.calledIn && !r.placed)),
-        // Substitutes are called in to cover, so they need no usual week and are never "not placed" (TEACH-50); admins too (TEACH-61).
-        ...calledIn.map((role) => group(`${role}s`, Plural(role, words), rows.filter((r) => r.active && r.calledIn === role))),
-        group('inactive', 'Inactive', rows.filter((r) => !r.active))
-    ].filter((g) => g.rows.length);
+    const initials = new Map<string, typeof rows>();
+    for (const row of rows) {
+        const initial = Array.from(plain(row.name))[0]?.toUpperCase() || '#';
+        const band = initials.get(initial);
+        if (band) band.push(row);
+        else initials.set(initial, [row]);
+    }
+    const groups = Array.from(initials, ([key, entries]) => ({ key, rows: entries }));
 
     return {
         hasData: Boolean(data && today),
@@ -355,7 +405,7 @@ export function buildView(state: State) {
         listName: `${Word('teachers', words)}, ${teachers.length}`, // read as "Teachers, 95", never "dot"
         addLabel: `Add ${word('teacher', words)}`,
         listLabel: Word('teachers', words),
-        groups,
+        rows, groups,
         hasGroups: groups.length > 0,
         emptyText: teachers.length ? `No ${word('teachers', words)} match "${query.trim()}".` : `No ${word('teachers', words)} yet.`,
         // The side panel's status line: what the card says (SHOW-134), kept when it closes.
@@ -375,7 +425,7 @@ export function buildView(state: State) {
 
 /**
  * SHOW-151 (D155): what Teachers fixes, each part only when it holds someone, the card only when one
- * does: the teachers in no room (the list's own "Not placed" group), those with a block once set to every 2, 3
+ * does: the teachers in no room (placement work), those with a block once set to every 2, 3
  * or 4 weeks (TEACH-62), the rooms with no lead on their usual
  * schedule today, and who has no way to be messaged (teachersSummary). A teacher's name opens them.
  */

@@ -496,7 +496,7 @@ function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
         const d=currentSlot(),g=k+1;
         const shifts=intervals(g,d);
         const local=postStaff(g,d).filter(s=>s.start<window.end && s.end>window.start)
-            .map(s=>({name:s.name,note:posts ? clockSpan(s.start,s.end) : '',duty:s.note}));
+            .map(s=>({id:String(s.id+1),name:s.name,note:posts ? clockSpan(s.start,s.end) : '',duty:s.note}));
         const partial=partialFor(g,d).filter(s=>s.start<window.end && s.end>window.start).map(s=>({name:s.name,note:'Shared · '+s.window}));
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
@@ -662,13 +662,9 @@ function personal(i:number){
 }
 function people() {
     const editing = selected >= 0 && selected < staff.length;
-    const title = editing ? person(selected) : selected === staff.length ? 'Add '+campWords.teachers : cap(campWords.teachers)+' details';
-    const details = selected < 0 ? '<p>Select a person to edit their job or home '+campWords.room+'.</p>' :
-        edit(selected) + (editing ? personal(selected) : '');
-    const unplaced = renderList(staff, (p,i) => !get(8,i) && !duty(p) ? row(person(i), btn('Edit staff','editstaff:'+i)) : '');
-    const actions = canImport ? btn('Import '+campWords.teachers,'go:import') : '';
-    return '<div class="kv-actions">'+actions+'</div>' + sharedPanel(card(title, details)) +
-        card('Without a home '+campWords.room, unplaced || '<p>All '+campWords.teachers+' have home '+campWords.rooms+'.</p>');
+    const title = editing ? person(selected) : 'Add '+campWords.teachers;
+    const actions = canImport ? '<div class="kv-actions">'+btn('Import '+campWords.teachers,'go:import')+'</div>' : '';
+    return actions + sharedPanel(selected < 0 ? '' : card(title, edit(selected) + (editing ? personal(selected) : '')));
 }
 let editingGroup: { kind: 'group' | 'unit'; index: number; unit: number } | null = null;
 function structure() {
@@ -924,7 +920,7 @@ type SharedScreen = {
     blocked: boolean;
     plan: { all: string; summary: string };
     onDay(date: string): void;
-    onSelect(id: string): void;
+    onSelect(id: string, field?: string): void;
     onMove(id: string, room: string | null): void;
 };
 let mount: (screen: SharedScreen) => void;
@@ -946,8 +942,16 @@ function present(target: HTMLElement | null) {
         page === 'day' && (!working(i) || job(i) === off)
             ? []
             : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,currentSlot())>=0 ? dutyLabel(i,currentSlot()) : roleName(p), active: true, email: exampleEmail(i),
-                ...(page === 'rooms' ? { placementFacts: { otherRole: !posts && p.role !== 'Counselor' && p.role !== 'Counselor in training', workingWeeks: seasonWeeks.filter(w => availableOn(i, slot(w))).map(w => w + 1) } } : {}) }],
+                placementFacts: { otherRole: page === 'rooms' && !posts && p.role !== 'Counselor' && p.role !== 'Counselor in training', workingWeeks: seasonWeeks.filter(w => availableOn(i, slot(w))).map(w => w + 1) } }],
     );
+    const selectStaff = (id: string, field?: string) => {
+        if (isClosed() || !target?.isConnected || !teachers.some(t => t.id === id)) return;
+        const index = Number(id) - 1;
+        run('editstaff:' + index);
+        const selector = field === 'Role' ? '[name="role"]' : field === 'Placement' ? '[name="group"]'
+            : field === 'Working weeks' ? '[data-week-index]' : '';
+        if (selector) el('content').querySelector<HTMLElement>('form[data-action="staff:' + index + '"] ' + selector)?.focus();
+    };
     const shared=page==='day'&&!wholeWeek?pool(currentSlot()).staff:[];
     const roster = [...teachers,...shared];
     const data: Records = {
@@ -1118,14 +1122,14 @@ function present(target: HTMLElement | null) {
             if (key === 'add-room') return run('editgroup:' + groups.length + ':' + (id || '1'));
             if (key === 'add-age-group') return run('editunit:' + units.length);
             if (key === 'unit' && id) return run('editunit:' + (Number(id) - 1));
-            if (key === 'teachers' && id) run('editstaff:' + (Number(id) - 1));
+            if (key === 'teachers' && id) selectStaff(id);
             else run('go:' + key);
         },
         onDay(value) {
             const d = summaries.findIndex(x => x.date === value);
             if (d >= 0) run('day:'+d);
         },
-        onSelect: id => run('editstaff:'+(Number(id)-1)),
+        onSelect: selectStaff,
         onMove(id, room) {
             const person= profile.shared ? floatIndex(id) : -1;
             if(person>=0){

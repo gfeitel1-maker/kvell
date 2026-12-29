@@ -16,8 +16,8 @@ const weekMoved = `sr('c-kvell-app').querySelector('[data-nav=next]').click(); a
     const r = t.getBoundingClientRect(); if (r.right > innerWidth || document.documentElement.scrollWidth > innerWidth) throw new Error('the dates and Today run past the window: ' + Math.round(r.right) + 'px');`;
 // TEACH-668, TEACH-669 (D282): in the messy center, the one who left (inactive, nothing planned) chosen, "Erase this person"
 // opened and its warning shown, nothing typed yet; the button that opened it is gone while it is open.
-const eraseWarning = `nav('Teachers'); await settle(); const left = sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row');
-    if (!left) throw new Error('no one inactive'); left.click(); await settle();
+const eraseWarning = `nav('Teachers'); await settle(); const left = sr('c-kvell-teachers').querySelector('button.kv-row[aria-description$=", inactive"]');
+    if (!left) throw new Error('no one inactive'); await openStaffRecord(left);
     sr('c-kvell-teacher-card').querySelector('[data-fold=erase]').click(); await settle();
     sr('c-kvell-erase-person').querySelector('[data-action=erase]').click(); await settle();
     if (sr('c-kvell-erase-person').querySelector('[data-action=erase]')) throw new Error('TEACH-669: Erase this person is still there over the warning');`;
@@ -74,12 +74,12 @@ const awayPopUp = `${awayDay} sr('c-kvell-daily-view').querySelector('button.kv-
     const box = pop().querySelector('input.search'); box.value = 'c'; box.dispatchEvent(new Event('input', { bubbles: true })); await settle();
     [...pop().querySelectorAll('.card')].find((c) => /^Bea/.test(c.textContent.trim())).click(); await settle(); blurAll();
     if (!/Not available then, so this won't count/.test(pop().textContent)) throw new Error("SHOW-822: it doesn't say it won't count");`;
-const awayWeek = `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ana Fernsby/); await settle(); clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();`;
+const awayWeek = `nav('Teachers'); await settle(); await openStaffRecord(/^Ana Fernsby/); clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();`;
 
 // One person in two departments (SHOW-850 to SHOW-854), in the center whose access Kvell keeps, as whoever opens both (?center=access-sam, which opens
 // on a department with nobody yet, so Early childhood is chosen first): their card; the two cards side by side, found from Jordan's own; then joined, with the ID number chosen.
 const theirCard = `deep(document, 'c-kvell-app')[0].dispatchEvent(new CustomEvent('switchlocation', { detail: { id: 'early' } })); await settle();
-    nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Jordan Lindenmoss/); await settle();`;
+    nav('Teachers'); await settle(); await openStaffRecord(/^Jordan Lindenmoss/);`;
 const bothCards = `${theirCard}
     sr('c-kvell-teacher-card').querySelector('[data-fold=also]').click(); await settle();
     const where = sr('c-kvell-also-works').querySelector('[data-field=department]'); where.value = 'camp'; where.dispatchEvent(new Event('change')); await settle();
@@ -169,7 +169,7 @@ export const SCREENS = [
     // R45 (D197): a center on a two-week schedule: the week label beside the date, the float's block with its
     // Weeks ticks open, and a meeting in week 2 only with its Weeks ticks.
     { name: 'coverage-day-cycle', center: 'cycle', wide: `nav('Coverage'); await settle(); view('rooms'); await settle();` },
-    { name: 'teachers-cycle', center: 'cycle', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Bo Fennelbrook/); await settle();
+    { name: 'teachers-cycle', center: 'cycle', wide: `nav('Teachers'); await settle(); await openStaffRecord(/^Bo Fennelbrook/);
         sr('c-kvell-teacher-card').querySelector('[data-action=by-day]').click(); await settle();
         sr('c-kvell-teacher-card').querySelector('[data-action=change][data-id=ub-0124]').click(); await settle(); blurAll();` },
     { name: 'calendar-cycle', center: 'cycle', wide: `nav('Calendar'); await settle(); clickText('c-kvell-meetings', new RegExp('^' + named('Lead check-in'))); await settle(); blurAll();` },
@@ -182,7 +182,7 @@ export const SCREENS = [
     { name: 'coverage-month', sizes: ['1440', '375'], wide: `nav('Coverage'); await settle(); view('month'); await settle();` },
     { name: 'calendar', wide: `nav('Calendar'); await settle();` },
     { name: 'rooms', wide: `nav('Rooms'); await settle();` },
-    { name: 'teachers-person', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle(); ${sideShadows}` },
+    { name: 'teachers-person', wide: `nav('Teachers'); await settle(); await openStaffRecord(/^Ellis Gorsemoor/); ${sideShadows}` },
     // TEACH-669: the warning before erasing a person's details, the name not typed yet, so its button is unavailable.
     // HIST-34: the one general line of what may remain is said, in the answer's words.
     { name: 'teachers-erase', center: 'messy', sizes: ['1440', '375'], wide: `${eraseWarning}
@@ -192,7 +192,7 @@ export const SCREENS = [
     // TEACH-669, HIST-34: a room renamed first to hold the person's name ("<their name> Room"): the warning names it, and
     // the screen it is renamed in, as the answer will.
     { name: 'teachers-erase-place', center: 'messy', sizes: ['1440'], wide: `nav('Teachers'); await settle();
-        const gone = sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row'); if (!gone) throw new Error('no one inactive'); gone.click(); await settle();
+        const gone = sr('c-kvell-teachers').querySelector('button.kv-row[aria-description$=", inactive"]'); if (!gone) throw new Error('no one inactive'); await openStaffRecord(gone);
         const who = sr('c-kvell-teacher-card').querySelector('[data-editor-title]').textContent.trim();
         nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
         const name = sr('c-kvell-rooms').querySelector('input[data-field=name]'); name.value = who + ' ' + named('Room');
@@ -214,7 +214,7 @@ export const SCREENS = [
         if (card.activeElement !== card.querySelector('[data-erased]')) throw new Error('TEACH-670: the line saying they were erased did not take the focus');
         blurAll();` },
     // TEACH-668: someone made inactive with their usual week still on: the section says what is in the way, with nothing to press.
-    { name: 'teachers-erase-in-the-way', center: 'messy', sizes: ['1440'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Wynn Cloverdell/); await settle();
+    { name: 'teachers-erase-in-the-way', center: 'messy', sizes: ['1440'], wide: `nav('Teachers'); await settle(); await openStaffRecord(/^Wynn Cloverdell/);
         const card = sr('c-kvell-teacher-card'); card.querySelector('[data-fold=role]').click(); await settle();
         card.querySelector('[data-field=active]').click(); await settle(); await settle();
         card.querySelector('[data-fold=role]').click(); await settle();
@@ -222,11 +222,11 @@ export const SCREENS = [
         const why = sr('c-kvell-erase-person').querySelector('[data-in-the-way]');
         if (!why || sr('c-kvell-erase-person').querySelector('[data-action=erase]')) throw new Error('TEACH-668: what is in the way is not said, or something is offered');` },
     // D216, TEACH-663, TEACH-664: a teacher's week under the top bar, their card beside it.
-    { name: 'teacher-week', wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();
+    { name: 'teacher-week', wide: `nav('Teachers'); await settle(); await openStaffRecord(/^Ellis Gorsemoor/);
         clickText('c-kvell-teacher-card', /Open their week/); await settle(); blurAll();` },
     // The same weeks moved forward, at a phone's size (weekMoved).
     { name: 'today-week-moved', sizes: ['375'], wide: `${today} ${weekMoved}` },
-    { name: 'teacher-week-moved', sizes: ['375'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle();
+    { name: 'teacher-week-moved', sizes: ['375'], wide: `nav('Teachers'); await settle(); await openStaffRecord(/^Ellis Gorsemoor/);
         clickText('c-kvell-teacher-card', /Open their week/); await settle(); ${weekMoved}` },
     { name: 'room-week-moved', sizes: ['375'], wide: `nav('Rooms'); await settle(); sr('c-kvell-rooms').querySelector('button.kv-row[data-id=room-01]').click(); await settle();
         clickText('c-kvell-rooms', /^Open its week$/); await settle(); ${weekMoved}` },
@@ -260,7 +260,7 @@ export const SCREENS = [
         [...r.querySelectorAll('button.out-name')].find((b) => /^Jo /.test(b.textContent)).click(); await settle(); blurAll();` },
     { name: 'away-out', center: 'joined', sizes: ['1440', '375'], wide: `${today} sr('c-kvell-home').querySelector('[data-count=timeOff]').click(); await settle(); blurAll();` },
     { name: 'away-teacher-week', center: 'joined', sizes: ['1440', '375'], wide: awayWeek },
-    { name: 'away-card', center: 'joined', sizes: ['1440', '375'], wide: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Carmen Reedwell/); await settle();
+    { name: 'away-card', center: 'joined', sizes: ['1440', '375'], wide: `nav('Teachers'); await settle(); await openStaffRecord(/^Carmen Reedwell/);
         const fold = sr('c-kvell-teacher-card').querySelector('[data-fold="week"]'); if (fold.getAttribute('aria-expanded') !== 'true') fold.click(); await settle(); blurAll();` },
     { name: 'away-coverage-week', center: 'joined', sizes: ['1440', '375'], wide: `nav('Coverage'); await settle(); view('week'); await settle();` },
     { name: 'away-hours', center: 'joined', sizes: ['1440', '375'], wide: `nav('Time off'); await settle(); clickText('c-kvell-leave', /^Hours/); await settle(); const h = sr('c-kvell-payroll-hours'); [...h.querySelectorAll('[data-action=open]')].find((b) => /^Ana/.test(b.textContent)).click(); await settle(); blurAll();` },
@@ -276,7 +276,7 @@ export const SCREENS = [
     { name: 'person-days', center: 'access-sam', sizes: ['1440', '375'], wide: `${theirCard}
         const card = sr('c-kvell-teacher-card'); card.querySelector('[data-fold=role]').click(); await settle(); blurAll();
         if (!card.querySelector('[data-field=firstDay]') || !card.querySelector('[data-field=lastDay]')) throw new Error('SHOW-854: no first and last day');` },
-    { name: 'person-erase', center: 'joined-both', sizes: ['1440', '375'], wide: `${goneFromBoth} nav('Teachers'); await settle(); sr('c-kvell-teachers').querySelector('[data-group=inactive] button.kv-row').click(); await settle();
+    { name: 'person-erase', center: 'joined-both', sizes: ['1440', '375'], wide: `${goneFromBoth} nav('Teachers'); await settle(); await openStaffRecord(sr('c-kvell-teachers').querySelector('button.kv-row[aria-description$=", inactive"]'));
         sr('c-kvell-teacher-card').querySelector('[data-fold=erase]').click(); await settle(); clickText('c-kvell-erase-person', /^Erase this person$/); await settle();
         ${namesOther("new RegExp('^They also work in ' + named('After school') + '[.]')")}` },
     { name: 'person-erase-people', center: 'joined-both', sizes: ['1440', '375'], wide: `${goneFromBoth} ${findToErase('Carmen Reedwell')}
@@ -337,7 +337,7 @@ export const PRINTS = [
     { name: 'teachers', steps: `nav('Teachers'); await settle();`, text: ['Needs you', 'No way to message', 'Cam Gorsemoor'] },
     // PRINT-3: the person chosen prints alone.
     // PRINT-3: a chosen teacher's card alone, every section opened by the browser's Print.
-    { name: 'teachers-person', steps: `nav('Teachers'); await settle(); clickText('c-kvell-teachers', /^Ellis Gorsemoor/); await settle(); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Week', 'Contact', 'Email', 'Role', 'Name (required)'] },
+    { name: 'teachers-person', steps: `nav('Teachers'); await settle(); await openStaffRecord(/^Ellis Gorsemoor/); window.dispatchEvent(new Event('beforeprint')); await settle();`, text: ['Week', 'Contact', 'Email', 'Role', 'Name (required)'] },
     { name: 'time-off', steps: `nav('Time off'); await settle();` },
     { name: 'to-send', steps: `nav('To send'); await settle();` },
     { name: 'setup', steps: `nav('Setup'); await settle();` },

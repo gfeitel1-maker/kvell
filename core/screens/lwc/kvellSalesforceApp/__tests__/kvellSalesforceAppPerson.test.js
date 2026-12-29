@@ -55,6 +55,8 @@ async function open(me, location, name, { moved = true, alter = () => {}, joined
     await settle();
     [...teachers(el).shadowRoot.querySelectorAll('button.kv-row')].find((b) => b.textContent.includes(name)).click();
     await settle();
+    teachers(el).shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+    await settle();
     return { el, door };
 }
 /** The two cards side by side, of the open teacher and this one in Camp. */

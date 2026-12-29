@@ -351,7 +351,11 @@ export default class KvellApp extends LightningElement {
 
     /** D155: what is typed in the screen's one search, which Rooms and Teachers narrow their lists to (ROOMS-15, TEACH-3). */
     typed(event: CustomEvent<{ text?: string }>) {
-        this.query = event.detail.text ?? '';
+        this.setQuery(event.detail.text ?? '');
+    }
+
+    setQuery(text: string) {
+        this.query = text;
         if (this.department) this.dispatchEvent(new CustomEvent('departmentquery', { detail: { text: this.query } }));
     }
 
@@ -361,7 +365,7 @@ export default class KvellApp extends LightningElement {
      * menu opens with its own empty box.
      */
     forgetSearch() {
-        this.query = '';
+        this.setQuery('');
         // The template is this component's shadow root (the casts).
         ((this.template as ShadowRoot).querySelector('c-kvell-search.search') as SearchBox | null)?.clear();
         ((this.template as ShadowRoot).querySelector('c-kvell-heading') as HeadingCard | null)?.clearSearch();
@@ -1292,7 +1296,7 @@ export default class KvellApp extends LightningElement {
     }
     /** Standalone hosts can request the same board without inventing a department directory. */
     @api rosterCoverage = false;
-    get coverageRoster() { return (this.directory || this.rosterCoverage) && this.permitted('teachers') ? this.teachers : undefined; }
+    @api get coverageRoster() { return (this.directory || this.rosterCoverage) && this.permitted('teachers') ? this.teachers : undefined; }
     get searchTeachers() { return this.permitted('teachers') ? this.teachers : []; }
     get searchRooms() { return this.permitted('rooms') ? this.rooms : []; }
 
@@ -1496,6 +1500,8 @@ export default class KvellApp extends LightningElement {
     get isRooms() {
         return this.screen === 'rooms';
     }
+
+    get staffDirectory() { return (this.department?.key ?? this.screen) === 'teachers' ? 'true' : undefined; }
 
     get isTeachers() {
         return this.screen === 'teachers';

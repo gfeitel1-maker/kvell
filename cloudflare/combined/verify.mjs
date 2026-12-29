@@ -584,11 +584,13 @@ async function verifyIntake(chrome, waitFor, width) {
     `);
     await commit();
     await waitFor('c-kvell-teachers');
-    await waitFor('.teacher b');
-    const names = await chrome.js(`return deep(document,'.teacher b').map(el=>el.textContent)`);
+    await waitFor('.teacher > span:first-child');
+    const names = await chrome.js(`return deep(document,'.teacher > span:first-child').map(el=>el.textContent)`);
     for (const name of ['Casey Test', 'Robin Example']) assert.equal(names.filter(n=>n===name).length,1);
     assert(!names.includes('Pat Test'));
-    await chrome.js("deep(document,'button[data-id=\"62\"][aria-pressed]')[0].click()");
+    await openDirectoryPerson(chrome, waitFor, 'button[data-id="62"][aria-pressed]');
+    await waitFor("[data-fact]");
+    await chrome.js("deep(document,'[data-fact]')[0].click()");
     await waitFor('[data-action^="placeOpen:61:1:"]');
     await chrome.js(`document.querySelector('[data-action^="placeOpen:61:1:"]').click()`);
     assert(await chrome.js(`
@@ -1093,7 +1095,11 @@ async function verifyManualMove(chrome, waitFor) {
     assert(await chrome.js(`
         const col=deep(document,'[data-column="2"]')[0];
         if(!col.textContent.includes('Alex River (shared)'))return false;
-        col.querySelector('button[aria-label="Move Zoe Cole to another group"]').click();
+        const zoe=[...col.querySelectorAll('.card-name')].find(b=>b.textContent==='Zoe Cole');
+        zoe.scrollIntoView({block:'center'});
+        zoe.click();
+        await new Promise(done=>requestAnimationFrame(done));
+        deep(document,'[data-action="move-to"]')[0].click();
         return true;
     `));
     await waitFor('select[data-field="to"]');
@@ -1248,6 +1254,11 @@ async function verifyManualMove(chrome, waitFor) {
     await click('#close');
 }
 
+async function openDirectoryPerson(chrome, waitFor, selector) {
+    await waitFor(selector);
+    await chrome.js(`const row=deep(document,${JSON.stringify(selector)})[0]; row.scrollIntoView({block:'center'}); row.click();`);
+}
+
 async function verifyStaffWeeks(chrome, waitFor, url) {
     const click = async selector => {
         await waitFor(selector);
@@ -1257,7 +1268,9 @@ async function verifyStaffWeeks(chrome, waitFor, url) {
     await waitFor('#summer:not([hidden]) [data-overview]');
     await click('[data-screen="teachers"]');
     const choose = async id => {
-        await click('button[aria-pressed][data-id="'+id+'"]');
+        await openDirectoryPerson(chrome, waitFor, 'button[aria-pressed][data-id="'+id+'"]');
+    await waitFor("[data-fact]");
+    await chrome.js("deep(document,'[data-fact]')[0].click()");
         await waitFor('form[data-action="staff:'+(id-1)+'"]');
     };
     const toggle = w => click('[data-week-index="'+(w-1)+'"]');
@@ -1551,13 +1564,17 @@ async function verifyRecipient(chrome, waitFor, url) {
     assert.match(await open(),/Archery/);
     await click('[data-action="send"]:enabled');
     await click('[data-screen="teachers"]');
-    await click('button[aria-pressed][data-id="3"]');
+    await openDirectoryPerson(chrome, waitFor, 'button[aria-pressed][data-id="3"]');
+    await waitFor("[data-fact]");
+    await chrome.js("deep(document,'[data-fact]')[0].click()");
     await waitFor('[data-received]');
     assert(await chrome.js(`
         const messages=document.querySelectorAll('[data-received]');
         return messages.length===1 && messages[0].textContent.includes('Hi Mika') && messages[0].textContent.includes('Archery');
     `),'A simulated send reaches only the intended staff preview');
-    await click('button[aria-pressed][data-id="1"]');
+    await openDirectoryPerson(chrome, waitFor, 'button[aria-pressed][data-id="1"]');
+    await waitFor("[data-fact]");
+    await chrome.js("deep(document,'[data-fact]')[0].click()");
     await waitFor('form[data-action="staff:0"]');
     assert(!await chrome.js("return !!document.querySelector('[data-received]')"),'Another employee must not receive the message');
     await leave();
@@ -1866,21 +1883,21 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
         await waitFor('[data-fact]');
         const details = await chrome.js(`
             const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
-            const rows=[...root.querySelectorAll('[data-fact]')];
+            const rows=deep(root,'[data-fact]');
             await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
             const popup=rows[0].closest('.kv-placement-details');
             const r=popup.getBoundingClientRect();
             const geometry=[...root.querySelectorAll('.column,.card')].map(el=>{const b=el.getBoundingClientRect();return [b.x,b.y,b.width,b.height]});
             const visible=getComputedStyle(popup).position==='fixed' && r.width>0 && r.height>0 &&
                 r.left>=0 && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth &&
-                popup.contains(root.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+                popup.contains(popup.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/2));
             const style=getComputedStyle(rows[0]);
             return { visible,geometry,labels:rows.map(row=>row.textContent), appearance:[style.fontSize,style.padding,style.borderTopWidth] };
         `);
         assert(details.visible, 'Staff popup must be on screen and unobstructed: ' + label);
         assert.deepEqual(details.geometry, layout.geometry, 'Opening staff details moved the board: ' + label);
         assert(details.labels.length >= 2, 'Missing placement details: ' + label);
-        if (route !== 'index.html') assert.match(details.labels[1].trim(), /^W[1-8]/, label);
+        if (route !== 'index.html') assert(details.labels.some(text=>text.trim().includes('12345678')), label);
         const actual = [layout.appearance, details.appearance];
         if (reference) assert.deepEqual(actual, reference, 'Placement style drift: ' + label);
         else reference = actual;

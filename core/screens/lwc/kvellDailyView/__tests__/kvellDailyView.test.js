@@ -764,3 +764,28 @@ test('D354 staff who return after an absence show the time out on the day roster
     await flush();
     expect(texts(all(el, '.person')).filter(s => s.includes('Alex'))).toEqual(['AlexOut until noon']);
 });
+
+test('D356 Coverage links by permitted record ID even when shared names match', async () => {
+    const el = render(data());
+    el.roster = [{ id: 'a', name: 'Alex', role: 'Leader' }, { id: 'b', name: 'Alex', role: 'Trainer', placementFacts: { workingWeeks: [2] } }];
+    el.plan = { ...el.plan, rooms: el.plan.rooms.map((room, i) => i ? room : { ...room,
+        staffNames: [{ id: 'b', name: 'Alex' }, { name: 'Alex', note: 'Shared' }, { id: 'restricted', name: 'Alex' }]
+    }) };
+    const navigate = jest.fn();
+    el.addEventListener('navigate', navigate);
+    await flush();
+    const buttons = all(el, 'button.person');
+    expect(buttons).toHaveLength(1);
+    buttons[0].click();
+    await flush();
+    const popup = all(el, 'c-kvell-person-popup')[0];
+    expect(popup.shadowRoot.textContent).toContain('Trainer');
+    expect(popup.shadowRoot.textContent).not.toContain('Leader');
+    popup.shadowRoot.querySelector('[data-fact]').click();
+    expect(navigate.mock.calls[0][0].detail).toMatchObject({ screen: 'teachers', teacherId: 'b' });
+    el.roster = [];
+    await flush();
+    expect(all(el, 'button.person')).toHaveLength(0);
+    popup.dispatchEvent(new CustomEvent('editperson', { detail: { id: 'b' } }));
+    expect(navigate).toHaveBeenCalledTimes(1);
+});

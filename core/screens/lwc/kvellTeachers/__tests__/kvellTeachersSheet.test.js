@@ -46,10 +46,13 @@ async function render(words, from = '') {
 }
 const $ = (s) => withCard(el).$(s);
 const $$ = (s) => withCard(el).$$(s);
-const groups = () => $$('.group').map((g) => [g.dataset.group, g.querySelector('h3').textContent.replace(/\s+/g, ' ').trim()]);
-const factsOf = (id) => $(`.kv-row[data-id="${id}"] .kv-row-what span`).textContent;
+const factsOf = (id) => $(`.kv-row[data-id="${id}"]`).getAttribute('aria-description');
 async function press(s) {
     $(s).click();
+    if (s.startsWith('.kv-row')) {
+        await flush();
+        $('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+    }
     await flush();
 }
 const roleChoices = () => $$('[data-field="role"] option').map((o) => o.textContent);
@@ -62,8 +65,6 @@ afterEach(() => {
 describe('KIND-3 on the first sheet they read as they did before there were sheets', () => {
     test('KIND-3 the list\'s groups and lines, and the new school year\'s two sentences', async () => {
         await render({}, FIRST);
-        expect(groups().map(([key]) => key)).toEqual(['placed', 'unplaced', 'substitutes', 'admins']);
-        expect(groups().map(([, title]) => title.replace(/[ ·]*\d+$/, ''))).toEqual(['Placed in rooms', 'Not placed in rooms', 'Substitutes', 'Admins']);
         expect(factsOf('t-ben')).toBe('Nook 0 · Assistant, qualified as lead');
         expect($('[data-new-year]').textContent).toBe("For the new school year, from Mon, Jan 4, 2027: teachers show as they will be then, and a change to a usual schedule starts that day. Today's coverage stays as it is.");
         await press('.kv-row[data-id="t-ben"]');
@@ -104,8 +105,7 @@ describe('KIND-12 Teachers on another sheet', () => {
 
     test('KIND-12 KIND-6 only those called in on the sheet are grouped apart; its words head the list', async () => {
         await render(wordsFor({}, STRANGE), FIRST);
-        expect(groups().map(([key, title]) => [key, title.replace(/[ ·]*\d+$/, '')])).toEqual([['placed', 'Placed in plims'], ['unplaced', 'Not placed in plims'], ['substitutes', 'Spare zorps']]);
-        expect($$('.group[data-group="unplaced"] .kv-row b').map((b) => b.textContent)).toContain('Ori Example');
+        expect($('[data-summary="unplaced"]').textContent).toContain('Ori Example');
         // A role the sheet hasn't keeps Kvell's word, and no "qualified as lead" is said where there is none.
         expect(factsOf('t-ben')).toBe('Nook 0 · Under-zorp');
         expect($('[data-new-year]').textContent).toBe("For the new year, from Mon, Jan 4, 2027: zorpim show as they will be then, and a change to a wonted twirl starts that day. Today's coverage stays as it is.");
@@ -117,7 +117,8 @@ describe('KIND-12 Teachers on another sheet', () => {
         const sheet = { ...STRANGE, roles: STRANGE.roles.map((r) => ({ ...r, calledIn: r.value === 'float' })) };
         sheetOf.mockReturnValue(sheet);
         await render(wordsFor({}, sheet));
-        expect(groups().map(([key]) => key)).toEqual(['placed', 'unplaced', 'floats']);
+        expect($('[data-summary="unplaced"]').textContent).not.toContain('Cara Made');
+        expect($('.teacher[data-id="t-cara"]').textContent).toBe('Cara Made');
     });
 
     test('KIND-12 a teacher\'s week says nothing of "qualified as lead" where there is none', async () => {

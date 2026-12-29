@@ -1,26 +1,9 @@
 @import 'c/kvellStyles';
 
-/*
- * The house pattern (D72), as on Rooms and Leave: the list on the left, the chosen one's editor in
- * the shared side panel (kv-panel) on the right (kv-split). Below 1180px the list takes the full
- * width and the panel is the shared drawer over the right side, shown only while a teacher is chosen.
- */
-.list {
-    display: grid;
-    overflow: hidden;
-}
-
-/* SHOW-852: out of sight while two cards are compared, and kept. */
 .teachers[hidden] {
     display: none;
 }
 
-/* A row is the shared list row (kv-row); a long name wraps rather than spills. */
-.teacher {
-    overflow-wrap: anywhere;
-}
-
-/* TEACH-58 (D153): while a new school year is prepared, said under Add teacher. */
 .new-year {
     margin: var(--kv-space-3) 0 var(--kv-space-2);
 }

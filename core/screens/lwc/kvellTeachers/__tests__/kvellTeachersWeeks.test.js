@@ -33,6 +33,8 @@ const tuesday = (el) => [...$(el, '.day[data-day="2"]').querySelectorAll('.block
 async function choose(el, id) {
     $(el, `.kv-row[data-id="${id}"]`).click();
     await flush();
+    el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+    await flush();
 }
 
 afterEach(() => {

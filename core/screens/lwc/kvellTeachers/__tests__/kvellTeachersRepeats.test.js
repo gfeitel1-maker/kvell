@@ -22,6 +22,8 @@ const block = (id, teacherId, kind, weekday, start, end, extra = {}) => ({ id, t
 async function choose(el, id) {
     $(el, `.kv-row[data-id="${id}"]`).click();
     await flush();
+    el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+    await flush();
 }
 
 async function type(el, selector, value, root) {

@@ -10,7 +10,7 @@ import type { CenterWords } from 'c/kvellWords';
 import type { Plan, Planned, GridStretch } from 'c/kvellGrid';
 import type { Change } from 'c/kvellChangeWords';
 
-type RosterPerson = { name: string, note: string, duty?: string };
+type RosterPerson = { id?: Id, name: string, note: string, duty?: string };
 
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
 const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
@@ -135,6 +135,23 @@ export default class KvellDailyView extends LightningElement {
         this.hourly = false;
     }
 
+    openPerson(event: {currentTarget: HTMLElement}) {
+        const anchor = event.currentTarget;
+        const person = this.roster?.find(p => p.id === anchor.dataset['id']);
+        if (!person) return;
+        const popup = (this.template as ShadowRoot).querySelector('c-kvell-person-popup') as HTMLElement & {
+            open(trigger: HTMLElement, record: typeof person, group: string): void
+        };
+        popup.open(anchor, person, anchor.dataset['group'] ?? '');
+    }
+
+    editPerson(event: CustomEvent<{id: Id, field: string}>) {
+        const teacherId = event.detail.id;
+        if (this.roster?.some(p => p.id === teacherId)) {
+            this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId, field: event.detail.field } }));
+        }
+    }
+
     get places() {
         const names = new Map(this.roster?.map(person => [person.id, person.name]));
         const people = new Map<Id, Map<Id, RosterPerson>>();
@@ -148,7 +165,7 @@ export default class KvellDailyView extends LightningElement {
             for (const segment of shift.segments) {
                 if (!segment.roomId || segment.place !== 'room') continue;
                 const set = people.get(segment.roomId) ?? new Map<Id, RosterPerson>();
-                set.set(shift.teacherId, { name, note });
+                set.set(shift.teacherId, { id: shift.teacherId, name, note });
                 people.set(segment.roomId, set);
             }
         }
@@ -165,7 +182,7 @@ export default class KvellDailyView extends LightningElement {
                 ...s, time: clock(s.start) + '–' + clock(s.end)
             }));
             return { unit: column.group, id: column.id, name: column.name, receipt: this.receipt?.roomId === column.id ? this.receipt : undefined, gaps, open: gaps.length ? 'true' : undefined,
-                empty: !staff.length && !gaps.length, notice, staff: staff.map((person, i) => ({ ...person, key: column.id + '-' + i })) };
+                empty: !staff.length && !gaps.length, notice, staff: staff.map((person, i) => ({ ...person, editable: person.id && names.has(person.id), key: column.id + '-' + i })) };
         }).sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)));
     }
 

@@ -1,0 +1,14 @@
+<template>
+    <div lwc:if={person} class="kv-placement-details" role="dialog" aria-label={person.name} popover="manual" onkeydown={key}>
+        <button for:each={rows} for:item="row" key={row.label} type="button" class="item kv-focus" data-fact={row.label} onclick={edit}>
+            <span class="caption">{row.label}</span>
+            <b>{row.value}</b>
+        </button>
+        <button lwc:if={weeks} type="button" class="item calendar kv-focus" data-fact="Working weeks" onclick={edit} aria-label={weekLabel}>
+            <span class="weekline" aria-hidden="true">
+                <span for:each={weeks} for:item="week" key={week.number} class={week.styleName}>{week.number}</span>
+            </span>
+        </button>
+        <slot></slot>
+    </div>
+</template>

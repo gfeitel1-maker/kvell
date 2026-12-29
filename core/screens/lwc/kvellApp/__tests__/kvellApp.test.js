@@ -561,6 +561,8 @@ describe('Kvell app shell, home', () => {
             ['teachers', 'c-kvell-teachers', async () => {
                 inner('c-kvell-teachers').querySelector('.kv-row[data-id="t-ana"]').click();
                 await flush();
+                inner('c-kvell-teachers').querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+                await flush();
                 // The teacher's card is its own piece inside Teachers (TEACH-660).
                 const input = inner('c-kvell-teachers').querySelector('c-kvell-teacher-card').shadowRoot.querySelector('[data-field="name"]');
                 input.value = 'Ana Renamed';

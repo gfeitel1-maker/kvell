@@ -56,23 +56,12 @@
                         <ul id={tray.key} hidden={tray.hidden} class="cards kv-plain-list">
                             <li lwc:if={tray.empty} class="kv-small-muted">No staff waiting for placement</li>
                             <template for:each={tray.cards} for:item="card">
-                            <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onfocusout={closeDetails}>
+                            <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard}>
                                 <c-kvell-person-card class="kv-person"><button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} aria-expanded={card.expanded} onclick={openCard}>{card.name}</button></c-kvell-person-card>
                                 <span class="card-line kv-label">{card.line}</span>
                                 <span class="card-days" aria-hidden="true">
                                     <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
                                 </span>
-                                <div hidden={card.collapsed} class="kv-placement-details" role="group" aria-label={card.name} popover="manual">
-                                    <template for:each={card.details} for:item="fact">
-                                        <button key={fact.key} type="button" class="kv-row kv-focus" data-fact onclick={openRecord}>
-                                            <span class="kv-row-what">
-                                                <span lwc:if={fact.label}>{fact.label}</span>
-                                                <b>{fact.value}</b>
-                                            </span>
-                                        </button>
-                                    </template>
-                                    <button type="button" class="kv-button kv-button_text kv-button_small kv-focus card-move" data-action="move-to" data-key={card.key} aria-label={card.moveLabel} onclick={moveTo}>Move to…</button>
-                                </div>
                             </li>
                         </template>
                         </ul>
@@ -93,23 +82,12 @@
                                         <p slot="notice" lwc:if={col.would} class="would kv-label">{col.would}</p>
                                         <ul class="cards kv-plain-list">
                                             <template for:each={col.cards} for:item="card">
-                                                <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onfocusout={closeDetails}>
+                                                <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard}>
                                                     <c-kvell-person-card class="kv-person"><button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} aria-expanded={card.expanded} onclick={openCard}>{card.name}</button></c-kvell-person-card>
                                                     <span class="card-line kv-label">{card.line}</span>
                                                     <span class="card-days" aria-hidden="true">
                                                         <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
                                                     </span>
-                                                    <div hidden={card.collapsed} class="kv-placement-details" role="group" aria-label={card.name} popover="manual">
-                                                        <template for:each={card.details} for:item="fact">
-                                                            <button key={fact.key} type="button" class="kv-row kv-focus" data-fact onclick={openRecord}>
-                                                                <span class="kv-row-what">
-                                                                    <span lwc:if={fact.label}>{fact.label}</span>
-                                                                    <b>{fact.value}</b>
-                                                                </span>
-                                                            </button>
-                                                        </template>
-                                                        <button type="button" class="kv-button kv-button_text kv-button_small kv-focus card-move" data-action="move-to" data-key={card.key} aria-label={card.moveLabel} onclick={moveTo}>Move to…</button>
-                                                    </div>
                                                 </li>
                                             </template>
                                             <template for:each={col.gaps} for:item="gap">
@@ -126,5 +104,8 @@
             </div>
         </div>
         <div class="kv-drag-layer" lwc:dom="manual"></div>
+        <c-kvell-person-popup oneditperson={openRecord} ondismissperson={dismissPerson}>
+            <button type="button" class="kv-button kv-button_text kv-focus" data-action="move-to" data-key={detailKey} onclick={moveTo}>Move to…</button>
+        </c-kvell-person-popup>
     </section>
 </template>

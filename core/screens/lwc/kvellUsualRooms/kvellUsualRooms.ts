@@ -11,16 +11,7 @@ import { youngestFirst, nameOf } from 'c/kvellRoomFacts';
 import type { Records, Id, DateText } from 'kvell/types';
 import type { Card, Board, Count } from 'c/kvellPlacing';
 
-// Group consecutive working weeks without changing the source calendar.
-function weekLabel(weeks: readonly number[]) {
-    const runs: { first: number, last: number }[] = [];
-    for (const week of weeks) {
-        const prior = runs[runs.length - 1];
-        if (prior && prior.last + 1 === week) prior.last = week;
-        else runs.push({ first: week, last: week });
-    }
-    return runs.map(({ first, last }) => first === last ? 'W' + first : 'W' + first + '–' + last).join(', ');
-}
+import type Popup from 'c/kvellPersonPopup';
 
 const DRAG_PX = 4; // a press moved this far is a drag, not a tap
 const HOLD_MS = 300; // Let a swipe start native scrolling before a deliberate touch drag.
@@ -116,6 +107,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     /** The board from the records and today, whichever came last. */
     rebuild() {
+        this.popup?.close();
         this.detailKey = null;
         this.board = this._data && this._today ? boardOf(this._data, this._today) : null;
         // A card asked about that is no longer there (moved or removed elsewhere): the question goes.
@@ -164,7 +156,7 @@ export default class KvellUsualRooms extends LightningElement {
         window.removeEventListener('beforeprint', this.beforePrint);
         window.removeEventListener('afterprint', this.afterPrint);
         this.afterPrint();
-        this.stopFollowing();
+
         this.sizer?.disconnect();
         this.measured.clear();
         this.endDrag();
@@ -177,15 +169,10 @@ export default class KvellUsualRooms extends LightningElement {
             this.jump();
         }
         this.watchTracks();
-        const popup = this.root.querySelector<HTMLElement>('.kv-placement-details:not([hidden])');
-        if (popup && this.detailKey) {
-            this.follow(popup);
-        } else this.stopFollowing();
         if (!this.focusNext) return;
         const target = (this.template as unknown as ShadowRoot).querySelector(this.focusNext) as HTMLElement | null;
         this.focusNext = null;
-        if (target && popup && target.hasAttribute('data-fact')) target.focus({ preventScroll: true });
-        else target?.focus();
+        target?.focus();
     }
 
     // Names and headings may wrap differently after a sidebar, font or viewport change.
@@ -221,7 +208,7 @@ export default class KvellUsualRooms extends LightningElement {
             const slots = column.querySelector<HTMLElement>('.cards');
             if (slots) slots.style.gridAutoRows = row ? row + 'px' : '';
         }
-        this.positionPopup();
+
     }
 
     get root() {
@@ -348,9 +335,7 @@ export default class KvellUsualRooms extends LightningElement {
         return {
             key: card.key,
             personId: card.teacherId,
-            collapsed: this.detailKey !== card.key,
             expanded: this.detailKey === card.key,
-            details: this.detailKey === card.key ? this.facts(card, line, days.words) : [],
             name: card.name,
             line,
             // ROOMS-701, ROOMS-717: filled for the days the card covers.
@@ -505,79 +490,29 @@ export default class KvellUsualRooms extends LightningElement {
         const card = this.board?.cards.get(String(event.currentTarget.dataset['key']));
         if (!card) return;
         this.opener = { key: card.key, teacherId: card.teacherId };
-        this.detailKey = this.detailKey === card.key ? null : card.key;
-        if (this.detailKey) this.focusNext = '[data-fact]';
+        const teacher = this._data?.teachers?.find(t => t.id === card.teacherId);
+        this.popup?.open(event.currentTarget, {
+            id: card.teacherId, name: card.name, role: cardLine(card, String(this.today)),
+            placementFacts: teacher?.placementFacts
+        }, this.placeName(card.roomId), cardDays(card, this._data).words);
+        this.detailKey = event.currentTarget.getAttribute('aria-expanded') === 'true' ? card.key : null;
     }
 
     detailKey: string | null = null;
-    popup: HTMLElement | null = null;
 
-    // The top layer escapes the scrolling unplaced list without changing the card or its neighbours.
-    follow(popup: HTMLElement) {
-        if (popup !== this.popup) {
-            this.stopFollowing();
-            this.popup = popup;
-            popup.showPopover?.();
-            window.addEventListener('resize', this.positionPopup);
-            window.addEventListener('scroll', this.positionPopup, true);
-            window.addEventListener('pointerdown', this.dismissOutside, true);
-        }
-        this.positionPopup();
+    get popup() {
+        return this.root.querySelector<HTMLElement & Popup>('c-kvell-person-popup');
     }
 
-    dismissOutside = (event: PointerEvent) => {
-        const card = this.popup?.closest('li');
-        if (card && !event.composedPath().includes(card)) this.detailKey = null;
-    };
-
-    stopFollowing() {
-        if (!this.popup) return;
-        if (this.popup.isConnected) this.popup.hidePopover?.();
-        this.popup = null;
-        window.removeEventListener('resize', this.positionPopup);
-        window.removeEventListener('scroll', this.positionPopup, true);
-        window.removeEventListener('pointerdown', this.dismissOutside, true);
+    dismissPerson() {
+        this.detailKey = null;
     }
 
-    positionPopup = () => {
-        const box = this.popup;
-        const card = box?.closest('li');
-        if (!box || !card) return;
-        const r = card.getBoundingClientRect();
-        const list = card.closest('.column_out')?.getBoundingClientRect();
-        if (r.top > window.innerHeight || r.bottom < 0 || (list && (r.top > list.bottom || r.bottom < list.top))) {
-            this.detailKey = null;
-            return;
-        }
-        const gap = parseFloat(getComputedStyle(box).getPropertyValue('--kv-space-2')) || 0;
-        const below = r.bottom + gap;
-        const above = r.top - gap - box.offsetHeight;
-        const top = below + box.offsetHeight <= window.innerHeight - gap ? below : above;
-        box.style.left = Math.max(gap, Math.min(r.left, window.innerWidth - box.offsetWidth - gap)) + 'px';
-        box.style.top = Math.max(gap, Math.min(top, window.innerHeight - box.offsetHeight - gap)) + 'px';
-    };
-
-    facts(card: Card, line: string, days: string) {
-        const teacher = this._data?.teachers?.find(t => t.id === card.teacherId);
-        const info = teacher?.placementFacts;
-        const rows = [{ label: 'Role', value: line }];
-        if (info?.workingWeeks) {
-            rows.push({ label: '', value: weekLabel(info.workingWeeks) || 'No working weeks' });
-        } else if (days) rows.push({ label: 'Schedule', value: days });
-        if (info?.preference) rows.push({ label: 'Preference', value: info.preference });
-        if (info?.certifications?.length) rows.push({ label: 'Certifications', value: info.certifications.join(' · ') });
-        return rows.map(row => ({ ...row, key: row.label || 'Working weeks' }));
-    }
-
-    closeDetails(event: FocusEvent) {
-        if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.detailKey = null;
-    }
-
-    openRecord() {
-        const card = this.detailKey && this.board?.cards.get(this.detailKey);
+    openRecord(event: CustomEvent<{ field: string }>) {
+        const card = this.opener && this.board?.cards.get(this.opener.key);
         if (!card) return;
         this.detailKey = null;
-        this.dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: card.teacherId } }));
+        this.dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: card.teacherId, field: event.detail.field } }));
     }
 
     /** The card name that last opened a teacher's card, by its card and its teacher. */
@@ -787,7 +722,7 @@ export default class KvellUsualRooms extends LightningElement {
 
     moveTo(event: Event & { currentTarget: HTMLElement }) {
         const key = String(event.currentTarget.dataset['key']);
-        this.detailKey = null;
+        this.popup?.close();
         this.moveOpener = `[data-key="${key}"] .card-name`;
         this.startAsk(key, undefined);
     }
@@ -985,7 +920,7 @@ export default class KvellUsualRooms extends LightningElement {
     boardKey(event: KeyboardEvent) {
         if (event.key === 'Escape' && this.detailKey) {
             const key = this.detailKey;
-            this.detailKey = null;
+            this.popup?.close();
             this.cardName(this.board?.cards.get(key)?.teacherId ?? '')?.focus();
             return;
         }

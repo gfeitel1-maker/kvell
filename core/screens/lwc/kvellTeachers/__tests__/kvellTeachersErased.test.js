@@ -27,9 +27,9 @@ describe('TEACH-670 after an erasure', () => {
         el.today = MONDAY;
         document.body.appendChild(el);
         await flush();
-        const inactive = el.shadowRoot.querySelector('[data-group="inactive"]');
-        expect([...inactive.querySelectorAll('.kv-row')].map((r) => [r.dataset.id, r.querySelector('b').textContent])).toEqual([['t-gone1', 'Former teacher'], ['t-gone2', 'Former teacher']]);
-        for (const g of el.shadowRoot.querySelectorAll('[data-group]:not([data-group="inactive"])')) expect(g.textContent).not.toContain('Former teacher');
+        const inactive = el.shadowRoot.querySelector('[data-group="F"]');
+        expect([...inactive.querySelectorAll('.kv-row')].map((r) => [r.dataset.id, r.textContent])).toEqual([['t-gone1', 'Former teacher'], ['t-gone2', 'Former teacher']]);
+        for (const g of el.shadowRoot.querySelectorAll('[data-group]:not([data-group="F"])')) expect(g.textContent).not.toContain('Former teacher');
     });
 
     test('TEACH-670 the pickers of people never offer them: time off and requests, search, messages to a room', () => {
