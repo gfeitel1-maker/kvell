@@ -1516,7 +1516,7 @@ function action(a: string, f = new FormData()) {
                 }
                 case 'relief': {
                     const g=Number(a.split(':')[2]), d=currentSlot();
-                    if(staff[i].role!=='Counselor')throw new Error(err[1]);
+                    if(!groups[g-1] || staff[i]?.role!=='Counselor')throw new Error(err[1]);
                     const before=destination(i,d);
                     const previous=job(i);
                     const cover=staffingCover({kind:'group',person:i,target:g,date:seasonDates[d],start,end});

@@ -36,8 +36,8 @@ function minute(value: string) {
 export function staffingCover(input: StaffingCover) {
     const { kind, person, target, date, start, end } = input;
     day(date);
-    if ((kind !== 'group' && kind !== 'post') || !Number.isSafeInteger(person) || person < 0 ||
-        !Number.isSafeInteger(target) || target < 1) throw new Error('Check the staff member and assignment.');
+    if ((kind !== 'group' && kind !== 'post') || !Number.isSafeInteger(person) || person < 0 || person >= 0xffffffff ||
+        !Number.isSafeInteger(target) || target < 1 || target >= 0xffffffff) throw new Error('Check the staff member and assignment.');
     const from = minute(start), until = minute(end);
     if (from >= until || until - from >= 1440) throw new Error('Check the coverage interval.');
     return { kind, person, target, date, from, until };

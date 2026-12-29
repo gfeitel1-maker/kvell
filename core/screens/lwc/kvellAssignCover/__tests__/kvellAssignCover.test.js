@@ -26,6 +26,10 @@ describe('ACT-7 cover intents across the school and staffing adapters', () => {
         expect(staffingCover({ ...post, start: '24:15', end: '30:00' })).toMatchObject({ date: span.date, from: 1455, until: 1800 });
         expect(() => schoolCover({ ...school, start: '24:15', end: '30:00' })).toThrow();
     });
+    test.each([-1, 0xffffffff, 0x100000000, 0x100000001, Number.MAX_SAFE_INTEGER])('rejects reserved and unrepresentable WASM indexes %p', value => {
+        for (const field of ['person', 'target'])
+            expect(() => staffingCover({ ...post, [field]: value })).toThrow();
+    });
     test('whole-day groups and timed posts keep distinct identifiers', () => {
         expect(staffingCover({ ...post, kind: 'group' }).kind).toBe('group');
         for (const patch of [{ target: 0 }, { person: -1 }, { person: 1.5 }, { kind: 'unknown' }])

@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const command = 'scripts/check-owner.mjs';
 const cloud = 'cloudflare/skills/put-kvell-on-cloudflare/SKILL.md';
+const editions = 'cloudflare/combined/editions.ts';
 const storage = 'cloudflare/combined/storage.ts';
 const change = 'skills/change/change-kvell/SKILL.md';
 const recovery = 'skills/move/move-kvell/SKILL.md';
@@ -24,7 +25,7 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
     try {
         const guide = fs.readFileSync(path.join(root, 'OWNER.md'), 'utf8');
         // Independent inventory. Do not use the checker's parser to build the fixture.
-        const links = [cloud, change, recovery, storage, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
+        const links = [cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
             'cloudflare/skills/run-kvell-cloud-here/SKILL.md', 'windows/skills/build-windows-program/SKILL.md',
             'salesforce/skills/deploy-to-org/SKILL.md', 'skills/test/screen-check/SKILL.md', 'docs/SECURITY.md',
             'docs/engineering/department-template.md'];
@@ -35,14 +36,16 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
             copy(name);
         }
         expect(check()).toMatchObject({ status: 0, stderr: '' });
-        for (const file of [cloud, change, recovery, storage, 'core/door/kvellDoor.wasm', 'OWNER.md']) {
+        for (const file of [cloud, change, recovery, storage, editions, 'core/door/kvellDoor.wasm', 'OWNER.md']) {
             fs.writeFileSync(path.join(dir, file), file.endsWith('.wasm') ? 'broken' : '');
             expect(check()).toMatchObject({ status: 1, stderr: expect.stringContaining(file) });
             copy(file);
         }
-        fs.unlinkSync(path.join(dir, storage));
-        expect(check()).toMatchObject({ status: 1, stderr: expect.stringContaining(storage) });
-        copy(storage);
+        for (const file of [storage, editions]) {
+            fs.unlinkSync(path.join(dir, file));
+            expect(check()).toMatchObject({ status: 1, stderr: expect.stringContaining(file) });
+            copy(file);
+        }
         const start = path.join(dir, 'OWNER.md');
         fs.writeFileSync(start, guide + '\n[Setup](OWNER.md#setup)\n');
         expect(check().status).toBe(0);
