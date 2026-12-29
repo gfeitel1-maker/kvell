@@ -417,9 +417,8 @@ export default class KvellUsualRooms extends LightningElement {
                     cards: this.cardsFor(col.cards, col.id),
                     gaps: [] as string[],
                     countWords: countWords(c),
-                    short: Boolean(c?.short),
                     would: after ? `would be ${countWords(after)}${shortWords(after)}` : '',
-                    // ROOMS-715: across the week, the days it is short, in view under its name.
+                    // ROOMS-715: retain shortage detail on paper and in the accessible label.
                     shortLine: !after && c?.shortDays && c.short ? shortWords(c).replace(/^, s/, 'S') : '',
                     className: `column${over ? ' column_over' : ''}${hits.rooms.has(col.id) ? ' column_found' : ''}${after ? ' column_would' : ''}${col.inactive ? ' column_inactive' : ''}`,
                     // PRINT-4 (D248): keep the staffing count on paper, "2 of 3", and short when no line under says so.
@@ -430,7 +429,8 @@ export default class KvellUsualRooms extends LightningElement {
         }));
         // A blank row is space to drop, never a staffing rule or a synthetic person.
         const rooms = groups.flatMap(group => group.rooms);
-        const rows = rooms.reduce((max, room) => Math.max(max, room.cards.length + (room.short ? 1 : 0)), 1);
+        // Four visible places across all departments. Larger rosters grow without hiding staff.
+        const rows = rooms.reduce((max, room) => Math.max(max, room.cards.length), 4);
         for (const room of rooms) {
             room.gaps = Array.from({ length: rows - room.cards.length }, (_, i) => 'gap-' + i);
         }

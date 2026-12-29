@@ -121,6 +121,8 @@ export async function verify(out) {
         await chrome.send('Page.navigate', { url: security });
         await waitFor('.day-slot button');
         assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
+        await chrome.send('Emulation.setDeviceMetricsOverride', {width:320,height:850,deviceScaleFactor:1,mobile:false});
+        await checkPlacementBoards(chrome, waitFor, url, 320);
         for (const width of [1280, 768, 375]) {
             await chrome.send('Emulation.setDeviceMetricsOverride', {
                 width,
@@ -1616,6 +1618,7 @@ async function openShifts(chrome,id) {
 // Compare rendered boards, including the independent post hosts, against the same school surface.
 async function checkPlacementBoards(chrome, waitFor, url, width) {
     let reference;
+    let cardHeight;
     for (const route of ['index.html', 'camp.html', 'front-desk.html', 'security/', 'fitness/']) {
         await chrome.send('Page.navigate', { url: url + route });
         for (let n = 0; n < 80; n++) {
@@ -1688,7 +1691,9 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
             const equal=dimension=>Math.max(...cards.map(c=>c[dimension]))-Math.min(...cards.map(c=>c[dimension]))<=1;
             const slots=cards.map(c=>c.querySelectorAll('.cards > li').length);
             const result = {
-                aligned: equal('offsetWidth') && equal('offsetHeight') && slots.every(n=>n===slots[0] && n>0),
+                height: cards[0].offsetHeight,
+                namesOnly: ![...board.querySelectorAll('.short-line,.print-count,.card-line,.card-days')].some(el=>el.getClientRects().length),
+                aligned: equal('offsetWidth') && equal('offsetHeight') && slots.every(n=>n===slots[0] && n>=4),
                 fits: surface.scrollWidth <= surface.clientWidth && last.left >= 0 && last.right <= innerWidth,
                 noDots: !board.querySelector('.kv-dot,.kv-dots'),
                 geometry: [...board.querySelectorAll('.column,.card')].map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}),
@@ -1698,6 +1703,9 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
             name.click();
             return result;
         `);
+        cardHeight ??= layout.height;
+        assert.equal(layout.height,cardHeight,'Shared placement height across departments: ' + label);
+        assert(layout.namesOnly,'Room and staff names only: ' + label);
         assert(layout.aligned, 'Unequal room cards or missing slots: ' + label);
         assert(layout.fits && layout.compact && layout.noDots, 'Placement board overflow or expanded card face: ' + label);
         await waitFor('[data-fact]');

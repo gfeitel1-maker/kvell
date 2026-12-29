@@ -140,7 +140,7 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         expect($(el, '[data-column="r-tod"] .short-line')).toBeNull();
     });
 
-    test('ROOMS-715 on every day a room short on some days says which, in view and to a screen reader; on one of them, short at times', async () => {
+    test('ROOMS-715 on every day a room short on some days says which, in print and to a screen reader; on one of them, short at times', async () => {
         const data = center();
         // Ben is not in Toddlers on Tuesdays and Thursdays.
         data.usualBlocks = data.usualBlocks.filter((b) => b.id !== 'ben-2' && b.id !== 'ben-4');

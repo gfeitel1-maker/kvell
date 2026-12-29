@@ -2293,13 +2293,13 @@ button.day-mark[aria-pressed='true']:hover {
     }
     @media (max-width: 720px) {
         .kv-placement .board .lanes {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5)), calc((100% - var(--kv-space-2)) / 2))), 1fr));
             padding: var(--kv-space-2);
             gap: var(--kv-space-2);
         }
         .kv-placement .board .lanes .column_out {
             grid-column: 1 / -1;
-            max-height: calc(5 * var(--kv-target-touch));
+            max-height: min(50dvh, calc(6 * var(--kv-target-touch)));
         }
     }
     .kv-placement .lanes .group {
@@ -2372,11 +2372,13 @@ button.day-mark[aria-pressed='true']:hover {
     }
     .kv-placement .card .card-name {
         justify-self: stretch;
-        min-height: var(--kv-target-touch);
-        padding: var(--kv-space-2);
+        min-height: max(var(--kv-target-touch), 2lh);
+        padding: 0 var(--kv-space-2);
         font-size: var(--kv-text-md);
+        line-height: var(--kv-leading-tight);
         cursor: grab;
     }
+    .kv-placement .group .short-line,
     .kv-placement .card .card-line,
     .kv-placement .card .card-days,
     .kv-placement-details[hidden] {

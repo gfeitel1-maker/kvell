@@ -238,5 +238,41 @@
         "to": "padding-left: var(--kv-space-5)",
         "decision": "D352",
         "why": "Indent department children using the shared spacing scale"
+    },
+    {
+        "what": "order",
+        "to": "bb48abe51b3ec17d",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes",
+        "to": "grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5)), calc((100% - var(--kv-space-2)) / 2))), 1fr)); padding: var(--kv-space-2); gap: var(--kv-space-2)",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes .column_out",
+        "to": "grid-column: 1 / -1; max-height: min(50dvh, calc(6 * var(--kv-target-touch)))",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-name",
+        "to": "justify-self: stretch; min-height: max(var(--kv-target-touch), 2lh); padding: 0 var(--kv-space-2); font-size: var(--kv-text-md); line-height: var(--kv-leading-tight); cursor: grab",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-line, .kv-placement .card .card-days, .kv-placement-details[hidden]",
+        "to": null,
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .short-line, .kv-placement .card .card-line, .kv-placement .card .card-days, .kv-placement-details[hidden]",
+        "to": "display: none",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
     }
 ]
