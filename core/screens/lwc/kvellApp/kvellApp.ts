@@ -15,6 +15,7 @@ import { setupUnfinished, allMarked } from 'c/kvellFirstSetup';
 import { SCREENS, PEOPLE, MOVE, GROUP_LABELS, screenOf, labelOf, targetOf } from './screens';
 import type { Records, Id, DateText, TimeText, Cover } from 'kvell/types';
 import type { Session, CoverRequest, Saved } from 'c/kvellCoverSession';
+import type { AssignmentSection, Section, SetupTab } from 'c/kvellSetup';
 import type { Target } from './screens';
 
 let tokens = 0; // each change's own token (a cover added or removed, an Undo), so only the answer to it says whether it saved
@@ -132,7 +133,7 @@ export default class KvellApp extends LightningElement {
     @api department?: {
         owner?: boolean,
         coverage?: { timelineAvailable?: boolean, date: DateText, today: DateText, start: DateText, view: string, summary?: string },
-        sections?: KvellApp['setupSections'],
+        sections?: SetupTab<AssignmentSection>[],
         title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
         dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
     };
@@ -1380,7 +1381,7 @@ export default class KvellApp extends LightningElement {
      * Setup's sections as it last told them (its `sections` event): each with its name, its short name, whether
      * it is the one shown, and "Not saved yet" while it holds changes not saved.
      */
-    setupSections: { key: string, label: string, short?: string, current: string | null, unsaved: string }[] = [];
+    setupSections: SetupTab<Section>[] = [];
 
     takeSetupSections(event: CustomEvent<{ sections: KvellApp['setupSections'] }>) {
         this.setupSections = event.detail.sections;

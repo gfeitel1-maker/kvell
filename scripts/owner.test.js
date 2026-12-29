@@ -68,3 +68,10 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
 test.each(['AGENTS.md', 'CLAUDE.md', 'README.md', 'skills/README.md'])('%s directs owners to the guide first', (file) => {
     expect(fs.readFileSync(path.join(root, file), 'utf8').split('\n').slice(0, 5).join('\n')).toContain('OWNER.md');
 });
+
+test('The owner guide lists Facilities for both installation and standalone builds', () => {
+    const guide = fs.readFileSync(path.join(root, 'OWNER.md'), 'utf8');
+    const paragraph = title => guide.split('## ' + title + '\n\n')[1].split('\n\n')[0];
+    expect(paragraph('Persist an independent installation')).toContain('`facilities`');
+    expect(paragraph('Build a single department')).toContain('`facilities`');
+});

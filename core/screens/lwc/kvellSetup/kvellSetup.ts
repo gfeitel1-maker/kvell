@@ -169,8 +169,41 @@ const reasonsOf: (draft: { reasons?: unknown } | null | undefined) => string[] =
 /** a section whose draft this screen holds */
 export type SectionKey = 'center' | 'words' | 'reasons' | 'channels';
 
-/** a section in the list */
-export type Section = SectionKey | 'whoOpens' | 'import' | 'newYear' | 'history';
+// SHOW-760. Only settings managed by the deck can carry its unsaved marker.
+// Other editors (including import) own their own save lifecycle.
+type SharedSection = 'import' | 'history';
+export type Section = SectionKey | 'whoOpens' | 'newYear' | SharedSection;
+export type AssignmentSection = 'setup' | SharedSection;
+type SetupKey = Section | AssignmentSection;
+type SetupItem<K extends SetupKey> = { key: K, label: string, short?: string };
+export type SetupTab<K extends SetupKey> = SetupItem<K> & {
+    current: 'true' | null, unsaved: typeof NOT_SAVED_YET | ''
+};
+
+function setupTabs<K extends SetupKey>(
+    items: SetupItem<K>[], selected: K, held: (K & (SectionKey | 'setup'))[]
+): SetupTab<K>[] {
+    return items.map(item => ({
+        ...item, current: item.key === selected ? 'true' : null,
+        unsaved: held.some(key => key === item.key) ? NOT_SAVED_YET : ''
+    }));
+}
+
+/** All assignment departments share the same editor, optional import and history routes. */
+export function assignmentSetup(center: string, canImport: boolean) {
+    const items: SetupItem<AssignmentSection>[] = [{ key: 'setup', label: 'Your ' + center }];
+    if (canImport) items.push({ key: 'import', label: 'Import' });
+    items.push({ key: 'history', label: 'History' });
+    const find = (route: string) => items.find(item => item.key === route);
+    return {
+        label: (route: string) => find(route)?.label,
+        sections(route: string, hasDraft: boolean) {
+            const selected = find(route);
+            if (!selected) throw new RangeError('Unknown Setup section');
+            return setupTabs(items, selected.key, hasDraft ? ['setup'] : []);
+        }
+    };
+}
 
 /** the center's draft (storedOf); cycleWeeks as its list holds it, noticeHours as typed; the hours for payroll settings (SETUP-500) (a draft kept from before one was asked has none: as saved) */
 export type CenterValues = { name: string, openTime: string, closeTime: string, openWeekdays: number[], timeZone: string,
@@ -226,7 +259,7 @@ export type Errors = FieldErrors & { openWeekdays?: string };
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellSetup extends LightningElement {
-    @api assignmentSection?: string;
+    @api assignmentSection?: AssignmentSection;
     @api assignmentPeriod = '';
     @api breakIndex = 0;
     assignmentDraft?: CenterValues;
@@ -555,7 +588,7 @@ export default class KvellSetup extends LightningElement {
 
     /** The sections, by name only: the frame draws them as tabs in Setup's deck (D226, SHOW-760). */
     get sections() {
-        return [
+        const items: SetupItem<Section>[] = [
             // D265, D266, D267: the center's own word for itself, each word capitalized as every tab is ("Your Center",
             // "Your Co-op").
             { key: 'center', label: `Your ${word('center', this.words).split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}` },
@@ -564,25 +597,17 @@ export default class KvellSetup extends LightningElement {
             { key: 'reasons', label: this.reasonsTitle, short: 'Time Off' },
             { key: 'channels', label: Word('messages', this.words) },
             // SETUP-100: only where there are several to keep apart, or the one isn't every admin's.
-            ...(this.hasWhoOpens ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
+            ...(this.hasWhoOpens ? [{ key: 'whoOpens' as const, label: `Who can open this ${word('location', this.words)}` }] : []),
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' },
             // SETUP-109 (D153): next year prepared ahead of time, from a chosen first day.
             // D267: a tab's name is capitalized ("New Year"); the section's heading stays a heading.
             // KIND-7: only where the sheet has a school year.
-            ...(hasPiece(this.sheet, 'schoolYear') ? [{ key: 'newYear', label: `New ${word('schoolYear', this.words)}`, short: 'New Year' }] : []),
+            ...(hasPiece(this.sheet, 'schoolYear') ? [{ key: 'newYear' as const, label: `New ${word('schoolYear', this.words)}`, short: 'New Year' }] : []),
             // D151: History, moved here from the list of screens, last; D262: it holds Back up or move too.
             { key: 'history', label: 'History' }
-        ].map((s) => {
-            const current = s.key === this.section;
-            // "Not saved yet" only for changes held unsent: they can't be saved yet, or were refused (SHOW-134).
-            // A section with no editor here (Import, History, …) has none held (the cast).
-            const held = heldReason(this.edits[(s.key as SectionKey)]);
-            return {
-                ...s,
-                current: current ? 'true' : null,
-                unsaved: held ? NOT_SAVED_YET : ''
-            };
-        });
+        ];
+        const held = SECTIONS.filter(key => heldReason(this.edits[key]));
+        return setupTabs(items, this.section, held);
     }
 
     /** The sections whose drafts this screen holds. */

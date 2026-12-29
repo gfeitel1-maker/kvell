@@ -3,7 +3,7 @@ import { createElement } from 'lwc';
 import DailyView from 'c/kvellDailyView';
 import Calendar from 'c/kvellCalendar';
 import SchoolYear from 'c/kvellSchoolYear';
-import Setup from 'c/kvellSetup';
+import Setup, { assignmentSetup } from 'c/kvellSetup';
 import DayLine from 'c/kvellDayLine';
 import ShiftSwitch from 'c/kvellShiftSwitch';
 import TimeOffForm from 'c/kvellTimeOffForm';
@@ -28,7 +28,7 @@ const frame = createElement('c-kvell-app', { is: App });
 const pages = Object.fromEntries(SCREENS.filter(route => route.group).map(route => [
     route.key, route.key === PEOPLE ? 'Owner review' : labelOf(route, campWords)
 ]));
-const sectionsOfSetup = { setup: 'Your ' + campWords.center, ...(profile.canImport ? { import: 'Import' } : {}), history: 'History' };
+const setup = assignmentSetup(campWords.center, profile.canImport);
 let navigate;
 let rooms;
 frame.addEventListener('departmentquery', ({ detail }) => {
@@ -191,7 +191,7 @@ const dailyPriority = new Map();
 // Department editors remount on each card. Keep refused settings in this deck only.
 let setupDraft;
 startWorkspace(
-    key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
+    key => Object.hasOwn(pages, key) || setup.label(key) !== undefined,
     ({ target, owner, submitRequest, grid, receipt, revert, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
         if (screen !== 'rooms' || !target) filters.clear();
         let toolbar;
@@ -218,7 +218,8 @@ startWorkspace(
             else onNavigate(key, id);
         };
         rooms = null;
-        const key = Object.hasOwn(sectionsOfSetup, screen) ? 'setup' : screen;
+        const setupLabel = setup.label(screen);
+        const key = setupLabel !== undefined ? 'setup' : screen;
         if (!Object.hasOwn(pages, key)) throw new Error('Unknown department screen');
         blockedCoverage = key === 'day' && blocked;
         daySummary = key === 'day' && target && !blocked ? plan.summary : undefined;
@@ -226,15 +227,13 @@ startWorkspace(
             ? 'Use Print day to verify shared staffing before printing.' : daySummary;
         const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, timelineAvailable: Boolean(grid?.length), summary } : undefined;
         if (key !== 'setup' || !target) setupDraft = undefined;
-        const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
-            key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: section === 'setup' && setupDraft ? 'Not saved yet' : ''
-        })) : undefined;
+        const sections = key === 'setup' && target ? setup.sections(screen, Boolean(setupDraft)) : undefined;
         document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
         frame.querySelector(':scope > [data-open-places]')?.remove();
         frame.department = {
             coverage, sections, owner,
             name,
-            title: sectionsOfSetup[screen] && screen !== key ? sectionsOfSetup[screen] : pages[key],
+            title: setupLabel && screen !== key ? setupLabel : pages[key],
             key,
             records: data,
             bar: null,
@@ -314,10 +313,9 @@ startWorkspace(
                 const accepted = await onSettings(detail);
                 if (setupDraft !== detail) return;
                 if (accepted) setupDraft = undefined;
-                if (frame.department.sections) {
-                    frame.department = { ...frame.department, sections: frame.department.sections.map(section =>
-                        section.key === 'setup' ? { ...section, unsaved: accepted ? '' : 'Not saved yet' } : section) };
-                }
+                // The director may have changed tabs while the save was pending.
+                const current = frame.department.sections?.find(section => section.current);
+                if (current) frame.department = { ...frame.department, sections: setup.sections(current.key, !accepted) };
             });
             view.today = currentDate;
             view.data = data;
