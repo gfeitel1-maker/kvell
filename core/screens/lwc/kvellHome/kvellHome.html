@@ -42,7 +42,7 @@
                         <button class="room kv-focus" data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}>
                             <span class="place"><b class="room-name">{s.name}</b><span lwc:if={s.detail} class="kv-small-muted">{s.detail}</span></span>
                             <span class="until">{s.until}</span>
-                            <span class="find-cover">Find cover <span class="kv-icon kv-icon_forward" aria-hidden="true"></span></span>
+                            <span class="find-cover kv-screen-only">Find cover <span class="kv-icon kv-icon_forward" aria-hidden="true"></span></span>
                         </button>
                     </li>
                 </ul>
@@ -56,14 +56,14 @@
         <section lwc:if={focusDay.hasLater} class="later">
             <div class="later-head">
                 <h2 class="kv-title">{focusDay.laterTitle}</h2>
-                <button class="kv-link kv-focus" onclick={openCoverage}>All coverage</button>
+                <button class="kv-link kv-focus kv-screen-only" onclick={openCoverage}>All coverage</button>
             </div>
             <ul class="rooms kv-plain-list" role="list">
                 <li for:each={focusDay.later} for:item="s" key={s.key}>
                     <button class="room kv-focus" data-room-id={s.id} data-start={s.start} data-end={s.end} aria-label={s.label} title={s.label} aria-haspopup="dialog" onclick={openRoom}>
                         <span class="range">{s.range}</span>
                         <span class="place"><b class="room-name">{s.name}</b><span lwc:if={s.detail} class="kv-small-muted">{s.detail}</span></span>
-                        <span class="kv-icon kv-icon_forward" aria-hidden="true"></span>
+                        <span class="kv-icon kv-icon_forward kv-screen-only" aria-hidden="true"></span>
                     </button>
                 </li>
             </ul>
