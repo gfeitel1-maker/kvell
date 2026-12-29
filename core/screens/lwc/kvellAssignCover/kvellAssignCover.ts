@@ -22,7 +22,7 @@ export function schoolCover(input?: Partial<Pick<AssignCover, 'date' | 'start' |
     const span = { teacherId, date, start, end };
     if (present(roomId) && programId == null) return { ...span, roomId };
     if (present(programId) && roomId == null) return { ...span, programId };
-    throw new Error('Choose one room or program for coverage.');
+    throw new Error('Choose exactly one destination for coverage.');
 }
 
 // Post shifts use hours since the opening date, including 24:00 and later.

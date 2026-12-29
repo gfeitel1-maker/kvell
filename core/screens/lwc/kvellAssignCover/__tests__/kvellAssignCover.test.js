@@ -18,8 +18,7 @@ describe('ACT-7 cover intents across the school and staffing adapters', () => {
         expect(() => toDoorSteps({ type: 'standIn', standIn: { ...school, pieces: [school, both] } })).toThrow();
         expect(() => schoolCover({ ...school, roomId: undefined })).toThrow();
     });
-    test.each([{ date: '2027-02-29' }, { date: [span.date] }, { end: '08:00' }, { start: '07:60' }, { start: '11:30' }])
-    ('rejects invalid service windows %p', patch => {
+    test.each([{ date: '2027-02-29' }, { date: [span.date] }, { end: '08:00' }, { start: '07:60' }, { start: '11:30' }])('rejects invalid service windows %p', patch => {
         expect(() => schoolCover({ ...school, ...patch })).toThrow();
         expect(() => staffingCover({ ...post, ...patch })).toThrow();
     });
