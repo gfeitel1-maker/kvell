@@ -1138,6 +1138,12 @@ async function verifyManualMove(chrome, waitFor) {
     await chrome.js(`deep(document,'[data-action="day:0"]').find(b=>b.textContent==='Keep placement').click()`);
     await waitFor('[data-column="2"]');
     assert(await chrome.js(`return deep(document,'[data-column="2"]')[0].textContent.includes('Zoe Cole')`));
+    await click('[data-screen="day"]');
+    await waitFor('.kv-coverage-roster .person');
+    assert(await chrome.js(`
+        const names=deep(document,'.kv-coverage-roster .person').map(n=>n.parentElement.textContent.trim());
+        return names.includes('Alex River') && names.includes('Jess Lake');
+    `),'Full and partial shared bookings must display only the actual names');
     await click('[data-screen="tosend"]');
     await waitFor('#content [data-action="copy"]');
     assert(await chrome.js("return document.getElementById('content').innerText.includes('Jess Lake (shared) 09:00–12:00')"),'Partial shift missing from daily summary');

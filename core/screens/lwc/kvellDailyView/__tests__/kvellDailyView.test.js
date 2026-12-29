@@ -755,7 +755,7 @@ test('D360 one name after an absence and two shifts, with no hours on the card',
     const input = data();
     const el = render(input);
     const roomId = el.plan.rooms[0].roomId;
-    el.roster = [{ id: 'returning', name: 'Alex' }];
+    el.roster = [{ id: 'returning', name: 'Alex (shared)', personName: 'Alex' }];
     el.plan = { ...el.plan, teachers: [{ teacherId: 'returning', segments: [
         { place: 'absent', start: '07:30', end: '12:00' },
         { place: 'room', start: '12:00', end: '13:00', roomId },

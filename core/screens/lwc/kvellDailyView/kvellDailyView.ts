@@ -111,7 +111,7 @@ export type Stamped = HTMLElement & { dataset: { roomId?: Id, start?: TimeText, 
  */
 export default class KvellDailyView extends LightningElement {
     @api closures: readonly {roomIds?: Id[], label?: string, closeTime?: TimeText | null}[] = [];
-    @api roster?: readonly { id: Id, name: string, role?: string | null }[];
+    @api roster?: readonly { id: Id, name: string, personName?: string, role?: string | null }[];
     @api managedView = false;
     @api timeline = false;
     hourly = false;
@@ -152,7 +152,7 @@ export default class KvellDailyView extends LightningElement {
     }
 
     get places() {
-        const names = new Map(this.roster?.map(person => [person.id, person.name]));
+        const names = new Map(this.roster?.map(person => [person.id, person.personName ?? person.name]));
         const people = new Map<Id, Map<Id, CoveragePerson>>();
         for (const shift of this.plan?.teachers ?? []) {
             const name = names.get(shift.teacherId);

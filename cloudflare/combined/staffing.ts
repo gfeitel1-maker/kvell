@@ -508,7 +508,7 @@ function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
-            staffing,under,staffNames:[...local.values(),...reliefNames(g,d).map(name=>({name})),...partial.values()],
+            staffing,under,staffNames:[...local.values(),...pool(d).staff.filter(t=>t.group===g).map(t=>({name:t.personName})),...partial.values()],
             overrides:[],noLead:[]};
     })};
 }
