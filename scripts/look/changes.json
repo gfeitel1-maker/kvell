@@ -22,5 +22,275 @@
         "to": "font-size: var(--kv-text-sm); color: var(--kv-muted)",
         "decision": "D302",
         "why": "Small looks many screens wrote by hand become shared pieces, looking the same"
+    },
+    {
+        "what": "order",
+        "to": "a65ca9f633e22666",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .board .lanes",
+        "to": "box-sizing: border-box; display: grid; width: auto; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(6 * var(--kv-space-5))), 1fr)); gap: var(--kv-space-3); align-items: start; padding: var(--kv-space-3)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes",
+        "to": "grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--kv-space-2); gap: var(--kv-space-2)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes .column_out",
+        "to": "grid-column: 1 / -1; max-height: calc(5 * var(--kv-target-touch))",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .lanes .group",
+        "to": "border: 0; min-width: 0",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .group-rooms",
+        "to": "flex-direction: column; gap: var(--kv-space-3)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .lane-head",
+        "to": "border: 0; padding: 0 0 var(--kv-space-2)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .lanes .column",
+        "to": "width: auto; background: var(--kv-well); border: 0; border-radius: var(--kv-radius-small); gap: var(--kv-space-1)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .lanes .column_out",
+        "to": "position: static; max-height: min(70vh, calc(12 * var(--kv-target-touch))); overflow: auto",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column .column-head",
+        "to": "min-width: 0; gap: var(--kv-space-1); flex-wrap: wrap",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column .card-name",
+        "to": "overflow-wrap: anywhere; min-width: 0",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .column",
+        "to": "display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .column-head",
+        "to": "align-self: start",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .cards",
+        "to": "grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(var(--kv-target-touch), auto)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .card",
+        "to": "min-height: 0; align-content: center",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .card-name",
+        "to": "align-self: start",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement-space",
+        "to": "border: 1px dashed var(--kv-line); border-radius: var(--kv-radius-small)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column .cards",
+        "to": "gap: var(--kv-space-1)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column .card",
+        "to": "padding: 0; overflow-wrap: anywhere; min-width: 0",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-name:hover",
+        "to": "text-decoration: none",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-name",
+        "to": "justify-self: stretch; min-height: var(--kv-target-touch); padding: var(--kv-space-2); font-size: var(--kv-text-md); cursor: grab",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-line, .kv-placement .card .card-days, .kv-placement-details[hidden]",
+        "to": "display: none",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement-details",
+        "to": "position: fixed; inset: auto; z-index: var(--kv-layer-dialog); margin: 0; padding: 0; width: min(calc(11 * var(--kv-space-5)), 90vw); max-height: 80dvh; overflow: auto; box-sizing: border-box; background: var(--kv-white); color: var(--kv-ink); border: 1px solid var(--kv-line); border-radius: var(--kv-radius-small); box-shadow: var(--kv-shadow-overlay); font: var(--kv-text-sm)/var(--kv-leading) var(--kv-font); cursor: default; touch-action: pan-y",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement-details .card-move",
+        "to": "margin: 0 var(--kv-space-3); min-height: var(--kv-target-touch)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement-details .kv-row:first-child",
+        "to": "border: 0",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .lanes .column-head",
+        "to": "min-height: var(--kv-target); padding: var(--kv-space-1)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column_out .kv-link",
+        "to": "min-height: var(--kv-target); padding: var(--kv-space-1)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card:has(.kv-placement-details:not([hidden]))",
+        "to": "box-shadow: var(--kv-ring-chosen)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement-details .kv-row",
+        "to": "padding: var(--kv-space-2) var(--kv-space-3); min-height: var(--kv-target-touch)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement-details .kv-row-what span",
+        "to": "font-size: var(--kv-text-xs)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column .cards:empty",
+        "to": "display: none",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .lanes .column_over",
+        "to": "background: var(--kv-blue-50); box-shadow: var(--kv-ring-chosen)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media print { .kv-placement .group .cards",
+        "to": "grid-auto-rows: auto !important",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media print { .kv-placement-space, .kv-placement-details",
+        "to": "display: none",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "order",
+        "to": "62aee67506aee718",
+        "decision": "D352",
+        "why": "Indent department children using the shared spacing scale"
+    },
+    {
+        "what": "rule .nav:not(.nav_folded) .kv-nav-child",
+        "to": "padding-left: var(--kv-space-5)",
+        "decision": "D352",
+        "why": "Indent department children using the shared spacing scale"
+    },
+    {
+        "what": "order",
+        "to": "bb48abe51b3ec17d",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes",
+        "to": "grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5)), calc((100% - var(--kv-space-2)) / 2))), 1fr)); padding: var(--kv-space-2); gap: var(--kv-space-2)",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes .column_out",
+        "to": "grid-column: 1 / -1; max-height: min(50dvh, calc(6 * var(--kv-target-touch)))",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-name",
+        "to": "justify-self: stretch; min-height: max(var(--kv-target-touch), 2lh); padding: 0 var(--kv-space-2); font-size: var(--kv-text-md); line-height: var(--kv-leading-tight); cursor: grab",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-line, .kv-placement .card .card-days, .kv-placement-details[hidden]",
+        "to": null,
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .short-line, .kv-placement .card .card-line, .kv-placement .card .card-days, .kv-placement-details[hidden]",
+        "to": "display: none",
+        "decision": "D353",
+        "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .board .lanes",
+        "to": "box-sizing: border-box; display: grid; width: auto; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7 * var(--kv-space-5))), 1fr)); gap: var(--kv-space-3); align-items: start; padding: var(--kv-space-3)",
+        "decision": "D353",
+        "why": "Reserve name space across system fonts and scrollbars"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes",
+        "to": "grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5) + var(--kv-space-1)), calc((100% - var(--kv-space-2)) / 2))), 1fr)); padding: var(--kv-space-2); gap: var(--kv-space-2)",
+        "decision": "D353",
+        "why": "Reserve name space across system fonts and scrollbars"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-name",
+        "to": "justify-self: stretch; min-height: max(var(--kv-target-touch), 2lh); padding: 0 var(--kv-space-1); font-size: var(--kv-text-md); line-height: var(--kv-leading-tight); cursor: grab",
+        "decision": "D353",
+        "why": "Reserve name space across system fonts and scrollbars"
     }
 ]

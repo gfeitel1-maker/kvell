@@ -97,7 +97,7 @@ frame.addEventListener('click', event => {
 
 startWorkspace(
     key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
-    ({ target, submitRequest, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
+    ({ target, owner, submitRequest, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
         if (screen !== 'rooms' || !target) filters.clear();
         let toolbar;
         const bind = view => {
@@ -131,7 +131,7 @@ startWorkspace(
         })) : undefined;
         document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
         frame.department = {
-            coverage, sections,
+            coverage, sections, owner,
             name,
             title: sectionsOfSetup[screen] && screen !== key ? sectionsOfSetup[screen] : pages[key],
             key,
@@ -369,11 +369,40 @@ startWorkspace(
     printPlan,
 );
 
+// A fictional director can schedule the example departments. Installed hosts supply only their own scope.
+const scheduling = ['home','day','calendar','leave','tosend','rooms','teachers'];
+const catalog = JSON.parse(document.body.dataset.directory || '[]').map(d => ({...d, pages:scheduling}));
+const activeKey = edition ? document.documentElement.dataset.edition : profile.posts ? 'front-desk' : 'camp';
+
+function attachDirectory(app, active, localVisit) {
+    if (!app) return;
+    const accessible = () => catalog.length && (edition || (profile.shared && canCompare()))
+        ? catalog : [catalog.find(d => d.key === active) || {key:active,label:campWords.center,places:campWords.rooms,pages:scheduling}];
+    const departments = accessible();
+    if (!departments.some(d => d.key === active)) return;
+    app.directory = {center: departments.length > 1 ? 'Demo center' : 'Department', active, departments, administration:['setup','people','history']};
+    app.addEventListener('visitdepartment', ({detail:{destination, page}}) => {
+        const entry = accessible().find(d => d.key === destination);
+        if (!entry?.pages.includes(page) || !['rooms','teachers'].includes(page) || !app.isConnected) return;
+        if (localVisit && (destination === activeKey || destination === 'eclc')) {
+            localVisit(destination, page);
+        } else if (entry.path) {
+            window.open(entry.path + '#department-' + page, '_blank', 'noopener');
+        }
+    });
+    if (location.hash === '#department-rooms' || location.hash === '#department-teachers') {
+        const page = location.hash.slice('#department-'.length);
+        history.replaceState(null,'',location.pathname + location.search);
+        app.openDepartmentPage(page);
+    }
+}
+
 let openRoom;
 if (edition) {
     if (profile.shared) openRoom = sharedStaffing(() => roomMonday(0), () => profile.room, refreshCamp);
     document.title = campWords.center + ' · Kvell';
     document.getElementById('summer').hidden = false;
+    attachDirectory(frame, activeKey);
     document.getElementById('loading').remove();
 } else {
     mountCombined();
@@ -437,36 +466,29 @@ function openSummary() {
     }
     overview.showModal();
 }
+let schoolFrame = school.querySelector('c-kvell-app');
+school.addEventListener('schoolframe', () => {
+    schoolFrame = school.querySelector('c-kvell-app');
+    attachDirectory(schoolFrame, 'eclc', changeDepartment);
+});
+function changeDepartment(destination, page) {
+    const schoolChosen = destination === 'eclc';
+    if (!canCompare() || !profile.shared || !schoolFrame) return;
+    visit(schoolChosen ? schoolUrl : assignmentPath + location.search);
+    (schoolChosen ? schoolFrame : frame).openDepartmentPage(page);
+}
+const schoolFirst = ![assignmentPath, assignmentPath+'.html'].includes(location.pathname);
+const pair = [[schoolFrame, 'eclc'], [frame, activeKey]];
+if (!schoolFirst) pair.reverse();
+for (const [app, key] of pair) attachDirectory(app, key, changeDepartment);
 for (const root of [school, summer]) {
-    const link = root.querySelector('.camp-link');
-    if (!link) continue;
-    if (root === school) link.textContent = campWords.center + ' ' + campWords.teachers;
-    link.href = root === school ? assignmentPath + location.search : schoolUrl;
-    // A separate tab keeps each in-memory assignment workspace intact.
-    if (profile.shared) {
-        for (const [path, label] of [[profile.posts ? '/camp' : '/front-desk', profile.posts ? 'Camp' : 'Front Desk'], ['/security/', 'Security'], ['/fitness/', 'Fitness']]) {
-            const other = document.createElement('a');
-            other.className = 'camp-link';
-            other.href = path;
-            other.textContent = label;
-            other.target = '_blank';
-            other.rel = 'noopener';
-            other.title = 'Open ' + label + ' in a new tab';
-            link.after(other);
-        }
-    }
-    link.onclick = e => {
-        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-        e.preventDefault();
-        visit(link.href);
-    };
     if (!profile.shared || !canCompare()) continue;
     const both = document.createElement('button');
     both.className = 'kv-button kv-button_text';
     both.textContent = 'Both departments';
     both.dataset.overview = '';
     both.onclick = openSummary;
-    link.after(both);
+    root.querySelector('footer').append(both);
 }
 document.getElementById('close').onclick = () => overview.close();
 openRoom = !profile.shared ? () => {} : sharedStaffing(() => roomMonday(0), () => summer.isConnected ? profile.room : 1, () => {

@@ -167,3 +167,59 @@ test('Week and month count assignment gaps, keep closed dates disabled and open 
     second.click();
     expect(opens).toEqual([{date:tuesday}]);
 });
+
+test('Department access limits the rail, stale clicks and administrative tools independently', async () => {
+    const el = createElement('c-kvell-app', {is: App});
+    const camp = {key:'camp',label:'Camp',places:'Groups',pages:['day','rooms','teachers']};
+    const desk = {key:'desk',label:'Front Desk',places:'Posts',pages:['teachers']};
+    const directory = {center:'Center',active:'camp',departments:[camp,desk],administration:['setup','people','history']};
+    el.directory = directory;
+    el.department = department;
+    const visits = listen(el, 'visitdepartment');
+    const actions = listen(el, 'departmentaction');
+    await mount(el);
+    const nav = q(el,'c-kvell-nav');
+    expect(q(nav,'[data-screen="people"]')).toBeNull();
+    expect(q(nav,'[data-screen="home"]')).toBeNull();
+    expect(q(nav,'[data-tool="history"]')).toBeTruthy();
+    expect(q(nav,'[data-department="camp"]').getAttribute('aria-expanded')).toBe('true');
+    q(nav,'[data-department="desk"]').click();
+    await flush();
+    expect(all(nav,'[aria-expanded="true"][data-department]')).toHaveLength(2);
+    expect(all(nav,'[data-destination]')).toHaveLength(1);
+    q(nav,'[data-destination="desk"]').click();
+    expect(visits).toEqual([{destination:'desk',page:'teachers'}]);
+    el.department = {...department,owner:true};
+    await flush();
+    expect(q(nav,'[data-screen="people"]')).toBeTruthy();
+    el.directory = {...directory,departments:[camp],administration:[]};
+    await flush();
+    expect(q(nav,'[data-department="desk"]')).toBeNull();
+    expect(q(nav,'[data-screen="people"],[data-screen="setup"],[data-tool="history"]')).toBeNull();
+    expect(nav.shadowRoot.textContent).not.toContain('Administration');
+    fire(nav,'navigate',{screen:'people'});
+    fire(nav,'navigate',{screen:'setup'});
+    fire(nav,'tool',{key:'history'});
+    expect(actions).toHaveLength(0);
+    q(nav,'[data-department="camp"]').click();
+    await flush();
+    expect(q(nav,'[data-screen="rooms"]')).toBeNull();
+    expect(q(nav,'[data-screen="day"]')).toBeTruthy();
+});
+
+test('A restricted director cannot open staff through search or history through Setup tabs', async () => {
+    const el = createElement('c-kvell-app', {is: App});
+    const sections = ['setup','history','import'].map(key => ({key,label:key,current:key==='setup'?'true':null,unsaved:''}));
+    el.department = {...department,key:'setup',sections,records:{...data,teachers:[{id:'1',name:'Demo'}]}};
+    el.directory = {center:'Center',active:'camp',administration:['setup'],
+        departments:[{key:'camp',label:'Camp',places:'Groups',pages:['rooms']}]};
+    const actions = listen(el,'departmentaction');
+    await mount(el);
+    expect(q(el,'[data-section="history"]')).toBeNull();
+    const heading = q(el,'c-kvell-heading') || q(el,'c-kvell-search');
+    expect(heading.teachers).toEqual([]);
+    fire(heading,'choose',{kind:'teacher',id:'1'});
+    expect(actions).toEqual([]);
+    key(q(el,'[data-section="setup"]'),'ArrowRight');
+    expect(actions.map(a=>a.key)).toEqual(['import']);
+});

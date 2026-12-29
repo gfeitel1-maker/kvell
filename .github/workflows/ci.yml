@@ -233,6 +233,13 @@ jobs:
       # Chrome on its pinned machine; the Jest job skips them.
       - name: Words and the side panel fit, laid out by the pinned Chrome
         run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts/wordsFit.test.js scripts/panelFit.test.js
+      - name: Install the pinned WebAssembly target for the combined board
+        if: matrix.part == 1
+        working-directory: core/engine
+        run: rustup toolchain install
+      - name: Verify placement across all combined departments in pinned Chrome
+        if: matrix.part == 1
+        run: node cloudflare/combined/build.mjs "$RUNNER_TEMP/placement-preview"
       - run: npm run -s preview:build
       - name: Compare the screens with the approved pictures
         run: npm run -s screens -- --part ${{ matrix.part }}/2

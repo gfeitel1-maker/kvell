@@ -108,19 +108,21 @@ export async function verify(out) {
                 ['school','summer'].every(id => !document.getElementById(id).getClientRects().length)`), 'Mixed build opened ' + asset);
             stale = undefined;
             await chrome.js("document.querySelector('#loading a').click()");
-            await waitFor('#summer:not([hidden]) a[href="/camp"]');
+            await waitFor('#summer:not([hidden]) c-kvell-app');
             await waitFor('.day-slot button');
             assert(await chrome.js("return deep(document,'.day-slot button').some(b => b.getClientRects().length) && !document.querySelector('#loading')"));
         }
         await chrome.send('Log.disable');
-        const fitness = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=fitness]').href");
-        const security = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=security]').href");
+        const fitness = await chrome.js("return new URL(JSON.parse(document.body.dataset.directory).find(d=>d.key==='fitness').path,location.href).href");
+        const security = await chrome.js("return new URL(JSON.parse(document.body.dataset.directory).find(d=>d.key==='security').path,location.href).href");
         await chrome.send('Page.navigate', { url: fitness });
         await waitFor('#summer:not([hidden]) c-kvell-home');
         await verifySeries(chrome, waitFor);
         await chrome.send('Page.navigate', { url: security });
         await waitFor('.day-slot button');
         assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
+        await chrome.send('Emulation.setDeviceMetricsOverride', {width:320,height:850,deviceScaleFactor:1,mobile:false});
+        await checkPlacementBoards(chrome, waitFor, url, 320);
         for (const width of [1280, 768, 375]) {
             await chrome.send('Emulation.setDeviceMetricsOverride', {
                 width,
@@ -128,6 +130,7 @@ export async function verify(out) {
                 deviceScaleFactor: 1,
                 mobile: false,
             });
+            await checkPlacementBoards(chrome, waitFor, url, width);
             await chrome.send('Page.navigate', { url: fitness });
             await waitFor('#summer:not([hidden]) c-kvell-home');
             await waitFor('.day-slot button');
@@ -231,7 +234,7 @@ export async function verify(out) {
                     await sleep(80);
                 }
                 assert.equal(await chrome.js('return location.pathname'), '/' + route);
-                await waitFor(desk ? '#summer a[href="/camp"][target="_blank"]' : route === 'camp.html' ? '#summer:not([hidden]) [data-overview]' : '#school:not([hidden]) [data-overview]');
+                await waitFor(desk ? '#summer:not([hidden]) c-kvell-app' : route === 'camp.html' ? '#summer:not([hidden]) [data-overview]' : '#school:not([hidden]) [data-overview]');
                 await waitFor('c-kvell-home');
                 await waitFor('.day-slot button');
                 const metrics = await chrome.js(`
@@ -254,7 +257,7 @@ export async function verify(out) {
                     const rgb=tone.match(/^#([0-9a-f]{6})$/i)?.[1].match(/../g).map(h=>parseInt(h,16));
                     return {selected:box(selected),label:box(label),labelColor:rgb?'rgb('+rgb.join(', ')+')':tone,
                         panels,nav,dates:tiles.map(t=>t.querySelector('.day-name').textContent),look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
-                        edges:[Math.round(rect.left),Math.round(innerWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
+                        edges:[Math.round(rect.left),Math.round(document.documentElement.clientWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
                 assert.equal(metrics.overflow, false, route + ' at ' + width);
@@ -367,13 +370,15 @@ export async function verify(out) {
             }
             if (key === 'day') assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /14 of 14 studios covered · [0-9]+ with 2[+]/);
         }
-        await chrome.js(`deep(document,'[data-screen="people"]')[0].click();document.getElementById('access').click();`);
+        await chrome.js("document.getElementById('access').click()");
+        await waitFor('[data-screen="people"]');
+        await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
         await waitFor('[data-action="review"]');
         assert(await chrome.js(`return !document.querySelector('#content [data-action^="match:"],#content [data-action^="stale:"],#content [data-action="recover"]')`),
             'A standalone profile cannot inherit Camp job links');
         console.log('Workshop inherited the assignment screens with independent targets and restricted capabilities');
         await chrome.send('Page.navigate', {url:url+'front-desk.html'});
-        await waitFor('#summer a[href="/camp"][target="_blank"]');
+        await waitFor('#summer:not([hidden]) c-kvell-app');
         await waitFor('#summer:not([hidden]) c-kvell-home');
         const deskClick=async selector=>{
             await waitFor(selector);
@@ -575,12 +580,12 @@ async function verifyIntake(chrome, waitFor, width) {
     `),'An open tab must reject elapsed dates and refresh the displayed weekdays');
     assert(await chrome.js(`
         const el=document.querySelector('#camp-status');
-        return el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
+        return el.matches("#summer > footer:last-child") && !el.closest("#workspace") && el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
     `), 'Clipped preview notice at ' + width);
-    await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
-    await waitFor('#content .kv-card');
-    assert(!await chrome.js("return !!document.querySelector('[data-action^=\"match:\"]')"));
+    assert(await chrome.js(`return !deep(document,'[data-screen="people"]').length && !document.querySelector('[data-action^="match:"]')`));
     await chrome.js("document.getElementById('access').click()");
+    await waitFor('[data-screen="people"]');
+    await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
     await waitFor('[data-action="match:0"]');
     assert(await chrome.js(`
         const rows=[...document.querySelectorAll('#content .row')];
@@ -776,7 +781,10 @@ async function verifyMorning(chrome, waitFor) {
     await waitFor('dialog[open]');
     assert.match(await chrome.js("return document.getElementById('summary').textContent"), /Mon [0-9]+ · 0 below two · 1 off/);
     await click('#close');
-    await click('#summer .camp-link');
+    await click('[data-department="eclc"]');
+    await click('[data-destination="eclc"][data-page="rooms"]');
+    await waitFor('#school');
+    await click('[data-screen="home"]');
     await waitFor('#school');
     await waitFor('.day-fact');
     const facts = await chrome.js(`return deep(document,'.day-fact').map(line=>[...line.children].map(f=>f.textContent).join(' · '))`);
@@ -786,8 +794,8 @@ async function verifyMorning(chrome, waitFor) {
     const summary = await chrome.js("return [...document.querySelectorAll('#summary .kv-row')].slice(5).map(row=>row.textContent.split(' · ').slice(1).join(' · '))");
     assert.deepEqual(summary,facts,'Director must see the same actionable gaps as ECLC');
     await click('#close');
-    assert.equal(await chrome.js("return document.querySelector('#school .camp-link').textContent"), 'Camp staff');
-    await click('#school .camp-link');
+    await click('[data-department="camp"]');
+    await click('[data-destination="camp"][data-page="rooms"]');
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="2"]');
@@ -1296,8 +1304,8 @@ async function verifyDutyCover(chrome, waitFor, url) {
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="1"]');
     assert.deepEqual(await acorns(),['Drew Fox','Mika Green','Robin West']);
-    await click('[data-screen="people"]');
     await click('#access');
+    await click('[data-screen="people"]');
     await waitFor('[data-action="review"]');
     assert(await chrome.js(`
         const panel=document.querySelector('[data-action="review"]').closest('article');
@@ -1605,4 +1613,126 @@ async function openShifts(chrome,id) {
         await sleep(20);
     }
     assert.fail('Shift controls did not open for '+id);
+}
+
+// Compare rendered boards, including the independent post hosts, against the same school surface.
+async function checkPlacementBoards(chrome, waitFor, url, width) {
+    let reference;
+    let cardHeight;
+    for (const route of ['index.html', 'camp.html', 'front-desk.html', 'security/', 'fitness/']) {
+        await chrome.send('Page.navigate', { url: url + route });
+        for (let n = 0; n < 80; n++) {
+            if (await chrome.js('return location.pathname === ' + JSON.stringify('/' + route) + ' && document.readyState === "complete"')) break;
+            await sleep(80);
+        }
+        assert.equal(await chrome.js('return location.pathname'), '/' + route);
+        // The school mounts a hidden home before the assignment host has finished booting.
+        // Wait for the requested workspace and its directory, even when the other home rendered first.
+        const activeRoot = route === 'index.html' ? '#school' : '#summer';
+        await waitFor(activeRoot + ':not([hidden]) c-kvell-app');
+        assert(await chrome.js(`return !document.querySelector('${activeRoot} > .bar') &&
+            !!document.querySelector('${activeRoot} > footer:last-child')`), 'Preview controls outside the workspace: ' + route);
+        await waitFor('[data-department][aria-expanded="true"]');
+        await waitFor('.day-slot button');
+        assert.deepEqual(await chrome.js(`
+            const menu = deep(document.querySelector('${activeRoot}'),'c-kvell-nav')[0].shadowRoot;
+            const departments = [...menu.querySelectorAll('[data-department]')];
+            const closed = departments.filter(el => el.getAttribute('aria-expanded') === 'false');
+            for (const el of closed) el.click();
+            await Promise.resolve();
+            const buttons = [...menu.querySelectorAll('button')];
+            const counts = {
+                departments: departments.length,
+                expanded: menu.querySelectorAll('[data-department][aria-expanded="true"]').length,
+                weeks: buttons.filter(b => b.textContent.trim() === 'This week').length,
+                nestedDaily: menu.querySelectorAll('[data-page="home"],[data-destination][data-page="day"]').length,
+                destinations: menu.querySelectorAll('[data-destination]').length
+            };
+            for (const el of closed) el.click();
+            return counts;
+        `), {departments:5, expanded:5, weeks:1, nestedDaily:0, destinations:8}, 'One shared week across all expanded departments: ' + route + ' at ' + width);
+        await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
+        await waitFor('.kv-placement .card-name');
+        const label = route + ' at ' + width;
+        if (width === 1280) {
+            await chrome.send('Emulation.setEmulatedMedia', {media:'print'});
+            try {
+                // Media changes can remount the host while fonts settle on Linux.
+                await chrome.js('await document.fonts.ready;');
+                await waitFor('.kv-placement .card-name');
+                const paper = await chrome.js(`
+                    const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+                    const cards=[...root.querySelectorAll('.group .card')];
+                    return cards.length>1 && root.querySelector('.group .card + .card')!==null &&
+                        cards.every(c=>c.querySelector('.card-line').offsetHeight>0 && c.scrollHeight<=c.clientHeight+1) &&
+                        [...root.querySelectorAll('.kv-placement-space')].every(s=>!s.offsetHeight);
+                `);
+                assert(paper,'PRINT-4 Printed staff details clipped: '+label);
+            } finally {
+                await chrome.send('Emulation.setEmulatedMedia', {media:'screen'});
+                await waitFor('.kv-placement .card-name');
+            }
+        }
+        const layout = await chrome.js(`
+            const board = deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+            const get = selector => board.querySelector(selector);
+            const surface = get('.board');
+            const last = [...board.querySelectorAll('.column')].at(-1).getBoundingClientRect();
+            const name = get('.card-name');
+            name.scrollIntoView({ block:'center',behavior:'instant' });
+            await document.fonts.ready;
+            for(let root=board;root;root=root.host?.getRootNode()){
+                await Promise.all(root.getAnimations().filter(a=>a.effect?.getComputedTiming().endTime<Infinity).map(a=>a.finished.catch(()=>{})));
+            }
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+            const shape = el => {
+                const s = getComputedStyle(el);
+                return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.padding,s.borderWidth,s.borderRadius,s.gap,s.backgroundColor];
+            };
+            const cards=[...board.querySelectorAll('.group .column')];
+            const equal=dimension=>Math.max(...cards.map(c=>c[dimension]))-Math.min(...cards.map(c=>c[dimension]))<=1;
+            const slots=cards.map(c=>c.querySelectorAll('.cards > li').length);
+            const result = {
+                height: cards[0].offsetHeight,
+                namesOnly: ![...board.querySelectorAll('.short-line,.print-count,.card-line,.card-days')].some(el=>el.getClientRects().length),
+                aligned: equal('offsetWidth') && equal('offsetHeight') && slots.every(n=>n===slots[0] && n>=4),
+                fits: surface.scrollWidth <= surface.clientWidth && last.left >= 0 && last.right <= innerWidth,
+                noDots: !board.querySelector('.kv-dot,.kv-dots'),
+                geometry: [...board.querySelectorAll('.column,.card')].map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}),
+                compact: ['.card-line','.card-days'].every(s=>getComputedStyle(get(s)).display==='none'),
+                appearance: ['.column','.card','.card-name','.cards'].map(s=>shape(get(s)))
+            };
+            name.click();
+            return result;
+        `);
+        cardHeight ??= layout.height;
+        assert.equal(layout.height,cardHeight,'Shared placement height across departments: ' + label);
+        assert(layout.namesOnly,'Room and staff names only: ' + label);
+        assert(layout.aligned, 'Unequal room cards or missing slots: ' + label);
+        assert(layout.fits && layout.compact && layout.noDots, 'Placement board overflow or expanded card face: ' + label);
+        await waitFor('[data-fact]');
+        const details = await chrome.js(`
+            const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+            const rows=[...root.querySelectorAll('[data-fact]')];
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+            const popup=rows[0].closest('.kv-placement-details');
+            const r=popup.getBoundingClientRect();
+            const geometry=[...root.querySelectorAll('.column,.card')].map(el=>{const b=el.getBoundingClientRect();return [b.x,b.y,b.width,b.height]});
+            const visible=getComputedStyle(popup).position==='fixed' && r.width>0 && r.height>0 &&
+                r.left>=0 && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth &&
+                popup.contains(root.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            const style=getComputedStyle(rows[0]);
+            return { visible,geometry,labels:rows.map(row=>row.textContent), appearance:[style.fontSize,style.padding,style.borderTopWidth] };
+        `);
+        assert(details.visible, 'Staff popup must be on screen and unobstructed: ' + label);
+        assert.deepEqual(details.geometry, layout.geometry, 'Opening staff details moved the board: ' + label);
+        assert(details.labels.length >= 2, 'Missing placement details: ' + label);
+        if (route !== 'index.html') assert.match(details.labels[1].trim(), /^W[1-8]/, label);
+        const actual = [layout.appearance, details.appearance];
+        if (reference) assert.deepEqual(actual, reference, 'Placement style drift: ' + label);
+        else reference = actual;
+        await chrome.js("deep(document,'[data-fact]')[0].click()");
+        await waitFor(route === 'index.html' ? '[data-editor-title]' : 'form[data-action^="staff:"]');
+        console.log('Placement board passed', label);
+    }
 }

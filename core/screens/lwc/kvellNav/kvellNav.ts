@@ -1,6 +1,13 @@
 import { LightningElement, api } from 'lwc';
 import { recall, keep } from 'c/kvellKept';
 
+export type Directory = {
+    center: string;
+    active: string;
+    departments: {key: string, label: string, places: string, pages: string[]}[];
+    administration: string[];
+};
+
 export type NavItem = { key: string, label?: string, badge?: number | string, badgeWords?: string, current?: boolean, separator?: boolean };
 export type NavTool = { key: string, label: string, icon: string, disabled?: boolean, why?: string };
 
@@ -85,6 +92,21 @@ function clampWidth(width: number) {
 }
 
 export default class KvellNav extends LightningElement {
+    @api directory?: Directory;
+    private toggled: string[] = [];
+
+    toggleDepartment(event: {currentTarget: {dataset: {department: string}}}) {
+        const key = event.currentTarget.dataset.department;
+        if (!this.directory?.departments.some(d => d.key === key)) return;
+        this.toggled = this.toggled.includes(key) ? this.toggled.filter(k => k !== key) : [...this.toggled, key];
+    }
+
+    visitDepartment(event: {currentTarget: {dataset: {destination: string, page: string}}}) {
+        const {destination, page} = event.currentTarget.dataset;
+        if (!this.directory?.departments.some(d => d.key === destination && d.pages.includes(page)) || !['rooms','teachers'].includes(page)) return;
+        this.dispatchEvent(new CustomEvent('visitdepartment', {detail: {destination, page}, bubbles: true, composed: true}));
+    }
+
     @api items: NavItem[] = [];
     @api tools: NavTool[] = [];
 
@@ -113,17 +135,43 @@ export default class KvellNav extends LightningElement {
         return this.width === null ? null : `--kv-rail-width: ${this.width}px`;
     }
 
+    get directoryLabel() { return this.directory?.center; }
+
     get rows() {
-        return (this.items ?? []).map((i) => ({
+        type Entry = NavItem & {departmentKey?: string, expanded?: boolean, destination?: string, page?: string, child?: boolean};
+        const source: Entry[] = this.items ?? [];
+        const directory = this.directory;
+        const entries: Entry[] = [];
+        if (directory) {
+            const local = (item: Entry) => ['rooms','teachers'].includes(item.key);
+            const admin = (item: Entry) => ['setup','people'].includes(item.key);
+            entries.push(...source.filter(item => !item.separator && !local(item) && !admin(item)));
+            if (directory.departments.some(d => d.pages.some(page => page === 'rooms' || page === 'teachers'))) entries.push({key:'center', separator:true, label:directory.center});
+            for (const d of directory.departments) {
+                if (!d.pages.some(page => page === 'rooms' || page === 'teachers')) continue;
+                const active = d.key === directory.active;
+                const expanded = active !== this.toggled.includes(d.key);
+                entries.push({key:'unit-'+d.key, departmentKey:d.key, expanded, label:d.label});
+                if (!expanded) continue;
+                if (active) entries.push(...source.filter(item => local(item) && d.pages.includes(item.key)).map(item => ({...item, child:true})));
+                else for (const [page, label] of [['rooms',d.places],['teachers','People']]) {
+                    if (d.pages.includes(page)) entries.push({key:d.key+'-'+page, destination:d.key, page, label, child:true});
+                }
+            }
+            if (source.some(admin) || this.tools.some(tool => tool.key === 'history')) {
+                entries.push({key:'administration', label:'Administration', separator:true}, ...source.filter(admin));
+            }
+        } else entries.push(...source);
+        return entries.map((i) => ({
             ...i,
-            className: `nav-item kv-focus${i.current ? ' kv-selected' : ''}`,
+            className: `nav-item kv-focus${i.child ? ' kv-nav-child' : ''}${i.current ? ' kv-selected' : ''}`,
             ariaCurrent: i.current ? 'page' : null,
             // With a count, the button's name says it in words: "Today, 9 to check". Hidden words inside
             // the flex row would be read with a stray space before the comma ("Today , 9").
             ariaLabel: i.badge ? `${i.label}${i.badgeWords ?? ''}` : null,
             // Folded, only the icon shows: its name comes up on hover (SHOW-600).
             title: this.folded && !i.separator ? i.label : null,
-            icon: ICONS[i.key] ?? null
+            icon: i.departmentKey ? (i.expanded ? 'M3 6l5 5 5-5' : 'M6 3l5 5-5 5') : ICONS[i.page ?? i.key] ?? null
         }));
     }
 

@@ -28,6 +28,7 @@
                 button,
                 .tabs,
                 form,
+                footer,
                 #notice {
                     display: none;
                 }
@@ -37,22 +38,20 @@
     <body>
         <p class="page-note" role="status" id="loading">Opening Kvell… If loading stalls, <a href="">Reload</a> to try again.</p>
         <section id="school" hidden>
-            <div class="bar"><header><h1>Kvell (preview)</h1></header><p id="status" role="status"></p></div>
             <div id="app"></div>
+            <footer class="page-note kv-small-muted">
+                <div class="kv-actions" data-preview-tools>Fictional data only · Reload to reset</div>
+                <p id="status" role="status"></p>
+            </footer>
         </section>
         <section id="summer" hidden>
-        <div class="bar">
-            <header>
-                <h1>Kvell (preview)</h1>
-                <a class="camp-link" href="/">ECLC</a> <button id="access" class="kv-button kv-button_text"></button>
-            </header>
-        </div>
+        <div class="bar" id="department-banner"><header><h1>Kvell (preview)</h1></header></div>
         <div id="camp-app"></div>
         <div id="workspace">
-            <p id="camp-status" class="kv-status">Fictional data only · Reload to reset</p>
             <div id="notice" class="kv-status" role="status"></div>
             <div id="content" class="kv-form">Opening Camp…</div>
         </div>
+            <footer id="camp-status" class="page-note kv-small-muted">Fictional data only · Reload to reset <button id="access" class="kv-button kv-button_text"></button></footer>
         </section>
         <dialog id="overview" class="kv-card" aria-label="Both departments">
             <h2 class="kv-title">This week · Both departments</h2>

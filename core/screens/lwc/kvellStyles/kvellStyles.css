@@ -2279,3 +2279,171 @@ button.day-mark[aria-pressed='true']:hover {
     font-size: var(--kv-text-sm);
     color: var(--kv-muted);
 }
+
+/* D351. One placement surface. Dates, qualifications and movement rules belong to the host. */
+@media screen {
+    .kv-placement .board .lanes {
+        box-sizing: border-box;
+        display: grid;
+        width: auto;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7 * var(--kv-space-5))), 1fr));
+        gap: var(--kv-space-3);
+        align-items: start;
+        padding: var(--kv-space-3);
+    }
+    @media (max-width: 720px) {
+        .kv-placement .board .lanes {
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5) + var(--kv-space-1)), calc((100% - var(--kv-space-2)) / 2))), 1fr));
+            padding: var(--kv-space-2);
+            gap: var(--kv-space-2);
+        }
+        .kv-placement .board .lanes .column_out {
+            grid-column: 1 / -1;
+            max-height: min(50dvh, calc(6 * var(--kv-target-touch)));
+        }
+    }
+    .kv-placement .lanes .group {
+        border: 0;
+        min-width: 0;
+    }
+    .kv-placement .group .group-rooms {
+        flex-direction: column;
+        gap: var(--kv-space-3);
+    }
+    .kv-placement .group .lane-head {
+        border: 0;
+        padding: 0 0 var(--kv-space-2);
+    }
+    .kv-placement .lanes .column {
+        width: auto;
+        background: var(--kv-well);
+        border: 0;
+        border-radius: var(--kv-radius-small);
+        gap: var(--kv-space-1);
+    }
+    .kv-placement .lanes .column_out {
+        position: static;
+        max-height: min(70vh, calc(12 * var(--kv-target-touch)));
+        overflow: auto;
+    }
+    .kv-placement .column .column-head {
+        min-width: 0;
+        gap: var(--kv-space-1);
+        flex-wrap: wrap;
+    }
+    .kv-placement .column .card-name {
+        overflow-wrap: anywhere;
+        min-width: 0;
+    }
+    .kv-placement .group .column {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        align-content: start;
+    }
+    .kv-placement .group .column-head {
+        align-self: start;
+    }
+    .kv-placement .group .cards {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: minmax(var(--kv-target-touch), auto);
+    }
+    .kv-placement .group .card {
+        min-height: 0;
+        align-content: center;
+    }
+    .kv-placement .group .card-name {
+        align-self: start;
+    }
+    .kv-placement-space {
+        border: 1px dashed var(--kv-line);
+        border-radius: var(--kv-radius-small);
+    }
+    .kv-placement .column .cards {
+        gap: var(--kv-space-1);
+    }
+    .kv-placement .column .card {
+        padding: 0;
+        overflow-wrap: anywhere;
+        min-width: 0;
+    }
+    .kv-placement .card .card-name:hover {
+        text-decoration: none;
+    }
+    .kv-placement .card .card-name {
+        justify-self: stretch;
+        min-height: max(var(--kv-target-touch), 2lh);
+        padding: 0 var(--kv-space-1);
+        font-size: var(--kv-text-md);
+        line-height: var(--kv-leading-tight);
+        cursor: grab;
+    }
+    .kv-placement .group .short-line,
+    .kv-placement .card .card-line,
+    .kv-placement .card .card-days,
+    .kv-placement-details[hidden] {
+        display: none;
+    }
+    .kv-placement-details {
+        position: fixed;
+        inset: auto;
+        z-index: var(--kv-layer-dialog);
+        margin: 0;
+        padding: 0;
+        width: min(calc(11 * var(--kv-space-5)), 90vw);
+        max-height: 80dvh;
+        overflow: auto;
+        box-sizing: border-box;
+        background: var(--kv-white);
+        color: var(--kv-ink);
+        border: 1px solid var(--kv-line);
+        border-radius: var(--kv-radius-small);
+        box-shadow: var(--kv-shadow-overlay);
+        font: var(--kv-text-sm)/var(--kv-leading) var(--kv-font);
+        cursor: default;
+        touch-action: pan-y;
+    }
+    .kv-placement-details .card-move {
+        margin: 0 var(--kv-space-3);
+        min-height: var(--kv-target-touch);
+    }
+    .kv-placement-details .kv-row:first-child {
+        border: 0;
+    }
+    .kv-placement .lanes .column-head {
+        min-height: var(--kv-target);
+        padding: var(--kv-space-1);
+    }
+    .kv-placement .column_out .kv-link {
+        min-height: var(--kv-target);
+        padding: var(--kv-space-1);
+    }
+    .kv-placement .card:has(.kv-placement-details:not([hidden])) {
+        box-shadow: var(--kv-ring-chosen);
+    }
+    .kv-placement-details .kv-row {
+        padding: var(--kv-space-2) var(--kv-space-3);
+        min-height: var(--kv-target-touch);
+    }
+    .kv-placement-details .kv-row-what span {
+        font-size: var(--kv-text-xs);
+    }
+    .kv-placement .column .cards:empty { display: none; }
+    .kv-placement .lanes .column_over {
+        background: var(--kv-blue-50);
+        box-shadow: var(--kv-ring-chosen);
+    }
+}
+
+@media print {
+    /* Printed cards include role and day marks. Ignore measured screen tracks. */
+    .kv-placement .group .cards {
+        grid-auto-rows: auto !important;
+    }
+    .kv-placement-space, .kv-placement-details { display: none; }
+}
+
+/* D352: children under an open department follow the shared spacing scale. */
+.nav:not(.nav_folded) .kv-nav-child {
+    padding-left: var(--kv-space-5);
+}

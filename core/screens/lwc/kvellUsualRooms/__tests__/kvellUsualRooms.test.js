@@ -117,12 +117,12 @@ describe('ROOMS-700 ROOMS-701 the board', () => {
 });
 
 describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
-    test('ROOMS-717 D260 each room\'s dots and words, on the day given by the top bar\'s Day list, starting on every day', async () => {
+    test('ROOMS-717 D260 each room\'s staffing words without dots, on the day given by the top bar\'s Day list, starting on every day', async () => {
         const el = render();
         await flush();
         expect(el.day).toBeNull();
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
-        expect([...column(el, 'r-tod').querySelectorAll('.kv-dot')].map((d) => d.className)).toEqual(['kv-dot kv-dot_there', 'kv-dot kv-dot_there']);
+        expect(el.shadowRoot.querySelector('.kv-dots, .kv-dot')).toBeNull();
         await pickDay(el, 3);
         expect($(el, '[data-column="r-tod"] .column-head').getAttribute('aria-label')).toBe('Toddlers, 2 of 2. Open its details.');
         await pickDay(el, 0);
@@ -140,7 +140,7 @@ describe('ROOMS-703 counts on a usual day, and what a move would do', () => {
         expect($(el, '[data-column="r-tod"] .short-line')).toBeNull();
     });
 
-    test('ROOMS-715 on every day a room short on some days says which, in view and to a screen reader; on one of them, short at times', async () => {
+    test('ROOMS-715 on every day a room short on some days says which, in print and to a screen reader; on one of them, short at times', async () => {
         const data = center();
         // Ben is not in Toddlers on Tuesdays and Thursdays.
         data.usualBlocks = data.usualBlocks.filter((b) => b.id !== 'ben-2' && b.id !== 'ben-4');
@@ -494,7 +494,7 @@ describe('ROOMS-711 Move to… by keyboard', () => {
         await flush();
         $(el, '[data-action="cancel-move"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe(cardIn(el, 'r-tod', 'Ana Example').querySelector('[data-action="move-to"]'));
+        expect(el.shadowRoot.activeElement).toBe(cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name'));
     });
 });
 
@@ -534,6 +534,9 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         const name = cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name');
         name.click();
         await flush();
+        expect(opened).not.toHaveBeenCalled();
+        $(el, '[data-fact]').click();
+        await flush();
         expect(opened.mock.calls.map((c) => c[0].detail)).toEqual([{ teacherId: 't-ana' }]);
         // With no card on the board, the board itself, so focus is never lost.
         expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, $(el, '.board')]);
@@ -558,6 +561,9 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         pointer('pointerup', name, { x: 250, y: 200 });
         // As a browser does: a click goes to the element holding the pointer, when one does.
         (held ? card : name).click();
+        await flush();
+        expect(opened).not.toHaveBeenCalled();
+        $(el, '[data-fact]').click();
         await flush();
         expect([held, opened.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ teacherId: 't-ana' }]]);
     });

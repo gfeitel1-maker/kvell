@@ -42,7 +42,6 @@ function standalonePage(html, edition, rooms) {
     assert(title);
     const page = html.replace('<html lang="en">', '<html lang="en" data-edition="'+edition+'">')
         .replace(/<section id="school"[\s\S]*?<\/section>/, '')
-        .replace(/<a class="camp-link"[^>]*>ECLC<\/a>/, '')
         .replace(/<dialog id="overview"[\s\S]*?<\/dialog>/, '')
         .replace(/<dialog id="staffing"[\s\S]*?<\/dialog>/, match => rooms ? match : '')
         .replace('Camp · Kvell', title+' · Kvell').replace('Opening Camp…', 'Opening '+title+'…');
@@ -123,6 +122,18 @@ function installedPage(page) {
 }
 
 let engine;
+// Only the combined synthetic host offers these destinations. Independent builds stay local.
+const directory = [...selection(['eclc', ...editions.keys()])].map(([key, label]) => {
+    if (key === 'eclc') return {key, label, places:'Rooms', path:'/'};
+    const {words} = localProfile(key);
+    const places = words.rooms[0].toUpperCase() + words.rooms.slice(1);
+    const path = ['camp','front-desk'].includes(key) ? '/' + key + '.html' : '/' + key + '/';
+    return {key, label, places, path};
+});
+function combinedDirectory(page) {
+    return page.replace(/<div class="bar" id="department-banner">.*?<\/div>/, '').replace('<body>', `<body data-directory='${JSON.stringify(directory)}'>`);
+}
+
 async function build(destination, edition, previous, installed = false, rooms = false) {
     const profile = edition && edition !== 'eclc' && localProfile(edition);
     if (rooms) {
@@ -154,7 +165,7 @@ async function build(destination, edition, previous, installed = false, rooms = 
     appendFileSync(file('_headers'), '\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n');
     appendFileSync(
         file('kvell-page.css'),
-        '.camp-link{color:var(--kv-blue-deep);font-size:var(--kv-text-sm);white-space:nowrap}@media(max-width:600px){.bar{height:auto;position:static;min-height:var(--kv-target-touch)}.bar header{flex-wrap:wrap;row-gap:var(--kv-space-1)}.bar ~ :is(#app,#camp-app){--kv-host-top:0}.bar #status{display:none}.picker select{max-width:35vw}}',
+        '@media(max-width:600px){.bar{height:auto;position:static;min-height:var(--kv-target-touch)}.bar header{flex-wrap:wrap;row-gap:var(--kv-space-1)}.bar ~ :is(#app,#camp-app){--kv-host-top:0}.bar #status{display:none}.picker select{max-width:35vw}}',
     );
     await bundle(screens('core/preview/placement.js', file('camp.js'), {
         part: 'core/preview/part.js',
@@ -183,16 +194,16 @@ async function build(destination, edition, previous, installed = false, rooms = 
         write(file('index.html'), standalonePage(page, edition, rooms));
         checkLocal(file, edition, rooms);
     } else {
-        write(file('camp.html'), page);
+        write(file('camp.html'), combinedDirectory(page));
         copyFileSync(file('camp.html'), file('index.html'));
-        write(file('front-desk.html'),page.replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
+        write(file('front-desk.html'),combinedDirectory(page).replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
         // The independent post host contains neither the school mount nor room services.
         for (const id of ['security','fitness']) {
             const dir = file(id);
             await build(dir, id, undefined, false, id==='fitness');
             const prior = previous && join(previous, id);
             const entry = join(dir, 'index.html');
-            write(entry, publish(dir, read(entry, 'utf8'), false, prior && existsSync(prior) ? prior : undefined, id));
+            write(entry, publish(dir, combinedDirectory(read(entry, 'utf8')), false, prior && existsSync(prior) ? prior : undefined, id));
         }
         await verify(out);
     }

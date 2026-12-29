@@ -116,7 +116,16 @@ const SETUP_WIDTH_SETTLE = 150;
 export default class KvellApp extends LightningElement {
     /** A host supplies the department's data and content. The frame still owns navigation,
      * the heading, responsive menu, search, dates and the space around every screen. */
+    @api directory?: import('c/kvellNav').Directory;
+
+    @api openDepartmentPage(screen: string) {
+        if (['rooms', 'teachers'].includes(screen) && this.navItems.some(item => item.key === screen)) {
+            this.chooseScreen(new CustomEvent('navigate', { detail: { screen } }));
+        }
+    }
+
     @api department?: {
+        owner?: boolean,
         coverage?: { date: DateText, today: DateText, start: DateText, view: string, summary?: string },
         sections?: KvellApp['setupSections'],
         title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
@@ -800,6 +809,7 @@ export default class KvellApp extends LightningElement {
      */
     openFound(event: CustomEvent<{ kind: 'room' | 'teacher', id: Id, action?: string }>) {
         const { kind, id, action } = event.detail;
+        if (!this.permitted(kind === 'teacher' ? 'teachers' : 'rooms') || (action === 'absence' && !this.permitted('leave'))) return;
         if (this.department) return this.departmentAction(kind === 'teacher' ? 'teachers' : 'rooms', id);
         this.menuOpen = false;
         if (action === 'absence') {
@@ -1215,6 +1225,9 @@ export default class KvellApp extends LightningElement {
     }
 
     /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
+    get searchTeachers() { return this.permitted('teachers') ? this.teachers : []; }
+    get searchRooms() { return this.permitted('rooms') ? this.rooms : []; }
+
     get teachers() {
         if (this.department) return this.department.records.teachers ?? [];
         // teachersAsOf takes records or none, but the checker picks one of its overloads only for either, not both;
@@ -1344,8 +1357,12 @@ export default class KvellApp extends LightningElement {
     }
 
     /** The tabs, as Coverage's views are drawn (kv-tabs, roving tabindex): a long name by its short one, said whole. */
+    get allowedSections() {
+        return (this.department?.sections ?? this.setupSections).filter(s => this.permitted(s.key === 'history' ? 'history' : 'setup'));
+    }
+
     get setupTabs() {
-        return (this.department?.sections ?? this.setupSections).map((s) => {
+        return this.allowedSections.map((s) => {
             const chosen = Boolean(s.current);
             return {
                 key: s.key,
@@ -1360,11 +1377,12 @@ export default class KvellApp extends LightningElement {
 
     /** The section's panel is named by its tab: "Words". */
     get setupPanelLabel() {
-        return (this.department?.sections ?? this.setupSections).find((s) => s.current)?.label ?? 'Setup';
+        return this.allowedSections.find((s) => s.current)?.label ?? 'Setup';
     }
 
     /** A section chosen: Setup opens it, finishing the one open as choosing it always has (SETUP-7). */
     openSetupSection(key: string) {
+        if (!this.permitted(key === 'history' ? 'history' : 'setup')) return;
         if (this.department) return this.departmentAction(key);
         // c-kvell-setup is drawn with Setup, and has its own openSection (the casts).
         ((this.template as ShadowRoot).querySelector('c-kvell-setup') as unknown as { openSection(key: string): void } | null)?.openSection(key);
@@ -1381,7 +1399,7 @@ export default class KvellApp extends LightningElement {
 
     /** Arrow keys, Home and End move between Setup's sections, choosing as they go, as Coverage's views do (moveView). */
     moveSetupTab(event: KeyboardEvent) {
-        const list = this.department?.sections ?? this.setupSections;
+        const list = this.allowedSections;
         const at = list.findIndex((s) => s.current);
         // Looked up by the key's name, as moveView does (the cast).
         const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: list.length - 1 } as Record<string, number | undefined>)[event.key];
@@ -1424,8 +1442,14 @@ export default class KvellApp extends LightningElement {
      * the screen where it is dealt with: setup needs on Rooms or Teachers, where they are fixed.
      */
     /** D194: History, and on Coverage's Day view Print day, at the foot of the list of screens. */
+    permitted(key: string) {
+        if (!this.directory) return true;
+        if (['setup', PEOPLE, 'history'].includes(key)) return this.directory.administration.includes(key);
+        return this.directory.departments.some(d => d.key === this.directory?.active && d.pages.includes(key));
+    }
+
     get navTools() {
-        const tools: { key: string, label: string, icon: string, disabled?: boolean, why?: string }[] = [{ key: 'history', label: 'History', icon: 'history' }];
+        const tools: { key: string, label: string, icon: string, disabled?: boolean, why?: string }[] = this.permitted('history') ? [{ key: 'history', label: 'History', icon: 'history' }] : [];
         if (this.isDayView) tools.push({ key: 'print', label: 'Print day', icon: 'print', disabled: !this.canPrintDay, why: this.printDayTitle });
         return tools;
     }
@@ -1434,6 +1458,7 @@ export default class KvellApp extends LightningElement {
      * @param event a tool at the foot of the list
      */
     useTool(event: CustomEvent<{ key: string }>) {
+        if (event.detail.key === 'history' && !this.permitted('history')) return;
         if (event.detail.key === 'print') {
             this.menuOpen = false;
             this.printDay();
@@ -1447,6 +1472,11 @@ export default class KvellApp extends LightningElement {
     }
 
     get navItems() {
+        const items = this.screenItems;
+        return this.directory ? items.filter(item => !item.separator && this.permitted(item.key)) : items;
+    }
+
+    get screenItems() {
         if (this.department) {
             const { key, name } = this.department;
             const items = SCREENS.filter(s => s.group && s.key !== PEOPLE).map(s => ({
@@ -1455,7 +1485,7 @@ export default class KvellApp extends LightningElement {
             }));
             const at = items.findIndex(i => i.key === 'rooms');
             items.splice(at, 0, { key: 'department', label: name, separator: true, current: false });
-            items.push({ key: PEOPLE, label: 'Owner review', current: key === PEOPLE, separator: false });
+            if (this.department.owner) items.push({ key: PEOPLE, label: 'Owner review', current: key === PEOPLE, separator: false });
             return items;
         }
         const words = this.words;
@@ -1720,6 +1750,8 @@ export default class KvellApp extends LightningElement {
      * import still saving says so and stays; that screen chosen again goes there (SHOW-35).
      */
     chooseScreen(event: CustomEvent<{ screen: string }>) {
+        if (this.directory && !this.navItems.some(item => item.key === event.detail.screen)) return;
+        if (this.department && event.detail.screen === PEOPLE && !this.department.owner) return;
         if (this.department) return this.departmentAction(event.detail.screen);
         const { screen } = event.detail;
         this.menuOpen = false;
@@ -1771,6 +1803,9 @@ export default class KvellApp extends LightningElement {
      * goes to the date (LEAVE-23).
      */
     show(asked: { screen: string, recordAbsence?: unknown, teacherId?: Id, [field: string]: unknown }) {
+        const route = asked['startSection'] === 'history' ? 'history' : asked.screen;
+        const permission = screenOf(route)?.within ?? route;
+        if (this.directory && permission !== 'locations' && !this.permitted(permission)) return;
         // D151: History is Setup's last section; anything still asking for it opens it there.
         const detail = asked.screen === 'history' ? { screen: 'setup', startSection: 'history' } : asked;
         const { screen, recordAbsence, teacherId } = detail;
