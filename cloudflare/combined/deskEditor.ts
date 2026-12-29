@@ -12,7 +12,7 @@ type Post = {
     people: (Person & Times & { index: number })[];
     gaps: (Times & { short: number; need?: number })[];
 };
-type Model = { day: number; open: string; close: string; posts: Post[]; spares(post:number): Person[]; eligible(id:number,post:number):boolean };
+type Model = { day: number; open: string; close: string; posts: Post[]; spares(post:number): Person[]; eligible(id:number,post:number):boolean; canExtend(id:number,gap:Times):boolean };
 export function deskEditor(model: Model, pending: Map<string, () => string>): string {
     const posts = ['Choose post', ...model.posts.map(post => post.name)];
 
@@ -39,7 +39,7 @@ export function deskEditor(model: Model, pending: Map<string, () => string>): st
                     : form(`remove:${segment}`, '', 'Remove this shift');
                 return edit + handoff + extra;
             });
-            return expand(esc(person.name), range(person), `<template data-shift="${segment}"></template>`);
+            return expand(`<span data-shift-label="${segment}">${esc(person.name)}</span>`, range(person), `<template data-shift="${segment}"></template>`);
         }).join('');
         const spares=post.gaps.length ? model.spares(post.id) : [];
         const options = ['Choose staff', ...spares.map(person => person.name)];
@@ -47,8 +47,12 @@ export function deskEditor(model: Model, pending: Map<string, () => string>): st
         const choices=cleared.some(Boolean) ? select('Staff','person',options,0,i=>!i || cleared[i-1]) : '';
         const relief = post.gaps.map((gap, index) => {
             const detail = `${range(gap)} · ${gap.short} short${gap.need === undefined ? '' : ' of ' + gap.need}`;
+            const adjacent = choices || post.sessions ? '' : post.people.filter(person =>
+                (person.start === gap.end || person.end === gap.start) &&
+                model.eligible(person.id,post.id) && model.canExtend(person.id,gap)
+            ).map(person => `<button type="button" class="kv-button kv-button_secondary" data-edit-shift="${person.id}:${target}:${person.index}">Edit ${esc(person.name)}’s shift · ${range(person)}</button>`).join('');
             const body = choices ? expand('Find coverage', detail, form(`relieve:${target}:${index}`,
-                choices + hours(gap), 'Assign staff')) : row(spares.length ? 'No cleared staff available' : 'No unassigned staff', detail);
+                choices + hours(gap), 'Assign staff')) : row(spares.length ? 'No unassigned staff cleared for this post' : 'No unassigned staff', detail) + adjacent;
             return `<div data-post-relief="${post.id}" data-from="${gap.start}" data-until="${gap.end}">${body}</div>`;
         }).join('');
         const needs = post.sessions ? post.sessions.map(item=>row(esc(item.label),item.need+' required · '+range(item))).join('') || row('No class scheduled','') :

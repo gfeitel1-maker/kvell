@@ -53,15 +53,15 @@ function openInterval(daily, { roomId, start, end }, offset) {
     const group = [...document.querySelectorAll('[data-group-relief]')].find(n => n.dataset.groupRelief === roomId);
     const item = editor || group;
     if (!item) return false;
-    start = wallTime(start);
-    end = wallTime(end);
+    const displayStart = wallTime(start);
+    const displayEnd = wallTime(end);
     const form = item.querySelector('form');
     const body = form || item;
     const marker = document.createComment('relief');
     const dialog = document.createElement('dialog');
     dialog.className = 'kv-card kv-dialog';
-    dialog.dataset.start = start;
-    dialog.dataset.end = end;
+    dialog.dataset.start = displayStart;
+    dialog.dataset.end = displayEnd;
     dialog.dataset.roomId = roomId;
     const header = document.createElement('div');
     header.className = 'kv-dialog-head';
@@ -71,7 +71,7 @@ function openInterval(daily, { roomId, start, end }, offset) {
     const title = document.createElement('div');
     const time = document.createElement('p');
     time.className = 'kv-dialog-sub';
-    time.textContent = clock(start) + '–' + clock(end);
+    time.textContent = clock(displayStart) + '–' + clock(displayEnd);
     title.append(heading, time);
     dialog.setAttribute('aria-label', room.name + ' ' + time.textContent);
     const close = document.createElement('button');
@@ -98,8 +98,8 @@ function openInterval(daily, { roomId, start, end }, offset) {
         form.className = 'kv-form';
         form.lastElementChild.before(fields);
         fields.append(form.elements.namedItem('start').closest('label'), form.elements.namedItem('end').closest('label'));
-        form.elements.namedItem('start').value = start;
-        form.elements.namedItem('end').value = end;
+        form.elements.namedItem('start').value = displayStart;
+        form.elements.namedItem('end').value = displayEnd;
     }
     const error = document.createElement('span');
     error.setAttribute('role', 'alert');

@@ -293,3 +293,25 @@ test('An overnight handoff needs a different cleared post, while an extra shift 
     assert.doesNotMatch(restricted,/data-action="split:/);
     assert.match(restricted,/data-action="leg:/);
 });
+
+test('A gap offers the adjacent cleared shift at that post, without changing it', async () => {
+    const { deskEditor } = await import('./deskEditor.ts');
+    const shift = {id:3,index:1,name:'Lee & Co',start:'24:00',end:'30:00'};
+    const gap = {start:'22:00',end:'24:00',short:1};
+    function render(person, cleared=true, available=true, opening=gap) {
+        const pending = new Map();
+        const html = deskEditor({day:4,open:'22:00',close:'30:00',
+            posts:[{id:1,name:'Gate',base:1,at:'25:00',peak:2,people:[person],gaps:[opening]}],
+            spares:()=>[{id:2,name:'Pat'}],eligible:id=>id===3 && cleared,
+            canExtend:(id,span)=>id===3 && span===opening && available},pending);
+        return {html, pending};
+    }
+    const {html,pending}=render(shift);
+    assert.match(html,/No unassigned staff cleared for this post/);
+    assert.match(html,/data-edit-shift="3:1:4:1"[^>]*>Edit Lee &amp; Co/);
+    assert.match(html,/data-shift-label="3:1:4:1"/);
+    assert.match(pending.get('3:1:4:1')(),/data-action="shift:3:1:4:1".*value="00:00".*value="06:00"/);
+    assert.match(render({...shift,start:'22:00',end:'24:00'},true,true,{...gap,start:'24:00',end:'30:00'}).html,/data-edit-shift/);
+    for(const result of [render(shift,false),render(shift,true,false),render({...shift,start:'25:00'})])
+        assert.doesNotMatch(result.html,/data-edit-shift/);
+});

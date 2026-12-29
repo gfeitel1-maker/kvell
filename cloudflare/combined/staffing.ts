@@ -382,7 +382,10 @@ function relief() {
         const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
             staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
         return card('Post coverage',clearances+notes+
-            deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible},pendingShifts));
+            deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible,
+                canExtend:(id,gap)=>covering(id,d)<0 &&
+                    !segments(id,d).some(s=>s.start<gap.end && s.end>gap.start) &&
+                    !postPresence(id,gap,...training(d)).note},pendingShifts));
     }
     const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
@@ -1688,6 +1691,25 @@ el('camp-app').addEventListener('click', (e) => {
     if (!(e.target as HTMLElement).closest('#workspace, [data-open-places]')) return;
     const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fitness]');
     if(button && fitness && page==='setup')return editFitness(button,staff);
+    const edit=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-edit-shift]');
+    if(edit){
+        const key=edit.dataset['editShift'];
+        const label=[...el('workspace').querySelectorAll<HTMLElement>('[data-shift-label]')].find(node=>node.dataset['shiftLabel']===key);
+        const summary=label?.closest('summary');
+        if(!summary)return;
+        const open=()=>{
+            if(!summary.isConnected)return;
+            for(let fold=summary.closest('details');fold;fold=fold.parentElement?.closest('details') ?? null)fold.open=true;
+            summary.focus();
+            summary.scrollIntoView({block:'center'});
+        };
+        const dialog=edit.closest('dialog');
+        if(dialog){
+            dialog.addEventListener('close',open,{once:true});
+            dialog.close();
+        }else open();
+        return;
+    }
     const chip=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-week-index]');
     if(chip){
         chip.setAttribute('aria-pressed',String(chip.getAttribute('aria-pressed')!=='true'));

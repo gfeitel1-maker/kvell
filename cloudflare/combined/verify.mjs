@@ -2046,4 +2046,72 @@ async function verifyFacilities(chrome,waitFor) {
     await click('[data-revert]');
     await waitFor(gap);
     console.log('Facilities clearance, exact Plant room gap, assignment and Undo passed');
+    await click('[data-screen="setup"]');
+    for(const [field,value] of [['openTime','10:00 PM'],['closeTime','6:00 AM']]){
+        const selector='c-kvell-time-field[data-field="'+field+'"]';
+        await waitFor(selector);
+        await chrome.js(`
+            const input=deep(document,'${selector}')[0].shadowRoot.querySelector('input');
+            input.focus();
+            input.value='${value}';
+            for(const type of ['input','change'])input.dispatchEvent(new Event(type,{bubbles:true}));
+            input.blur();
+        `);
+        await sleep(450);
+    }
+    await click('[data-screen="leave"]');
+    await click('[data-action="away:1"]');
+    await click('[data-screen="day"]');
+    const evening='[data-gap][data-room-id="2"][data-start="22:00"][data-end="24:00"]';
+    const morning='[data-gap][data-room-id="2"][data-start="00:00"][data-end="06:00"]';
+    for(const selector of [evening,morning]){
+        await waitFor(selector);
+        await chrome.send('Page.bringToFront');
+        assert.deepEqual(await chrome.js(`
+            const gap=deep(document,'${selector}')[0];
+            gap.focus();
+            return [document.hasFocus(),gap.getClientRects().length>0,gap.getRootNode().activeElement===gap];
+        `),[true,true,true],'Cannot focus '+selector);
+        for(const [key,code] of [['Enter',13],['Escape',27]]){
+            for(const type of ['keyDown','keyUp']){
+                const text=type==='keyDown' && key==='Enter'?'\r':'';
+                await chrome.send('Input.dispatchKeyEvent',{type,key,code:key,windowsVirtualKeyCode:code,text});
+            }
+            if(key==='Enter')await waitFor('dialog[open]');
+        }
+        assert(await chrome.js(`
+            for(let i=0;i<50;i++){
+                if(!document.querySelector('#content dialog') && deep(document,'${selector}:focus').length===1)return true;
+                await new Promise(resolve=>setTimeout(resolve,20));
+            }
+            return false;
+        `),'Closed dialog must restore the exact gap '+selector);
+    }
+    await click(morning);
+    await chrome.js(`
+        const form=document.querySelector('dialog[open] form');
+        const option=[...form.elements.person.options].find(o=>o.textContent==='Lee Brook' && !o.disabled);
+        form.elements.person.value=option.value;
+        form.requestSubmit();
+    `);
+    await waitFor('[data-revert]');
+    await click(evening);
+    await click('dialog[open] [data-edit-shift]');
+    const shift='details[open] > form[data-action^="shift:"]';
+    await waitFor(shift);
+    assert.deepEqual(await chrome.js(`
+        const form=document.querySelector('${shift}');
+        return [form.closest('details').querySelector('summary').innerText.includes('Lee Brook'),
+            form.elements.start.value,form.elements.end.value,deep(document,'[data-gap]').length];
+    `),[true,'00:00','06:00',1]);
+    await chrome.js(`
+        const form=document.querySelector('${shift}');
+        form.elements.start.value='22:00';
+        form.requestSubmit();
+    `);
+    await click('[data-screen="home"]');
+    await click('[data-screen="day"]');
+    await waitFor('c-kvell-daily-view');
+    assert.equal(await chrome.js("return deep(document,'[data-gap]').length"),0);
+    console.log('Facilities midnight focus and confirmed adjacent shift extension passed');
 }
