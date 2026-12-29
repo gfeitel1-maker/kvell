@@ -1770,6 +1770,31 @@ async function openShifts(chrome,id) {
     assert.fail('Shift controls did not open for '+id);
 }
 
+// D356: Staff and daily Coverage must open the same record surface as placement.
+async function checkPeople(chrome, waitFor, route, width) {
+    for (const [screen, selector] of [['teachers', 'button.teacher[data-id]'], ['day', 'button.person[data-id]']]) {
+        await chrome.js(`deep(document,'[data-screen="${screen}"]')[0].click()`);
+        await waitFor(selector);
+        const result = await chrome.js(`
+            const names = deep(document, '${selector}');
+            const row = names[0];
+            row.scrollIntoView({block:'center', behavior:'instant'});
+            row.click();
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+            const box = deep(document, 'c-kvell-person-popup').map(p=>p.shadowRoot.querySelector('[role=dialog]')).find(Boolean);
+            if (!box) return 'no popup';
+            const r = box.getBoundingClientRect();
+            if (r.left<0 || r.right>innerWidth || r.top<0 || r.bottom>innerHeight) return 'clipped popup';
+            if (!row.textContent.includes(box.getAttribute('aria-label'))) return 'wrong person';
+            const field = box.querySelector('[data-fact="Role"]');
+            field.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, composed:true}));
+            await new Promise(done=>requestAnimationFrame(done));
+            return row.getRootNode().activeElement === row && !box.isConnected ? 'ok' : 'lost focus ' + [row.isConnected, box.isConnected, row.getRootNode().activeElement?.className];
+        `);
+        assert.equal(result, 'ok', route + ' ' + screen + ' at ' + width + ': ' + result);
+    }
+}
+
 // Compare rendered boards, including the independent post hosts, against the same school surface.
 async function checkPlacementBoards(chrome, waitFor, url, width) {
     let reference;
@@ -1806,6 +1831,7 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
             for (const el of closed) el.click();
             return counts;
         `), {departments:5, expanded:5, weeks:1, nestedDaily:0, destinations:8}, 'One shared week across all expanded departments: ' + route + ' at ' + width);
+        if (width === 320 || width === 1280) await checkPeople(chrome, waitFor, route, width);
         await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
         await waitFor('.kv-placement .card-name');
         const label = route + ' at ' + width;

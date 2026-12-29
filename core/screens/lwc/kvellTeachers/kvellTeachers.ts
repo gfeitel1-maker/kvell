@@ -370,7 +370,7 @@ export function buildView(state: State) {
             const chosen = t.id === chosenId;
             const name = nameOf(t);
             const role = roleLabel(t.role, words);
-            const firstName = name.split(/\s/, 1)[0];
+            const firstName = t.erased ? name : name.split(/\s/, 1)[0];
             const active = !hasLeft(t, today);
             return {
                 id: t.id,

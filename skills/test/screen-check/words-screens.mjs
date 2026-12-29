@@ -77,7 +77,7 @@ MORE.push(
     // Someone who left, given a special program's name, so the erase warning says a program here has the same name.
     { name: 'more-same-program', center: 'messy', steps: `const host = deep(document, 'c-kvell-app')[0]; const gone = host.data.teachers.find((t) => t.active === false); 
         host.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'program', record: { name: gone.name, staffNeeded: 1, active: true } } } })); await settle(); await settle();
-        ${go('Teachers')} ${press('c-kvell-teachers', '[data-group=inactive] button.kv-row')} ${press('c-kvell-teacher-card', '[data-fold=erase]')} ${press('c-kvell-erase-person', '[data-action=erase]')}` }
+        ${go('Teachers')} await openStaffRecord([...sr('c-kvell-teachers').querySelectorAll('button.teacher')].find(row => row.dataset.id === gone.id)); ${press('c-kvell-teacher-card', '[data-fold=erase]')} ${press('c-kvell-erase-person', '[data-action=erase]')}` }
 );
 MORE.forEach((m) => {
     m.wide = m.steps;

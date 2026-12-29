@@ -3017,3 +3017,17 @@ button.day-mark[aria-pressed='true']:hover {
     font-weight: var(--kv-weight-strong);
     color: var(--kv-blue-deep);
 }
+
+@media print {
+    /* On paper there is no popup to open for the assignment and role. */
+    .teachers .teacher {
+        display: block;
+        break-inside: avoid;
+    }
+    .teachers .teacher::after {
+        content: attr(aria-description);
+        display: block;
+        font-size: var(--kv-text-sm);
+        font-weight: var(--kv-weight-regular);
+    }
+}

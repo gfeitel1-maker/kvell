@@ -1336,5 +1336,23 @@
         "to": "width: 100%; max-width: var(--kv-measure)",
         "decision": "D356",
         "why": "Align directory start with shared toolbar"
+    },
+    {
+        "what": "order",
+        "to": "4a7a8775775edfd8",
+        "decision": "D356",
+        "why": "Keep assignments and roles readable when printing Staff"
+    },
+    {
+        "what": "rule @media print { .teachers .teacher",
+        "to": "display: block; break-inside: avoid",
+        "decision": "D356",
+        "why": "Keep assignments and roles readable when printing Staff"
+    },
+    {
+        "what": "rule @media print { .teachers .teacher::after",
+        "to": "content: attr(aria-description); display: block; font-size: var(--kv-text-sm); font-weight: var(--kv-weight-regular)",
+        "decision": "D356",
+        "why": "Keep assignments and roles readable when printing Staff"
     }
 ]

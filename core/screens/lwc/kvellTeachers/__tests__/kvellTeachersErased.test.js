@@ -28,6 +28,7 @@ describe('TEACH-670 after an erasure', () => {
         document.body.appendChild(el);
         await flush();
         const inactive = el.shadowRoot.querySelector('[data-group="F"]');
+        expect(inactive.querySelector('.kv-row b').textContent).toBe('Former teacher');
         expect([...inactive.querySelectorAll('.kv-row')].map((r) => [r.dataset.id, r.textContent])).toEqual([['t-gone1', 'Former teacher'], ['t-gone2', 'Former teacher']]);
         for (const g of el.shadowRoot.querySelectorAll('[data-group]:not([data-group="F"])')) expect(g.textContent).not.toContain('Former teacher');
     });
