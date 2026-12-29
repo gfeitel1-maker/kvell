@@ -285,6 +285,7 @@ function showPeopleAlone() {
         app.replaceWith(next);
         app = next;
         listen();
+        if (COMBINED) app.dispatchEvent(new CustomEvent('schoolframe', {bubbles:true}));
     });
 }
 
@@ -299,6 +300,7 @@ function showLocation(id) {
         app.replaceWith(next);
         app = next;
         listen();
+        if (COMBINED) app.dispatchEvent(new CustomEvent('schoolframe', {bubbles:true}));
         const { name } = center.locations().find((l) => l.id === id);
         setTimeout(() => (next.announced = `Now showing ${name}.`)); // SHOW-139
     });
@@ -385,13 +387,7 @@ function showPicker(chosen) {
     });
     label.append(select);
     header.append(label);
-    if (COMBINED) {
-        const link = document.createElement('a');
-        link.className = 'camp-link';
-        link.href = '/camp';
-        link.textContent = 'Camp staff';
-        header.append(link);
-    }
+
 }
 
 // Preview only: ?other=1 plays a second admin, Jordan, adding two covers a few seconds after the

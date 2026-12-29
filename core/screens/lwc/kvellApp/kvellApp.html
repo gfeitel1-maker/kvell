@@ -8,8 +8,8 @@
                 <h2 id="menu-title" class="kv-panel-title kv-focus" data-menu-title tabindex="-1">Menu</h2>
                 <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close-menu" aria-label="Close Menu" onclick={closeMenu}>Close</button>
             </div>
-            <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown absence={absenceOffer} onchoose={openFound} onquery={typed}></c-kvell-search>
-            <c-kvell-nav class="nav" items={navItems} tools={navTools} onnavigate={chooseScreen} ontool={useTool}></c-kvell-nav>
+            <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={searchTeachers} rooms={searchRooms} words={words} label-shown absence={absenceOffer} onchoose={openFound} onquery={typed}></c-kvell-search>
+            <c-kvell-nav class="nav" directory={directory} items={navItems} tools={navTools} onnavigate={chooseScreen} ontool={useTool}></c-kvell-nav>
         </div>
         <main class={mainClass}>
             <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
@@ -34,7 +34,7 @@
                 <!-- On Coverage the date is said between its arrows under the title row (D193). -->
                 <span lwc:if={toolbarDate} class="date" aria-live="polite">{toolbarDate}</span>
                 <!-- Search at the top, on every screen (D94, SHOW-65); Ctrl/Cmd+K comes here (SHOW-67). -->
-                <c-kvell-search class="search" teachers={teachers} rooms={rooms} words={words} shortcut absence={absenceOffer} onchoose={openFound} onquery={typed}></c-kvell-search>
+                <c-kvell-search class="search" teachers={searchTeachers} rooms={searchRooms} words={words} shortcut absence={absenceOffer} onchoose={openFound} onquery={typed}></c-kvell-search>
             </header>
             <!-- The screen under the title row: its first card lines up with the top of the list of screens beside it. -->
             <div class="screen">
@@ -92,7 +92,7 @@
                  it is, the date between its arrows where the screen moves through dates, the screen's main actions and the
                  search at the right end, the saved line under it; the screen takes the width under it. -->
             <div lwc:if={showBar} class="screen-head">
-                <c-kvell-heading bar single-row={setupTabsInBar} ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={teachers} rooms={rooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} refusal={headRefusal} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
+                <c-kvell-heading bar single-row={setupTabsInBar} ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={searchTeachers} rooms={searchRooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} refusal={headRefusal} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
                     <!-- D218: the way back, on a chosen person's or room's screen. -->
                     <button lwc:if={backLabel} slot="back" class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                     <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->

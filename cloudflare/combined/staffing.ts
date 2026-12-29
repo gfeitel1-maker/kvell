@@ -901,6 +901,7 @@ function queueAction(change: QueueAction) {
 type SharedScreen = {
     target: HTMLElement | null;
     history: Entry[];
+    owner:boolean;
     submitRequest?:(request:StaffRequest)=>Promise<{outcome:string;message?:string}>;
     grid?:DayPlan[];
     coverageView:string;
@@ -992,6 +993,7 @@ function present(target: HTMLElement | null) {
     const closed = isClosed();
     const employee=selected;
     mount({
+        owner:Boolean(get(3)),
         submitRequest:page==='teachers'&&staff[employee]&&!closed ? async request=>{
             if(!target?.isConnected || page!=='teachers'||employee!==selected || isClosed())return {outcome:'closed'};
             try{
@@ -1306,7 +1308,7 @@ function action(a: string, f = new FormData()) {
             break;
         case 'closegroup': editingGroup = null; break;
         case 'go':
-            if (!isRoute(x)) return;
+            if (!isRoute(x) || (x === 'people' && !get(3))) return;
             coverageView='rooms';
             viewDay=true;
             editingGroup = null;
@@ -1341,6 +1343,7 @@ function action(a: string, f = new FormData()) {
             break;
         case 'access':
             act(13, 0, 1 - get(3));
+            if (!get(3) && page === 'people') page = 'home';
             pending = -1;
             break;
         case 'print':

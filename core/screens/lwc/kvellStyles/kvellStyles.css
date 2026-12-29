@@ -2440,3 +2440,8 @@ button.day-mark[aria-pressed='true']:hover {
     }
     .kv-placement-space, .kv-placement-details { display: none; }
 }
+
+/* D352: children under an open department follow the shared spacing scale. */
+.nav:not(.nav_folded) .kv-nav-child {
+    padding-left: var(--kv-space-5);
+}

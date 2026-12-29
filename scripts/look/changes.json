@@ -226,5 +226,17 @@
         "to": "display: none",
         "decision": "D351",
         "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "order",
+        "to": "62aee67506aee718",
+        "decision": "D352",
+        "why": "Indent department children using the shared spacing scale"
+    },
+    {
+        "what": "rule .nav:not(.nav_folded) .kv-nav-child",
+        "to": "padding-left: var(--kv-space-5)",
+        "decision": "D352",
+        "why": "Indent department children using the shared spacing scale"
     }
 ]

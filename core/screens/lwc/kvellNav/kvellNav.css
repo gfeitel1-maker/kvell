@@ -1,5 +1,23 @@
 @import 'c/kvellStyles';
 
+.nav[data-directory] {
+    overflow-y: auto;
+}
+.nav[data-directory] > * {
+    flex-shrink: 0;
+}
+.nav[data-directory] .tools {
+    position: static;
+    margin-top: 0;
+}
+@media (max-width: 720px) {
+    .nav[data-directory] {
+        flex-direction: column;
+        flex-wrap: nowrap;
+    }
+}
+
+
 /*
  * D206: the list of screens is a rail the full height of Kvell's area, white on the grey, a faint line at its
  * right edge, never a floating card. Its width is the one chosen (--kv-rail-width, set from code), else the

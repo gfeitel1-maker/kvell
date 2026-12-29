@@ -108,13 +108,13 @@ export async function verify(out) {
                 ['school','summer'].every(id => !document.getElementById(id).getClientRects().length)`), 'Mixed build opened ' + asset);
             stale = undefined;
             await chrome.js("document.querySelector('#loading a').click()");
-            await waitFor('#summer:not([hidden]) a[href="/camp"]');
+            await waitFor('#summer:not([hidden]) c-kvell-app');
             await waitFor('.day-slot button');
             assert(await chrome.js("return deep(document,'.day-slot button').some(b => b.getClientRects().length) && !document.querySelector('#loading')"));
         }
         await chrome.send('Log.disable');
-        const fitness = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=fitness]').href");
-        const security = await chrome.js("return document.querySelector('#summer a[target=_blank][href*=security]').href");
+        const fitness = await chrome.js("return new URL(JSON.parse(document.body.dataset.directory).find(d=>d.key==='fitness').path,location.href).href");
+        const security = await chrome.js("return new URL(JSON.parse(document.body.dataset.directory).find(d=>d.key==='security').path,location.href).href");
         await chrome.send('Page.navigate', { url: fitness });
         await waitFor('#summer:not([hidden]) c-kvell-home');
         await verifySeries(chrome, waitFor);
@@ -232,7 +232,7 @@ export async function verify(out) {
                     await sleep(80);
                 }
                 assert.equal(await chrome.js('return location.pathname'), '/' + route);
-                await waitFor(desk ? '#summer a[href="/camp"][target="_blank"]' : route === 'camp.html' ? '#summer:not([hidden]) [data-overview]' : '#school:not([hidden]) [data-overview]');
+                await waitFor(desk ? '#summer:not([hidden]) c-kvell-app' : route === 'camp.html' ? '#summer:not([hidden]) [data-overview]' : '#school:not([hidden]) [data-overview]');
                 await waitFor('c-kvell-home');
                 await waitFor('.day-slot button');
                 const metrics = await chrome.js(`
@@ -255,7 +255,7 @@ export async function verify(out) {
                     const rgb=tone.match(/^#([0-9a-f]{6})$/i)?.[1].match(/../g).map(h=>parseInt(h,16));
                     return {selected:box(selected),label:box(label),labelColor:rgb?'rgb('+rgb.join(', ')+')':tone,
                         panels,nav,dates:tiles.map(t=>t.querySelector('.day-name').textContent),look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
-                        edges:[Math.round(rect.left),Math.round(innerWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
+                        edges:[Math.round(rect.left),Math.round(document.documentElement.clientWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
                 assert.equal(metrics.overflow, false, route + ' at ' + width);
@@ -368,13 +368,15 @@ export async function verify(out) {
             }
             if (key === 'day') assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /14 of 14 studios covered · [0-9]+ with 2[+]/);
         }
-        await chrome.js(`deep(document,'[data-screen="people"]')[0].click();document.getElementById('access').click();`);
+        await chrome.js("document.getElementById('access').click()");
+        await waitFor('[data-screen="people"]');
+        await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
         await waitFor('[data-action="review"]');
         assert(await chrome.js(`return !document.querySelector('#content [data-action^="match:"],#content [data-action^="stale:"],#content [data-action="recover"]')`),
             'A standalone profile cannot inherit Camp job links');
         console.log('Workshop inherited the assignment screens with independent targets and restricted capabilities');
         await chrome.send('Page.navigate', {url:url+'front-desk.html'});
-        await waitFor('#summer a[href="/camp"][target="_blank"]');
+        await waitFor('#summer:not([hidden]) c-kvell-app');
         await waitFor('#summer:not([hidden]) c-kvell-home');
         const deskClick=async selector=>{
             await waitFor(selector);
@@ -578,10 +580,10 @@ async function verifyIntake(chrome, waitFor, width) {
         const el=document.querySelector('#camp-status');
         return el.matches("#summer > footer:last-child") && !el.closest("#workspace") && el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
     `), 'Clipped preview notice at ' + width);
-    await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
-    await waitFor('#content .kv-card');
-    assert(!await chrome.js("return !!document.querySelector('[data-action^=\"match:\"]')"));
+    assert(await chrome.js(`return !deep(document,'[data-screen="people"]').length && !document.querySelector('[data-action^="match:"]')`));
     await chrome.js("document.getElementById('access').click()");
+    await waitFor('[data-screen="people"]');
+    await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
     await waitFor('[data-action="match:0"]');
     assert(await chrome.js(`
         const rows=[...document.querySelectorAll('#content .row')];
@@ -777,7 +779,10 @@ async function verifyMorning(chrome, waitFor) {
     await waitFor('dialog[open]');
     assert.match(await chrome.js("return document.getElementById('summary').textContent"), /Mon [0-9]+ · 0 below two · 1 off/);
     await click('#close');
-    await click('#summer .camp-link');
+    await click('[data-department="eclc"]');
+    await click('[data-destination="eclc"][data-page="rooms"]');
+    await waitFor('#school');
+    await click('[data-screen="home"]');
     await waitFor('#school');
     await waitFor('.day-fact');
     const facts = await chrome.js(`return deep(document,'.day-fact').map(line=>[...line.children].map(f=>f.textContent).join(' · '))`);
@@ -787,8 +792,8 @@ async function verifyMorning(chrome, waitFor) {
     const summary = await chrome.js("return [...document.querySelectorAll('#summary .kv-row')].slice(5).map(row=>row.textContent.split(' · ').slice(1).join(' · '))");
     assert.deepEqual(summary,facts,'Director must see the same actionable gaps as ECLC');
     await click('#close');
-    assert.equal(await chrome.js("return document.querySelector('#school .camp-link').textContent"), 'Camp staff');
-    await click('#school .camp-link');
+    await click('[data-department="camp"]');
+    await click('[data-destination="camp"][data-page="rooms"]');
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="2"]');
@@ -1297,8 +1302,8 @@ async function verifyDutyCover(chrome, waitFor, url) {
     await click('[data-action="layout:0"]');
     await waitFor('[data-column="1"]');
     assert.deepEqual(await acorns(),['Drew Fox','Mika Green','Robin West']);
-    await click('[data-screen="people"]');
     await click('#access');
+    await click('[data-screen="people"]');
     await waitFor('[data-action="review"]');
     assert(await chrome.js(`
         const panel=document.querySelector('[data-action="review"]').closest('article');
@@ -1619,6 +1624,20 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
         }
         assert.equal(await chrome.js('return location.pathname'), '/' + route);
         await waitFor('.day-slot button');
+        assert(await chrome.js(`
+            const menu = deep(document,'c-kvell-nav')[0].shadowRoot;
+            const departments = [...menu.querySelectorAll('[data-department]')];
+            const closed = departments.filter(el => el.getAttribute('aria-expanded') === 'false');
+            for (const el of closed) el.click();
+            await Promise.resolve();
+            const buttons = [...menu.querySelectorAll('button')];
+            const single = departments.length === 5 && menu.querySelectorAll('[data-department][aria-expanded="true"]').length === 5 &&
+                buttons.filter(b => b.textContent.trim() === 'This week').length === 1 &&
+                !menu.querySelector('[data-page="home"],[data-destination][data-page="day"]') &&
+                menu.querySelectorAll('[data-destination]').length === 8;
+            for (const el of closed) el.click();
+            return single;
+        `), 'One shared week across all expanded departments: ' + route + ' at ' + width);
         await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
         await waitFor('.kv-placement .card-name');
         const label = route + ' at ' + width;
