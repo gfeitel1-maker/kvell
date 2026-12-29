@@ -14,7 +14,7 @@ import { addDays, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
-import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
+import type { CoveragePerson, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
 // Only reserved fixture IDs can enter a shared room.
 type Engine = {
@@ -496,13 +496,19 @@ function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
         const d=currentSlot(),g=k+1;
         const shifts=intervals(g,d);
-        const local=postStaff(g,d).filter(s=>s.start<window.end && s.end>window.start)
-            .map(s=>({id:String(s.id+1),name:s.name,note:posts ? clockSpan(s.start,s.end) : '',duty:s.note}));
-        const partial=partialFor(g,d).filter(s=>s.start<window.end && s.end>window.start).map(s=>({name:s.name,note:'Shared · '+s.window}));
+        // One card per job in this window, even for split shifts. Names are not identifiers.
+        const local = new Map<number,CoveragePerson>();
+        for (const s of postStaff(g,d)) {
+            if (s.start<window.end && s.end>window.start) local.set(s.id,{id:String(s.id+1),name:s.name});
+        }
+        const partial = new Map<number,CoveragePerson>();
+        for (const s of partialFor(g,d)) {
+            if (s.start<window.end && s.end>window.start) partial.set(s.person,{name:s.name});
+        }
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
-            staffing,under,staffNames:[...local,...reliefNames(g,d).map(name=>({name,note:'Shared'})),...partial],
+            staffing,under,staffNames:[...local.values(),...reliefNames(g,d).map(name=>({name})),...partial.values()],
             overrides:[],noLead:[]};
     })};
 }

@@ -1795,6 +1795,14 @@ async function checkPeople(chrome, waitFor, route, width) {
         await chrome.js(`deep(document,'[data-screen="${screen}"]')[0].click()`);
         await waitFor(selector);
         const result = await chrome.js(`
+            if ('${screen}' === 'day') {
+                const people = deep(document, '.kv-coverage-roster .person');
+                if (!people.length || people.some(person => {
+                    const label = person.querySelector('span');
+                    return !label || !label.textContent.trim() || person.parentElement.textContent.trim() !== label.textContent.trim() ||
+                        /[0-9]{1,2}:[0-9]{2}/.test(label.textContent);
+                })) return 'Coverage person cards must contain only the name';
+            }
             const names = deep(document, '${selector}');
             const row = names[0];
             row.scrollIntoView({block:'center', behavior:'instant'});

@@ -33,13 +33,10 @@
                             <button lwc:if={person.editable} type="button" class="person kv-person-name kv-focus"
                                 data-id={person.id} data-group={place.name} aria-haspopup="dialog" onclick={openPerson}>
                                 <span>{person.name}</span>
-                                <span lwc:if={person.note} class="kv-small-muted">{person.note}</span>
                             </button>
                             <div lwc:else class="person kv-person-name">
                                 <span>{person.name}</span>
-                                <span lwc:if={person.note} class="kv-small-muted">{person.note}</span>
                             </div>
-                            <div lwc:if={person.duty} slot="duty" class="kv-small-muted">{person.duty}</div>
                         </c-kvell-person-card>
                         <div lwc:if={place.empty} class="kv-small-muted">No shift scheduled</div>
                         <div lwc:if={place.receipt} slot="result" role="status" class="kv-enter kv-actions kv-small-muted kv-result">

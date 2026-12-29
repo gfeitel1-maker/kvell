@@ -6,12 +6,10 @@ import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, COLUMN_PX, timeRange, hourMarks, cov
 import { clock, longDate, toMinutes } from 'c/kvellDateTime';
 import { inPlaceOrder, nextPlaceUnder, coverPlaceId } from 'c/coveragePlaces';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
-import type { Id, DateText, TimeText, Cover, AgeGroup } from 'kvell/types';
+import type { CoveragePerson, Id, DateText, TimeText, Cover, AgeGroup } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 import type { Plan, Planned, GridStretch } from 'c/kvellGrid';
 import type { Change } from 'c/kvellChangeWords';
-
-type RosterPerson = { id?: Id, name: string, note: string, duty?: string };
 
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
 const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
@@ -155,24 +153,20 @@ export default class KvellDailyView extends LightningElement {
 
     get places() {
         const names = new Map(this.roster?.map(person => [person.id, person.name]));
-        const people = new Map<Id, Map<Id, RosterPerson>>();
+        const people = new Map<Id, Map<Id, CoveragePerson>>();
         for (const shift of this.plan?.teachers ?? []) {
             const name = names.get(shift.teacherId);
             if (!name) continue;
-            const note = shift.segments.filter(s => s.place === 'absent').map(s => {
-                if (s === shift.segments[0]) return 'Out until ' + (s.end === '12:00' ? 'noon' : clock(s.end));
-                return 'Out ' + clock(s.start) + '–' + clock(s.end);
-            }).join(', ');
             for (const segment of shift.segments) {
                 if (!segment.roomId || segment.place !== 'room') continue;
-                const set = people.get(segment.roomId) ?? new Map<Id, RosterPerson>();
-                set.set(shift.teacherId, { id: shift.teacherId, name, note });
+                const set = people.get(segment.roomId) ?? new Map<Id, CoveragePerson>();
+                set.set(shift.teacherId, { id: shift.teacherId, name });
                 people.set(segment.roomId, set);
             }
         }
         const priority = new Set(this.initialGaps ?? this.firstGaps);
         return this.layout.columns.map(column => {
-            const room = this.plan?.rooms.find(r => r.roomId === column.id) as { staffNames?: RosterPerson[] } | undefined;
+            const room = this.plan?.rooms.find(r => r.roomId === column.id);
             const notice = this.closures.filter(d => d.roomIds?.includes(column.id) && d.closeTime).map(d => {
                 const label = d.label?.trim() ?? '';
                 const event = label.startsWith(column.name + ' ') ? label.slice(column.name.length + 1) : label;
@@ -183,7 +177,7 @@ export default class KvellDailyView extends LightningElement {
                 ...s, time: clock(s.start) + '–' + clock(s.end)
             }));
             return { unit: column.group, id: column.id, name: column.name, receipt: this.receipt?.roomId === column.id ? this.receipt : undefined, gaps, open: gaps.length ? 'true' : undefined,
-                empty: !staff.length && !gaps.length, notice, staff: staff.map((person, i) => ({ ...person, editable: person.id && names.has(person.id), key: column.id + '-' + i })) };
+                empty: !staff.length && !gaps.length, notice, staff: staff.map(({ id, name }, i) => ({ id, name, editable: id && names.has(id), key: column.id + '-' + i })) };
         }).sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)));
     }
 

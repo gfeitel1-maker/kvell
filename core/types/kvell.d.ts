@@ -672,8 +672,19 @@ export interface Override extends Stretch {
     note: string;
 }
 
+// D360. Hours belong to gaps and shifts. A card carries identity only.
+export type CoveragePerson = Readonly<{
+    id?: Id;
+    name: string;
+    note?: never;
+    duty?: never;
+    start?: never;
+    end?: never;
+}>;
+
 /** A room or a special program on the day planned. */
 export interface PlannedPlace {
+    staffNames?: CoveragePerson[];
     kind: string;
     /** The room's id, or a special program's own (R27): the rules always write it. */
     roomId: Id;
