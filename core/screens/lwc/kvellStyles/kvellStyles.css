@@ -2286,14 +2286,14 @@ button.day-mark[aria-pressed='true']:hover {
         box-sizing: border-box;
         display: grid;
         width: auto;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(6 * var(--kv-space-5))), 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7 * var(--kv-space-5))), 1fr));
         gap: var(--kv-space-3);
         align-items: start;
         padding: var(--kv-space-3);
     }
     @media (max-width: 720px) {
         .kv-placement .board .lanes {
-            grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5)), calc((100% - var(--kv-space-2)) / 2))), 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5) + var(--kv-space-1)), calc((100% - var(--kv-space-2)) / 2))), 1fr));
             padding: var(--kv-space-2);
             gap: var(--kv-space-2);
         }
@@ -2373,7 +2373,7 @@ button.day-mark[aria-pressed='true']:hover {
     .kv-placement .card .card-name {
         justify-self: stretch;
         min-height: max(var(--kv-target-touch), 2lh);
-        padding: 0 var(--kv-space-2);
+        padding: 0 var(--kv-space-1);
         font-size: var(--kv-text-md);
         line-height: var(--kv-leading-tight);
         cursor: grab;

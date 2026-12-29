@@ -274,5 +274,23 @@
         "to": "display: none",
         "decision": "D353",
         "why": "Shared two line placement names and responsive room tracks"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .board .lanes",
+        "to": "box-sizing: border-box; display: grid; width: auto; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7 * var(--kv-space-5))), 1fr)); gap: var(--kv-space-3); align-items: start; padding: var(--kv-space-3)",
+        "decision": "D353",
+        "why": "Reserve name space across system fonts and scrollbars"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes",
+        "to": "grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5) + var(--kv-space-1)), calc((100% - var(--kv-space-2)) / 2))), 1fr)); padding: var(--kv-space-2); gap: var(--kv-space-2)",
+        "decision": "D353",
+        "why": "Reserve name space across system fonts and scrollbars"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-name",
+        "to": "justify-self: stretch; min-height: max(var(--kv-target-touch), 2lh); padding: 0 var(--kv-space-1); font-size: var(--kv-text-md); line-height: var(--kv-leading-tight); cursor: grab",
+        "decision": "D353",
+        "why": "Reserve name space across system fonts and scrollbars"
     }
 ]
