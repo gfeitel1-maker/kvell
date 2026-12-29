@@ -1101,3 +1101,94 @@ test('local examples cannot open installed storage or reserve a shared shift', a
     assert.equal(attempt(5),400);
     assert.equal(attempt(0).rows.length,1);
 });
+
+test('a delegated Camp placement grants neither department reads nor other writes', async t => {
+    const {departmentRequest,sqliteDepartment}=await import('./storage.ts');
+    const {DatabaseSync}=await import('node:sqlite');
+    const dir=mkdtempSync(join(tmpdir(),'kvell-placement-'));
+    const path=join(dir,'camp.db');
+    let db=new DatabaseSync(path);
+    t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+    const store=()=>sqliteDepartment(db,'camp');
+    const owner=async()=>store();
+    const origin='https://center.invalid';
+    const call=(grant,body,id='camp')=>departmentRequest(new Request(origin+'/api/kvell/v1/departments/'+id,
+        body ? {method:'PUT',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)} : {}),grant);
+    const read=async()=> (await call(owner)).json();
+    const seed={revision:1,value:{
+        version:1,department:'camp',first:'2026-12-28',camp:'Test',start:'08:30',end:'16:30',breaks:0,
+        units:['North'],groups:[{name:'Acorns',unit:0},{name:'Oak',unit:0}],staff:[{name:'Lee',role:'Counselor'}],
+        commands:[],log:[],requests:[],absenceDetails:[],approvals:[],dutyLog:[],messages:[],conversations:[]
+    }};
+    const move={revision:2,assignment:{person:0,target:1,date:'2026-12-28'}};
+    let available=true,fail='',arrived=0;
+    const both=Promise.withResolvers();
+    const delegate=async()=>({
+        kind:'assign-group',actor:'Synthetic director',load:()=>store().load(),
+        allows:async action=>action.person===0 && action.date===move.assignment.date,
+        seed(){
+            const raw=new WebAssembly.Instance(module).exports;
+            for(const op of [1,1,2])assert.equal(raw.change(op,0,0,0),0);
+            return raw;
+        },
+        async commitIfAvailable(action,expected,value){
+            if(!available)return false;
+            if(fail==='before')throw Error('offline');
+            if(expected===1){
+                if(++arrived===2)both.resolve();
+                await both.promise;
+            }
+            const saved=await store().commit(expected,value);
+            if(fail==='after')throw Error('lost response');
+            return saved;
+        },
+    });
+    assert.equal((await call(owner,seed)).status,200);
+    assert.equal((await call(delegate)).status,403);
+    assert.equal((await call(delegate,move,'security')).status,403);
+    assert.equal((await call(delegate,{revision:2,value:{...seed.value,camp:'Other'}})).status,403);
+    for(const body of [{...move,value:seed.value},{...move,role:'Owner'},
+        {...move,assignment:{...move.assignment,commands:[['change',13,0,1,0]]}},
+        {...move,assignment:{...move.assignment,target:0}},
+        {...move,assignment:{...move.assignment,person:0.5}}]){
+        assert.equal((await call(delegate,body)).status,400);
+    }
+    assert.equal((await call(delegate,{...move,assignment:{...move.assignment,date:'2026-12-29'}})).status,403);
+    const absent=async()=>{
+        const grant=await delegate();
+        const raw=grant.seed();
+        assert.equal(raw.change(3,0,0xffffffff,0),0);
+        return {...grant,seed:()=>raw};
+    };
+    assert.equal((await call(absent,move)).status,409);
+    available=false;
+    assert.equal((await call(delegate,move)).status,409);
+    available=true;
+    fail='before';
+    assert.equal((await call(delegate,move)).status,503);
+    assert.deepEqual(await read(),seed);
+    fail='';
+    const moves=[move,{...move,assignment:{...move.assignment,target:2}}];
+    const results=await Promise.all(moves.map(body=>call(delegate,body)));
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+    const winner=results.findIndex(r=>r.status===200);
+    assert.deepEqual(await results[winner].json(),{revision:2});
+    const saved=await read();
+    assert.deepEqual(saved.value.commands,[['change',3,0,winner+1,0]]);
+    assert.equal(saved.value.log[0].by,'Synthetic director');
+    assert.deepEqual(saved.value.conversations[0].baseline,{place:'Unassigned',hours:'8:30 AM–4:30 PM'});
+    assert.deepEqual(saved.value,{...seed.value,commands:saved.value.commands,log:saved.value.log,conversations:saved.value.conversations});
+    const retry={...moves[1-winner],revision:3};
+    fail='after';
+    assert.equal((await call(delegate,retry)).status,503);
+    db.close();
+    db=new DatabaseSync(path);
+    fail='';
+    assert.equal((await call(delegate,retry)).status,409);
+    const recovered=await read();
+    assert.equal(recovered.revision,3);
+    assert.deepEqual(recovered.value.commands,[...saved.value.commands,['change',3,0,2-winner,0]]);
+    assert.equal(recovered.value.log.length,2);
+    assert.equal((await call(owner,{revision:4,value:{...recovered.value,camp:'Renamed'}})).status,200);
+    assert.equal((await read()).value.camp,'Renamed');
+});
