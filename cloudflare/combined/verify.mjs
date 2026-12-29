@@ -1625,8 +1625,10 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
         if (width === 1280) {
             await chrome.send('Emulation.setEmulatedMedia', {media:'print'});
             try {
+                // Media changes can remount the host while fonts settle on Linux.
+                await chrome.js('await document.fonts.ready;');
+                await waitFor('.kv-placement .card-name');
                 const paper = await chrome.js(`
-                    await document.fonts.ready;
                     const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
                     const cards=[...root.querySelectorAll('.group .card')];
                     return cards.length>1 && root.querySelector('.group .card + .card')!==null &&
@@ -1636,6 +1638,7 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
                 assert(paper,'PRINT-4 Printed staff details clipped: '+label);
             } finally {
                 await chrome.send('Emulation.setEmulatedMedia', {media:'screen'});
+                await waitFor('.kv-placement .card-name');
             }
         }
         const layout = await chrome.js(`
