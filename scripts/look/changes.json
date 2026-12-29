@@ -25,7 +25,7 @@
     },
     {
         "what": "order",
-        "to": "0ef3b2cd4e435565",
+        "to": "a65ca9f633e22666",
         "decision": "D351",
         "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
     },
@@ -212,6 +212,12 @@
     {
         "what": "rule @media screen { .kv-placement .lanes .column_over",
         "to": "background: var(--kv-blue-50); box-shadow: var(--kv-ring-chosen)",
+        "decision": "D351",
+        "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
+    },
+    {
+        "what": "rule @media print { .kv-placement .group .cards",
+        "to": "grid-auto-rows: auto !important",
         "decision": "D351",
         "why": "Shared responsive placement cards with matching room tracks and a floating staff menu"
     },

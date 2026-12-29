@@ -2434,5 +2434,9 @@ button.day-mark[aria-pressed='true']:hover {
 }
 
 @media print {
+    /* Printed cards include role and day marks. Ignore measured screen tracks. */
+    .kv-placement .group .cards {
+        grid-auto-rows: auto !important;
+    }
     .kv-placement-space, .kv-placement-details { display: none; }
 }

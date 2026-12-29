@@ -1622,6 +1622,22 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
         await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
         await waitFor('.kv-placement .card-name');
         const label = route + ' at ' + width;
+        if (width === 1280) {
+            await chrome.send('Emulation.setEmulatedMedia', {media:'print'});
+            try {
+                const paper = await chrome.js(`
+                    await document.fonts.ready;
+                    const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+                    const cards=[...root.querySelectorAll('.group .card')];
+                    return cards.length>1 && root.querySelector('.group .card + .card')!==null &&
+                        cards.every(c=>c.querySelector('.card-line').offsetHeight>0 && c.scrollHeight<=c.clientHeight+1) &&
+                        [...root.querySelectorAll('.kv-placement-space')].every(s=>!s.offsetHeight);
+                `);
+                assert(paper,'PRINT-4 Printed staff details clipped: '+label);
+            } finally {
+                await chrome.send('Emulation.setEmulatedMedia', {media:'screen'});
+            }
+        }
         const layout = await chrome.js(`
             const board = deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
             const get = selector => board.querySelector(selector);
