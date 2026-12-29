@@ -270,3 +270,26 @@ test('Coverage looks up relief only for gaps and checks each choice once per pos
     assert.equal(html.match(/disabled[^>]*>Lou/g)?.length,2);
     assert.equal(html.match(/data-action="relieve:2:0:[01]"/g)?.length,2);
 });
+
+test('An overnight handoff needs a different cleared post, while an extra shift may reuse the post', async () => {
+    const { deskEditor } = await import('./deskEditor.ts');
+    const shift = {id:3,index:0,name:'Kai',start:'22:00',end:'26:00'};
+    const posts = ['Gate','Lobby','Lab'].map((name,i) => ({
+        id:i+1,name,base:1,at:'25:00',peak:2,gaps:[],people:i===0?[shift]:[],
+    }));
+    function editor(cleared) {
+        const pending = new Map();
+        deskEditor({day:4,open:'22:00',close:'30:00',posts,spares:()=>[],
+            eligible:(id,post)=>id===3 && cleared.includes(post)}, pending);
+        return pending.get('3:1:4:0')();
+    }
+    const html = editor([1,2]);
+    const enabled = action => Array.from(
+        html.match(new RegExp('data-action="'+action+':[^"]+"[^>]*>(.*?)</form>'))[1]
+            .matchAll(/<option value="[1-9]\d*"(?![^>]*disabled)[^>]*>([^<]+)<\/option>/g), match=>match[1]);
+    assert.deepEqual(enabled('split'),['Lobby']);
+    assert.deepEqual(enabled('leg'),['Gate','Lobby']);
+    const restricted = editor([1]);
+    assert.doesNotMatch(restricted,/data-action="split:/);
+    assert.match(restricted,/data-action="leg:/);
+});

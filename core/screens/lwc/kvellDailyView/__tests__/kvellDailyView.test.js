@@ -751,29 +751,31 @@ describe('ACT-16 the next room under opens from the grid (U12)', () => {
     });
 });
 
-test('D354 staff who return after an absence show the time out on the day roster', async () => {
+test('D360 one name after an absence and two shifts, with no hours on the card', async () => {
     const input = data();
     const el = render(input);
     const roomId = el.plan.rooms[0].roomId;
-    el.roster = [{ id: 'returning', name: 'Alex' }];
+    el.roster = [{ id: 'returning', name: 'Alex (shared)', personName: 'Alex' }];
     el.plan = { ...el.plan, teachers: [{ teacherId: 'returning', segments: [
         { place: 'absent', start: '07:30', end: '12:00' },
         { place: 'room', start: '12:00', end: '13:00', roomId },
         { place: 'room', start: '14:00', end: '15:00', roomId }
     ] }] };
     await flush();
-    expect(texts(all(el, '.person')).filter(s => s.includes('Alex'))).toEqual(['AlexOut until noon']);
+    expect(texts(all(el, '.person')).filter(s => s.includes('Alex'))).toEqual(['Alex']);
 });
 
 test('D356 Coverage links by permitted record ID even when shared names match', async () => {
     const el = render(data());
     el.roster = [{ id: 'a', name: 'Alex', role: 'Leader' }, { id: 'b', name: 'Alex', role: 'Trainer', placementFacts: { workingWeeks: [2] } }];
     el.plan = { ...el.plan, rooms: el.plan.rooms.map((room, i) => i ? room : { ...room,
-        staffNames: [{ id: 'b', name: 'Alex' }, { name: 'Alex', note: 'Shared' }, { id: 'restricted', name: 'Alex' }]
+        staffNames: [{ id: 'b', name: 'Alex', note: '22:00–06:00 next day', duty: 'Inspection 23:00' }, { name: 'Alex', note: 'Shared · 9:00 AM' }, { id: 'restricted', name: 'Alex' }]
     }) };
     const navigate = jest.fn();
     el.addEventListener('navigate', navigate);
     await flush();
+    // Old data and untyped integrations cannot add a second line to any card.
+    expect(texts(all(el, 'c-kvell-person-card'))).toEqual(['Alex', 'Alex', 'Alex']);
     const buttons = all(el, 'button.person');
     expect(buttons).toHaveLength(1);
     buttons[0].click();

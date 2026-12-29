@@ -25,7 +25,7 @@ function roomDays(monday:string){
 function dates(){
     return currentRoom ? calendar : [];
 }
-const floats=people.map((name,i)=>({id:floatIds[i],name:name+' (shared)',role:'float',active:true,qualifiedLead:false}));
+const floats=people.map((name,i)=>({id:floatIds[i],personName:name,name:name+' (shared)',role:'float',active:true,qualifiedLead:false}));
 const shifts=(department?:number):Reservation[]=>currentRoom?.rows.filter((r):r is Reservation=>'department' in r&&(department===undefined||r.department===department))??[];
 // Full and partial placements come from the same dated snapshot. Hidden bookings
 // block a person without disclosing their department or destination.

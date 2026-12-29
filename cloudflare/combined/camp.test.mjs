@@ -234,7 +234,7 @@ test('Front Desk shares real dates and keeps Saturday separate from weekdays',()
     for(const day of [0,5,35,48])assert.equal(book(state,{...desk,day}),400);
     for(const department of [0,1])assert.equal(book(state,{department,day:40}),400);
     assert.equal(book(state,{...desk,place:2}),400);
-    assert.equal(book(state,{...desk,department:4}),400);
+    assert.equal(book(state,{...desk,department:5}),400);
 });
 test('only bounded synthetic shifts enter storage',()=>{
     for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:10,department:1},
@@ -927,7 +927,7 @@ test('owner storage works across providers and preserves the first simultaneous 
     assert.equal((await call('missing')).status,404);
     assert.equal((await call('camp', {revision:1,value:null})).status,400);
     assert.equal((await call('camp', {revision:1,value:{text:'x'.repeat(2097152)}})).status,413);
-    for (const id of ['security','front-desk','camp']) {
+    for (const id of ['security','front-desk','camp','facilities']) {
         assert.deepEqual(await (await call(id)).json(),{revision:0,value:null});
         const doc = {...first,value:{...first.value,department:id}};
         const results = await Promise.all([call(id,doc),call(id,doc)]);
@@ -1051,7 +1051,7 @@ test('Fitness desk, gym and class share a schedule without double counting a tra
 test('Facilities permits a qualified overnight shift and refuses an uncleared replacement', async()=>{
     const {localProfile}=await import('./department.ts');
     const profile=localProfile('facilities');
-    assert.deepEqual(profile.example.groups.map(g=>g.name),['Workshop','Plant room']);
+    assert.deepEqual(profile.example.groups.map(g=>g.name),['Workshop','Plant room','Grounds']);
     assert.deepEqual([profile.shared,profile.room,profile.canImport],[false,undefined,false]);
     const {change,desk_hours:hours,desk_shift:shift}=new WebAssembly.Instance(module).exports;
     if (profile.overnight) assert.equal(change(28,510,990),0);
@@ -1085,12 +1085,12 @@ test('a custom profile cannot select sharing or bypass post validation', async()
 test('local examples cannot open installed storage or reserve a shared shift', async()=>{
     const {departmentRequest,sqliteDepartment,openStorage}=await import('./storage.ts');
     const {installedSelection}=await import('./editions.ts');
-    assert.throws(()=>installedSelection(['camp','facilities']),/Choose each/);
-    assert.throws(()=>sqliteDepartment({},'facilities'),/Choose each/);
-    await assert.rejects(openStorage('facilities'),/Choose each/);
+    assert.throws(()=>installedSelection(['camp','maintenance-lab']),/Choose each/);
+    assert.throws(()=>sqliteDepartment({},'maintenance-lab'),/Choose each/);
+    await assert.rejects(openStorage('maintenance-lab'),/Choose each/);
     let calls=0;
     for (const method of ['GET','PUT']) {
-        const request=new Request('https://example.invalid/api/kvell/v1/departments/facilities',
+        const request=new Request('https://example.invalid/api/kvell/v1/departments/maintenance-lab',
             {method,headers:{Origin:'https://example.invalid'}});
         const result=await departmentRequest(request,async()=>{calls++;return null;});
         assert.equal(result.status,404);

@@ -1,13 +1,13 @@
 import type { AssignmentProfile } from './department.ts';
 
 // Only these host-maintained destinations have installed storage and combined navigation.
-export const editions = new Map([['camp', 'Camp'], ['front-desk', 'Front Desk'], ['security', 'Security'], ['fitness', 'Fitness']]);
+export const editions = new Map([['camp', 'Camp'], ['front-desk', 'Front Desk'], ['security', 'Security'], ['fitness', 'Fitness'], ['facilities', 'Facilities']]);
 
 // Owner-editable synthetic examples for --only. IDs are directory names.
 export const localExamples: readonly (AssignmentProfile & {id:string})[] = [
     {
-        id:'facilities', name:'Willow Facilities', minimum:1, ideal:2, imports:'disabled',
-        words:{center:'Facilities', teacher:'technician', teachers:'technicians', room:'post', rooms:'posts', ageGroup:'area', ageGroups:'areas'},
+        id:'maintenance-lab', name:'Maintenance Lab', minimum:1, ideal:2, imports:'disabled',
+        words:{center:'Maintenance', teacher:'technician', teachers:'technicians', room:'post', rooms:'posts', ageGroup:'area', ageGroups:'areas'},
         posts:[['Workshop','Plant room']], overnight:true, restrictions:[{post:2,jobs:[2]}],
     },
 ];

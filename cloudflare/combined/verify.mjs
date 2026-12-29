@@ -113,11 +113,15 @@ export async function verify(out) {
             assert(await chrome.js("return deep(document,'.day-slot button').some(b => b.getClientRects().length) && !document.querySelector('#loading')"));
         }
         await chrome.send('Log.disable');
+        await checkDepartmentSwitch(chrome, waitFor, 1280);
+        await checkDepartmentSwitch(chrome, waitFor, 390);
         const fitness = await chrome.js("return new URL(JSON.parse(document.body.dataset.directory).find(d=>d.key==='fitness').path,location.href).href");
         const security = await chrome.js("return new URL(JSON.parse(document.body.dataset.directory).find(d=>d.key==='security').path,location.href).href");
         await chrome.send('Page.navigate', { url: fitness });
         await waitFor('#summer:not([hidden]) c-kvell-home');
         await verifySeries(chrome, waitFor);
+        await chrome.send('Page.navigate', { url: url + 'facilities/' });
+        await verifyFacilities(chrome,waitFor);
         await chrome.send('Page.navigate', { url: security });
         await waitFor('.day-slot button');
         assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
@@ -840,7 +844,7 @@ async function verifyMorning(chrome, waitFor) {
     const summary = await chrome.js("return [...document.querySelectorAll('#summary .kv-row')].slice(5).map(row=>row.textContent.split(' · ').slice(1).join(' · '))");
     assert.deepEqual(summary,facts,'Director must see the same actionable gaps as ECLC');
     await click('#close');
-    await click('[data-department="camp"]');
+    await waitFor('[data-department="camp"][aria-expanded="true"]');
     await click('[data-destination="camp"][data-page="rooms"]');
     await click('[data-screen="day"]');
     await click('[data-action="layout:0"]');
@@ -1134,6 +1138,12 @@ async function verifyManualMove(chrome, waitFor) {
     await chrome.js(`deep(document,'[data-action="day:0"]').find(b=>b.textContent==='Keep placement').click()`);
     await waitFor('[data-column="2"]');
     assert(await chrome.js(`return deep(document,'[data-column="2"]')[0].textContent.includes('Zoe Cole')`));
+    await click('[data-screen="day"]');
+    await waitFor('.kv-coverage-roster .person');
+    assert(await chrome.js(`
+        const names=deep(document,'.kv-coverage-roster .person').map(n=>n.parentElement.textContent.trim());
+        return names.includes('Alex River') && names.includes('Jess Lake');
+    `),'Full and partial shared bookings must display only the actual names');
     await click('[data-screen="tosend"]');
     await waitFor('#content [data-action="copy"]');
     assert(await chrome.js("return document.getElementById('content').innerText.includes('Jess Lake (shared) 09:00–12:00')"),'Partial shift missing from daily summary');
@@ -1791,6 +1801,14 @@ async function checkPeople(chrome, waitFor, route, width) {
         await chrome.js(`deep(document,'[data-screen="${screen}"]')[0].click()`);
         await waitFor(selector);
         const result = await chrome.js(`
+            if ('${screen}' === 'day') {
+                const people = deep(document, '.kv-coverage-roster .person');
+                if (!people.length || people.some(person => {
+                    const label = person.querySelector('span');
+                    return !label || !label.textContent.trim() || person.parentElement.textContent.trim() !== label.textContent.trim() ||
+                        /[0-9]{1,2}:[0-9]{2}/.test(label.textContent);
+                })) return 'Coverage person cards must contain only the name';
+            }
             const names = deep(document, '${selector}');
             const row = names[0];
             row.scrollIntoView({block:'center', behavior:'instant'});
@@ -1814,7 +1832,7 @@ async function checkPeople(chrome, waitFor, route, width) {
 async function checkPlacementBoards(chrome, waitFor, url, width) {
     let reference;
     let cardHeight;
-    for (const route of ['index.html', 'camp.html', 'front-desk.html', 'security/', 'fitness/']) {
+    for (const route of ['index.html', 'camp.html', 'front-desk.html', 'security/', 'fitness/', 'facilities/']) {
         await chrome.send('Page.navigate', { url: url + route });
         for (let n = 0; n < 80; n++) {
             if (await chrome.js('return location.pathname === ' + JSON.stringify('/' + route) + ' && document.readyState === "complete"')) break;
@@ -1845,7 +1863,7 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
             };
             for (const el of closed) el.click();
             return counts;
-        `), {departments:5, expanded:5, weeks:1, nestedDaily:0, destinations:8}, 'One shared week across all expanded departments: ' + route + ' at ' + width);
+        `), {departments:6, expanded:6, weeks:1, nestedDaily:0, destinations:10}, 'One shared week across all expanded departments: ' + route + ' at ' + width);
         if (width === 320 || width === 1280) await checkPeople(chrome, waitFor, route, width);
         await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
         await waitFor('.kv-placement .card-name');
@@ -1951,4 +1969,81 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
         await waitFor(route === 'index.html' ? '[data-editor-title]' : 'form[data-action^="staff:"]');
         console.log('Placement board passed', label);
     }
+}
+
+// Keep independently opened rows in place, including a scrolled rail on a short screen.
+async function checkDepartmentSwitch(chrome, waitFor, width) {
+    await chrome.send('Emulation.setDeviceMetricsOverride', {width,height:480,deviceScaleFactor:1,mobile:false});
+    async function openDrawer() {
+        if (width !== 390) return;
+        await waitFor("[data-action=menu]");
+        await chrome.js("deep(document, '[data-action=menu]')[0].click()");
+        await waitFor('.side_open');
+        await chrome.js("await Promise.all(deep(document,'.side_open')[0].getAnimations().map(a => a.finished))");
+    }
+    await openDrawer();
+    const geometry = `
+        const nav = deep(document, 'nav[data-directory]')[0];
+        const container = deep(document,'.side_open')[0] ?? nav;
+        const rows = () => ({
+            scroll:container.scrollTop,
+            positions:[...nav.querySelectorAll('[data-department]')].map(row =>
+                [row.dataset.department, row.ariaExpanded, row.getBoundingClientRect().top])
+        });
+    `;
+    for (const [destination, page] of [['eclc','rooms'], ['front-desk','teachers']]) {
+        const before = await chrome.js(geometry + `
+            nav.querySelector('[data-department="${destination}"][aria-expanded="false"]')?.click();
+            await Promise.resolve();
+            const target = nav.querySelector('[data-destination="${destination}"][data-page="${page}"]');
+            target.scrollIntoView({block:'center'});
+            const positions = rows();
+            target.click();
+            return positions;
+        `);
+        await waitFor('[data-screen="' + page + '"][aria-current="page"]');
+        await openDrawer();
+        if (width === 390) assert(await chrome.js(geometry + `
+            const selected = nav.querySelector('[aria-current="page"]');
+            const r = selected.getBoundingClientRect();
+            return nav.getRootNode().activeElement === selected && r.top >= 0 && r.bottom <= innerHeight;
+        `), 'Keyboard focus must stay on the visible current page after reopening the drawer');
+        assert(before.scroll > 0, 'Exercise the scrolled menu at ' + width);
+        assert.deepEqual(await chrome.js(geometry + 'return rows();'), before, 'Department menu jumped entering ' + destination + ' at ' + width);
+    }
+    await chrome.send('Emulation.clearDeviceMetricsOverride');
+}
+
+// The restricted post must offer a cleared replacement for the exact gap.
+// Check through the ordinary coverage form, including a fresh read after Undo.
+async function verifyFacilities(chrome,waitFor) {
+    const click = async selector => {
+        await waitFor(selector);
+        await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+    };
+    await waitFor('#invite-4');
+    await waitFor('.day-slot button');
+    await click('[data-screen="day"]');
+    await click('[data-action="layout:0"]');
+    await click('[data-action="day:0"]');
+    await click('[data-action="layout:1"]');
+    const gap = '[data-gap][data-room-id="2"][data-start="16:00"][data-end="16:30"]';
+    await click(gap);
+    await waitFor('dialog[open] select[name="person"]');
+    assert.deepEqual(await chrome.js(`
+        const form=document.querySelector('dialog[open] form');
+        return [form.elements.start.value,form.elements.end.value,
+            ...[...form.elements.person.options].slice(1).map(o=>[o.textContent,o.disabled])];
+    `),['16:00','16:30',['Sam Reed',true],['Lee Brook',false]]);
+    await chrome.js(`
+        const form=document.querySelector('dialog[open] form');
+        form.elements.person.selectedIndex=2;
+        form.elements.person.dispatchEvent(new Event('change',{bubbles:true}));
+        form.requestSubmit();
+    `);
+    await waitFor('[data-revert]');
+    assert.equal(await chrome.js('return deep(document,'+JSON.stringify(gap)+').length'),0);
+    await click('[data-revert]');
+    await waitFor(gap);
+    console.log('Facilities clearance, exact Plant room gap, assignment and Undo passed');
 }

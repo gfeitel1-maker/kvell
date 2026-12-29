@@ -22,7 +22,7 @@
                 <button class="kv-link kv-screen-only kv-focus" data-action="everyone" onclick={showEveryone}>Show everyone</button>
             </div>
 
-            <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
+            <div lwc:if={listNote} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
                 <span>{noteText}</span>
                 <button lwc:if={noteDate} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
                 <button lwc:if={bringBackShown} class="kv-link kv-screen-only kv-focus" data-action="bring-back" disabled={bringBackWaits} onclick={bringBack}>Bring it back</button>
@@ -276,6 +276,10 @@
                                 <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
                             </template>
                         </ul>
+                        <div lwc:if={recordDayNote} class="kv-status note kv-focus" role="status" tabindex="-1">
+                            <span>{noteText}</span>
+                            <button class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
+                        </div>
                         <!-- One type-ahead field for the teacher (U19): type part of a name, choose from the matches. -->
                         <c-kvell-teacher-picker data-field="teacherId" data-combo="record" data-chosen={form.teacherId} data-invalid={formView.teacherIdInvalid}
                             label={formView.teacherLabel} list-label={formView.listLabel} required search={formView.teacher.search}
