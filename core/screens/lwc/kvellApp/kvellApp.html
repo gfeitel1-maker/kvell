@@ -14,7 +14,7 @@
         <main class={mainClass}>
             <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
             <header data-week={weekly} data-directory={staffDirectory} data-board={boardKind} lwc:if={showToolbar} class="toolbar">
-                <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
+                <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg><span class="menu-caption">Menu</span>
                 </button>
                 <!-- With several locations, the one shown and the way to another (SHOW-136, SHOW-139). -->

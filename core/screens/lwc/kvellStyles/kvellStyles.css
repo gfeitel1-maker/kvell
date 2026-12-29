@@ -3230,6 +3230,9 @@ button.day-mark[aria-pressed='true']:hover {
     max-width: 100%;
 }
 .toolbar[data-week] .date-shown {
+    padding-inline: 0;
+    white-space: normal;
+    text-align: center;
     font-size: var(--kv-text-sm);
     min-width: 0;
 }

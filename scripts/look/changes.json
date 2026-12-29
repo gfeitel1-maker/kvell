@@ -1672,5 +1672,11 @@
         "to": "overflow-wrap: anywhere",
         "decision": "D357",
         "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .toolbar[data-week] .date-shown",
+        "to": "padding-inline: 0; white-space: normal; text-align: center; font-size: var(--kv-text-sm); min-width: 0",
+        "decision": "D357",
+        "why": "Keep the week range beside the title and prevent Today overlap at narrow widths"
     }
 ]

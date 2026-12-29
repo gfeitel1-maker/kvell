@@ -42,7 +42,7 @@ frame.addEventListener('boardresize', () => {
 });
 frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(key, id));
 // Use the existing relief editor so time checks, eligibility and save handling remain identical.
-function openInterval(daily, { roomId, start, end }, offset = 0) {
+function openInterval(daily, { roomId, start, end }, offset) {
     const room = daily.plan.rooms.find(r => r.roomId === roomId);
     if (!room || !start || !end) return false;
     // Weekly gaps already use opening-day hours. Only the second daily grid resets at midnight.
@@ -116,7 +116,7 @@ function openInterval(daily, { roomId, start, end }, offset = 0) {
         }
         marker.replaceWith(body);
         dialog.remove();
-        if (daily.isConnected) daily.focusStretch({ roomId });
+        if (daily.isConnected) daily.focusStretch(offset === undefined ? { roomId } : { roomId, start, end });
     };
     dialog.showModal();
     form?.querySelector('select')?.focus();

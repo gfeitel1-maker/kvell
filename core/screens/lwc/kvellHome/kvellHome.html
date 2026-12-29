@@ -30,7 +30,7 @@
         </div>
 
         <section lwc:if={start.open} class="school" data-panel="rooms" aria-labelledby="rooms-title">
-            <h2 id="rooms-title" class="sr kv-focus" tabindex="-1" data-rooms-title>{start.title}</h2>
+            <h2 id="rooms-title" class="kv-title sr kv-focus" tabindex="-1" data-rooms-title>{start.title}</h2>
             <p lwc:if={start.noRooms} class="kv-label">{noRoomsText}</p>
             <template lwc:elseif={hasShort}>
                 <div class="moment" aria-live="polite">

@@ -38,7 +38,7 @@ type Opening = { roomId: Id, start: string, end: string, short: number, detail?:
 
 export type AssignmentWeek = {
     data: Records, today: DateText, blocked: boolean,
-    days: { date: DateText, name: string, line: string, chosen: boolean, missing: string[], absent: string[], openings?: Opening[] }[],
+    days: { date: DateText, name: string, line: string, chosen: boolean, missing: string[], absent: string[], reviewDuties?: boolean, openings?: Opening[] }[],
     plan: { all: string, summary: string }
 };
 
@@ -107,7 +107,7 @@ export default class KvellHome extends LightningElement {
             start: data.center?.openTime ?? '', end: data.center?.closeTime ?? ''
         }));
         this.start = { ...emptyStart(), open: true, short, title: Word('rooms', data.words) + ' short on ' + selected.name,
-            calm: 'Every ' + word('room', data.words) + ' has someone assigned.' };
+            calm: selected.reviewDuties ? 'Review duties in Coverage.' : 'Every ' + word('room', data.words) + ' has someone assigned.' };
         this.focusDay = this.describeOpenings(selected.openings ?? short.map(r => ({ roomId: r.id, start: r.start, end: r.end, short: 1 })));
         const drafts = (data.messages ?? []).filter(m => m.status === 'draft').length;
         const requestsWaiting = (data.requests ?? []).filter(r => r.status === 'new').length;
@@ -243,7 +243,8 @@ export default class KvellHome extends LightningElement {
             });
         const first = rows[0]?.start;
         const initial = rows.filter(r => r.start === first);
-        const later = rows.slice(initial.length);
+        const later = rows.slice(initial.length).map(row => row.short > 1
+            ? { ...row, detail: [row.detail, row.short + ' needed'].filter(Boolean).join(' · ') } : row);
         const [time, period] = first ? clock(normalized(first)).replace(':00', '').split(' ') : ['All day', ''];
         const total = initial.reduce((n, r) => n + r.short, 0);
         const locations = new Set(initial.map(r => r.id));
@@ -319,8 +320,8 @@ export default class KvellHome extends LightningElement {
         const open = this.plannedDays.filter((d) => !d.closed).map((d) => d.date);
         const chosen = this.assignmentDays?.find((d) => d.chosen)?.date ?? this.week.chosen;
         const stop = open.includes(this.focusDate as DateText) ? this.focusDate : open.includes(chosen as DateText) ? chosen : open[0];
-        return this.plannedDays.map((d) => ({ ...d, nameClass: d.nameClass.includes('kv-small-strong') ? d.nameClass : d.nameClass + ' kv-small-strong', weekday: weekdayName(d.date).slice(0, 3),
-            number: Number(d.date.slice(-2)), summary: d.short ? `${d.short} short` :
+        return this.plannedDays.map((d) => ({ ...d, nameClass: this.roster ? d.nameClass : d.nameClass + ' kv-small-strong', weekday: weekdayName(d.date).slice(0, 3),
+            number: Number(d.date.slice(-2)), summary: this.assignmentDays?.find(day => day.date === d.date)?.reviewDuties ? (d.short ? d.short + ' short · Duties' : 'Review duties') : d.short ? `${d.short} short` :
                 this.roster || d.facts[0]?.text === 'Fully staffed' ? 'Covered' : d.facts[0]?.text,
             tabIndex: d.date === stop ? '0' : '-1' }));
     }

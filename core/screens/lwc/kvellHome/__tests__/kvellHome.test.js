@@ -121,6 +121,15 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(card.querySelector('.find-cover').textContent.trim()).toBe('Find cover');
     });
 
+    test('SHOW-631 covered groups cannot hide an unfilled duty', () => {
+        const el = mount('c-kvell-home', KvellHome, { assignmentWeek: {
+            data: smallCenter(), today: MONDAY, blocked: false, plan: { all: '', summary: '' },
+            days: [{ name: 'Mon', date: MONDAY, chosen: true, missing: [], absent: [], reviewDuties: true, line: 'Review duties' }]
+        } });
+        expect(days(el)[0].querySelector('.day-summary').textContent).toBe('Review duties');
+        expect(panel(el, 'rooms').textContent).toContain('Review duties in Coverage.');
+    });
+
     test('SHOW-631 overnight assignments show clock time and preserve the opening day when choosing relief', () => {
         const opening = { roomId: 'r-tod', start: '24:15', end: '30:00', short: 2 };
         const el = mount('c-kvell-home', KvellHome, { assignmentWeek: {
@@ -193,7 +202,7 @@ describe('This week, the short start place (D207, D214)', () => {
         // A day gone: it stays in the strip, can be chosen, and reads as over in the quiet look, no shortfall in it.
         const gone = render(data, TUESDAY, '10:00');
         expect([count(gone), said(days(gone)[0]), days(gone)[0].getAttribute('aria-label'), [...days(gone)[0].querySelectorAll('.day-name, .day-fact > span')].map((s) => s.classList.contains('kv-muted'))]).toEqual(['0', 'Over · 1 absent', 'Mon, Dec 7: Over, 1 absent', [true, true, true]]);
-        expect(days(gone)[1].querySelector('.day-name').className).toBe('day-name kv-today-name');
+        expect(days(gone)[1].querySelector('.day-name').className).toBe('day-name kv-today-name kv-small-strong');
         await choose(gone, MONDAY);
         expect([days(gone)[0].getAttribute('aria-current'), rooms(gone).length, panel(gone, 'rooms').querySelector('[data-note="over"]').textContent]).toEqual(['true', 0, 'Nothing left to cover on Mon, Dec 7.']);
         // Friday after closing, every gap of the week over: the week reads as a week with nothing to fix.
@@ -524,7 +533,7 @@ describe('This week, the short start place (D207, D214)', () => {
             ['2026-12-11', 'day kv-target kv-focus', 'false', 'Fri, Dec 11: 2 under, 0 absent', ['2 under · 0 absent'], null]
         ]);
         // D285: today's name in Coverage's today blue (the shared class), never a pill.
-        expect(days(el).map((d) => d.querySelector('.day-name').className)).toEqual(['day-name kv-today-name', 'day-name', 'day-name', 'day-name', 'day-name']);
+        expect(days(el).map((d) => d.querySelector('.day-name').className)).toEqual(['day-name kv-today-name kv-small-strong', ...Array(4).fill('day-name kv-small-strong')]);
         expect(el.shadowRoot.querySelector('.kv-today')).toBeNull();
         // D285: "1 under" in the shared bold blue, "0 absent" plain.
         expect([...days(el)[0].querySelectorAll('.day-fact > span')].map((s) => s.className)).toEqual(['kv-problem-words', '']);
