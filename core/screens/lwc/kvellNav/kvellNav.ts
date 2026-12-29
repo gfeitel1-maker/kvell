@@ -4,6 +4,7 @@ import { recall, keep } from 'c/kvellKept';
 export type Directory = {
     center: string;
     active: string;
+    menu?: { expanded: string[], scroll: number };
     departments: {key: string, label: string, places: string, pages: string[]}[];
     administration: string[];
 };
@@ -92,7 +93,27 @@ function clampWidth(width: number) {
 }
 
 export default class KvellNav extends LightningElement {
-    @api directory?: Directory;
+    private catalog?: Directory;
+    private restoreScroll?: number;
+    @api get directory() { return this.catalog; }
+    set directory(value: Directory | undefined) {
+        this.catalog = value;
+        // A visit can replace the entire frame. Apply the previous menu once,
+        // then let each department toggle independently as usual.
+        if (value?.menu) {
+            const {expanded, scroll} = value.menu;
+            this.toggled = value.departments.filter(d => (d.key === value.active) !== expanded.includes(d.key)).map(d => d.key);
+            this.restoreScroll = scroll;
+        }
+    }
+
+    renderedCallback() {
+        if (this.restoreScroll === undefined) return;
+        const nav = this.template?.querySelector('nav');
+        if (nav) nav.scrollTop = this.restoreScroll;
+        this.restoreScroll = undefined;
+    }
+
     private toggled: string[] = [];
 
     toggleDepartment(event: {currentTarget: {dataset: {department: string}}}) {
@@ -104,7 +125,9 @@ export default class KvellNav extends LightningElement {
     visitDepartment(event: {currentTarget: {dataset: {destination: string, page: string}}}) {
         const {destination, page} = event.currentTarget.dataset;
         if (!this.directory?.departments.some(d => d.key === destination && d.pages.includes(page)) || !['rooms','teachers'].includes(page)) return;
-        this.dispatchEvent(new CustomEvent('visitdepartment', {detail: {destination, page}, bubbles: true, composed: true}));
+        const expanded = this.rows.filter(row => row.expanded).map(row => row.departmentKey);
+        const scroll = this.template?.querySelector('nav')?.scrollTop ?? 0;
+        this.dispatchEvent(new CustomEvent('visitdepartment', {detail: {destination, page, menu:{expanded, scroll}}, bubbles: true, composed: true}));
     }
 
     @api items: NavItem[] = [];

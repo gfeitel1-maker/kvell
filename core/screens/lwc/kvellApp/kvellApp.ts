@@ -116,8 +116,15 @@ export default class KvellApp extends LightningElement {
      * the heading, responsive menu, search, dates and the space around every screen. */
     @api directory?: import('c/kvellNav').Directory;
 
+    // On phones the sheet around the rail owns scrolling, and only while open.
+    @api get departmentDrawerScroll() {
+        return this.template?.querySelector('.side_open')?.scrollTop;
+    }
+    private pendingDrawerScroll?: number;
+
     @api openDepartmentPage(screen: string) {
         if (['rooms', 'teachers'].includes(screen) && this.navItems.some(item => item.key === screen)) {
+            this.pendingDrawerScroll = this.phone ? this.directory?.menu?.scroll : undefined;
             this.chooseScreen(new CustomEvent('navigate', { detail: { screen } }));
         }
     }
@@ -2295,7 +2302,14 @@ export default class KvellApp extends LightningElement {
         else if (to === 'chapter') this.template?.querySelector<HTMLElement>('[data-chapter]')?.focus();
         else if (to === 'date') this.focusDate();
         else if (to === 'tab') ((this.template as ShadowRoot).querySelector('.kv-tab[aria-selected="true"]') as HTMLElement).focus();
-        else if (to === 'menu') ((this.template as ShadowRoot).querySelector('[data-menu-title]') as HTMLElement).focus();
+        else if (to === 'menu') {
+            const root = this.template as ShadowRoot;
+            (root.querySelector('[data-menu-title]') as HTMLElement).focus();
+            if (this.pendingDrawerScroll !== undefined) {
+                (root.querySelector('.side_open') as HTMLElement).scrollTop = this.pendingDrawerScroll;
+                this.pendingDrawerScroll = undefined;
+            }
+        }
         else if (to === 'search') ((this.template as ShadowRoot).querySelector('[data-search="menu"]') as SearchBox).focusInput();
         else if (to === 'location') {
             if (this.wide) ((this.template as ShadowRoot).querySelector('c-kvell-heading') as HeadingCard | null)?.focusLocationButton();

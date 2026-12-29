@@ -8,6 +8,7 @@ import { screens } from '../../core/build/screens.mjs';
 import { rollup } from 'rollup';
 import school, { combinedPreview } from '../trial/rollup.config.mjs';
 import replace from '@rollup/plugin-replace';
+import { departments, locations } from './room.ts';
 import { localProfile } from './department.ts';
 import assert from 'node:assert/strict';
 
@@ -55,7 +56,7 @@ function checkLocal(file, edition, rooms) {
     assert.doesNotMatch(js, /\/front-desk|mountCombined/);
     const html = readdirSync(file('.')).filter(name => name.endsWith('.html'));
     assert.deepEqual(html,['index.html']);
-    for (const [id, fixture] of [['camp','Willow Day Camp'],['camp','Woodworking'],['camp','Liv Moss'],['camp','Pathfinders'],['front-desk','Welcome Center'],['security','Campus Security'],['fitness','Community Fitness'],['fitness','Strength class']]) {
+    for (const [id, fixture] of [['camp','Willow Day Camp'],['camp','Woodworking'],['camp','Liv Moss'],['camp','Pathfinders'],['front-desk','Welcome Center'],['security','Campus Security'],['fitness','Community Fitness'],['fitness','Strength class'],['facilities','Willow Facilities']]) {
         assert.equal(js.includes(fixture), id === edition, fixture);
     }
     for (const {id,name} of localExamples) {
@@ -71,7 +72,7 @@ const folder = hashes => 'v-' + digest(Buffer.concat(hashes)).toString('hex') + 
 // Keep exactly the last document's files, never a recursive copy of the last build.
 function retain(out, previous, current, edition) {
     const html = read(join(previous, 'index.html'), 'utf8');
-    const match = html.match(/<script type="module" integrity="([^"]+)" data-engine="([^"]+)" src="\/(?:(?:security|fitness)\/)?(v-[a-f0-9]{64}\/)?camp\.js">/);
+    const match = html.match(/<script type="module" integrity="([^"]+)" data-engine="([^"]+)" src="\/(?:(?:security|fitness|facilities)\/)?(v-[a-f0-9]{64}\/)?camp\.js">/);
     assert(match && (edition ? html.includes('data-edition="'+edition+'"') && html.includes('src="/'+edition+'/') : html.includes('id="staffing"')), 'Expected a previous combined preview');
     const [, script, engine, dir = ''] = match;
     assert(lstatSync(join(previous, dir.slice(0, -1))).isDirectory(), 'Expected a previous release directory');
@@ -140,8 +141,11 @@ function combinedDirectory(page) {
 async function build(destination, edition, previous, installed = false, rooms = false) {
     const profile = edition && edition !== 'eclc' && localProfile(edition);
     if (rooms) {
-        assert(edition === 'fitness' && !installed);
-        Object.assign(profile, {room:3, shared:true});
+        const room = departments.indexOf(editions.get(edition));
+        assert(room >= 0 && !installed);
+        assert.deepEqual(profile.example.groups.slice(0,locations[room].length).map(g=>g.name),locations[room]);
+        assert(profile.restrictions.every(({post})=>post>locations[room].length));
+        Object.assign(profile, {room, shared:true});
     }
     const out = resolve(destination);
     mkdirSync(out);
@@ -188,7 +192,9 @@ async function build(destination, edition, previous, installed = false, rooms = 
         engine = read(file('camp.wasm'));
     } else write(file('camp.wasm'), engine);
 
-    const page = publish(out, read('cloudflare/combined/camp.html', 'utf8'), Boolean(edition), previous)
+    const invites = departments.map((label,i) =>
+        `<label class="kv-field">${label} code<input id="invite-${i}" readonly class="kv-input"></label>`).join('');
+    const page = publish(out, read('cloudflare/combined/camp.html', 'utf8').replace('<!-- director invitations -->', invites), Boolean(edition), previous)
         .replace(
             '/* shared */',
             () => read(file('kvell-page.css'), 'utf8').replaceAll('.bar ~ #app', '.bar ~ :is(#app,#camp-app)') + shared,
@@ -201,9 +207,10 @@ async function build(destination, edition, previous, installed = false, rooms = 
         copyFileSync(file('camp.html'), file('index.html'));
         write(file('front-desk.html'),combinedDirectory(page).replace('Camp · Kvell','Front Desk · Kvell').replace('Opening Camp…','Opening Front Desk…'));
         // The independent post host contains neither the school mount nor room services.
-        for (const id of ['security','fitness']) {
+        for (const id of editions.keys()) {
+            if (id==='camp' || id==='front-desk') continue;
             const dir = file(id);
-            await build(dir, id, undefined, false, id==='fitness');
+            await build(dir, id, undefined, false, departments.includes(editions.get(id)));
             const prior = previous && join(previous, id);
             const entry = join(dir, 'index.html');
             write(entry, publish(dir, combinedDirectory(read(entry, 'utf8')), false, prior && existsSync(prior) ? prior : undefined, id));

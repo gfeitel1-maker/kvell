@@ -52,16 +52,21 @@ Open departments in separate tabs to keep work visible. No shared staffing or pe
 is included. Never combine this output with a previous installation or room worker.
 Verify each selected link and confirm the output contains no unselected department folders.
 
+Facilities is also available alone with `--only facilities` or `--install facilities`.
+Its example covers Workshop, Plant room and Grounds. Only Rae Stone and Lee Brook
+are cleared for the Plant room. Check eligibility by job when replacing the sample
+roster. Changing a display name or role does not grant clearance.
+
 ### Try a local post department
 
-Build `node cloudflare/combined/build.mjs ../my-preview --only facilities`. Use only
+Build `node cloudflare/combined/build.mjs ../my-preview --only maintenance-lab`. Use only
 fictional data on loopback. In Setup change the hours to 22:00–06:00. Coverage
 should show the shift on its opening date. Technician 2 can work in the Plant
 room. Technician 1 and Relief 1 should be excluded there and allowed in the
 Workshop. Reload to reset. Shared staffing, saved installations and the combined
 preview exclude this local example.
 
-To try another, copy the Facilities entry in `localExamples` in
+To try another, copy the Maintenance Lab entry in `localExamples` in
 [editions.ts](cloudflare/combined/editions.ts). Choose a unique lowercase ID
 using letters, digits and hyphens, starting with a letter. Change the name and
 words, set minimum and ideal staffing from 1 to 99, and keep imports disabled.

@@ -26,14 +26,16 @@ export function deskEditor(model: Model, pending: Map<string, () => string>): st
             const assignment = `${person.id}:${target}`;
             const segment = `${assignment}:${person.index}`;
             pending.set(segment, () => {
-                const destination = select('Post', 'post', posts, 0, id => model.eligible(person.id, id));
+                const allowedPosts = new Set(model.posts.filter(p => model.eligible(person.id, p.id)).map(p => p.id));
+                const destination = (handoff: boolean) => select('Post', 'post', posts, 0,
+                    id => !id || ((!handoff || id !== post.id) && allowedPosts.has(id)));
                 const primary = person.index === 0;
                 const edit = form(`shift:${primary ? assignment : segment}`, hours(person), 'Save shift');
-                const handoff = expand('Handoff', 'Move to another post for the rest of this shift',
-                    form(`split:${segment}`, destination + field('Switch at', 'at', '', 'time'), 'Save handoff'));
+                const handoff = model.posts.some(p => p.id !== post.id && allowedPosts.has(p.id)) ? expand('Handoff', 'Move to another post for the rest of this shift',
+                    form(`split:${segment}`, destination(true) + field('Switch at', 'at', '', 'time'), 'Save handoff')) : '';
                 const extra = primary
                     ? expand('Add shift', 'Choose hours outside existing shifts',
-                        form(`leg:${assignment}`, destination + hours({ start: '', end: '' }), 'Add shift'))
+                        form(`leg:${assignment}`, destination(false) + hours({ start: '', end: '' }), 'Add shift'))
                     : form(`remove:${segment}`, '', 'Remove this shift');
                 return edit + handoff + extra;
             });

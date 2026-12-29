@@ -126,8 +126,20 @@ const fitnessExample: PostExample = {
     peak:{start:'16:00',need:2},
     session:{post:3,start:'10:00',end:'11:00',need:1,label:'Strength class'},
 };
+const facilitiesProfile: AssignmentProfile = {
+    ...deskProfile, name:'Willow Facilities', minimum:1, ideal:2, weekdays:[1,2,3,4,5],
+    overnight:true, restrictions:[{post:2,jobs:[2,6]}],
+    words:{...deskProfile.words,center:'Facilities',teacher:'technician',teachers:'technicians'},
+};
+const facilitiesExample: PostExample = {
+    roles:['Technician','Plant operator','Groundskeeper','On call'], units:['Building services','Outdoor services'],
+    posts:[['Workshop','Plant room'],['Grounds']],
+    teams:[['Morgan Vale'],['Rae Stone'],['Ash Park','Cory Moss']], relief:['Sam Reed','Lee Brook'],
+    jobRoles:['Technician','Plant operator','Groundskeeper','Groundskeeper','On call','Plant operator'],
+    peak:{start:'16:00',need:2}, away:{person:0,start:'15:45',end:'16:15',label:'Inspection'},
+};
 export function localProfile(id:string) {
-    const profiles = new Map([['fitness',fitnessProfile],['security',securityProfile],['camp',campProfile],['front-desk',deskProfile]]);
+    const profiles = new Map([['facilities',facilitiesProfile],['fitness',fitnessProfile],['security',securityProfile],['camp',campProfile],['front-desk',deskProfile]]);
     const selected = profiles.get(id) ?? localExamples.find(p => p.id === id);
     if (!selected) throw new Error('Unknown department');
     return {...assignmentProfile(selected), room:undefined, shared:false};
@@ -161,7 +173,9 @@ export function assignmentProfile(profile: AssignmentProfile) {
         )) throw new Error('Invalid assignment profile');
     // Only explicit fixtures have a shared pool. Job links remain a separate capability.
     const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
-    const posts: PostExample | undefined = profile===fitnessProfile ? fitnessExample : profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : localPosts(profile);
+    const posts = new Map<AssignmentProfile,PostExample>([
+        [deskProfile,deskExample],[securityProfile,securityExample],[fitnessProfile,fitnessExample],[facilitiesProfile,facilitiesExample],
+    ]).get(profile) ?? localPosts(profile);
     const seed = example(posts);
     const { overnight = false, restrictions = [] } = profile;
     if (typeof overnight !== 'boolean' || !Array.isArray(restrictions) || (!posts && (overnight || restrictions.length)))

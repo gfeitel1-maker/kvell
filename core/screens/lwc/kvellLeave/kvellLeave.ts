@@ -2083,6 +2083,15 @@ export default class KvellLeave extends LightningElement {
         return this.note?.date ?? null;
     }
 
+    // LEAVE-60: on phones the record panel covers the list. Keep one reachable action.
+    get recordDayNote() {
+        return this.isAbsences && this.recording && this.noteDate && this.noteText;
+    }
+
+    get listNote() {
+        return !this.recordDayNote && this.noteText;
+    }
+
     get openDayLabel() {
         return `Open ${shortDate(this.note?.date)} in Coverage`;
     }

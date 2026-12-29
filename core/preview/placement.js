@@ -503,17 +503,26 @@ function attachDirectory(app, active, localVisit) {
     const departments = accessible();
     if (!departments.some(d => d.key === active)) return;
     app.directory = {center: departments.length > 1 ? 'Demo center' : 'Department', active, departments, administration:['setup','people','history']};
-    app.addEventListener('visitdepartment', ({detail:{destination, page}}) => {
+    app.addEventListener('visitdepartment', ({detail:{destination, page, menu:rail}}) => {
         const entry = accessible().find(d => d.key === destination);
         if (!entry?.pages.includes(page) || !['rooms','teachers'].includes(page) || !app.isConnected) return;
+        const menu = {expanded:rail.expanded, scroll:app.departmentDrawerScroll ?? rail.scroll};
         if (localVisit && (destination === activeKey || destination === 'eclc')) {
-            localVisit(destination, page);
+            localVisit(destination, page, menu);
         } else if (entry.path) {
-            window.open(entry.path + '#department-' + page, '_blank', 'noopener');
+            // Only transient presentation state crosses into the separate preview tab.
+            const fragment = '#department-' + page + ':' + menu.expanded.join(',') + ':' + Math.max(0, Math.round(menu.scroll));
+            window.open(entry.path + fragment, '_blank', 'noopener');
         }
     });
-    if (location.hash === '#department-rooms' || location.hash === '#department-teachers') {
-        const page = location.hash.slice('#department-'.length);
+    const visit = /^#department-(rooms|teachers)(?::([a-z0-9,-]+):([0-9]{1,6}))?$/.exec(location.hash);
+    if (visit) {
+        const [,page,keys,scroll] = visit;
+        if (keys) {
+            const opened = new Set(keys.split(','));
+            const expanded = departments.map(d => d.key).filter(key => key === active || opened.has(key));
+            app.directory = {...app.directory, menu:{expanded, scroll:Number(scroll)}};
+        }
         history.replaceState(null,'',location.pathname + location.search);
         app.openDepartmentPage(page);
     }
@@ -593,11 +602,13 @@ school.addEventListener('schoolframe', () => {
     schoolFrame = school.querySelector('c-kvell-app');
     attachDirectory(schoolFrame, 'eclc', changeDepartment);
 });
-function changeDepartment(destination, page) {
+function changeDepartment(destination, page, menu) {
     const schoolChosen = destination === 'eclc';
     if (!canCompare() || !profile.shared || !schoolFrame) return;
     visit(schoolChosen ? schoolUrl : assignmentPath + location.search);
-    (schoolChosen ? schoolFrame : frame).openDepartmentPage(page);
+    const app = schoolChosen ? schoolFrame : frame;
+    app.directory = {...app.directory, menu};
+    app.openDepartmentPage(page);
 }
 const schoolFirst = ![assignmentPath, assignmentPath+'.html'].includes(location.pathname);
 const pair = [[schoolFrame, 'eclc'], [frame, activeKey]];

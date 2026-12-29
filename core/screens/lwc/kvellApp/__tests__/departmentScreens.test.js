@@ -188,7 +188,7 @@ test('Department access limits the rail, stale clicks and administrative tools i
     expect(all(nav,'[aria-expanded="true"][data-department]')).toHaveLength(2);
     expect(all(nav,'[data-destination]')).toHaveLength(1);
     q(nav,'[data-destination="desk"]').click();
-    expect(visits).toEqual([{destination:'desk',page:'teachers'}]);
+    expect(visits).toEqual([{destination:'desk',page:'teachers',menu:{expanded:['camp','desk'],scroll:0}}]);
     el.department = {...department,owner:true};
     await flush();
     expect(q(nav,'[data-screen="people"]')).toBeTruthy();
