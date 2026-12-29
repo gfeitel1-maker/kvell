@@ -39,7 +39,7 @@ const PHONE = ['today', 'coverage-day', 'teachers-person', 'teacher-week', 'room
 const READ = `const out = new Map(); const components = new Set();
     const said = (text, where) => { const t = String(text ?? '').replace(/\\s+/g, ' ').trim(); if (t) out.set(where + '\\u0000' + t, [where, t]); };
     // Whether it, or a component within it, has something to show: words, or a name read out.
-    const says = (e) => [e, ...deep(e.shadowRoot ?? e, '*')].some((x) => x.shadowRoot?.textContent.trim() || x.getAttribute('aria-label'));
+    const says = (e) => e.textContent.trim() || [e, ...deep(e.shadowRoot ?? e, '*')].some((x) => x.shadowRoot?.textContent.trim() || x.getAttribute('aria-label'));
     const walk = (node, where) => {
         if (node.nodeType === 3) return said(node.textContent, where);
         if (node.nodeType !== 1 || /^(STYLE|SCRIPT)$/.test(node.nodeName)) return;

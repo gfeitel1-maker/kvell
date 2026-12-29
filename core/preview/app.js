@@ -147,6 +147,7 @@ else listen();
 /** Hands the frame its records, and answers its events. */
 function listen() {
     keepDraftsApart(center.location()); // before any screen can show another's
+    if (TRIAL) app.rosterCoverage = true;
     app.location = center.location();
     app.locations = center.locations();
     app.data = projected(center.data());

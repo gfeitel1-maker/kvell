@@ -14,7 +14,7 @@ import Home from 'c/kvellHome';
 import Rooms from 'c/kvellRooms';
 import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
-import { shortDate } from 'c/kvellDateTime';
+import { clock, shortDate, toMinutes } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
 import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
@@ -30,8 +30,92 @@ const pages = Object.fromEntries(SCREENS.filter(route => route.group).map(route 
 const sectionsOfSetup = { setup: 'Your ' + campWords.center, ...(profile.canImport ? { import: 'Import' } : {}), history: 'History' };
 let navigate;
 let rooms;
+frame.addEventListener('departmentquery', ({ detail }) => {
+    if (rooms?.isConnected) rooms.query = detail.text;
+});
 const filters = new Map();
+frame.addEventListener('boardresize', () => {
+    const actions = frame.querySelector('[data-open-places]');
+    if (actions) actions.slot = frame.dayActionSlot;
+});
 frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate(key, id));
+// Use the existing relief editor so time checks, eligibility and save handling remain identical.
+function openInterval(daily, { roomId, start, end }, offset) {
+    const room = daily.plan.rooms.find(r => r.roomId === roomId);
+    if (!room || !start || !end) return false;
+    const from = toMinutes(start) + offset, until = toMinutes(end) + offset;
+    const editor = [...document.querySelectorAll('[data-post-relief]')].find(({ dataset: d }) =>
+        d.postRelief === roomId && toMinutes(d.from) <= from && toMinutes(d.until) >= until);
+    const group = [...document.querySelectorAll('[data-group-relief]')].find(n => n.dataset.groupRelief === roomId);
+    const item = editor || group;
+    if (!item) return false;
+    const form = item.querySelector('form');
+    const body = form || item;
+    const marker = document.createComment('relief');
+    const dialog = document.createElement('dialog');
+    dialog.className = 'kv-card kv-dialog';
+    dialog.dataset.start = start;
+    dialog.dataset.end = end;
+    dialog.dataset.roomId = roomId;
+    const header = document.createElement('div');
+    header.className = 'kv-dialog-head';
+    const heading = document.createElement('h2');
+    heading.className = 'kv-panel-title';
+    heading.textContent = room.name;
+    const title = document.createElement('div');
+    const time = document.createElement('p');
+    time.className = 'kv-dialog-sub';
+    time.textContent = clock(start) + '–' + clock(end);
+    title.append(heading, time);
+    dialog.setAttribute('aria-label', room.name + ' ' + time.textContent);
+    const close = document.createElement('button');
+    close.className = 'kv-button kv-button_secondary';
+    close.textContent = 'Close';
+    close.onclick = () => dialog.close();
+    header.append(title, close);
+    const content = document.createElement('div');
+    content.className = 'kv-dialog-body';
+    if (group) {
+        const note = document.createElement('p');
+        note.className = 'kv-small-muted';
+        note.textContent = 'Counselor moves apply to the whole day.';
+        content.append(note);
+    }
+    body.before(marker);
+    const previousLabel = form?.querySelector('button').textContent;
+    const prior = form && [...form.elements].map(control => control.value);
+    const fields = document.createElement('div');
+    if (form) {
+        form.reset();
+        form.querySelector('button').textContent = 'Assign staff';
+        fields.className = 'kv-actions';
+        form.className = 'kv-form';
+        form.lastElementChild.before(fields);
+        fields.append(form.elements.namedItem('start').closest('label'), form.elements.namedItem('end').closest('label'));
+        form.elements.namedItem('start').value = start === '24:00' ? '00:00' : start;
+        form.elements.namedItem('end').value = end === '24:00' ? '00:00' : end;
+    }
+    const error = document.createElement('span');
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    content.append(body, error);
+    dialog.append(header, content);
+    document.getElementById('content').append(dialog);
+    dialog.onclose = () => {
+        if (form) {
+            fields.replaceWith(...fields.children);
+            form.querySelector('button').textContent = previousLabel;
+            form.className = 'kv-actions';
+            [...form.elements].forEach((control, i) => { control.value = prior[i]; });
+        }
+        marker.replaceWith(body);
+        dialog.remove();
+    };
+    dialog.showModal();
+    form?.querySelector('select')?.focus();
+    return true;
+}
+
 function printPlan(planText) {
     const print = document.createElement('iframe');
     print.title = 'Daily plan';
@@ -95,9 +179,11 @@ frame.addEventListener('click', event => {
     });
 }, true);
 
+// Capture the order once on entry. Rebuilding a day must not move the room just filled.
+const dailyPriority = new Map();
 startWorkspace(
     key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
-    ({ target, owner, submitRequest, grid, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
+    ({ target, owner, submitRequest, grid, receipt, revert, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
         if (screen !== 'rooms' || !target) filters.clear();
         let toolbar;
         const bind = view => {
@@ -107,6 +193,10 @@ startWorkspace(
             });
         };
         navigate = (key, id) => {
+            if (key === 'timeline') {
+                for (const daily of frame.querySelectorAll('c-kvell-daily-view')) daily.timeline = id === 'on';
+                return;
+            }
             if (key === 'shared-staffing') return openRoom();
             if (toolbar && frame.department.bar?.actions?.some(action => action.key === key)) {
                 toolbar.barAction(key);
@@ -125,11 +215,12 @@ startWorkspace(
         daySummary = key === 'day' && target && !blocked ? plan.summary : undefined;
         const summary = daySummary && profile.shared && needsCampCheck()
             ? 'Use Print day to verify shared staffing before printing.' : daySummary;
-        const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, summary } : undefined;
+        const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, timelineAvailable: Boolean(grid?.length), summary } : undefined;
         const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
             key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: ''
         })) : undefined;
         document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
+        frame.querySelector(':scope > [data-open-places]')?.remove();
         frame.department = {
             coverage, sections, owner,
             name,
@@ -291,6 +382,7 @@ startWorkspace(
             if (input) input.focus();
             return;
         }
+        if (!grid || !dailyPriority.has(grid[0]?.date)) dailyPriority.clear();
         if (grid) {
             if (grid.length > 1) target.classList.add('kv-form');
             for (const plan of grid) {
@@ -301,11 +393,30 @@ startWorkspace(
                     target.append(date);
                 }
                 const daily = createElement('c-kvell-daily-view', { is: DailyView });
+                daily.managedView = true;
+                daily.timeline = frame.timelineShown;
                 daily.words = data.words;
                 daily.rooms = data.rooms;
                 daily.ageGroups = data.ageGroups;
+                if (!dailyPriority.has(plan.date)) dailyPriority.set(plan.date, plan.rooms.filter(room=>room.under.length).map(room=>room.roomId));
+                daily.initialGaps = dailyPriority.get(plan.date);
                 daily.plan = plan;
-                const open = ({ detail: { roomId } }) => {
+                if (receipt?.date === plan.date) {
+                    daily.receipt = receipt;
+                    daily.addEventListener('revertassignment', revert);
+                    queueMicrotask(() => {
+                        if (daily.isConnected) daily.focusStretch({roomId:receipt.roomId});
+                    });
+                }
+                const tools = document.querySelector('[data-open-places]');
+                if (tools && plan === grid[0]) {
+                    tools.slot = frame.dayActionSlot;
+                    tools.classList.add('kv-board-actions');
+                    frame.append(tools);
+                }
+                const open = ({ detail }) => {
+                    if (openInterval(daily, detail, plan.date === today ? 0 : 1440)) return;
+                    const { roomId } = detail;
                     onNavigate('placements', roomId);
                     queueMicrotask(() => {
                         const board = document.querySelector('c-kvell-usual-rooms');

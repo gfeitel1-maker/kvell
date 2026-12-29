@@ -35,6 +35,9 @@
             "c/kvellBar": [
                 "./core/screens/lwc/kvellBar/kvellBar"
             ],
+            "c/kvellBoardTools": [
+                "./core/screens/lwc/kvellBoardTools/kvellBoardTools"
+            ],
             "c/kvellCalendar": [
                 "./core/screens/lwc/kvellCalendar/kvellCalendar"
             ],
@@ -182,6 +185,9 @@
             "c/kvellPeopleWords": [
                 "./core/screens/lwc/kvellPeopleWords/kvellPeopleWords"
             ],
+            "c/kvellPersonCard": [
+                "./core/screens/lwc/kvellPersonCard/kvellPersonCard"
+            ],
             "c/kvellPersonDesk": [
                 "./core/screens/lwc/kvellPersonDesk/kvellPersonDesk"
             ],
@@ -205,6 +211,9 @@
             ],
             "c/kvellRemoveLocation": [
                 "./core/screens/lwc/kvellRemoveLocation/kvellRemoveLocation"
+            ],
+            "c/kvellRoomCard": [
+                "./core/screens/lwc/kvellRoomCard/kvellRoomCard"
             ],
             "c/kvellRoomFacts": [
                 "./core/screens/lwc/kvellRoomFacts/kvellRoomFacts"

@@ -23,7 +23,7 @@ function weekLabel(weeks: readonly number[]) {
 }
 
 const DRAG_PX = 4; // a press moved this far is a drag, not a tap
-const GHOST_GAP_PX = 12; // the dragged card rides this far above the pointer, clear of what it is over
+const HOLD_MS = 300; // Let a swipe start native scrolling before a deliberate touch drag.
 const EDGE_PX = 56; // near the board's left or right edge, a drag scrolls it
 const EDGE_STEP_PX = 14; // how far each frame of that scroll goes
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -36,7 +36,7 @@ function keptWords(n: number) {
     return n === 1 ? '1 change already made on Coverage for those days stays as it is.' : `${n} changes already made on Coverage for those days stay as they are.`;
 }
 
-export type Drag = { key: string, pointerId: number, x: number, y: number, height: number, moved: boolean, ghost: HTMLElement | null, over: string | null, edge: number, vertical?: number, frame: number, card: HTMLElement };
+export type Drag = { key: string, pointerId: number, x: number, y: number, grabX: number, grabY: number, readyAt: number, moved: boolean, ghost: HTMLElement | null, over: string | null, edge: number, vertical?: number, frame: number, card: HTMLElement };
 
 /** the move's question; `days` the day marks filled */
 export type Ask = { key: string, to: Id | null | undefined, from: DateText | '', days: number[], keyboard: boolean, error: string };
@@ -142,7 +142,28 @@ export default class KvellUsualRooms extends LightningElement {
         this.status = value.ok ? keptWords(p.kept) : '';
     }
 
+    private foldedForPrint?: HTMLDetailsElement[];
+
+    beforePrint = () => {
+        if (this.foldedForPrint) return;
+        this.foldedForPrint = [...this.root.querySelectorAll<HTMLDetailsElement>('details.group:not([open])')];
+        for (const group of this.foldedForPrint) group.open = true;
+    };
+
+    afterPrint = () => {
+        for (const group of this.foldedForPrint ?? []) group.open = false;
+        this.foldedForPrint = undefined;
+    };
+
+    connectedCallback() {
+        window.addEventListener('beforeprint', this.beforePrint);
+        window.addEventListener('afterprint', this.afterPrint);
+    }
+
     disconnectedCallback() {
+        window.removeEventListener('beforeprint', this.beforePrint);
+        window.removeEventListener('afterprint', this.afterPrint);
+        this.afterPrint();
         this.stopFollowing();
         this.sizer?.disconnect();
         this.measured.clear();
@@ -193,7 +214,7 @@ export default class KvellUsualRooms extends LightningElement {
             else person = Math.max(person, el.offsetHeight);
         }
         // Size layout tracks from the shared controls, including the actual border at this zoom.
-        const card = lanes.querySelector<HTMLElement>('.group .card');
+        const card = lanes.querySelector<HTMLElement>('.group .kv-person');
         const row = person && card ? person + card.offsetHeight - card.clientHeight : 0;
         for (const column of lanes.querySelectorAll<HTMLElement>('.group .column')) {
             column.style.gridTemplateRows = title ? title + 'px auto' : '';
@@ -361,26 +382,34 @@ export default class KvellUsualRooms extends LightningElement {
         return null;
     }
 
-    otherRolesOpen = false;
+    private collapsedAt?: string;
+    private emptyOpen = false;
+    private otherRolesOpen = false;
 
-    toggleOtherRoles() {
-        this.otherRolesOpen = !this.otherRolesOpen;
+    toggleTray(event: { currentTarget: HTMLElement }) {
+        if (event.currentTarget.dataset['tray'] === 'other') this.otherRolesOpen = !this.otherRolesOpen;
+        else {
+            const tray = this.notPlaced;
+            this.emptyOpen = !tray.sections[0].count && !tray.sections[0].expanded;
+            this.collapsedAt = tray.sections[0].expanded ? tray.signature : undefined;
+        }
     }
 
     get notPlaced() {
         const cards = this.cardsFor((this.board as Board).notPlaced, NOT_PLACED);
         const other = new Set(this._data?.teachers?.filter(t => t.placementFacts?.otherRole).map(t => t.id));
         const secondary = cards.filter(c => other.has(c.personId));
-        const showOthers = this.otherRolesOpen || secondary.some(c => this.found.cards.has(c.key));
-        const visible = showOthers ? cards : cards.filter(c => !other.has(c.personId));
+        const primary = cards.filter(c => !other.has(c.personId));
         const over = this.over === NOT_PLACED && Boolean(this.lifted);
+        const signature = JSON.stringify(primary.map(c => c.key));
+        const section = (key: string, label: string, items: typeof cards, open: boolean) => {
+            const expanded = Boolean(this.foldedForPrint) || open || items.some(c => this.found.cards.has(c.key));
+            return {key, label, expanded, empty: expanded && !items.length, hidden: !expanded, count: items.length, cards: expanded ? items : []};
+        };
+        const sections = [section('unplaced', 'Not placed', primary, over || (this.collapsedAt !== signature && (primary.length > 0 || this.emptyOpen)))];
+        if (secondary.length) sections.push(section('other', 'Other roles', secondary, this.otherRolesOpen));
         return {
-            cards: visible,
-            more: secondary.length ? (showOthers ? 'Hide other roles' : 'Other roles (' + secondary.length + ')') : '',
-            showOthers,
-            count: String(visible.length),
-            heading: 'Not placed',
-            spoken: `Not placed, ${visible.length}`,
+            sections, signature,
             className: `column column_out${over ? ' column_over' : ''}`,
             would: over ? this.preview?.line ?? '' : ''
         };
@@ -406,6 +435,7 @@ export default class KvellUsualRooms extends LightningElement {
             key: g.key,
             name: g.name,
             headingId: `group-${gi}`,
+            total: g.rooms.length + ' ' + word(g.rooms.length === 1 ? 'room' : 'rooms', this.words),
             rooms: g.rooms.map((col) => {
                 const after = preview?.counts.rooms.find((r) => r.id === col.id)?.then ?? null;
                 const c = after ?? counts.get(col.id) ?? null;
@@ -450,6 +480,9 @@ export default class KvellUsualRooms extends LightningElement {
         const board = this.root.querySelector('.board') as HTMLElement | null;
         if (!column || !board) return;
         const out = this.root.querySelector('.column_out') as HTMLElement | null;
+        for (const group of this.root.querySelectorAll<HTMLDetailsElement>('details.group:not([open])')) {
+            if (group.querySelector('.card_found, .column_found')) group.open = true;
+        }
         column.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         board.scrollLeft = Math.max(0, column.offsetLeft - (out?.offsetWidth ?? 0) - 8);
     }
@@ -822,13 +855,18 @@ export default class KvellUsualRooms extends LightningElement {
         this.dragged = false;
         const card = event.currentTarget;
         const at = card.getBoundingClientRect();
-        this.drag = { key: String(card.dataset['key']), pointerId: event.pointerId, x: event.clientX, y: event.clientY, height: at.height, moved: false, ghost: null, over: null, edge: 0, frame: 0, card };
+        this.drag = { key: String(card.dataset['key']), pointerId: event.pointerId, x: event.clientX, y: event.clientY, grabX: event.clientX - at.left, grabY: event.clientY - at.top,
+            readyAt: event.pointerType === 'touch' ? performance.now() + HOLD_MS : 0, moved: false, ghost: null, over: null, edge: 0, frame: 0, card };
+        if (event.pointerType === 'touch') window.addEventListener('touchmove', this.keepDrag, { passive: false });
         window.addEventListener('pointermove', this.onPointerMove);
         window.addEventListener('pointerup', this.onPointerUp);
         window.addEventListener('pointercancel', this.onPointerCancel);
     }
 
     /** The window's pointer events, while a card is pressed (pressCard, endDrag). */
+    keepDrag = (event: TouchEvent) => {
+        if (this.drag?.moved && event.cancelable) event.preventDefault();
+    };
     onPointerMove = (event: PointerEvent) => this.moveCard(event);
     onPointerUp = (event: PointerEvent) => this.releaseCard(event);
     onPointerCancel = (event: PointerEvent) => this.cancelCard(event);
@@ -843,14 +881,26 @@ export default class KvellUsualRooms extends LightningElement {
             return;
         }
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_PX) return;
+        if (performance.now() < drag.readyAt) {
+            this.endDrag();
+            return;
+        }
         event.preventDefault();
         if (!drag.moved) {
             this.detailKey = null;
             drag.moved = true;
             drag.card.setPointerCapture?.(event.pointerId);
             this.lifted = drag.key;
-            const ghost = drag.card.cloneNode(true) as HTMLElement;
-            ghost.querySelector('.kv-placement-details')?.remove();
+            // A cloned custom element does not carry its rendered shadow tree.
+            const ghost = document.createElement('div');
+            ghost.className = 'kv-person';
+            const name = drag.card.querySelector('.card-name');
+            if (name) {
+                const label = document.createElement('span');
+                label.className = 'kv-person-name';
+                label.textContent = name.textContent;
+                ghost.appendChild(label);
+            }
             ghost.classList.add('kv-drag-ghost');
             ghost.setAttribute('aria-hidden', 'true');
             ghost.style.boxSizing = 'border-box'; // its width is the card's whole width
@@ -858,7 +908,7 @@ export default class KvellUsualRooms extends LightningElement {
             (this.root.querySelector('.kv-drag-layer') as HTMLElement).appendChild(ghost);
             drag.ghost = ghost;
         }
-        if (drag.ghost) drag.ghost.style.transform = `translate(${event.clientX - GHOST_GAP_PX}px, ${event.clientY - drag.height - GHOST_GAP_PX}px)`;
+        if (drag.ghost) drag.ghost.style.transform = `translate(${event.clientX - drag.grabX}px, ${event.clientY - drag.grabY}px)`;
         drag.x = event.clientX;
         drag.y = event.clientY;
         this.hitTest();
@@ -898,7 +948,7 @@ export default class KvellUsualRooms extends LightningElement {
             const columns = [...this.root.querySelectorAll('[data-column]')].sort((a, b) => (b.classList.contains('column_out') ? 1 : 0) - (a.classList.contains('column_out') ? 1 : 0));
             for (const el of columns) {
                 const r = el.getBoundingClientRect();
-                if (drag.x >= r.left && drag.x <= r.right && drag.y >= board.top && drag.y <= board.bottom) {
+                if (drag.x >= r.left && drag.x <= r.right && drag.y >= r.top && drag.y <= r.bottom) {
                     hit = String((el as HTMLElement).dataset['column']);
                     break;
                 }
@@ -945,6 +995,7 @@ export default class KvellUsualRooms extends LightningElement {
     }
 
     endDrag() {
+        window.removeEventListener('touchmove', this.keepDrag);
         window.removeEventListener('pointermove', this.onPointerMove);
         window.removeEventListener('pointerup', this.onPointerUp);
         window.removeEventListener('pointercancel', this.onPointerCancel);

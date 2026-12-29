@@ -45,10 +45,9 @@ export function deskEditor(model: Model, pending: Map<string, () => string>): st
         const choices=cleared.some(Boolean) ? select('Staff','person',options,0,i=>!i || cleared[i-1]) : '';
         const relief = post.gaps.map((gap, index) => {
             const detail = `${range(gap)} · ${gap.short} short${gap.need === undefined ? '' : ' of ' + gap.need}`;
-            if (!spares.length) return row('No unassigned staff', detail);
-            if (!choices) return row('No cleared staff available', detail);
-            return expand('Add relief', detail, form(`relieve:${target}:${index}`,
-                    choices + hours(gap), 'Assign relief'));
+            const body = choices ? expand('Find coverage', detail, form(`relieve:${target}:${index}`,
+                choices + hours(gap), 'Assign staff')) : row(spares.length ? 'No cleared staff available' : 'No unassigned staff', detail);
+            return `<div data-post-relief="${post.id}" data-from="${gap.start}" data-until="${gap.end}">${body}</div>`;
         }).join('');
         const needs = post.sessions ? post.sessions.map(item=>row(esc(item.label),item.need+' required · '+range(item))).join('') || row('No class scheduled','') :
             expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(wallTime(post.at))}`,

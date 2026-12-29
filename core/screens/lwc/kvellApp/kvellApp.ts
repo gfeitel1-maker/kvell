@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { closesEarly } from 'c/kvellEarlyBreaks';
 import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack, cycleWeeks } from 'c/kvellRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp, sickReason, startDay } from 'c/kvellRoundUp';
@@ -126,7 +127,7 @@ export default class KvellApp extends LightningElement {
 
     @api department?: {
         owner?: boolean,
-        coverage?: { date: DateText, today: DateText, start: DateText, view: string, summary?: string },
+        coverage?: { timelineAvailable?: boolean, date: DateText, today: DateText, start: DateText, view: string, summary?: string },
         sections?: KvellApp['setupSections'],
         title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
         dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
@@ -272,6 +273,7 @@ export default class KvellApp extends LightningElement {
         this.wide = Boolean(this.narrowQuery) && !this.narrowQuery.matches;
         this.onNarrow = (event: MediaQueryListEvent) => {
             this.wide = !event.matches;
+            this.dispatchEvent(new CustomEvent('boardresize'));
             this.forgetSearch();
         };
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
@@ -350,6 +352,7 @@ export default class KvellApp extends LightningElement {
     /** D155: what is typed in the screen's one search, which Rooms and Teachers narrow their lists to (ROOMS-15, TEACH-3). */
     typed(event: CustomEvent<{ text?: string }>) {
         this.query = event.detail.text ?? '';
+        if (this.department) this.dispatchEvent(new CustomEvent('departmentquery', { detail: { text: this.query } }));
     }
 
     /**
@@ -408,6 +411,52 @@ export default class KvellApp extends LightningElement {
         return this.shownBar?.dates ?? null;
     }
 
+    get placementBar() {
+        return this.department ? this.department.key === 'rooms' : this.isRooms;
+    }
+
+    @api get dayActionSlot() { return this.wide ? 'dayactions-wide' : 'dayactions'; }
+    private timeline = false;
+    get canShowTimeline() {
+        return this.isRoomsView && (this.department ? this.department.coverage?.timelineAvailable : this.compactCoverage);
+    }
+    @api get timelineShown() { return Boolean(this.canShowTimeline && this.timeline); }
+    get boardViewLabel() { return this.timelineShown ? 'Timeline' : this.coverageView.label; }
+    chooseTimeline() {
+        this.timeline = true;
+        if (this.department) this.departmentAction('timeline', 'on');
+        this.closeViews();
+    }
+    closeViews() {
+        const list = (this.template as ShadowRoot).querySelector<HTMLDetailsElement>('.kv-view-picker');
+        if (list) {
+            list.open = false;
+            list.querySelector('summary')?.focus();
+        }
+    }
+
+    get boardKind() { return this.placementBar ? 'placement' : this.isDay ? 'coverage' : undefined; }
+    get placementActions() { return this.placementBar && this.hasBarActions; }
+    get narrowActions() { return !this.placementBar && this.hasBarActions; }
+    get boardDate() { return !this.wide && this.isRoomsView ? this.dateLabel.replace(/, [0-9]{4}$/, '') : this.dateLabel; }
+    get boardYear() { return this.dateLabel.slice(this.boardDate.length); }
+
+    leaveViews(event: FocusEvent) {
+        const list = event.currentTarget as HTMLDetailsElement;
+        if (!list.contains(event.relatedTarget as Node | null)) list.open = false;
+    }
+
+    escapeViews(event: KeyboardEvent) {
+        if (event.key !== 'Escape') return;
+        const list = event.currentTarget as HTMLDetailsElement;
+        list.open = false;
+        list.querySelector('summary')?.focus();
+    }
+
+    get actionBarClass() {
+        return this.placementBar ? 'kv-actions bar-actions kv-coverage-tools kv-board-actions' : 'kv-actions bar-actions';
+    }
+
     get barActions() {
         return (this.shownBar?.actions ?? []).map((a) => ({
             ...a,
@@ -415,7 +464,7 @@ export default class KvellApp extends LightningElement {
             hint: a.hint ?? '',
             // Its hint, said after its name (aria-describedby), drawn beside it for screen readers only.
             hintId: a.hint ? `bar-hint-${a.key}` : null,
-            className: a.main ? 'kv-button kv-focus' : 'kv-button kv-button_secondary kv-focus'
+            className: this.placementBar ? 'kv-link kv-focus' : a.main ? 'kv-button kv-focus' : 'kv-button kv-button_secondary kv-focus'
         }));
     }
 
@@ -431,7 +480,8 @@ export default class KvellApp extends LightningElement {
         return (this.shownBar?.picks ?? []).map((p) => ({
             ...p,
             id: `bar-pick-${p.key}`,
-            choices: p.choices.map((c) => ({ ...c, key: `${p.key}-${c.value}`, selected: c.value === p.value }))
+            day: this.placementBar && p.key === 'day',
+            choices: p.choices.map((c) => ({ ...c, label: this.placementBar && p.key === 'ageGroup' && c.label === 'All' ? (p.label.toLowerCase() === word('ageGroup') ? 'All ages' : 'All ' + word('ageGroups', this.words)) : c.label, key: `${p.key}-${c.value}`, selected: c.value === p.value }))
         }));
     }
 
@@ -445,6 +495,14 @@ export default class KvellApp extends LightningElement {
     }
 
     /** A choice in one of the screen's pick lists (D260): passed to the screen shown (its `barPick`). */
+    stepPlacementDay(event: {currentTarget: HTMLElement}) {
+        const pick = event.currentTarget.parentElement?.querySelector('select');
+        if (!pick || !pick.options.length) return;
+        const n = pick.options.length;
+        pick.selectedIndex = (pick.selectedIndex + (event.currentTarget.dataset['step'] === 'next' ? 1 : -1) + n) % n;
+        pick.dispatchEvent(new Event('change'));
+    }
+
     barPick(event: { currentTarget: HTMLSelectElement & { dataset: { pick: string } } }) {
         if (this.department) return this.departmentAction(event.currentTarget.dataset.pick, event.currentTarget.value);
         const tag = screenOf(this.screen)?.component;
@@ -1225,6 +1283,16 @@ export default class KvellApp extends LightningElement {
     }
 
     /** The search's teachers: a plain list of names, so judged as of today (R5, D153). */
+    get standaloneDayLine() { return this.isRoomsView && !this.compactCoverage; }
+    get compactCoverage() {
+        return Boolean(this.coverageRoster && this.plan && !this.plan.closed && this.plan.rooms.length && !this.isLoading && !this.isUnworkable);
+    }
+    get roomClosures() {
+        return this.compactCoverage ? closesEarly(this.data, this.date ?? '').filter(d => d.roomIds?.length) : [];
+    }
+    /** Standalone hosts can request the same board without inventing a department directory. */
+    @api rosterCoverage = false;
+    get coverageRoster() { return (this.directory || this.rosterCoverage) && this.permitted('teachers') ? this.teachers : undefined; }
     get searchTeachers() { return this.permitted('teachers') ? this.teachers : []; }
     get searchRooms() { return this.permitted('rooms') ? this.rooms : []; }
 
@@ -1242,7 +1310,7 @@ export default class KvellApp extends LightningElement {
     get viewTabs() {
         const tabs: Record<string, { label: string, selected: string, tabIndex: string }> = {};
         for (const v of VIEWS) {
-            const chosen = v.key === this.activeView;
+            const chosen = v.key === this.activeView && !this.timelineShown;
             tabs[v.key] = { label: this.viewName(v), selected: String(chosen), tabIndex: chosen ? '0' : '-1' };
         }
         return tabs;
@@ -1263,6 +1331,12 @@ export default class KvellApp extends LightningElement {
      * @param event a view's tab (data-view)
      */
     chooseView(event: { currentTarget: { dataset: { view: string } } }) {
+        this.closeViews();
+        if (this.timeline) {
+            this.timeline = false;
+            if (this.department) this.departmentAction('timeline', 'off');
+            if (this.activeView === event.currentTarget.dataset.view) return;
+        }
         this.setView(event.currentTarget.dataset.view);
     }
 
@@ -1276,6 +1350,16 @@ export default class KvellApp extends LightningElement {
 
     /** Arrow keys, Home and End move between the views, choosing as they go (the ARIA tabs pattern). */
     moveView(event: KeyboardEvent) {
+        if (this.canShowTimeline && event.currentTarget instanceof HTMLElement && event.currentTarget.closest('details[open]')) {
+            const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+            const at = choices.indexOf(event.target as HTMLButtonElement);
+            const next = new Map([['ArrowDown', at + 1], ['ArrowRight', at + 1], ['ArrowUp', at - 1], ['ArrowLeft', at - 1], ['Home', 0], ['End', choices.length - 1]]).get(event.key);
+            if (next !== undefined) {
+                event.preventDefault();
+                choices[(next + choices.length) % choices.length].focus();
+            }
+            return;
+        }
         const at = VIEWS.findIndex((v) => v.key === this.activeView);
         // Looked up by the key's name; a keydown's key is never a name every object has (constructor), so
         // only these four find a move (the cast).

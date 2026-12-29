@@ -101,7 +101,7 @@ describe('ROOMS-700 ROOMS-701 the board', () => {
         expect(ana.querySelector('.card-days').getAttribute('aria-hidden')).toBe('true');
         expect(ana.querySelector('.card-name').getAttribute('aria-label')).toBe('Ana Example, Lead, Mondays to Fridays');
         expect(cardIn(el, '', 'Eli Spare').querySelector('.card-name').getAttribute('aria-label')).toBe('Eli Spare, Substitute, No days yet');
-        expect($(el, '.column_out .room-name').textContent).toBe('Not placed · 2');
+        expect($(el, '.column_out [data-tray="unplaced"]').textContent).toBe('Not placed · 2');
         // D260: no title line and no lists of its own: Day and Age group are in Rooms' top bar.
         expect([$(el, '.board-title'), $(el, '.board-head'), $(el, 'select'), $(el, '[role="radiogroup"]')]).toEqual([null, null, null, null]);
     });
@@ -499,15 +499,38 @@ describe('ROOMS-711 Move to… by keyboard', () => {
 });
 
 describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', () => {
+    test('printing includes folded units and waiting staff and restores both folds', async () => {
+        const el = render();
+        await flush();
+        const group = $(el, 'details.group');
+        group.open = false;
+        $(el, '[data-tray="unplaced"]').click();
+        await flush();
+        expect(names(el, '')).toEqual([]);
+        for (const event of ['beforeprint', 'beforeprint']) {
+            window.dispatchEvent(new Event(event));
+            await flush();
+            expect(group.open).toBe(true);
+            expect(names(el, '')).toEqual(['Cara Float', 'Eli Spare']);
+        }
+        window.dispatchEvent(new Event('afterprint'));
+        await flush();
+        expect(group.open).toBe(false);
+        expect(names(el, '')).toEqual([]);
+    });
+
     test('the search outlines what it names and jumps to it', async () => {
         const el = render();
         await flush();
         const board = $(el, '.board');
         Object.defineProperty(column(el, 'r-pre'), 'offsetLeft', { value: 640 });
         Object.defineProperty($(el, '.column_out'), 'offsetWidth', { value: 200 });
+        const folded = column(el, 'r-pre').closest('details');
+        folded.open = false;
         el.query = 'dov';
         await flush();
         await flush();
+        expect(folded.open).toBe(true);
         expect(board.scrollLeft).toBe(432);
         expect(cardIn(el, 'r-pre', 'Dov Test').className).toContain('card_found');
         el.query = 'toddlers';
@@ -853,4 +876,42 @@ describe('KIND-6 the move asks for the center\'s word', () => {
             clearPage();
         }
     });
+});
+
+
+test('A quick touch swipe yields to scrolling. A deliberate hold can lift and cancel.', async () => {
+    const el = render();
+    await flush();
+    const card = cardIn(el, 'r-tod', 'Ben Sample');
+    const now = jest.spyOn(performance, 'now').mockReturnValue(1000);
+    const swipe = () => pointer('pointermove', card, { x: 52, y: 160, kind: 'touch' });
+    const down = () => pointer('pointerdown', card, { x: 52, y: 200, kind: 'touch' });
+    down();
+    swipe();
+    expect($(el, '.kv-drag-ghost')).toBeNull();
+    down();
+    now.mockReturnValue(1400);
+    swipe();
+    expect($(el, '.kv-drag-ghost').textContent).toContain('Ben Sample');
+    pointer('pointercancel', card, { x: 52, y: 160, kind: 'touch' });
+    expect($(el, '.kv-drag-ghost')).toBeNull();
+});
+
+test('Stacked rooms only accept drops inside their own row, never the gap between rows', async () => {
+    const el = render();
+    await flush();
+    layOut(el);
+    const card = cardIn(el, 'r-tod', 'Ben Sample');
+    const upper = $(el, '[data-column="r-tod"]');
+    const lower = $(el, '[data-column="r-pre"]');
+    upper.getBoundingClientRect = () => ({ left: 200, right: 400, top: 100, bottom: 300 });
+    lower.getBoundingClientRect = () => ({ left: 200, right: 400, top: 320, bottom: 530 });
+    pointer('pointerdown', card, { x: 250, y: 200 });
+    pointer('pointermove', card, { x: 250, y: 310 });
+    await flush();
+    expect($(el, '.column_over')).toBeNull();
+    pointer('pointermove', card, { x: 250, y: 420 });
+    await flush();
+    expect(lower.classList.contains('column_over')).toBe(true);
+    pointer('pointercancel', card, { x: 250, y: 420 });
 });

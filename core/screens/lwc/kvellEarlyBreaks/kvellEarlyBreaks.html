@@ -2,7 +2,10 @@
     <!-- D198, D201: a day that closes early offers its breaks, one line per usual time. D209 (SHOW-620): its
          notice and button sit in Coverage's day line. -->
     <template lwc:if={shown}>
-        <div class="early-head" data-early-breaks role="group" aria-labelledby="early-day">
+        <template lwc:if={localOnly}>
+            <button lwc:if={hasLines} class="kv-link kv-focus" data-action="early-breaks" aria-haspopup="dialog" aria-expanded={open} onclick={openForm}>{shortLabel}</button>
+        </template>
+        <div lwc:else class="early-head" data-early-breaks role="group" aria-labelledby="early-day">
             <p id="early-day" class="kv-label early-day">{dayLine}</p>
             <button lwc:if={hasLines} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="early-breaks" aria-haspopup="dialog" aria-expanded={open} onclick={openForm}>{buttonLabel}</button>
         </div>
