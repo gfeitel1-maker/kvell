@@ -2304,10 +2304,13 @@ export default class KvellApp extends LightningElement {
         else if (to === 'tab') ((this.template as ShadowRoot).querySelector('.kv-tab[aria-selected="true"]') as HTMLElement).focus();
         else if (to === 'menu') {
             const root = this.template as ShadowRoot;
-            (root.querySelector('[data-menu-title]') as HTMLElement).focus();
-            if (this.pendingDrawerScroll !== undefined) {
-                (root.querySelector('.side_open') as HTMLElement).scrollTop = this.pendingDrawerScroll;
-                this.pendingDrawerScroll = undefined;
+            const scroll = this.pendingDrawerScroll;
+            this.pendingDrawerScroll = undefined;
+            const nav = root.querySelector('c-kvell-nav') as (Element & { focusCurrentPage(): boolean }) | null;
+            if (scroll && nav?.focusCurrentPage()) {
+                (root.querySelector('.side_open') as HTMLElement).scrollTop = scroll;
+            } else {
+                (root.querySelector('[data-menu-title]') as HTMLElement).focus();
             }
         }
         else if (to === 'search') ((this.template as ShadowRoot).querySelector('[data-search="menu"]') as SearchBox).focusInput();

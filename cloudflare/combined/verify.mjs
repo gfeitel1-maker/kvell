@@ -1989,6 +1989,11 @@ async function checkDepartmentSwitch(chrome, waitFor, width) {
         `);
         await waitFor('[data-screen="' + page + '"][aria-current="page"]');
         await openDrawer();
+        if (width === 390) assert(await chrome.js(geometry + `
+            const selected = nav.querySelector('[aria-current="page"]');
+            const r = selected.getBoundingClientRect();
+            return nav.getRootNode().activeElement === selected && r.top >= 0 && r.bottom <= innerHeight;
+        `), 'Keyboard focus must stay on the visible current page after reopening the drawer');
         assert(before.scroll > 0, 'Exercise the scrolled menu at ' + width);
         assert.deepEqual(await chrome.js(geometry + 'return rows();'), before, 'Department menu jumped entering ' + destination + ' at ' + width);
     }

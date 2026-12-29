@@ -130,6 +130,12 @@ export default class KvellNav extends LightningElement {
         this.dispatchEvent(new CustomEvent('visitdepartment', {detail: {destination, page, menu:{expanded, scroll}}, bubbles: true, composed: true}));
     }
 
+    @api focusCurrentPage() {
+        const current = this.template?.querySelector<HTMLElement>('[aria-current="page"]');
+        current?.focus({ preventScroll: true });
+        return Boolean(current);
+    }
+
     @api items: NavItem[] = [];
     @api tools: NavTool[] = [];
 
