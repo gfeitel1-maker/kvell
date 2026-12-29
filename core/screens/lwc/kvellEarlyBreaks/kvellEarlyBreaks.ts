@@ -202,6 +202,11 @@ export default class KvellEarlyBreaks extends LightningElement {
     }
 
     /** D198: shown only on a day that closes early, today or later. */
+    @api compact = false;
+    get localOnly() {
+        return this.compact && closesEarly(this.data, this.date).every(day => day.roomIds?.length);
+    }
+    get shortLabel() { return 'Change ' + this.breaksWord; }
     get shown() {
         return !!this.date && !!this.today && this.date >= this.today && closesEarly(this.data, this.date).length > 0;
     }

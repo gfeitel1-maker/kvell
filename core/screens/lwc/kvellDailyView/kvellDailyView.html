@@ -14,7 +14,40 @@
         <template lwc:if={showsGrid}>
             <p lwc:if={hasNoRooms} class="kv-card kv-surface kv-notice">{noRoomsText}</p>
             <template lwc:else>
-                <div class={frameClass}>
+                <c-kvell-board-tools lwc:if={hasRoster} class="kv-coverage-tools kv-actions" role="group" aria-label="Coverage actions">
+                    <button lwc:if={showLocalToggle} class="kv-link kv-focus" data-view-toggle onclick={toggleView}>{toggleLabel}</button>
+                    <slot name="tools"></slot>
+                    <template lwc:if={showRoster}><slot name="corner"></slot></template>
+                </c-kvell-board-tools>
+                <div lwc:if={showRoster} class="kv-coverage-roster">
+                    <details open for:each={rosterUnits} for:item="unit" key={unit.name} class="kv-unit">
+                        <summary class="kv-unit-title kv-focus"><span class="kv-icon kv-icon_forward" aria-hidden="true"></span>{unit.name}<span class="kv-small-muted">{unit.total}</span></summary>
+                        <div class="kv-unit-rooms">
+                    <c-kvell-room-card for:each={unit.rooms} for:item="place" key={place.id} class="place" role="group" aria-label={place.name} data-coverage-place={place.id} data-open-place={place.open}>
+                        <button slot="heading" class="place-name kv-link kv-focus kv-small-strong" data-room-id={place.id} onclick={openRoom}>{place.name}</button>
+                        <div lwc:if={place.notice} slot="notice" class="kv-small-muted">{place.notice}</div>
+                        <button slot="openings" for:each={place.gaps} for:item="gap" key={gap.key} class="kv-person-name kv-link kv-focus" data-gap data-room-id={place.id}
+                            data-assign={gap.assign} data-start={gap.start} data-end={gap.end} title={gap.ariaLabel} onclick={handleStretch}>Cover {gap.time}</button>
+                        <c-kvell-person-card for:each={place.staff} for:item="person" key={person.key} class="kv-person">
+                            <div class="person kv-person-name">
+                                <span>{person.name}</span>
+                                <span lwc:if={person.note} class="kv-small-muted">{person.note}</span>
+                            </div>
+                            <div lwc:if={person.duty} slot="duty" class="kv-small-muted">{person.duty}</div>
+                        </c-kvell-person-card>
+                        <div lwc:if={place.empty} class="kv-small-muted">No shift scheduled</div>
+                        <div lwc:if={place.receipt} slot="result" role="status" class="kv-enter kv-actions kv-small-muted kv-result">
+                            <span>{place.receipt.label}</span>
+                            <button lwc:if={place.receipt.undo} class="kv-link kv-focus" data-revert onclick={revert}>Undo</button>
+                        </div>
+                    </c-kvell-room-card>
+                        </div>
+                    </details>
+                </div>
+                <div lwc:else class={frameClass}>
+                    <template for:each={places} for:item="place">
+                        <p lwc:if={place.notice} key={place.id} class="kv-small-muted">{place.name} · {place.notice}</p>
+                    </template>
                     <!-- Which rooms are in view while some are off to the side, at the right end of the age-group row, or just above the board's right end where it would hide a group's name (D209, SHOW-621;
                          D155: no link to the rooms under; the day opens on the first, SHOW-87). -->
                     <span lwc:if={shownText} class={shownClass} aria-hidden="true">{shownText}</span>

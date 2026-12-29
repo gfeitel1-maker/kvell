@@ -10,6 +10,8 @@ import type { CenterWords } from 'c/kvellWords';
 import type { Plan, Planned, GridStretch } from 'c/kvellGrid';
 import type { Change } from 'c/kvellChangeWords';
 
+type RosterPerson = { name: string, note: string, duty?: string };
+
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
 const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
 const SNUG_PX = 300; // the least the details take when one column fewer keeps the rooms before them in view (U4)
@@ -109,6 +111,77 @@ export type Stamped = HTMLElement & { dataset: { roomId?: Id, start?: TimeText, 
  * Methods: `focusStretch({ roomId, start, end })`; `openNextUnder(roomId)`.
  */
 export default class KvellDailyView extends LightningElement {
+    @api closures: readonly {roomIds?: Id[], label?: string, closeTime?: TimeText | null}[] = [];
+    @api roster?: readonly { id: Id, name: string }[];
+    @api managedView = false;
+    @api timeline = false;
+    hourly = false;
+    get hasRoster() {
+        return Boolean(this.roster || this.plan?.rooms.some(room => 'staffNames' in room));
+    }
+    get showRoster() { return this.hasRoster && !(this.managedView ? this.timeline : this.hourly) && !this.chosen; }
+    @api receipt?: { roomId: string, label: string, undo: boolean };
+    @api initialGaps?: readonly string[];
+    private firstGaps: string[] = [];
+    get showLocalToggle() { return !this.managedView; }
+    get toggleLabel() { return this.showRoster ? 'Timeline' : 'Staff'; }
+    revert() { this.dispatchEvent(new CustomEvent('revertassignment')); }
+    toggleView() {
+        if (this.showRoster) {
+            this.hourly = true;
+            return;
+        }
+        if (this.chosen) this.dispatchEvent(new CustomEvent('collapse'));
+        this.hourly = false;
+    }
+
+    get places() {
+        const names = new Map(this.roster?.map(person => [person.id, person.name]));
+        const people = new Map<Id, Map<Id, RosterPerson>>();
+        for (const shift of this.plan?.teachers ?? []) {
+            const name = names.get(shift.teacherId);
+            if (!name) continue;
+            const note = shift.segments.filter(s => s.place === 'absent').map(s => {
+                if (s === shift.segments[0]) return 'Out until ' + (s.end === '12:00' ? 'noon' : clock(s.end));
+                return 'Out ' + clock(s.start) + '–' + clock(s.end);
+            }).join(', ');
+            for (const segment of shift.segments) {
+                if (!segment.roomId || segment.place !== 'room') continue;
+                const set = people.get(segment.roomId) ?? new Map<Id, RosterPerson>();
+                set.set(shift.teacherId, { name, note });
+                people.set(segment.roomId, set);
+            }
+        }
+        const priority = new Set(this.initialGaps ?? this.firstGaps);
+        return this.layout.columns.map(column => {
+            const room = this.plan?.rooms.find(r => r.roomId === column.id) as { staffNames?: RosterPerson[] } | undefined;
+            const notice = this.closures.filter(d => d.roomIds?.includes(column.id) && d.closeTime).map(d => {
+                const label = d.label?.trim() ?? '';
+                const event = label.startsWith(column.name + ' ') ? label.slice(column.name.length + 1) : label;
+                return (event ? event[0].toUpperCase() + event.slice(1) + ' · ' : '') + 'Closes at ' + clock(d.closeTime as TimeText);
+            }).join(' · ');
+            const staff = room?.staffNames ?? [...(people.get(column.id)?.values() ?? [])];
+            const gaps = column.segments.filter(s => s.under && !s.hidden && !s.fine).map(s => ({
+                ...s, time: clock(s.start) + '–' + clock(s.end)
+            }));
+            return { unit: column.group, id: column.id, name: column.name, receipt: this.receipt?.roomId === column.id ? this.receipt : undefined, gaps, open: gaps.length ? 'true' : undefined,
+                empty: !staff.length && !gaps.length, notice, staff: staff.map((person, i) => ({ ...person, key: column.id + '-' + i })) };
+        }).sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)));
+    }
+
+    get rosterUnits() {
+        const places = this.places;
+        const units = new Map<string, typeof places>();
+        for (const place of places) {
+            const list = units.get(place.unit) ?? [];
+            list.push(place);
+            units.set(place.unit, list);
+        }
+        return Array.from(units, ([name, rooms]) => ({
+            name, rooms, total: rooms.length + ' ' + word(rooms.length === 1 ? 'room' : 'rooms', this.words)
+        }));
+    }
+
     layout = focusable(emptyLayout(), null);
     base = emptyLayout(); // the layout before the one Tab stop is placed (focusable)
     input: Input = { plan: undefined, rooms: [], ageGroups: [], words: undefined, covers: [], chosen: null, now: null, width: 0, view: 0, active: null };
@@ -130,6 +203,9 @@ export default class KvellDailyView extends LightningElement {
         return this.input.plan;
     }
     set plan(value) {
+        if (value?.date !== this.plan?.date) {
+            this.firstGaps = value?.rooms.filter(r => r.under.length).map(r => r.roomId) ?? [];
+        }
         this.change('plan', value);
     }
 
@@ -242,6 +318,7 @@ export default class KvellDailyView extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.showRoster) return;
         this.watchWidth();
         this.scrollToRoom();
         const drawn = this.input;
@@ -487,7 +564,7 @@ export default class KvellDailyView extends LightningElement {
     openNextUnder(roomId: Id | null | undefined): boolean {
         const next = this.plan ? nextPlaceUnder(this.plan.rooms, this.rooms, roomId) : null;
         // The stretches are buttons (button.seg), each with its room.
-        const stretch = next && [...((this.template as ShadowRoot).querySelectorAll('button.seg.kv-mark-under') as NodeListOf<HTMLButtonElement & Stamped>)].find((b) => b.dataset.roomId === next.roomId);
+        const stretch = next && [...((this.template as ShadowRoot).querySelectorAll('button.seg.kv-mark-under, button[data-gap]') as NodeListOf<HTMLButtonElement & Stamped>)].find((b) => b.dataset.roomId === next.roomId);
         if (!stretch) return false;
         stretch.click();
         return true;
@@ -538,8 +615,8 @@ export default class KvellDailyView extends LightningElement {
     @api
     focusStretch({ roomId, start, end }: Chosen) {
         // The stretches are buttons, and the room headings elements, that the template draws.
-        const stretch = [...((this.template as ShadowRoot).querySelectorAll('button.seg') as NodeListOf<HTMLButtonElement & Stamped>)].find((b) => b.dataset.roomId === roomId && b.dataset.start === start && b.dataset.end === end);
-        const heading = [...((this.template as ShadowRoot).querySelectorAll('.room-head') as NodeListOf<Stamped>)].find((h) => h.dataset.roomId === roomId);
+        const stretch = [...((this.template as ShadowRoot).querySelectorAll('button.seg, button[data-gap]') as NodeListOf<HTMLButtonElement & Stamped>)].find((b) => b.dataset.roomId === roomId && b.dataset.start === start && b.dataset.end === end);
+        const heading = [...((this.template as ShadowRoot).querySelectorAll('.room-head, .place-name') as NodeListOf<Stamped>)].find((h) => h.dataset.roomId === roomId);
         (stretch ?? heading)?.focus();
     }
 }

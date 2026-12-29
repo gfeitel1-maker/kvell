@@ -750,3 +750,17 @@ describe('ACT-16 the next room under opens from the grid (U12)', () => {
         expect(assign.mock.calls[0][0].detail).toMatchObject({ roomId: 'r-pre', start: '13:00' });
     });
 });
+
+test('D354 staff who return after an absence show the time out on the day roster', async () => {
+    const input = data();
+    const el = render(input);
+    const roomId = el.plan.rooms[0].roomId;
+    el.roster = [{ id: 'returning', name: 'Alex' }];
+    el.plan = { ...el.plan, teachers: [{ teacherId: 'returning', segments: [
+        { place: 'absent', start: '07:30', end: '12:00' },
+        { place: 'room', start: '12:00', end: '13:00', roomId },
+        { place: 'room', start: '14:00', end: '15:00', roomId }
+    ] }] };
+    await flush();
+    expect(texts(all(el, '.person')).filter(s => s.includes('Alex'))).toEqual(['AlexOut until noon']);
+});

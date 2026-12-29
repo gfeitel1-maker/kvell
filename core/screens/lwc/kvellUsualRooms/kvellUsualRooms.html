@@ -47,15 +47,17 @@
             <div class="lanes">
                 <!-- ROOMS-700: Not placed first, always in view while the rooms scroll under it. -->
                 <div class={notPlaced.className} data-column="" role="group" aria-label={notPlacedLabel}>
-                    <div class="column-head">
-                        <span class="room-name kv-small-strong" aria-label={notPlaced.spoken}>{notPlaced.heading} <span class="kv-title-count">· {notPlaced.count}</span></span>
-                    </div>
-                    <button lwc:if={notPlaced.more} type="button" class="kv-link kv-focus" aria-expanded={notPlaced.showOthers} onclick={toggleOtherRoles}>{notPlaced.more}</button>
                     <p lwc:if={notPlaced.would} class="would kv-label">{notPlaced.would}</p>
-                    <ul class="cards kv-plain-list">
-                        <template for:each={notPlaced.cards} for:item="card">
+                    <section for:each={notPlaced.sections} for:item="tray" key={tray.key} class="kv-unit kv-tray">
+                        <button type="button" class="kv-unit-title kv-focus" data-tray={tray.key} aria-expanded={tray.expanded} aria-controls={tray.key} onclick={toggleTray}>
+                            <span class="kv-icon kv-icon_forward" aria-hidden="true"></span>
+                            <span class="kv-tray-label">{tray.label}<span class="sr"> · </span></span><span class="kv-small-muted">{tray.count}</span>
+                        </button>
+                        <ul id={tray.key} hidden={tray.hidden} class="cards kv-plain-list">
+                            <li lwc:if={tray.empty} class="kv-small-muted">No staff waiting for placement</li>
+                            <template for:each={tray.cards} for:item="card">
                             <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onfocusout={closeDetails}>
-                                <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} aria-expanded={card.expanded} onclick={openCard}>{card.name}</button>
+                                <c-kvell-person-card class="kv-person"><button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} aria-expanded={card.expanded} onclick={openCard}>{card.name}</button></c-kvell-person-card>
                                 <span class="card-line kv-label">{card.line}</span>
                                 <span class="card-days" aria-hidden="true">
                                     <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
@@ -73,25 +75,26 @@
                                 </div>
                             </li>
                         </template>
-                    </ul>
+                        </ul>
+                    </section>
                 </div>
                 <template lwc:if={hasColumns}>
                     <template for:each={groups} for:item="g">
-                        <div key={g.key} class="group" role="group" aria-labelledby={g.headingId}>
-                            <h3 class="lane-head kv-label" id={g.headingId}>{g.name}</h3>
-                            <div class="group-rooms">
+                        <details open key={g.key} class="group kv-unit">
+                            <summary class="kv-unit-title kv-focus" id={g.headingId}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span><span class="lane-head">{g.name}</span><span class="kv-small-muted">{g.total}</span></summary>
+                            <div class="group-rooms kv-unit-rooms">
                                 <template for:each={g.rooms} for:item="col">
-                                    <div key={col.id} class={col.className} data-column={col.id}>
-                                        <button type="button" class="column-head kv-focus" data-id={col.id} aria-label={col.headLabel} onclick={openRoom}>
+                                    <c-kvell-room-card key={col.id} class={col.className} role="group" aria-label={col.name} data-column={col.id}>
+                                        <button slot="heading" type="button" class="column-head kv-focus" data-id={col.id} aria-label={col.headLabel} onclick={openRoom}>
                                             <span class="room-name kv-small-strong">{col.name}</span>
                                             <span lwc:if={col.printCount} class="print-count" aria-hidden="true">{col.printCount}</span>
                                             <span lwc:if={col.shortLine} class="short-line kv-warning" aria-hidden="true">{col.shortLine}</span>
                                         </button>
-                                        <p lwc:if={col.would} class="would kv-label">{col.would}</p>
+                                        <p slot="notice" lwc:if={col.would} class="would kv-label">{col.would}</p>
                                         <ul class="cards kv-plain-list">
                                             <template for:each={col.cards} for:item="card">
                                                 <li key={card.key} class={card.className} data-key={card.key} onpointerdown={pressCard} onfocusout={closeDetails}>
-                                                    <button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} aria-expanded={card.expanded} onclick={openCard}>{card.name}</button>
+                                                    <c-kvell-person-card class="kv-person"><button type="button" class="card-name kv-focus" data-key={card.key} aria-label={card.label} aria-expanded={card.expanded} onclick={openCard}>{card.name}</button></c-kvell-person-card>
                                                     <span class="card-line kv-label">{card.line}</span>
                                                     <span class="card-days" aria-hidden="true">
                                                         <template for:each={card.marks} for:item="m"><span key={m.key} class={m.className}>{m.letter}</span></template>
@@ -113,10 +116,10 @@
                                                 <li key={gap} class="kv-placement-space" aria-hidden="true"></li>
                                             </template>
                                         </ul>
-                                    </div>
+                                    </c-kvell-room-card>
                                 </template>
                             </div>
-                        </div>
+                        </details>
                     </template>
                 </template>
                 <p lwc:else class="kv-empty board-empty">{emptyText}</p>

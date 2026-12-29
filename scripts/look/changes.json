@@ -292,5 +292,761 @@
         "to": "justify-self: stretch; min-height: max(var(--kv-target-touch), 2lh); padding: 0 var(--kv-space-1); font-size: var(--kv-text-md); line-height: var(--kv-leading-tight); cursor: grab",
         "decision": "D353",
         "why": "Reserve name space across system fonts and scrollbars"
+    },
+    {
+        "what": "order",
+        "to": "73921407d441efde",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .board .lanes",
+        "to": "box-sizing: border-box; display: grid; width: auto; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(7 * var(--kv-space-5))), 1fr)); gap: var(--kv-space-3); align-items: start; padding: 0",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 720px) { .kv-placement .board .lanes",
+        "to": "grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(6 * var(--kv-space-5) + var(--kv-space-1)), calc((100% - var(--kv-space-2)) / 2))), 1fr)); padding: 0; gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .lanes .column",
+        "to": null,
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column .card",
+        "to": "border: 0; padding: 0; touch-action: pan-y; background: transparent",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card .card-name",
+        "to": "cursor: grab",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement.board-card",
+        "to": "padding: 0; background: transparent; border: 0; box-shadow: none",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .board",
+        "to": "border-top: 0",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-coverage-roster .place, .kv-placement .lanes .column",
+        "to": "width: auto; background: var(--kv-well); border: 1px solid var(--kv-line); border-radius: var(--kv-radius); gap: var(--kv-space-1)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .column-head, .kv-coverage-roster .place-name, .kv-coverage-roster [data-gap]:last-of-type",
+        "to": "border-radius: 0; border-bottom: 1px solid var(--kv-line)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-person",
+        "to": "display: grid; background: var(--kv-white); border: 1px solid var(--kv-line); border-radius: var(--kv-radius-small); color: var(--kv-ink); padding: 0; overflow-wrap: anywhere; min-width: 0",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-drag-ghost .kv-person-name",
+        "to": "display: flex; align-items: center",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { @media (prefers-reduced-motion: no-preference) { .kv-placement .column, .kv-placement .kv-person",
+        "to": "transition: background-color var(--kv-motion), box-shadow var(--kv-motion)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card_pending .kv-person",
+        "to": "border-style: dashed; border-color: var(--kv-blue); background: var(--kv-blue-50)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .card:hover .kv-person",
+        "to": "box-shadow: var(--kv-shadow-lift)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media screen { .kv-person-name, .kv-placement .card .card-name",
+        "to": "font-family: var(--kv-font); font-weight: var(--kv-weight-strong); text-align: left; justify-self: stretch; min-height: max(var(--kv-target-touch), 2lh); padding: 0 var(--kv-space-1); font-size: var(--kv-text-md); line-height: var(--kv-leading-tight)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-coverage-tools",
+        "to": "gap: var(--kv-space-4); margin-block: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media (max-width: 720px) { .kv-coverage-date, .kv-coverage-date + .kv-tabs",
+        "to": "width: 100%",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media (max-width: 720px) { .kv-coverage-date .date-pick",
+        "to": "text-align: center",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule @media (max-width: 720px) { .kv-coverage-date .date-pick, .kv-coverage-date + .kv-tabs .kv-tab",
+        "to": "flex: 1",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-coverage-roster",
+        "to": "display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kv-side-width)), 1fr)); gap: var(--kv-space-3)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-coverage-roster .place",
+        "to": "display: grid; align-content: start; padding: var(--kv-space-2); min-width: 0; overflow-wrap: anywhere",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-coverage-roster .place-name",
+        "to": "color: var(--kv-ink); padding: var(--kv-space-1); text-align: left",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-coverage-roster .person",
+        "to": "display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-coverage-roster .place > .kv-small-muted, .kv-coverage-roster .kv-person > .kv-small-muted",
+        "to": "padding: 0 var(--kv-space-1) var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-coverage-roster .person .kv-small-muted",
+        "to": "font-weight: var(--kv-weight-regular)",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "rule .kv-result",
+        "to": "padding: var(--kv-space-1); justify-content: space-between",
+        "decision": "D354",
+        "why": "Shared board components with reduced motion and gesture feedback"
+    },
+    {
+        "what": "order",
+        "to": "f9768b17d9accf70",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .lanes .column_out",
+        "to": "position: static; max-height: min(70vh, calc(12 * var(--kv-target-touch))); overflow: auto; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(6 * var(--kv-space-5))), 1fr)); padding: 0; border: 0; background: transparent; align-items: start; gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-picker",
+        "to": "position: relative; display: grid; min-width: 0; align-items: center",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-picker .kv-select",
+        "to": "appearance: none; width: 100%; padding-inline-end: calc(var(--kv-space-4) + var(--kv-space-5)); min-height: var(--kv-target-touch); font-weight: var(--kv-weight-strong)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-picker > .kv-icon",
+        "to": "position: absolute; inset-inline-end: var(--kv-space-3); top: 50%; transform: translateY(-50%) rotate(90deg); pointer-events: none",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .board .lanes, .kv-coverage-roster",
+        "to": "grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(13 * var(--kv-space-5))), 1fr)); gap: var(--kv-space-4); align-items: start",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .column_out .kv-tray:has([aria-expanded=\"true\"]), .column_out .would",
+        "to": "grid-column: 1 / -1",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .kv-tray .cards[hidden]",
+        "to": "display: none",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .kv-tray .cards:not([hidden])",
+        "to": "display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,calc(6 * var(--kv-space-5))),1fr)); gap: var(--kv-space-2); padding-bottom: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-tray button.kv-unit-title",
+        "to": "width: 100%; background: transparent; border: 0; font-family: var(--kv-font); cursor: pointer",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-tray [aria-expanded=\"true\"] .kv-icon",
+        "to": "transform: rotate(90deg)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-placement .group .kv-unit-rooms .column",
+        "to": "grid-template-rows: auto auto",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit, .kv-placement .lanes .kv-unit",
+        "to": "display: block; min-width: 0; background: color-mix(in srgb, var(--kv-well) 55%, var(--kv-grey)); border-radius: var(--kv-radius); padding: 0 var(--kv-space-2) var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit:not([open])",
+        "to": "padding-bottom: 0",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit-title",
+        "to": "display: flex; align-items: center; gap: var(--kv-space-2); padding-inline: var(--kv-space-2); cursor: pointer; min-height: var(--kv-target-touch); font-size: var(--kv-text-md); font-weight: var(--kv-weight-strong); overflow-wrap: anywhere",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit-title::-webkit-details-marker",
+        "to": "display: none",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit-title .kv-icon",
+        "to": "color: var(--kv-blue)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit[open] .kv-unit-title .kv-icon",
+        "to": "transform: rotate(90deg)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit-title .kv-small-muted",
+        "to": "margin-inline-start: auto; font-weight: var(--kv-weight-regular)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .kv-unit-rooms",
+        "to": "display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: var(--kv-space-3)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .kv-unit-rooms .place, .kv-placement .kv-unit .column",
+        "to": "background: color-mix(in srgb, var(--kv-white) 50%, var(--kv-grey)); box-shadow: var(--kv-shadow-lift); padding: var(--kv-space-3); gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place, .kv-placement .kv-unit .column .cards",
+        "to": "display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(5 * var(--kv-space-5) + var(--kv-space-3))), 1fr)); gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place > [slot]",
+        "to": "grid-column: 1 / -1",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place-name, .kv-placement .kv-unit .column-head, .kv-unit .column-head .room-name",
+        "to": "color: var(--kv-ink); font-size: var(--kv-text-lg); font-weight: var(--kv-weight-strong)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place-name, .kv-placement .kv-unit .column-head",
+        "to": "padding: 0; min-height: var(--kv-target-touch); margin-top: calc(-1 * var(--kv-space-2)); text-align: start",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .kv-person",
+        "to": "box-shadow: 0 1px 2px var(--kv-line-faint)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .kv-person-name, .kv-placement .kv-unit .card .card-name",
+        "to": "padding-inline: var(--kv-space-3)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .kv-placement-space",
+        "to": "border: 0; background: transparent",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place:has([data-gap])",
+        "to": "border-color: var(--kv-blue-wash)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place [data-gap]",
+        "to": "background: var(--kv-blue-tint); border: 0; border-radius: var(--kv-radius-small)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-board-actions.kv-actions",
+        "to": "display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 0; background: var(--kv-white); border: 1px solid var(--kv-line); border-radius: var(--kv-radius-small); margin: 0",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-board-actions .kv-link",
+        "to": "display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; min-height: var(--kv-target-touch); padding: 0 var(--kv-space-3); font-size: var(--kv-text-sm)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-board-actions .kv-link + .kv-link",
+        "to": "border-inline-start: 1px solid var(--kv-line); border-radius: 0",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-board-actions .kv-link:hover",
+        "to": "background: var(--kv-blue-tint)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-view-picker",
+        "to": "position: relative",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-view-picker[open]",
+        "to": "z-index: var(--kv-layer-bar)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-view-picker summary",
+        "to": "box-sizing: border-box; height: calc(var(--kv-target-touch) + 2px); list-style: none; cursor: pointer; min-height: var(--kv-target-touch); padding-inline-end: calc(var(--kv-space-5) + var(--kv-space-3)); font-weight: var(--kv-weight-strong); min-width: calc(4 * var(--kv-space-5))",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-view-picker summary::-webkit-details-marker",
+        "to": "display: none",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-view-picker .kv-tabs",
+        "to": "position: absolute; inset-inline-end: 0; z-index: var(--kv-layer-popover); display: grid; background: var(--kv-white); box-shadow: var(--kv-shadow-overlay); min-width: calc(6 * var(--kv-space-5))",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-board-actions .kv-link",
+        "to": "padding-inline: var(--kv-space-1); flex: 1 1 0",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-unit .kv-unit-title",
+        "to": "color: var(--kv-ink)",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-placement .lanes .kv-tray",
+        "to": "padding-bottom: 0",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule .kv-placement .kv-unit-title .lane-head",
+        "to": "padding: 0",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-board-actions.kv-actions",
+        "to": "flex: 1 0 100%; width: 100%; box-sizing: border-box",
+        "decision": "D354",
+        "why": "Shared unit and roster hierarchy, mobile action rows and inset native control arrows"
+    },
+    {
+        "what": "order",
+        "to": "3e94fa991e40b983",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .toolbar[data-board]",
+        "to": "gap: var(--kv-space-2); flex-wrap: wrap",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .toolbar[data-board] .menu-caption, .bar-picks[data-board] label",
+        "to": "position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .toolbar[data-board] .menu-button",
+        "to": "width: var(--kv-target-touch); padding: 0; display: grid; place-items: center; gap: 0; min-width: var(--kv-target-touch); min-height: var(--kv-target-touch)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .toolbar[data-board] .title",
+        "to": "flex: 1 1 auto; white-space: nowrap",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .bar-picks[data-board]",
+        "to": "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .bar-picks[data-board] .bar-pick",
+        "to": "display: block; min-width: 0",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .bar-picks[data-board] .kv-select",
+        "to": "width: 100%; font-size: var(--kv-text-md)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .kv-board-date.date-nav",
+        "to": "display: flex; align-items: center; justify-content: space-between; gap: 0; width: auto; background: var(--kv-white); border: 1px solid var(--kv-line); border-radius: var(--kv-radius-small)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .kv-board-date .step",
+        "to": "display: grid; place-items: center; padding: 0; border: 0; background: transparent; min-height: var(--kv-target-touch); height: var(--kv-target-touch)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .kv-board-date .date-button",
+        "to": "font-size: var(--kv-text-md); padding: 0",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .view-bar:has(.kv-board-date)",
+        "to": "gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .view-bar .kv-board-date",
+        "to": "flex: 1",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .kv-board-date .date-pick",
+        "to": "text-align: center",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .toolbar[data-board] .menu-icon",
+        "to": "margin: 0",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .toolbar[data-board] .title",
+        "to": "flex: 1 0 auto",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .bar-picks[data-board] .kv-select",
+        "to": "height: calc(var(--kv-target-touch) + 2px)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .view-bar .kv-board-date",
+        "to": "min-height: var(--kv-target-touch); box-sizing: border-box",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { :host([data-board]) .heading_bar",
+        "to": "background: transparent; border: 0; padding: 0; box-shadow: none; grid-template-columns: auto auto minmax(0,1fr)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { :host([data-board]) .heading_bar .end",
+        "to": "justify-content: end",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { :host([data-board]) .heading_bar .search",
+        "to": "order: -1",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .kv-picker:has(.kv-step)",
+        "to": "grid-template-columns: var(--kv-target-touch) minmax(0,1fr) var(--kv-target-touch); border: 1px solid var(--kv-line); border-radius: var(--kv-radius-small); background: var(--kv-white)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .kv-picker .kv-step",
+        "to": "display: grid; place-items: center; min-height: var(--kv-target-touch); padding: 0",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .bar-picks[data-board] .kv-picker:has(.kv-step) .kv-select",
+        "to": "border: 0; text-align: center; padding: 0; height: var(--kv-target-touch); min-width: 0",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .bar-picks[data-board] .kv-picker .kv-select",
+        "to": "width: 100%",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media screen { .kv-unit-title .kv-tray-label",
+        "to": "font-weight: var(--kv-weight-strong)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .bar-picks[data-board], .view-bar:has(.kv-board-date)",
+        "to": "display: grid; grid-template-columns: minmax(0,1fr) minmax(0, 33%); gap: var(--kv-space-2); width: 100%",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .view-bar .kv-view-picker summary",
+        "to": "width: 100%; min-width: 0",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-board-date:has(.today)",
+        "to": "flex-wrap: wrap",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .board",
+        "to": "overflow: visible",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .lanes .column.column_out",
+        "to": "order: 1; position: sticky; bottom: 0; z-index: var(--kv-layer-popover); background: var(--kv-grey); padding-block: var(--kv-space-2); max-height: 50dvh; left: auto",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .column_out .kv-tray",
+        "to": "border: 1px solid var(--kv-line)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .lanes",
+        "to": "scroll-padding-bottom: calc(2 * var(--kv-target-touch))",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (min-width: 901px) { .bar-picks[data-board]",
+        "to": "grid-template-columns: minmax(var(--kv-field-short),auto) var(--kv-field-short)",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "rule @media (min-width: 901px) { .bar-picks[data-board] .kv-picker:has(.kv-step)",
+        "to": "min-width: calc(var(--kv-field-short) + var(--kv-target-touch))",
+        "decision": "D354",
+        "why": "Shared toolbar geometry and docked placement categories"
+    },
+    {
+        "what": "order",
+        "to": "606f84d17ddbf67f",
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place-name, .kv-placement .kv-unit .column-head",
+        "to": "padding: 0; min-height: var(--kv-target-touch); text-align: start",
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .bar-picks[data-board], .view-bar:has(.kv-board-date)",
+        "to": "display: grid; grid-template-columns: minmax(0,1fr) max(33%, calc(4 * var(--kv-space-5) + var(--kv-space-4))); gap: var(--kv-space-2); width: 100%",
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media (min-width: 901px) { .bar-picks[data-board]",
+        "to": null,
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media (min-width: 901px) { .bar-picks[data-board] .kv-picker:has(.kv-step)",
+        "to": null,
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .lanes .column.column_out:has(.kv-tray + .kv-tray)",
+        "to": "grid-template-columns: repeat(2, minmax(0,1fr))",
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .kv-tray .kv-unit-title",
+        "to": "padding-inline: var(--kv-space-1); gap: var(--kv-space-1)",
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media screen { .screen-head .bar-picks[data-board]",
+        "to": "grid-template-columns: minmax(var(--kv-field-short),auto) var(--kv-field-short)",
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "rule @media screen { .screen-head .bar-picks[data-board] .kv-picker:has(.kv-step)",
+        "to": "min-width: calc(var(--kv-field-short) + var(--kv-target-touch))",
+        "decision": "D354",
+        "why": "Use existing desktop layout boundary and keep both tray controls accessible"
+    },
+    {
+        "what": "order",
+        "to": "0d1d55c046c4ecd4",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media screen { .kv-unit-title .kv-small-muted",
+        "to": "white-space: nowrap; flex: none; margin-inline-start: auto; font-weight: var(--kv-weight-regular)",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .column_out .kv-tray",
+        "to": "padding-inline: var(--kv-space-1); border: 1px solid var(--kv-line)",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-placement .kv-tray .kv-unit-title",
+        "to": "padding-inline: var(--kv-space-1); gap: var(--kv-space-1); font-size: var(--kv-text-sm)",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media screen { details.kv-unit > .kv-unit-title",
+        "to": "margin-inline: var(--kv-space-1); width: auto; padding-inline: var(--kv-space-1)",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .view-bar .kv-board-date:not(:has(.today))",
+        "to": "flex-wrap: nowrap",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-board-date .date-pick",
+        "to": "min-width: 0",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .view-bar .kv-board-date .date-button",
+        "to": "font-size: var(--kv-text-sm)",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-picker:has(.kv-step) .kv-select",
+        "to": "padding: 0",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .bar-picks[data-board] .kv-picker:has(.kv-step) .kv-select",
+        "to": "font-size: var(--kv-text-sm)",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media screen { .screen-head .kv-board-date",
+        "to": "padding-inline: 1px",
+        "decision": "D354",
+        "why": "Keep placement counts and date controls intact at compact widths"
     }
 ]

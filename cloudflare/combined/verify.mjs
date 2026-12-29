@@ -123,7 +123,7 @@ export async function verify(out) {
         assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
         await chrome.send('Emulation.setDeviceMetricsOverride', {width:320,height:850,deviceScaleFactor:1,mobile:false});
         await checkPlacementBoards(chrome, waitFor, url, 320);
-        for (const width of [1280, 768, 375]) {
+        for (const width of [1280, 768, 375, 320]) {
             await chrome.send('Emulation.setDeviceMetricsOverride', {
                 width,
                 height: 900,
@@ -213,8 +213,8 @@ export async function verify(out) {
                 form.requestSubmit();
                 deep(document,'[data-screen="day"]')[0].click();
             `);
-            await waitFor('[data-day-summary]');
-            assert(await chrome.js(`return document.querySelector('[data-day-summary]').textContent.includes('2 of 3 posts covered') &&
+            await waitFor('c-kvell-daily-view');
+            assert(await chrome.js(`return deep(document,'[data-coverage-place]').length===3 && deep(document,'[data-open-place]').length===1 && deep(document,'[data-coverage-place]')[0].hasAttribute('data-open-place') &&
                 !document.querySelector('#content').textContent.includes('Training 08:45')`),'Turning off training must preserve ordinary post and class coverage');
             assert(await chrome.js(`return !document.querySelector('[data-action="relieve:3:0:0"]') &&
                 document.documentElement.scrollWidth<=innerWidth`),'Confirmed class relief must close the gap');
@@ -261,11 +261,17 @@ export async function verify(out) {
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
                 assert.equal(metrics.overflow, false, route + ' at ' + width);
+                let coverageHeader;
                 const compareRooms = async () => {
                     await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
                     await waitFor('c-kvell-rooms');
                     await waitFor('[data-bar="add-room"]');
                     await waitFor('.board-card');
+                    await waitFor('.kv-placement .group .card-name');
+                    const header=await boardHeader(chrome);
+                    if (route==='camp.html') assert.deepEqual(header,coverageHeader,'Groups and Coverage header geometry at '+width);
+                    const placement = await personAppearance(chrome, '.kv-placement .group .card-name');
+                    assert.deepEqual(actual[0].person, placement, 'Coverage person must match placement at ' + width);
                     return chrome.js(`
                         const root=deep(document,'c-kvell-rooms')[0].shadowRoot;
                         const style=e=>{const s=getComputedStyle(e);return [s.fontSize,s.padding,s.borderRadius,s.gap];};
@@ -277,7 +283,7 @@ export async function verify(out) {
                         };
                     `);
                 };
-                const actual = await screenContract(chrome, waitFor);
+                const actual = await screenContract(chrome, waitFor, value => { coverageHeader = value; });
                 if (!reference) {
                     screens = actual;
                     rooms = await compareRooms();
@@ -368,7 +374,7 @@ export async function verify(out) {
                     return document.getElementById('notice').textContent.includes('Makers saved');
                 `), 'Workshop must be able to add a local maker with a home studio');
             }
-            if (key === 'day') assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /14 of 14 studios covered · [0-9]+ with 2[+]/);
+            if (key === 'day') assert(await chrome.js("return !document.querySelector('[data-day-summary]') && deep(document,'[data-coverage-place]').length===14 && !deep(document,'[data-open-place]').length"));
         }
         await chrome.js("document.getElementById('access').click()");
         await waitFor('[data-screen="people"]');
@@ -391,7 +397,31 @@ export async function verify(out) {
             'This week must focus the selected post in Coverage');
         const deskText=()=>chrome.js("return document.getElementById('content').innerText");
         assert.match(await deskText(),/16:00–16:15 · 1 short of 3/);
-        assert.match(await deskText(),/1 of 2 posts covered/);
+        assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'1');
+        await deskClick('[data-gap]');
+        assert.deepEqual(await chrome.js(`
+            const dialog=document.querySelector('dialog[open]');
+            return [dialog.dataset.roomId,dialog.querySelector('[name=start]').value,dialog.querySelector('[name=end]').value];
+        `),['1','16:00','16:15'],'Relief must open the exact Welcome desk interval');
+        const anchor=()=>chrome.js(`
+            const el=deep(document,'[data-coverage-place="1"]')[0], r=el.getBoundingClientRect();
+            return [Math.round(r.x),Math.round(r.y)];
+        `);
+        const origin=await anchor();
+        await chrome.js(`
+            const form=document.querySelector('dialog[open] form');
+            form.elements.namedItem('person').selectedIndex=1;
+            form.requestSubmit();
+        `);
+        await waitFor('[data-revert]');
+        await sleep(200);
+        assert.deepEqual(await anchor(),origin,'Filling a gap must leave the post in place');
+        assert.equal(await chrome.js("return deep(document,'c-kvell-daily-view')[0].shadowRoot.activeElement?.dataset.roomId"),'1');
+        await deskClick('[data-revert]');
+        await waitFor('[data-gap]');
+        await sleep(200);
+        assert.deepEqual(await anchor(),origin,'Undo must keep the post in place');
+        await waitFor('[data-action="relieve:1:0:0"]');
         await deskClick('[data-action="layout:0"]');
         await deskClick('[data-action="day:4"]');
         await waitFor('[data-column="2"]');
@@ -405,11 +435,11 @@ export async function verify(out) {
             field.dispatchEvent(new Event('change'));
         `);
         await deskClick('[data-action="confirm-move"]');
-        assert.match(await deskText(),/2 of 2 posts covered/);
+        assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'0');
         await deskClick('[data-action="day:3"]');
-        assert.match(await deskText(),/1 of 2 posts covered/);
+        assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'1');
         await deskClick('[data-action="day:4"]');
-        assert.match(await deskText(),/2 of 2 posts covered/);
+        assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'0');
         // A Saturday booking changes the actual Tuesday–Saturday board.
         const deskRoom=await chrome.js(`
             const original=window.fetch;
@@ -482,7 +512,7 @@ export async function verify(out) {
         assert.equal(await chrome.js(`return !!document.querySelector('form[data-action^="relieve:"]')`),false);
         assert.match(await saveDesk('shift:6:1:3',{end:'15:55'}),/start before/);
         await saveDesk('shift:6:1:3',{end:'16:15'});
-        assert.match(await deskText(),/2 of 2 posts covered/);
+        assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'0');
         await deskClick('[data-screen="leave"]');
         await deskClick('[data-action="away:6"]');
         assert.match(await deskText(),/16:00–16:15 · 1 short of 3/);
@@ -496,7 +526,7 @@ export async function verify(out) {
             assert.doesNotMatch(await deskText(),/short of 3/);
         }
         await deskClick('[data-screen="day"]');
-        assert.match(await deskText(),/1 of 2 posts covered/);
+        assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'1');
         console.log('Front Desk relief expiry, shift edits, absence recovery and post requirements passed');
         await deskClick('[data-screen="teachers"]');
         await deskClick('[data-bar=add]');
@@ -827,7 +857,7 @@ async function verifyTools(chrome, waitFor) {
     await click('button[data-date]');
     await waitFor('c-kvell-daily-view');
     await waitFor('[data-room-id="2"]');
-    assert.match(await chrome.js("return document.querySelector('[data-day-summary]').textContent"), /of 15 groups covered/);
+    assert(await chrome.js("return !document.querySelector('[data-day-summary]') && deep(document,'[data-coverage-place]').length===15"));
     const printed = await chrome.js(`
         const before=window.print;
         let text='';
@@ -882,21 +912,81 @@ async function verifyTools(chrome, waitFor) {
     assert(await chrome.js("return deep(document,'c-kvell-history')[0].shadowRoot.textContent.includes('Mika Green')"));
 }
 
+// Compare actual rendered type and card edges across the two independently mounted screens.
+async function personAppearance(chrome, selector) {
+    return chrome.js(`
+        const name=deep(document,'${selector}')[0];
+        const type=getComputedStyle(name), card=getComputedStyle(name.parentElement);
+        return {
+            type:[type.fontFamily,type.fontSize,type.fontWeight,type.lineHeight,type.minHeight,type.padding],
+            card:[card.borderTop,card.borderRadius,card.backgroundColor,card.padding]
+        };
+    `);
+}
+
 // Visit through the menu. Compare visible controls as well as their owning screens.
-async function screenContract(chrome, waitFor) {
+async function boardHeader(chrome) {
+    return chrome.js(`
+        const visible = s => deep(document,s).filter(e => e.getClientRects().length);
+        const box = e => e.getBoundingClientRect();
+        const center = (a,b,axis,size) => Math.abs(a[axis]+a[size]/2-b[axis]-b[size]/2);
+        const pickers=visible('.kv-picker');
+        if(!pickers.length) throw Error('Missing board selector');
+        for(const picker of pickers){
+            if(picker.querySelector('.kv-step')){
+                for(const step of picker.querySelectorAll('.kv-step')){
+                    const a=box(step), b=box(step.querySelector('.kv-icon'));
+                    if(center(a,b,'x','width')>1 || center(a,b,'y','height')>1)throw Error('Day filter arrow off center');
+                }
+                continue;
+            }
+            const icon=picker.querySelector('.kv-icon');
+            const field=picker.querySelector('select') || picker;
+            const a=box(field), b=box(icon);
+            if(!b.width || Math.abs(a.right-b.right-12)>1 || center(a,b,'y','height')>1 ||
+                getComputedStyle(icon).pointerEvents!=='none' || (field.tagName==='SELECT' && getComputedStyle(field).appearance!=='none'))
+                throw Error('Board chevron must be centered with a 12px inset');
+        }
+        const arrows=visible('.kv-board-date .step');
+        if(arrows.length===2 && Math.abs(box(arrows[0]).top-box(arrows[1]).top)>1)throw Error('Date arrows wrapped');
+        for(const count of visible('.kv-tray .kv-small-muted')){
+            const range=document.createRange();
+            range.selectNodeContents(count);
+            if(range.getClientRects().length!==1 || box(count).right>box(count.closest('.kv-tray')).right)
+                throw Error('Tray count must fit on one line');
+        }
+        const menu=visible('.toolbar[data-board] .menu-button')[0];
+        if(!menu)return null;
+        const a=box(menu), b=box(menu.querySelector('.menu-icon'));
+        if(!b.width || center(a,b,'x','width')>1 || center(a,b,'y','height')>1) throw Error('Menu glyph off center');
+        const bar=box(menu.closest('header'));
+        const actions=visible('.kv-board-actions')[0];
+        if(actions && actions.children.length===2 && actions.querySelectorAll('button').length===2){
+            const [left,right]=Array.from(actions.querySelectorAll('button'),box);
+            if(Math.abs(left.width-right.width)>2 || Math.abs(left.top-right.top)>1 || left.top<a.bottom-1)
+                throw Error('Board actions must share a row below the title');
+        }
+        const last=box(pickers.at(-1));
+        const unit=visible('details.kv-unit')[0];
+        return [bar.height,last.top-bar.top,last.height,last.left,last.width,unit?box(unit).top-bar.top:0].map(Math.round);
+    `);
+}
+
+async function screenContract(chrome, waitFor, recordHeader) {
     const click = async selector => {
         await waitFor(selector);
         await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
     };
     const results = [];
     for (const [route, component, control] of [
-        ['[data-screen="day"]','c-kvell-daily-view','[data-view="rooms"]'],
+        ['[data-screen="day"]','c-kvell-daily-view','.kv-view-picker summary'],
         ['[data-view="week"]','c-kvell-calendar','[data-card="week"]'],
         ['[data-view="month"]','c-kvell-calendar','[data-card="month"]'],
         ['[data-screen="calendar"]','c-kvell-school-year','.year-title'],
         ['[data-screen="setup"]','c-kvell-setup','[data-field="name"]'],
         ['[data-tool="history"]','c-kvell-setup','c-kvell-history']
     ]) {
+        if (route.startsWith('[data-view=')) await click('.kv-view-picker summary');
         await click(route);
         await waitFor(component);
         await waitFor(control);
@@ -906,12 +996,36 @@ async function screenContract(chrome, waitFor) {
             const item = deep(document,'${control}').find(visible);
             if (!item || !visible(root)) throw Error('Hidden screen or control on ${route}');
             const style = getComputedStyle(item);
-            const tabs = deep(document,'[data-view]').filter(visible).map(e=>[e.dataset.view,e.ariaSelected]);
+            const tabs = deep(document,'[data-view]').map(e=>[e.dataset.view,e.ariaSelected]);
             const actions = deep(document,'[data-bar],[data-pick]').filter(visible).map(e=>e.dataset.bar||e.dataset.pick);
             return {tabs,actions,overflow:document.documentElement.scrollWidth>innerWidth,
                 style:[style.fontFamily,style.fontSize,style.fontWeight,style.padding,style.borderRadius,style.lineHeight]};
         `);
         assert.equal(observed.overflow,false,route);
+        if (component === 'c-kvell-daily-view') {
+            await waitFor('c-kvell-room-card c-kvell-person-card .person');
+            recordHeader(await boardHeader(chrome));
+            await click('.kv-view-picker summary');
+            await click('[data-view-toggle]');
+            await waitFor('.scroller');
+            assert(await chrome.js(`
+                const picker=deep(document,'.kv-view-picker summary')[0];
+                return picker.getRootNode().activeElement===picker && picker.textContent.trim()==='Timeline';
+            `),'Timeline must return keyboard focus to the view picker');
+            await click('.kv-view-picker summary');
+            assert(await chrome.js(`
+                const day=deep(document,'[data-view="rooms"]')[0];
+                const b=day.getBoundingClientRect();
+                return day.getRootNode().elementFromPoint(b.left+b.width/2,b.top+b.height/2)===day;
+            `),'Timeline must not cover the Day option');
+            await click('[data-view="rooms"]');
+            await waitFor('.kv-person .person');
+            observed.person = await personAppearance(chrome, '.kv-person .person');
+            if (await chrome.js("return !!deep(document,'[data-gap]').length")) {
+                const gap = await personAppearance(chrome, '[data-gap]');
+                assert.deepEqual(gap.type, observed.person.type, 'Cover and names must use identical typography');
+            }
+        }
         results.push(observed);
     }
     await click('[data-screen="home"]');
@@ -1700,7 +1814,7 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
                 noDots: !board.querySelector('.kv-dot,.kv-dots'),
                 geometry: [...board.querySelectorAll('.column,.card')].map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}),
                 compact: ['.card-line','.card-days'].every(s=>getComputedStyle(get(s)).display==='none'),
-                appearance: ['.column','.card','.card-name','.cards'].map(s=>shape(get(s)))
+                appearance: ['.column','.card','.card-name','.cards'].map(s=>shape(get('.group '+s)))
             };
             name.click();
             return result;

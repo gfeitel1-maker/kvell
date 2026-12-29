@@ -3,7 +3,8 @@
          icon button in the board's corner (corner); the switches made that day, with Put back, and the form are pieces of
          Coverage's day line. -->
     <template lwc:if={showsButton}>
-        <button class="corner-button kv-focus" data-action="switch-hours" aria-label="Switch hours" title="Switch hours" aria-haspopup="dialog" onclick={askToOpen}>
+        <button lwc:if={labeled} class="kv-link kv-focus" data-action="switch-hours" aria-haspopup="dialog" onclick={askToOpen}>Switch hours</button>
+        <button lwc:else class="corner-button kv-focus" data-action="switch-hours" aria-label="Switch hours" title="Switch hours" aria-haspopup="dialog" onclick={askToOpen}>
             <!-- Two arrows trading places, in the house's line icons (kvellNav's set: 16 by 16, strokes in the words' colour). -->
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d={icon}></path></svg>
         </button>

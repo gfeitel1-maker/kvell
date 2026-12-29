@@ -17,6 +17,7 @@ import type { Records, DateText } from 'kvell/types';
 import type { Answer } from 'c/kvellSaveTracker';
 
 export default class KvellDayLine extends LightningElement {
+    @api compact = false;
     @api data: Records | null | undefined;
     @api date: DateText = '';
     @api today: DateText = '';

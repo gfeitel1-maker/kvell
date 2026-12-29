@@ -46,9 +46,11 @@ test('01 Shared board and single visible unplaced name', async () => {
 test('02 Other roles expand and collapse without losing anyone', async () => {
     const { all, one } = await mount();
     for (const count of [2, 1]) {
-        one('.column_out .kv-link').click();
+        one('[data-tray="other"]').click();
         await flush();
         expect(all('.card-name')).toHaveLength(count);
+        expect(one('[data-tray="unplaced"] .kv-small-muted').textContent).toBe('1');
+        expect(one('[data-tray="other"]').getAttribute('aria-expanded')).toBe(String(count === 2));
     }
 });
 
@@ -68,7 +70,7 @@ test('05 Each detail opens the same record by ID even for a duplicate name', asy
     const { el, one, all, open } = await mount();
     const opened = jest.fn();
     el.addEventListener('openteacher', opened);
-    one('.column_out .kv-link').click();
+    one('[data-tray="other"]').click();
     await flush();
     for (let n = 0; n < 4; n++) {
         await open();
@@ -125,4 +127,20 @@ test('10 No shifts and no work weeks are distinct, and strings remain plain text
     await open();
     expect(all('[data-fact] b').map(n => n.textContent)).toEqual(['Instructor', 'No working weeks', '<b>Blue</b>']);
     expect(one('[data-fact] b b')).toBeNull();
+});
+
+test('Primary and secondary trays toggle independently and never duplicate a person', async () => {
+    const { one, all } = await mount();
+    const primary = one('[data-tray="unplaced"]');
+    const secondary = one('[data-tray="other"]');
+    primary.click();
+    await flush();
+    expect(primary.getAttribute('aria-expanded')).toBe('false');
+    secondary.click();
+    await flush();
+    expect(all('.column_out .card-name')).toHaveLength(1);
+    expect(primary.getAttribute('aria-expanded')).toBe('false');
+    primary.click();
+    await flush();
+    expect(new Set(all('.column_out .card').map(c => c.dataset.key)).size).toBe(2);
 });

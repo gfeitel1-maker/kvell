@@ -94,7 +94,7 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen, This week too, opens 
         go(el, 'rooms');
         await flush();
         const acts = qq(el, '.screen-head .bar-actions button');
-        expect(acts.map((b) => [b.textContent, b.className, b.slot || b.parentElement.slot])).toEqual([['Add room', 'kv-button kv-focus', 'actions'], ['Add age group', 'kv-button kv-button_secondary kv-focus', 'actions']]);
+        expect(acts.map((b) => [b.textContent, b.className, b.slot || b.parentElement.slot])).toEqual([['Add room', 'kv-link kv-focus', 'actions'], ['Add age group', 'kv-link kv-focus', 'actions']]);
         acts[0].click();
         await flush();
         expect(Boolean(q(el, 'c-kvell-rooms').shadowRoot.querySelector('form'))).toBe(true);
@@ -214,7 +214,7 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen, This week too, opens 
         await flush();
         go(el, 'rooms');
         await flush();
-        const row = q(el, '.view-bar');
+        const row = q(el, '.toolbar .kv-board-actions');
         expect([q(el, '.screen-head'), Boolean(q(el, '.toolbar')), [...row.querySelectorAll('[data-bar]')].map((b) => b.textContent)]).toEqual([null, true, ['Add room', 'Add age group']]);
         go(el, 'room', { roomId: 'r-pre' });
         await flush();
@@ -355,7 +355,7 @@ describe('SHOW-154 D193 Coverage: one white bar across the top, no right column,
         go(el, 'day');
         await flush();
         const bar = q(el, '.screen-head c-kvell-heading');
-        expect([bar.bar, bar.heading, Boolean(q(el, '.screen-head [slot="start"][role="tablist"]')), Boolean(q(el, '.screen-head [data-nav="next"]')), Boolean(q(el, '.screen-head [data-action="choose-date"]')), q(el, '.view-bar')])
+        expect([bar.bar, bar.heading, Boolean(q(el, '.screen-head .kv-view-picker [role="tablist"]')), Boolean(q(el, '.screen-head [data-nav="next"]')), Boolean(q(el, '.screen-head [data-action="choose-date"]')), q(el, '.view-bar')])
             .toEqual([true, 'Coverage', true, true, true, null]);
         const tools = [...q(el, 'c-kvell-nav').shadowRoot.querySelectorAll('.tool')].map((b) => b.dataset.tool);
         expect([tools, q(el, '[data-action="print-day"]'), q(el, '[data-panel="day-glance"]'), q(el, '.coverage-side'), q(el, '[data-glance]')]).toEqual([['history', 'print'], null, null, null, null]);
@@ -649,7 +649,7 @@ describe('SHOW-740 SHOW-744 ROOMS-717 ROOMS-718 D260 Rooms\' Day and Age group s
         // Each label tied to its list (label for), so a screen reader names the list by it.
         expect(fields.every((f) => f.querySelector('label').htmlFor === f.querySelector('select').id && f.querySelector('select').id)).toBe(true);
         const [day, group] = fields.map((f) => f.querySelector('select'));
-        expect([day.value, day.options[day.selectedIndex].textContent, group.options[group.selectedIndex].textContent]).toEqual(['', 'Every day', 'All']);
+        expect([day.value, day.options[day.selectedIndex].textContent, group.options[group.selectedIndex].textContent]).toEqual(['', 'Every day', 'All age groups']);
         expect([...day.options].map((o) => o.textContent)).toEqual(['Every day', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
         // D260: the board has no title line of its own.
         expect(board(el).shadowRoot.querySelector('.board-title')).toBeNull();
@@ -674,7 +674,7 @@ describe('SHOW-740 SHOW-744 ROOMS-717 ROOMS-718 D260 Rooms\' Day and Age group s
         await flush();
         expect(q(el, '.screen-head')).toBeNull();
         expect(qq(el, '.view-bar .bar-pick label').map((l) => l.textContent)).toEqual(['Day', 'Age group']);
-        expect(qq(el, '.view-bar .bar-actions button').map((b) => b.textContent)).toEqual(['Add room', 'Add age group']);
+        expect(qq(el, '.toolbar .bar-actions button').map((b) => b.textContent)).toEqual(['Add room', 'Add age group']);
         await choose(q(el, '.view-bar select[data-pick="day"]'), '1');
         expect(board(el).day).toBe(1);
     });

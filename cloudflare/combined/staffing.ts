@@ -252,9 +252,6 @@ let wholeWeek = false;
 function missingGroups(d: number) {
     return groups.flatMap((_, k) => intervals(k+1,slot(week, d)).under.length ? [String(k + 1)] : []);
 }
-function atGoal(d: number) {
-    return groups.filter((_, k) => count(k+1,slot(week, d))>=ideal).length;
-}
 const busy = (i:number,d:number) => get(7,i) || (get(6,i) && dayOf(d)===2);
 function readPool(d:number){return poolDay(profile.room,seasonDates[d],start,end);}
 function pool(d:number){return (paint?.pool??readPool)(d);}
@@ -399,9 +396,9 @@ function relief() {
         const options=candidates.map(({i,source,decision})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
             staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(rosterRelief(source,d)).join(', ')+')':'')+
             (decision==='review' ? 'Refresh shared staffing before moving. '+btn('Review in Coverage','edit:'+day) : btn('Assign '+person(i),'relief:'+i+':'+g))));
-        return card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
+        return '<div data-group-relief="'+g+'">'+card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
-            (!options.length?'<p>No free counselor or '+campWords.room+' with a spare. Review duties in Coverage.</p>':''));
+            (!options.length?'<p>No free counselor or '+campWords.room+' with a spare. Review duties in Coverage.</p>':''))+'</div>';
     });
     return shortages.join('')+(duties.length?card('Duty coverage',duties.join('')):'');
 }
@@ -480,7 +477,7 @@ function impact(i:number,target:number,span:boolean) {
                 if(schedule.length>1)throw new Error('Edit the separate shifts in Post coverage first.');
                 const [presence]=schedule;
                 if(intervals(source,d).staffing.some(s=>s.have<=s.need && presence.spans.some(t=>t.start<s.end&&t.end>s.start)))
-                    warnings.push(days[k]+': '+group(source)+' may need relief.');
+                    warnings.push(days[k]+': '+group(source)+' may need coverage.');
                 continue;
             }
             const decision=reliefDecision(minimum,local,reliefNames(source,d).length);
@@ -496,11 +493,15 @@ function impact(i:number,target:number,span:boolean) {
 function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
     const hours={open:wallTime(window.start),close:window.end==='24:00'?window.end:wallTime(window.end)};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
-        const shifts=intervals(k+1,currentSlot());
+        const d=currentSlot(),g=k+1;
+        const shifts=intervals(g,d);
+        const local=postStaff(g,d).filter(s=>s.start<window.end && s.end>window.start)
+            .map(s=>({name:s.name,note:posts ? clockSpan(s.start,s.end) : '',duty:s.note}));
+        const partial=partialFor(g,d).filter(s=>s.start<window.end && s.end>window.start).map(s=>({name:s.name,note:'Shared · '+s.window}));
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
-            staffing,under,
+            staffing,under,staffNames:[...local,...reliefNames(g,d).map(name=>({name,note:'Shared'})),...partial],
             overrides:[],noLead:[]};
     })};
 }
@@ -515,11 +516,10 @@ function board() {
         const missing = missingGroups(d);
         return missing.length ? row(missing.map(id => group(Number(id))).join(', '), btn('View '+label,'edit:'+d)) : '';
     });
-    const counts = (groups.length-missingGroups(day).length)+' of '+groups.length+' '+campWords.rooms+' covered';
-    const status = counts + (posts ? '' : ' · '+atGoal(day)+' with '+ideal+'+');
-    const switchView = viewDay ? btn('Placements','layout:0') : btn('Back to day','layout:1');
-    const tools = '<div class="kv-actions"><span class="kv-small-strong" data-day-summary>'+status+'</span>'+
-        switchView+(profile.shared ? btn('Shared staffing','room') : '')+'</div>';
+    const link = 'kv-link kv-focus';
+    const switchView = viewDay ? btn('Placements','layout:0',link) : btn('Back to day','layout:1');
+    const tools = '<div class="kv-actions" data-open-places="'+missingGroups(day).length+'">'+
+        switchView+(profile.shared ? btn('Shared staffing','room',link) : '')+'</div>';
     const scope = '<div class="kv-actions">'+tab('This day','scope:0',!wholeWeek)+tab('Whole week','scope:1',wholeWeek)+'</div>';
     const shifts = renderList(partial, t => row(t.name,esc(groups[t.group].name)+' · '+t.window));
     const away = renderList(staff, (_,i) => job(i)===off ? row(person(i),btn('Cancel time off','clear:'+i)) : '');
@@ -904,6 +904,8 @@ type SharedScreen = {
     owner:boolean;
     submitRequest?:(request:StaffRequest)=>Promise<{outcome:string;message?:string}>;
     grid?:DayPlan[];
+    receipt?: {roomId:string; label:string; undo:boolean; date:string};
+    revert:()=>void;
     coverageView:string;
     season:{dates:string[]; title:string};
     initialDay:string;
@@ -1050,6 +1052,8 @@ function present(target: HTMLElement | null) {
             missing:groups.filter((_,k)=>intervals(k+1,d).under.length).map(g=>g.name),
             out:staff.filter((_,i)=>placed(i,d)===off).map(p=>p.name)
         }])):undefined,
+        receipt:receipt && {roomId:String(receipt.group),label:receipt.label,undo:!!receipt.restore,date:receipt.date},
+        revert:()=>run('revert'),
         grid:!closed && page==='day' && coverageView==='rooms' && viewDay ? gridWindows(start,end).map((window,i)=>coveragePlan(addDays(today,i),window)):undefined,
         screen: page,
         data: closed ? { words, teachers: [], rooms: [] } : data,
@@ -1140,12 +1144,33 @@ function present(target: HTMLElement | null) {
     });
 }
 export function refreshCamp(){reviewedWork='';show();}
+type Receipt = { group:number; date:string; label:string; restore?:()=>void };
+let receipt:Receipt|undefined;
+let lastHome: { person:number; before:number; after:number }|undefined;
+function assigned(i:number,d:number,g:number,restore:()=>void,from=start) {
+    if(page!=='day'||!viewDay||coverageView!=='rooms')return;
+    const expected=JSON.stringify(segments(i,d));
+    receipt={group:g,date:addDays(seasonDates[d],from>='24:00'?1:0),label:staff[i].name+' assigned',restore:()=>{
+        if(d!==currentSlot()||busy(i,d)||JSON.stringify(segments(i,d))!==expected)
+            throw new Error('Assignment changed. Review coverage before making another move.');
+        const prior=destination(i,d);
+        restore();
+        trackDay(i,d,prior);
+    }};
+}
 function show() {
     reconcile();
     remember();
     el('access').textContent = get(3) ? 'Owner · switch' : 'Director · switch';
     const today=localToday(), open=currentOpenDay(today);
-    el('notice').textContent = message || (week===weekOf(open) && seasonDates[open]!==today ? 'Not open today. Showing the next working week.' : '');
+    el('notice').textContent = receipt ? '' : message || (week===weekOf(open) && seasonDates[open]!==today ? 'Not open today. Showing the next working week.' : '');
+    if(page==='rooms' && lastHome) {
+        const undo=document.createElement('button');
+        undo.className='kv-link kv-focus';
+        undo.dataset['action']='undo-home';
+        undo.textContent='Undo';
+        el('notice').append(' ',undo);
+    }
     pendingShifts.clear();
     paint=renderReads();
     try {
@@ -1225,14 +1250,14 @@ function saveDesk(action:string,val:(key:string)=>string){
     let i=Number(x);
     if(relief){
         const spare=deskSpares(d,g)[Number(val('person'))-1];
-        if(!spare)throw new Error('Choose available staff for relief.');
+        if(!spare)throw new Error('Choose available staff to cover this shift.');
         i=spare.id;
         const gap=intervals(g,d).under[Number(z)];
         if(Number(y)!==d || !gap || from>=gap.end || until<=gap.start)
             throw new Error('Choose a shift that covers part or all of this gap.');
         const away=training(d).find(t=>postPresence(i,{start:from,end:until},t).note);
         if(away)
-            throw new Error('Relief overlaps a '+away.label.toLowerCase()+'. Adjust the times or choose another person.');
+            throw new Error('This shift overlaps a '+away.label.toLowerCase()+'. Adjust the times or choose another person.');
     }
     if(!staff[i] || (!relief && Number(z)!==d))throw new Error(err[1]);
     const before=destination(i,d);
@@ -1257,6 +1282,13 @@ function saveDesk(action:string,val:(key:string)=>string){
     }
     if(code)throw new Error(code===1?'Check the post and hours. Shifts cannot overlap.':err[code]);
     trackDay(i,d,before);
+    if(relief)assigned(i,d,g,()=>{
+        if(!source.group)act(3,i,0,d);
+        else {
+            const result=engine.desk_leg(i,d,schedule.length,0,0,0,open,close);
+            if(result)throw new Error(err[result]);
+        }
+    },from);
     const text=staff[i].name+' · '+labelDay(d)+' · '+itinerary(i,d);
     if(!relief && before.place!==destination(i,d).place)record('Schedules',text);
     return text+(seasonDates[d]>=localToday()?'. Check To send.':'.');
@@ -1298,9 +1330,18 @@ function action(a: string, f = new FormData()) {
     const i = Number(x);
     const val = (k: string) => String(f.get(k) ?? '').trim();
     const name = val('name');
+    const homeMove=lastHome;
+    lastHome=undefined;
+    const last=receipt;
+    receipt=undefined;
     message = '';
     review='';
     switch (op) {
+        case 'revert':
+            if(!last?.restore || page!=='day')return;
+            last.restore();
+            receipt={group:last.group,date:last.date,label:'Assignment undone'};
+            break;
         case 'editgroup':
         case 'editunit':
             editingGroup = { kind: op === 'editgroup' ? 'group' : 'unit', index: i, unit: Number(a.split(':')[2] ?? 1) - 1 };
@@ -1432,10 +1473,19 @@ function action(a: string, f = new FormData()) {
                         (dates.length===1?' day':' days')+'. Check To send.';
                     break;
                 }
-                case 'home':
-                    act(14, i, +val('group'));
+                case 'home': {
+                    const before=get(8,i), after=+val('group');
+                    act(14,i,after);
+                    if(page==='rooms' && before!==after)lastHome={person:i,before,after};
                     message = 'Home '+campWords.room+' updated. Daily coverage is unchanged.';
                     break;
+                }
+                case 'undo-home': {
+                    if(page!=='rooms'||!homeMove||get(8,homeMove.person)!==homeMove.after)return;
+                    act(14,homeMove.person,homeMove.before);
+                    message='Placement undone. Daily coverage is unchanged.';
+                    break;
+                }
                 case 'release-duty':
                     act(25,i,0,currentSlot());
                     message='Cover released. Review this duty.';
@@ -1456,7 +1506,9 @@ function action(a: string, f = new FormData()) {
                     const g=Number(a.split(':')[2]), d=currentSlot();
                     if(staff[i].role!=='Counselor')throw new Error(err[1]);
                     const before=destination(i,d);
+                    const previous=job(i);
                     act(19,i,g,d);
+                    assigned(i,d,g,()=>act(3,i,previous,d));
                     trackDay(i,d,before);
                     message=staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(seasonDates[d]>=localToday()?' Check To send.':'');
                     break;
@@ -1579,16 +1631,31 @@ function action(a: string, f = new FormData()) {
     if(message && ['staff','home','group','unit','setup','commit'].includes(op))
         record(['group','unit'].includes(op)?'Rooms':'Teachers',message+(name?' · '+name:''));
     show();
-    if(op==='review'){
+    if(page==='rooms' && (lastHome || (op==='undo-home' && homeMove))) {
+        const move=lastHome ?? homeMove;
+        const board=el('content').querySelector('c-kvell-rooms')?.shadowRoot?.querySelector('c-kvell-usual-rooms') as (HTMLElement & {cardName(id:string):HTMLElement|null})|null;
+        if(move)queueMicrotask(()=>{
+            const button=board?.cardName(String(move.person+1));
+            button?.focus({preventScroll:true});
+            button?.scrollIntoView({block:'nearest',inline:'nearest'});
+        });
+    }else if(op==='review'){
         el('content').querySelector<HTMLButtonElement>('[data-action="disable"]')?.focus();
-    }else if (message || op === 'go' || op === 'edit') window.scrollTo(0, 0);
+    }else if (!receipt && (message || op === 'go' || op === 'edit')) window.scrollTo(0, 0);
 }
 function run(a: string, f?: FormData) {
     try {
         action(a, f);
     } catch (e) {
         if (/^(assign|proceed|home|relief|placeOpen):/.test(a)) show();
-        el('notice').textContent = e instanceof Error ? e.message : 'Check this action.';
+        const failure=e instanceof Error ? e.message : 'Check this action.';
+        const error=el('content').querySelector<HTMLElement>('dialog[open] [role="alert"]');
+        if(error){
+            error.hidden=false;
+            error.textContent=failure;
+            return;
+        }
+        el('notice').textContent = failure;
         el('notice').scrollIntoView({ block: 'nearest' });
     }
 }
@@ -1598,7 +1665,8 @@ el('workspace').addEventListener('submit', (e) => {
     if(target.dataset['action']?.startsWith('staff:')) return submitStaff(target,new FormData(target));
     run(target.dataset['action']!, new FormData(target));
 });
-el('workspace').addEventListener('click', (e) => {
+el('camp-app').addEventListener('click', (e) => {
+    if (!(e.target as HTMLElement).closest('#workspace, [data-open-places]')) return;
     const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fitness]');
     if(button && fitness && page==='setup')return editFitness(button,staff);
     const chip=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-week-index]');
@@ -1611,6 +1679,10 @@ el('workspace').addEventListener('click', (e) => {
     if (target) run(target.dataset['action']!);
 });
 el('workspace').addEventListener('input', (e) => {
+    if (e.target instanceof HTMLSelectElement && e.target.form?.dataset['action']?.startsWith('relieve:')) {
+        const person = e.target.selectedIndex > 0 ? e.target.selectedOptions[0].text : 'staff';
+        e.target.form.querySelector('button')!.textContent = 'Assign ' + person;
+    }
     const editor=(e.target as HTMLElement).closest<HTMLFormElement>('form[data-action^="staff:"]');
     if(editor) staffFields(editor);
     if(e.target instanceof HTMLInputElement && e.target.id==='find-staff'){

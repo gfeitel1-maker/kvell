@@ -125,6 +125,7 @@ export default class KvellShiftSwitch extends LightningElement {
     _date: DateText = '';
     @api today: DateText = '';
     /** D253: the corner's icon button only, not the day line's switches and form. */
+    @api labeled = false;
     @api corner = false;
 
     icon = SWITCH_ICON;
