@@ -14,7 +14,7 @@ import { addDays, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
-import type { CoveragePerson, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
+import type { CoverageOpening, CoveragePerson, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
 // Only reserved fixture IDs can enter a shared room.
 type Engine = {
@@ -508,7 +508,7 @@ function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
-            staffing,under,staffNames:[...local.values(),...pool(d).staff.filter(t=>t.group===g).map(t=>({name:t.personName})),...partial.values()],
+            staffing,under,staffNames:[...local.values(),...pool(d).staff.filter(t=>t.group===g).map((t): CoveragePerson=>({name:t.personName})),...partial.values()],
             overrides:[],noLead:[]};
     })};
 }
@@ -923,7 +923,7 @@ type SharedScreen = {
     screen: string;
     data: Records;
     today: string;
-    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[]; reviewDuties?: boolean; openings?: { roomId:string; start:string; end:string; short:number }[] }[];
+    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[]; reviewDuties?: boolean; openings?: CoverageOpening[] }[];
     blocked: boolean;
     plan: { all: string; summary: string };
     onDay(date: string): void;

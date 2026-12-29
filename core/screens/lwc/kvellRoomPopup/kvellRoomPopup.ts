@@ -7,7 +7,7 @@ import { plain } from 'c/kvellSearch';
 import { lostTimes, availableText, absentText, mayHaveChangedText, NOT_AVAILABLE } from 'c/kvellWhere';
 import { lengthOf } from 'c/kvellFieldErrors';
 import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
-import type { Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, CoverOption, Override, Frozen } from 'kvell/types';
+import type { PlaceStretch, Id, TimeText, DateText, Records, DayPlan, PlannedPlace, PlannedTeacher, Segment, Stretch, CouldGoIn, CoverOption, Override, Frozen } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 
 /** a room or special program, as the frame lists them */
@@ -167,7 +167,7 @@ export default class KvellRoomPopup extends LightningElement {
     @api data: Records | undefined;
     @api date: DateText | undefined;
     @api plan: DayPlan | Frozen<DayPlan> | undefined;
-    @api request: { roomId: Id, start: TimeText, end: TimeText, fine?: Override | null } | undefined;
+    @api request: (PlaceStretch & { fine?: Override | null }) | undefined;
     @api covers: readonly PopupCover[] = [];
     @api rooms: readonly PopupPlace[] = [];
     @api teachers: readonly PopupTeacher[] = [];

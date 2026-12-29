@@ -6,7 +6,7 @@ import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, COLUMN_PX, timeRange, hourMarks, cov
 import { clock, longDate, toMinutes } from 'c/kvellDateTime';
 import { inPlaceOrder, nextPlaceUnder, coverPlaceId } from 'c/coveragePlaces';
 import { youngestFirst, groupNames } from 'c/kvellRoomFacts';
-import type { CoveragePerson, Id, DateText, TimeText, Cover, AgeGroup } from 'kvell/types';
+import type { PlaceStretch, CoveragePerson, Id, DateText, TimeText, Cover, AgeGroup } from 'kvell/types';
 import type { CenterWords } from 'c/kvellWords';
 import type { Plan, Planned, GridStretch } from 'c/kvellGrid';
 import type { Change } from 'c/kvellChangeWords';
@@ -26,7 +26,8 @@ const BEFORE_NOW = 30; // minutes shown above now when today opens on it (D184)
 /** a room or special program, as placesById gives it (or as the plan names one it doesn't hold) */
 export type DayPlace = { id: Id, name?: string, place?: string, napStart?: TimeText | null, napEnd?: TimeText | null, ageGroupIds?: readonly Id[] | null, kind?: string, displayOrder?: number | null };
 /** a stretch of a room's day */
-export type Chosen = { roomId: Id, start: TimeText, end: TimeText };
+export type Chosen = PlaceStretch;
+type PersonCard = CoveragePerson & { editable: boolean | '' | undefined, key: string };
 /** what the grid is drawn from */
 export type Input = { plan?: Plan, rooms?: readonly DayPlace[], ageGroups?: readonly AgeGroup[], words?: CenterWords, covers?: readonly Cover[], chosen: Chosen | null,
   now: TimeText | null, width: number, view: number, active: string | null, focusRoom?: Id | null };
@@ -50,9 +51,9 @@ export type Layout = { columns: Column[], groups: Group[], lead: Column[], chose
   gridStyle: string, bodyStyle: string, expand: Expand | null, nowLine: { style: string, label: string } | null,
   firstUnder: { left: number, right: number, top: number } | null, nowTop: number | null, start: string | null, active?: string | null };
 /** a room marked fine, from the details */
-export type FineDetail = { roomId: Id, start: TimeText, end: TimeText, note?: string };
+export type FineDetail = PlaceStretch & { note?: string };
 /** an element of the grid, with what its data- attributes say */
-export type Stamped = HTMLElement & { dataset: { roomId?: Id, start?: TimeText, end?: TimeText, nav?: string } };
+export type Stamped = HTMLElement & { dataset: Partial<PlaceStretch> & { nav?: string } };
 
 /**
  * The daily view (D42): one day, every room, showing what a decision needs and letting the admin
@@ -177,7 +178,7 @@ export default class KvellDailyView extends LightningElement {
                 ...s, time: clock(s.start) + '–' + clock(s.end)
             }));
             return { unit: column.group, id: column.id, name: column.name, receipt: this.receipt?.roomId === column.id ? this.receipt : undefined, gaps, open: gaps.length ? 'true' : undefined,
-                empty: !staff.length && !gaps.length, notice, staff: staff.map(({ id, name }, i) => ({ id, name, editable: id && names.has(id), key: column.id + '-' + i })) };
+                empty: !staff.length && !gaps.length, notice, staff: staff.map(({ id, name }, i): PersonCard => ({ id, name, editable: id && names.has(id), key: column.id + '-' + i })) };
         }).sort((a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id)));
     }
 
@@ -583,7 +584,7 @@ export default class KvellDailyView extends LightningElement {
     }
 
     /** A stretch chosen: its details open in place, or, chosen again, they collapse. */
-    handleStretch(event: { currentTarget: { dataset: { roomId?: Id, start?: TimeText, end?: TimeText, assign?: string, expanded?: string, fine?: string } } }) {
+    handleStretch(event: { currentTarget: { dataset: PlaceStretch & { assign?: string, expanded?: string, fine?: string } } }) {
         const { roomId, start, end, assign, expanded, fine } = event.currentTarget.dataset;
         if (expanded === 'true') {
             this.dispatchEvent(new CustomEvent('collapse'));
@@ -591,10 +592,10 @@ export default class KvellDailyView extends LightningElement {
         }
         if (fine === 'true') {
             // Marked fine: Assign cover, where the frame gives the mark to see and remove (ACT-61).
-            this.dispatchEvent(new CustomEvent('assigncover', { detail: { roomId, start, end } }));
+            this.dispatchEvent(new CustomEvent<PlaceStretch>('assigncover', { detail: { roomId, start, end } }));
             return;
         }
-        this.dispatchEvent(new CustomEvent(assign === 'true' ? 'assigncover' : 'showcovers', { detail: { roomId, start, end } }));
+        this.dispatchEvent(new CustomEvent<PlaceStretch>(assign === 'true' ? 'assigncover' : 'showcovers', { detail: { roomId, start, end } }));
     }
 
     /**
