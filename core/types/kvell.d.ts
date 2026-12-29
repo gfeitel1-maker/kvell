@@ -13,6 +13,13 @@
 export type DateText = string;
 /** "HH:MM", in the center's own wall-clock time. */
 export type TimeText = string;
+
+// ACT-7. Targets are exclusive. Access and revision are supplied separately by the host.
+type CoverInterval = { date: DateText, start: TimeText, end: TimeText };
+export type SchoolCover = CoverInterval & { teacherId: Id } &
+    ({ roomId: Id, programId?: never } | { programId: Id, roomId?: never });
+export type StaffingCover = CoverInterval & { kind: 'group' | 'post', person: number, target: number };
+export type AssignCover = Readonly<SchoolCover | StaffingCover>;
 export type Id = string;
 
 /** From one date to another, both included. */

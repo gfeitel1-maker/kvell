@@ -1858,6 +1858,28 @@
             "change": { "erase": "t1", "name": "Kim Sample", "location": "c1", "words": { "teacher": "educator", "room": "studio" } },
             "answer": { "ok": true, "said": "Erased a person's details. Some of their details may still be in other text: an email address or mobile another educator also has." },
             "fields": { "overrides": { "$made.o0": { "Note__c": "Former teacher: 555-0142, kim@example.com" } } }
+        },
+        {
+            "name": "ACT-7 a nonexistent service date rolls back the entire cover change",
+            "change": { "label": "Added covers", "steps": [
+                { "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2028-02-29", "start": "10:00", "end": "11:00" },
+                { "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2027-02-29", "start": "11:00", "end": "12:00" }
+            ] },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose a date." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "ACT-7 a timestamp cannot stand in for a cover date",
+            "change": { "label": "Added a cover", "steps": [{ "op": "cover", "teacherId": "t2", "roomId": "r1", "date": "2026-12-07 00:00:00", "start": "10:00", "end": "11:00" }] },
+            "answer": { "ok": false, "kind": "refused", "message": "Choose a date." },
+            "counts": { "covers": 2 }
+        },
+        {
+            "name": "ACT-7 a real leap day saves as the requested service date",
+            "change": { "label": "Added a cover", "area": "Covers", "action": "Added", "steps": [{ "op": "cover", "ref": "cover", "teacherId": "t2", "roomId": "r1", "date": "2028-02-29", "start": "10:00", "end": "11:00" }] },
+            "answer": { "ok": true },
+            "counts": { "covers": 3 },
+            "fields": { "covers": { "$made.cover": { "Date__c": "2028-02-29", "Room__c": "r1", "Teacher__c": "t2" } } }
         }
     ],
     "fieldCases": [

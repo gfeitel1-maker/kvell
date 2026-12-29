@@ -1402,9 +1402,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function cover(step, seen, made) {
         const { teacherId, roomId, programId, date } = step;
         if (!teacherId) throw refused(`Choose ${aWord('teacher', 'teacher')}.`);
-        if (roomId && programId) throw refused(`Choose ${aWord('room', 'room')} or ${aWord('program', 'special program')}, not both.`);
+        if (roomId != null && programId != null) throw refused(`Choose ${aWord('room', 'room')} or ${aWord('program', 'special program')}, not both.`);
         if (!roomId && !programId) throw refused(`Choose ${aWord('room', 'room')}.`);
-        if (!date) throw refused('Choose a date.');
+        if (!isDate(date)) throw refused('Choose a date.');
         if (!step.start) throw refused('Choose a start time.');
         if (!step.end) throw refused('Choose an end time.');
         const start = wallClock(step.start);

@@ -208,7 +208,7 @@ export type Errors = FieldErrors & { openWeekdays?: string };
 
 /**
  * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48) and absence
- * reasons; special days are the Calendar's alone (D264). Its sections are tabs in the frame's top bar (D226, SHOW-760),
+ * reasons; special days are the Calendar's alone (D264). Its sections are tabs in the frame's deck (D226, SHOW-760),
  * told to the frame by `sections` and opened by `openSection`; the chosen section takes the page, and a
  * thing chosen in it (a reason) opens in the side panel beside it (SHOW-761), as
  * Messages' wording does (kvellMessageWording). Every section saves as the admin works (D108, SHOW-134): a change is sent when the admin
@@ -231,6 +231,13 @@ export default class KvellSetup extends LightningElement {
     @api breakIndex = 0;
     assignmentDraft?: CenterValues;
     assignmentBreak?: number;
+
+    /** Restore a rejected department edit without resending. */
+    @api
+    restoreSettings({ name, start, end, breaks }: { name: string, start: string, end: string, breaks: number }) {
+        this.assignmentDraft = { ...this.centerDraft, name, openTime: start, closeTime: end };
+        this.assignmentBreak = breaks;
+    }
 
     get assignmentSubpage() {
         return this.assignmentSection && this.assignmentSection !== 'setup';
@@ -266,7 +273,7 @@ export default class KvellSetup extends LightningElement {
     locationSent = ''; // ... and its name
     section: Section = 'center';
     chosenReason: string | null = null; // D226: the reason open in the side panel (reason-<n>), or none
-    sectionsTold = ''; // the sections as last told to the frame, whose top bar draws them as tabs (D226)
+    sectionsTold = ''; // the sections as last told to the frame, whose deck draws them as tabs (D226)
     newReason = '';
     newReasonTaken = false; // the new reason kept from before was taken back
     addErrors: FieldErrors = {}; // the new reason's own error (it isn't part of the list until added)
@@ -546,7 +553,7 @@ export default class KvellSetup extends LightningElement {
         return `${Word('absence', this.words)} ${word('reasons', this.words)}`;
     }
 
-    /** The sections, by name only: the frame draws them as tabs in Setup's top bar (D226, SHOW-760). */
+    /** The sections, by name only: the frame draws them as tabs in Setup's deck (D226, SHOW-760). */
     get sections() {
         return [
             // D265, D266, D267: the center's own word for itself, each word capitalized as every tab is ("Your Center",
@@ -750,7 +757,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * A section's tab chosen in the frame's top bar (D226, SHOW-760). Another section: what can be saved in
+     * A section's tab chosen in the frame's deck (D226, SHOW-760). Another section: what can be saved in
      * this one is (its change finished), the rest kept as it is (SHOW-134). A refused change isn't sent
      * again by moving on: Try again does that.
      */
@@ -1898,7 +1905,7 @@ export default class KvellSetup extends LightningElement {
 
     renderedCallback() {
         if (this.assignmentSection) return;
-        // D226: the frame draws the sections as tabs in Setup's top bar, told again whenever they change.
+        // D226: the frame draws the sections as tabs in Setup's deck, told again whenever they change.
         const told = JSON.stringify(this.sections);
         if (told !== this.sectionsTold) {
             this.sectionsTold = told;

@@ -45,17 +45,38 @@ destination and sign-in separately. Record gaps and remove temporary access with
 ## Choose independent departments
 
 Run `node cloudflare/combined/build.mjs ../my-site --only security front-desk` with one or more
-of `eclc`, `camp`, `front-desk`, `security`, `fitness` in display order. Use a fresh directory and serve
+of `eclc`, `camp`, `front-desk`, `security`, `fitness`, `facilities` in display order. Use a fresh directory and serve
 its root over HTTP with directory indexes. A single selection opens directly. Multiple
 selections share a department menu. Leaving a department resets its fictional data.
 Open departments in separate tabs to keep work visible. No shared staffing or persistence
 is included. Never combine this output with a previous installation or room worker.
 Verify each selected link and confirm the output contains no unselected department folders.
 
+### Try a local post department
+
+Build `node cloudflare/combined/build.mjs ../my-preview --only facilities`. Use only
+fictional data on loopback. In Setup change the hours to 22:00–06:00. Coverage
+should show the shift on its opening date. Technician 2 can work in the Plant
+room. Technician 1 and Relief 1 should be excluded there and allowed in the
+Workshop. Reload to reset. Shared staffing, saved installations and the combined
+preview exclude this local example.
+
+To try another, copy the Facilities entry in `localExamples` in
+[editions.ts](cloudflare/combined/editions.ts). Choose a unique lowercase ID
+using letters, digits and hyphens, starting with a letter. Change the name and
+words, set minimum and ideal staffing from 1 to 99, and keep imports disabled.
+Each inner list under `posts` names the posts in one area. The example creates
+one job per post in list order, then relief jobs. Both post and job numbers
+start at 1 across all areas. Include the home job in each restricted post's
+`jobs` list and review the numbers after reordering. Omit a restriction to
+allow any job. Set `overnight` to true to allow an earlier closing time.
+Use `--only` with the new ID in a fresh directory. Repeat the checks above
+with the new names and a permitted and refused placement.
+
 ### Persist an independent installation
 
 Use `node cloudflare/combined/build.mjs ../my-site --install camp front-desk` with
-any selected departments. Keep the pinned Node runtime. Serve the fresh directory
+any of `eclc`, `camp`, `front-desk`, `security` and `fitness`. Keep the pinned Node runtime. Serve the fresh directory
 at its own HTTPS origin and route the paths below to your authenticated backend.
 A static host alone cannot save. The combined site and `--only` examples stay ephemeral.
 

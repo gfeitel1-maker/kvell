@@ -20,7 +20,7 @@ import { KvellAnswer } from './session.ts';
 import { NoAnswer } from './salesforce.ts';
 import type { Answer } from './salesforce.ts';
 import type { KvellSession, Held, Confirming } from './session.ts';
-import type { Records } from 'kvell/types';
+import type { Records, SchoolCover } from 'kvell/types';
 
 type Request = NonNullable<Records['requests']>[number];
 type Message = NonNullable<Records['messages']>[number];
@@ -288,6 +288,7 @@ async function stretchOptions(session: KvellSession, args: Args) {
     const room = placeArg(session, args.room);
     const problem = timeProblem(start, end);
     if (problem) throw new Refusal(problem);
+    if (!start || !end) throw new Refusal('Choose a start and end for coverage.');
     if (room.kind === 'program') {
         // API-23: a special program is covered only on a day it runs, within its hours there.
         const running = planDay(data, date).rooms.find((r) => r.kind === 'program' && r.programId === room.id);
@@ -295,7 +296,7 @@ async function stretchOptions(session: KvellSession, args: Args) {
         if (!running) throw new Refusal(`${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`);
     } else if (!room.active) throw new Refusal(`${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`);
     // R14, R11: a stretch the rules refuse is refused in words, never listed as nobody.
-    const { refused, options } = coverFor(data, date, room.id, start as string, end as string); // casts: start and end are required inputs (callTool checks)
+    const { refused, options } = coverFor(data, date, room.id, start, end);
     if (refused) {
         throw new Refusal(timeWords(refused) ?? (room.kind === 'program'
             ? `${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`
@@ -443,7 +444,8 @@ async function assignCover(session: KvellSession, args: Args, ctx: Confirming): 
     if (!option) throw new Refusal(`${teacher.name.trim()} isn't one of the ${word('teachers', data.words)} Assign cover lists (only active ${word('teachers', data.words)} can cover).`);
     // API-23: a cover for a special program names it (programId), never as a room (ACT-67).
     const place = coverPlaceFields(data, room.id);
-    const result = await session.save({ type: 'addCover', cover: { teacherId: teacher.id, ...place, date, start, end } as unknown as { date?: string } }, ctx); // a cast: kvellSave's Change names only the cover's date, and this one carries who and where too
+    const cover: SchoolCover = { teacherId: teacher.id, ...place, date, start, end };
+    const result = await session.save({ type: 'addCover', cover }, ctx);
     const shown = `What Assign cover showed for them: ${optionText(option, data, room).slice(option.name.trim().length + 2)}.`;
     const answer = await afterChange(session, result, `${teacher.name.trim()} is now ${word('covering', data.words)} ${room.name.trim()}, ${spoken(start, end)}. ${shown}`, date);
     return answer;

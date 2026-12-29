@@ -1,6 +1,6 @@
 <template>
     <div lwc:if={hasData} class={setupClass}>
-        <!-- D226: Setup's sections are tabs in the frame's top bar (kvellApp, SHOW-760); the page is the section, and the side
+        <!-- D226: Setup's sections are tabs in the frame's deck (kvellApp, SHOW-760); the page is the section, and the side
              panel, only while something in it is chosen, holds that thing (SHOW-761). History is the last section (HIST-12). -->
         <!-- D262: History holds the day's changes, then Back up or move in a card of its own (FILE-9). -->
         <div lwc:if={isHistory} class="history-page kv-main">
@@ -16,7 +16,7 @@
         <!-- D116, D226: Messages: the section's settings in the wording's card, a message's wording opened in the side panel beside it. -->
         <c-kvell-message-wording lwc:if={isChannels} class="wording kv-main" label={channelsTitle} data={data} today={today} saved={saved} outer-status={statusShown} onsave={passImportSave}>
             <div class="channels-form" onkeydown={sectionKey}>
-                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{channelsTitle}</h2></div>
+                <div class="kv-list-head sr"><h2 class="kv-title" tabindex="-1" data-heading>{channelsTitle}</h2></div>
                 <p lwc:if={hasErrors} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>
                 <!-- Its status is said in the wording's one status line, under these settings. -->
                 <p class="kv-label intro">{channelsNote}</p>
@@ -65,9 +65,9 @@
         </c-kvell-message-wording>
 
         <!-- The import stays on the page while another section shows (it may still be saving, SHOW-35), so the form is only put out of sight for History and Messages. -->
-        <section class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
+        <section data-deck-form class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
             <!-- D227, SHOW-762: every section headed the same way, then its one error summary, then its status line (SHOW-190). -->
-            <div lwc:if={sharedHead} class="kv-list-head">
+            <div lwc:if={sharedHead} class="kv-list-head sr">
                 <h2 class="kv-title" tabindex="-1" data-heading>{sectionHeading}</h2>
             </div>
             <p lwc:if={summaryHere} class="kv-error kv-error-summary summary" role="alert">{errorSummary}</p>

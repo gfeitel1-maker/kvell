@@ -9,6 +9,27 @@ use crate::change::{NOTHING, entry, obj, or};
 use crate::time::{civil_from_days, days_from_civil};
 use crate::{Door, Host, Step, Stop, changed, refused};
 
+/// ACT-7, ACCESS-38: the record looked up, checked for conflicts and saved is the same target.
+enum CoverTarget {
+    Room(Value),
+    Program(Value),
+}
+
+impl CoverTarget {
+    fn field(&self) -> &'static str {
+        match self {
+            Self::Room(_) => "Room__c",
+            Self::Program(_) => "Program__c",
+        }
+    }
+
+    fn id(&self) -> &Value {
+        match self {
+            Self::Room(id) | Self::Program(id) => id,
+        }
+    }
+}
+
 const WEEKDAY_NAMES: [&str; 7] = [
     "Sunday",
     "Monday",
@@ -254,17 +275,19 @@ impl<H: Host> Door<H> {
         if !teacher_id.truthy() {
             return refused(format!("Choose {}.", self.a_word("teacher", "teacher")));
         }
-        if room_id.truthy() && program_id.truthy() {
-            return refused(format!(
-                "Choose {} or {}, not both.",
-                self.a_word("room", "room"),
-                self.a_word("program", "special program")
-            ));
-        }
-        if !room_id.truthy() && !program_id.truthy() {
-            return refused(format!("Choose {}.", self.a_word("room", "room")));
-        }
-        if !date.truthy() {
+        let target = match (!room_id.is_nullish(), !program_id.is_nullish()) {
+            (true, false) if room_id.truthy() => CoverTarget::Room(room_id),
+            (false, true) if program_id.truthy() => CoverTarget::Program(program_id),
+            (true, true) => {
+                return refused(format!(
+                    "Choose {} or {}, not both.",
+                    self.a_word("room", "room"),
+                    self.a_word("program", "special program")
+                ));
+            }
+            _ => return refused(format!("Choose {}.", self.a_word("room", "room"))),
+        };
+        if !date.as_str().is_some_and(crate::fields::is_date) {
             return refused("Choose a date.");
         }
         if !step.get("start").truthy() {
@@ -304,25 +327,20 @@ impl<H: Host> Door<H> {
                 spoken(&held.get("Start_Time__c"), &held.get("End_Time__c"))
             ));
         }
-        let (list, place_id) = if program_id.truthy() {
-            ("programs", program_id.clone())
-        } else {
-            ("rooms", program_id.or_else(room_id.clone()))
+        let (list, key, fallback) = match &target {
+            CoverTarget::Room(_) => ("rooms", "room", "room"),
+            CoverTarget::Program(_) => ("programs", "program", "special program"),
         };
-        let Some(place) = self.find(list, &place_id) else {
-            let what = if program_id.truthy() {
-                self.word("program", "special program")
-            } else {
-                self.word("room", "room")
-            };
+        let Some(place) = self.find(list, target.id()) else {
+            let what = self.word(key, fallback);
             return refused(format!("That {what} is no longer available."));
         };
         let place_name = place.get("Name").to_text();
         if self.since(&place, seen) {
             return changed(self.changed_text(&place, &place_name, NOTHING));
         }
-        if program_id.truthy() {
-            self.program_days_unchanged(&program_id, &place_name, seen)?;
+        if let CoverTarget::Program(id) = &target {
+            self.program_days_unchanged(id, &place_name, seen)?;
         }
         let overlaps = |s: &Value, e: &Value| at(s) < at(&end) && at(e) > at(&start);
         for other in self.kept.records.get("covers") {
@@ -333,10 +351,7 @@ impl<H: Host> Door<H> {
                 continue;
             }
             let same_teacher = other.get("Teacher__c").same(&teacher_id);
-            let same = same_teacher
-                || (other.get("Room__c").truthy() && other.get("Room__c").same(&room_id))
-                || (other.get("Program__c").truthy() && other.get("Program__c").same(&program_id));
-            if !same {
+            if !same_teacher && !other.get(target.field()).same(target.id()) {
                 continue;
             }
             let other_place = if other.get("Program__c").truthy() {
@@ -419,11 +434,7 @@ impl<H: Host> Door<H> {
             ));
         }
         let mut fields = Object::of(vec![("Teacher__c", teacher_id)]);
-        if program_id.truthy() {
-            fields.set("Program__c", program_id);
-        } else {
-            fields.set("Room__c", room_id);
-        }
+        fields.set(target.field(), target.id().clone());
         fields.set("Date__c", date);
         fields.set("Start_Time__c", start.clone());
         fields.set("End_Time__c", end.clone());

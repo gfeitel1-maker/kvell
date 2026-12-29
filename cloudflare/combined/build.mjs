@@ -12,7 +12,7 @@ import { localProfile } from './department.ts';
 import assert from 'node:assert/strict';
 
 // Standalone builds exclude the school adapter and room service.
-import { editions, selection } from './editions.ts';
+import { editions, installedSelection, selection, localExamples } from './editions.ts';
 
 const localOnly = rooms => ({
     name: 'local-assignment-host',
@@ -38,7 +38,7 @@ const localOnly = rooms => ({
 });
 
 function standalonePage(html, edition, rooms) {
-    const title = editions.get(edition);
+    const title = selection([edition]).get(edition);
     assert(title);
     const page = html.replace('<html lang="en">', '<html lang="en" data-edition="'+edition+'">')
         .replace(/<section id="school"[\s\S]*?<\/section>/, '')
@@ -57,6 +57,9 @@ function checkLocal(file, edition, rooms) {
     assert.deepEqual(html,['index.html']);
     for (const [id, fixture] of [['camp','Willow Day Camp'],['camp','Woodworking'],['camp','Liv Moss'],['camp','Pathfinders'],['front-desk','Welcome Center'],['security','Campus Security'],['fitness','Community Fitness'],['fitness','Strength class']]) {
         assert.equal(js.includes(fixture), id === edition, fixture);
+    }
+    for (const {id,name} of localExamples) {
+        assert.equal(js.includes('"name": '+JSON.stringify(name)), id === edition, name);
     }
 }
 
@@ -123,7 +126,7 @@ function installedPage(page) {
 
 let engine;
 // Only the combined synthetic host offers these destinations. Independent builds stay local.
-const directory = [...selection(['eclc', ...editions.keys()])].map(([key, label]) => {
+const directory = [...installedSelection(['eclc', ...editions.keys()])].map(([key, label]) => {
     if (key === 'eclc') return {key, label, places:'Rooms', path:'/'};
     const {words} = localProfile(key);
     const places = words.rooms[0].toUpperCase() + words.rooms.slice(1);
@@ -210,7 +213,7 @@ async function build(destination, edition, previous, installed = false, rooms = 
 }
 
 async function independent(destination, ids, installed) {
-    const selected = selection(ids);
+    const selected = installed ? installedSelection(ids) : selection(ids);
     const root = resolve(destination);
 
     const copy = (from, to) => copyFileSync(from, join(root, to));

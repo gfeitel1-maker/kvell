@@ -112,7 +112,7 @@
                  it is, the date between its arrows where the screen moves through dates, the screen's main actions and the
                  search at the right end, the saved line under it; the screen takes the width under it. -->
             <div lwc:if={showBar} class="screen-head">
-                <c-kvell-heading bar data-board={boardKind} single-row={setupTabsInBar} ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={searchTeachers} rooms={searchRooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} refusal={headRefusal} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
+                <c-kvell-heading bar data-board={boardKind} ways={lineWays} kind={barKind} heading={title} day={dateLabel} words={words} teachers={searchTeachers} rooms={searchRooms} absence={absenceOffer} undo-shown={undoShown} undo-disabled={undoDisabled} undo-title={undoTitle} note={headNote} refusal={headRefusal} locations={locations} location={location} overview={isOverview} leaving={leaving} onchoose={openFound} onundo={undo} onlocation={pickLocation} onoverview={openOverview} onquery={typed}>
                     <!-- D218: the way back, on a chosen person's or room's screen. -->
                     <button lwc:if={backLabel} slot="back" class="kv-link kv-link_back kv-focus" data-action="back" onclick={goBack}>{backLabel}</button>
                     <!-- D200: the saved line, after Undo: what it doesn't say, and the ways on (U12). -->
@@ -121,14 +121,8 @@
                         <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
                         <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
                     </span>
-                    <!-- D226, D261: Setup's sections, after the title on the same row, while the bar has room for them (SHOW-760). -->
-                    <div lwc:if={setupTabsInBar} slot="start" class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
-                        <template for:each={setupTabs} for:item="t">
-                            <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
-                        </template>
-                    </div>
                     <!-- D260: the screen's pick lists (Rooms' Day and Age group): the house's select, its label in view beside it. -->
-                    <div lwc:elseif={barPicksInBar} slot="start" data-board={boardKind} class="bar-picks">
+                    <div lwc:if={barPicksInBar} slot="start" data-board={boardKind} class="bar-picks">
                         <template for:each={barPicks} for:item="p">
                             <div key={p.key} class="kv-field bar-pick">
                                 <label for={p.id}>{p.label}</label>
@@ -283,19 +277,26 @@
                 <c-kvell-to-send lwc:if={isToSend} class="page" onbar={takeBar} onbarfocus={focusBarAction} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}>
                 </c-kvell-to-send>
                 <c-kvell-overview lwc:if={isOverview} class="page" rows={overview} label={overviewLabel} onopen={openLocation}></c-kvell-overview>
-                <!-- Setup (D226, SHOW-760): its sections are tabs in the top bar after the title; where the bar has no room
-                     for them, and at 900px and narrower, in the line under it. -->
-                <div lwc:if={isSetup} class="setup-page">
-                    <div lwc:if={setupTabsBelow} class="view-bar">
-                        <div class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
-                            <template for:each={setupTabs} for:item="t">
-                                <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
-                            </template>
-                        </div>
+                <!-- D358: one deck around the installed editor or the department's own Setup slot. -->
+                <div lwc:if={isSetup} class="setup-page kv-deck">
+                    <div class="kv-tabs" role="tablist" aria-label="Setup sections" onkeydown={moveSetupTab}>
+                        <template for:each={setupTabs} for:item="t">
+                            <button key={t.key} role="tab" class="kv-tab kv-focus" aria-selected={t.selected} aria-controls="setup-view" tabindex={t.tabIndex} aria-label={t.name} data-section={t.key} onclick={chooseSetupTab}>{t.label}<span lwc:if={t.unsaved} class="kv-tag tab-tag">{t.unsaved}</span></button>
+                        </template>
                     </div>
-                    <div id="setup-view" role="tabpanel" aria-label={setupPanelLabel}>
+                    <div id="setup-view" role="tabpanel" aria-label={setupPanelLabel} class="kv-card kv-surface kv-deck-page" ontouchstart={beginSetupSwipe} ontouchend={endSetupSwipe}>
+                        <div class="kv-deck-head kv-screen-only" onkeydown={moveSetupHeading}>
+                            <h2 class="kv-title" tabindex="-1" data-chapter>{setupPanelLabel}</h2>
+                            <div lwc:if={nextSetupLabel} class="kv-deck-arrows">
+                                <button class="kv-button kv-button_secondary kv-focus" aria-label="Previous section" onclick={previousSetup}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                                <button class="kv-button kv-button_secondary kv-focus" aria-label="Next section" onclick={nextSetup}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                            </div>
+                        </div>
                         <template lwc:if={department}><slot name="setup"></slot></template>
                         <c-kvell-setup lwc:else class="page" data={data} today={today} from={newYearFrom} onnewyear={setNewYear} start-section={target.startSection} history={history} onneedhistory={passNeedHistory} saved={saved} locations={locations} access={access} form-link={formLink} onneedformlink={passNeedFormLink} file-work={fileWork} onkvellfile={passFile} onneedaccess={passNeedAccess} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay} onsections={takeSetupSections}></c-kvell-setup>
+                        <div lwc:if={nextSetupLabel} class="kv-deck-footer kv-screen-only">
+                            <button class="kv-link kv-link_forward kv-focus" onclick={nextSetup}>{nextSetupLabel}</button>
+                        </div>
                     </div>
                 </div>
                 <c-kvell-people lwc:if={isPeople} class="page" onbar={takeBar} people={people} onpeoplework={passPeopleWork}></c-kvell-people>

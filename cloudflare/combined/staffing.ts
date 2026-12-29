@@ -1,3 +1,4 @@
+import { staffingCover } from 'c/kvellAssignCover';
 import {expand,row,field,form,select,esc} from './controls.ts';
 import { editFitness, fitnessForm, validateFitness, readFitness, type Fitness } from './fitness.ts';
 import { openStorage } from './storage.ts';
@@ -910,7 +911,7 @@ type SharedScreen = {
     week: string;
     name: string;
     breaks:number;
-    onSettings(values:{name:string;start:string;end:string;breaks:number}): Promise<void>;
+    onSettings(values:{name:string;start:string;end:string;breaks:number}): Promise<boolean>;
     onQueue(change: QueueAction, settle:(ok:boolean,said:string)=>void): Promise<void>;
     onNavigate(key: string, id?: string): void;
     screen: string;
@@ -1017,28 +1018,28 @@ function present(target: HTMLElement | null) {
         }:undefined,
         target, breaks,
         async onSettings(values){
-            if(isClosed()||page!=='setup')return;
+            if(isClosed()||page!=='setup')return false;
             const edit=++settingsEdit;
             const name=values.name.trim();
             const notice=el('notice');
             if(!name||!validClock(values.start)||!validClock(values.end)||values.start===values.end||
                 (!profile.overnight && values.start>values.end)){
                 notice.textContent=profile.overnight?'Enter a name and different opening and closing times.':'Enter a name and valid hours with a later closing time. Changes were not saved.';
-                return;
+                return false;
             }
             const open=toMinutes(values.start),close=serviceMinute(toMinutes(values.end),open);
             const closing=toTime(close);
             if(!breakPolicy(values.breaks,values.start,closing)){
                 notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
-                return;
+                return false;
             }
             if (fitness) {
                 try { validateFitness(fitness,values.start,closing,staff); }
-                catch (error) { notice.textContent=(error as Error).message; return; }
+                catch (error) { notice.textContent=(error as Error).message; return false; }
             }
             if(posts && engine.desk_hours(open,close)){
                 notice.textContent='These hours would cut off a saved shift. Edit the shift first.';
-                return;
+                return false;
             }
             if(name!==camp||start!==values.start||end!==closing||breaks!==values.breaks){
                 camp=name;
@@ -1050,9 +1051,11 @@ function present(target: HTMLElement | null) {
             }
             if(storage){
                 notice.textContent='Saving…';
-                if (!await storage.confirmed() || edit!==settingsEdit || page!=='setup') return;
+                if (!await storage.confirmed() || edit!==settingsEdit) return false;
+                if (page!=='setup') return true;
             }
             notice.textContent=profile.words.center+' settings saved.'+(profile.overnight?' '+clockSpan(start,end):'');
+            return true;
         },
         history:log, coverageView, initialDay:seasonDates[currentOpenDay()]??localToday(),currentDate:localToday(),
         season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(seasonDates.length-1)},
@@ -1283,7 +1286,8 @@ function saveDesk(action:string,val:(key:string)=>string){
         if(!at||at<=source.start||at>=source.end)throw new Error('Choose a handoff inside this shift.');
         code=engine.desk_split(i,d,index,target,minutes(at),open,close);
     }else if(relief){
-        code=engine.desk_leg(i,d,source.group?schedule.length:0,g,minutes(from),minutes(until),open,close);
+        const cover=staffingCover({kind:'post',person:i,target:g,date:seasonDates[d],start:from,end:until});
+        code=engine.desk_leg(cover.person,d,source.group?schedule.length:0,cover.target,cover.from,cover.until,open,close);
     }else{
         code=engine.desk_leg(i,d,op==='leg'?schedule.length:index,op==='remove'?0:op==='leg'?target:g,
             timed?minutes(from):0,timed?minutes(until):0,open,close);
@@ -1512,10 +1516,11 @@ function action(a: string, f = new FormData()) {
                 }
                 case 'relief': {
                     const g=Number(a.split(':')[2]), d=currentSlot();
-                    if(staff[i].role!=='Counselor')throw new Error(err[1]);
+                    if(!groups[g-1] || staff[i]?.role!=='Counselor')throw new Error(err[1]);
                     const before=destination(i,d);
                     const previous=job(i);
-                    act(19,i,g,d);
+                    const cover=staffingCover({kind:'group',person:i,target:g,date:seasonDates[d],start,end});
+                    act(19,cover.person,cover.target,d);
                     assigned(i,d,g,()=>act(3,i,previous,d));
                     trackDay(i,d,before);
                     message=staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(seasonDates[d]>=localToday()?' Check To send.':'');

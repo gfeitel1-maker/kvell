@@ -1,4 +1,5 @@
 import type { Staff } from './staffingState.ts';
+import { localExamples } from './editions.ts';
 import { locations } from './room.ts';
 import { openWeekdays, type Weekdays } from './calendar.ts';
 
@@ -10,6 +11,9 @@ export type AssignmentProfile = Readonly<{
     minimum: number;
     ideal: number;
     imports: 'allowed' | 'disabled';
+    posts?: string[][];
+    overnight?: boolean;
+    restrictions?: {post:number; jobs:number[]}[];
 }>;
 
 export const campProfile: AssignmentProfile = {
@@ -102,7 +106,7 @@ function example(posts?:PostExample) {
 }
 
 const securityProfile: AssignmentProfile = {
-    ...deskProfile, name:'Campus Security', weekdays:[1,2,3,4,5],
+    ...deskProfile, name:'Campus Security', overnight:true, restrictions:[{post:2,jobs:[4,5,6,7]}], weekdays:[1,2,3,4,5],
     words:{...deskProfile.words,center:'Security',teacher:'officer',teachers:'officers'},
 };
 const securityExample = {
@@ -110,7 +114,7 @@ const securityExample = {
     posts:[['Main entrance','Visitor gate']], away:{...deskExample.away,label:'Patrol'},
 };
 const fitnessProfile: AssignmentProfile = {
-    ...deskProfile, name:'Community Fitness', weekdays:[1,2,3,4,5], minimum:1, ideal:2,
+    ...deskProfile, name:'Community Fitness', restrictions:[{post:3,jobs:[4,6]}], weekdays:[1,2,3,4,5], minimum:1, ideal:2,
     words:{...deskProfile.words,center:'Fitness',teacher:'team member'},
 };
 const fitnessExample: PostExample = {
@@ -124,9 +128,28 @@ const fitnessExample: PostExample = {
 };
 export function localProfile(id:string) {
     const profiles = new Map([['fitness',fitnessProfile],['security',securityProfile],['camp',campProfile],['front-desk',deskProfile]]);
-    const selected = profiles.get(id);
+    const selected = profiles.get(id) ?? localExamples.find(p => p.id === id);
     if (!selected) throw new Error('Unknown department');
     return {...assignmentProfile(selected), room:undefined, shared:false};
+}
+
+// One fictional job per post in area order. Keep enough relief for the sample leave request.
+function localPosts({posts,words,ideal,imports}:AssignmentProfile):PostExample | undefined {
+    if (posts === undefined) return;
+    if (imports !== 'disabled' || ideal > 99 || !Array.isArray(posts) || !posts.length ||
+        posts.some(area => !Array.isArray(area) || !area.length ||
+            area.some(name => typeof name !== 'string' || !/^[A-Za-z][A-Za-z0-9 -]{0,60}$/.test(name))))
+        throw new Error('Invalid example posts');
+    const names = posts.flat();
+    if (new Set(names).size !== names.length) throw new Error('Duplicate example post');
+    const role = words.teacher[0].toUpperCase()+words.teacher.slice(1);
+    return {
+        roles:[role,'On call'], units:posts.map((_,i)=>words.ageGroup+' '+(i+1)), posts,
+        teams:names.map((_,i)=>[role+' '+(i+1)]),
+        relief:Array.from({length:Math.max(1,4-names.length)},(_,i)=>'Relief '+(i+1)),
+        peak:{start:'16:00',need:ideal},
+        away:{person:0,start:'15:45',end:'16:15',label:'Break'},
+    };
 }
 
 export function assignmentProfile(profile: AssignmentProfile) {
@@ -138,12 +161,22 @@ export function assignmentProfile(profile: AssignmentProfile) {
         )) throw new Error('Invalid assignment profile');
     // Only explicit fixtures have a shared pool. Job links remain a separate capability.
     const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
-    const posts: PostExample | undefined = profile===fitnessProfile ? fitnessExample : profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : undefined;
+    const posts: PostExample | undefined = profile===fitnessProfile ? fitnessExample : profile===deskProfile ? deskExample : profile===securityProfile ? securityExample : localPosts(profile);
+    const seed = example(posts);
+    const { overnight = false, restrictions = [] } = profile;
+    if (typeof overnight !== 'boolean' || !Array.isArray(restrictions) || (!posts && (overnight || restrictions.length)))
+        throw new Error('Invalid post policy');
+    const seen = new Set<number>();
+    for (const {post,jobs} of restrictions) {
+        if (!Number.isInteger(post) || post < 1 || post > seed.groups.length || seen.has(post) ||
+            !Array.isArray(jobs) || new Set(jobs).size !== jobs.length ||
+            jobs.some(id=>!Number.isInteger(id) || id < 1 || id > seed.jobs.length) ||
+            seed.jobs.some(({home},i)=>home === post && !jobs.includes(i+1)))
+            throw new Error('Invalid example clearance list');
+        seen.add(post);
+    }
     return {
-        example: example(posts),
-        overnight: profile===securityProfile,
-        // Only these seeded jobs hold the visitor gate clearance in the example.
-        restrictions: profile===fitnessProfile ? [{post:3, jobs:[4,6]}] : profile===securityProfile ? [{post:2, jobs:[4,5,6,7]}] : [],
+        example: seed, overnight, restrictions: restrictions.map(({post,jobs})=>({post,jobs:[...jobs]})),
         posts: posts && { peak: posts.peak, away: posts.away, session: posts.session },
         minimum, ideal, words, name, weekdays: openWeekdays(profile.weekdays),
         canImport: imports === 'allowed', room, shared: room!==undefined,

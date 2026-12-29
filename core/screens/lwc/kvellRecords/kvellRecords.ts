@@ -1,3 +1,4 @@
+import { schoolCover } from 'c/kvellAssignCover';
 import { parseWords, wordsFor } from 'c/kvellWords';
 import { sheetOf } from 'c/kvellKinds';
 import { splitDates } from 'c/kvellDateTime';
@@ -588,10 +589,7 @@ const LINK_KINDS: Record<string, [string, string]> = { room: ['ageGroupIds', 'ro
  */
 export function toDoorSteps(change: Change | null | undefined, data: Records | null | undefined): Record<string, unknown>[] {
     if (change?.type === 'addCover') {
-        // An addCover change always carries its cover (kvellCoverSession, kvellTeacherWeek).
-        const { teacherId, roomId, programId, date, start, end } = change.cover as Fields;
-        // ACT-67: a cover for a special program names it instead of a room.
-        const cover = programId ? { op: 'cover', ref: 'cover', teacherId, programId, date, start, end } : { op: 'cover', ref: 'cover', teacherId, roomId, date, start, end };
+        const cover = { op: 'cover', ref: 'cover', ...schoolCover(change.cover) };
         // ACT-83 (D195, R43): a break or planning time the admin chose to skip for the cover goes with it, in one change.
         const dayChanges = change.dayChanges as Change[] | undefined;
         return dayChanges?.length ? [cover, ...toDoorSteps({ type: 'saveRecords', changes: dayChanges }, data)] : [cover];
@@ -604,7 +602,7 @@ export function toDoorSteps(change: Change | null | undefined, data: Records | n
         const { teacherId, standsInFor, date, pieces, blockIds } = change.standIn as Fields;
         // A stand-in's pieces are its stretches, as kvellStandIn sends them.
         return ((pieces ?? []) as { programId?: Id, roomId?: Id, start: string, end: string }[]).map((p, i) => ({
-            op: 'cover', ref: `cover${i}`, teacherId, ...(p.programId ? { programId: p.programId } : { roomId: p.roomId }), date, start: p.start, end: p.end, standsInFor,
+            op: 'cover', ref: `cover${i}`, ...schoolCover({ ...p, teacherId, date }), standsInFor,
             standInBlocks: blockIds ?? []
         }));
     }

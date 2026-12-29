@@ -29,6 +29,9 @@
             "c/kvellAskFirst": [
                 "./core/screens/lwc/kvellAskFirst/kvellAskFirst"
             ],
+            "c/kvellAssignCover": [
+                "./core/screens/lwc/kvellAssignCover/kvellAssignCover"
+            ],
             "c/kvellAutosave": [
                 "./core/screens/lwc/kvellAutosave/kvellAutosave"
             ],

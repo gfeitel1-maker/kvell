@@ -195,7 +195,11 @@ describe('Kvell in Salesforce', () => {
         const el = render();
         await flush();
         expect(alertText(el)).toBe('Choose a date range of up to two months.');
-        const cover = { type: 'addCover', cover: {} };
+        save(el, { type: 'addCover', cover: {} });
+        await settle();
+        expect(alertText(el)).toBe('Choose a staff member.');
+        expect(applyChange).not.toHaveBeenCalled();
+        const cover = { type: 'addCover', cover: { teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' } };
         applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'End Time must be after Start Time.' });
         save(el, cover);
         await settle();
