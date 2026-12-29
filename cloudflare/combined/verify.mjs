@@ -256,7 +256,7 @@ export async function verify(out) {
                     const tone=getComputedStyle(label).getPropertyValue('--kv-'+(label.classList.contains('kv-today-name')?'blue':'ink')).trim();
                     const rgb=tone.match(/^#([0-9a-f]{6})$/i)?.[1].match(/../g).map(h=>parseInt(h,16));
                     return {selected:box(selected),label:box(label),labelColor:rgb?'rgb('+rgb.join(', ')+')':tone,
-                        panels,nav,dates:tiles.map(t=>t.querySelector('.day-name').textContent),look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
+                        panels,nav,dates:tiles.map(t=>t.querySelector('.day-name').textContent + t.dataset.date),look:[...actions.map(box),box(heading),box(first('c-kvell-nav').shadowRoot.querySelector('[data-screen="home"]')),box(week),box(tiles[0]),box(tiles[0].querySelector('.day-name'))],
                         edges:[Math.round(rect.left),Math.round(document.documentElement.clientWidth-rect.right)],sizes:tiles.map(t=>[t.offsetWidth,t.offsetHeight]),
                         overflow:document.documentElement.scrollWidth>innerWidth};
                 `);
@@ -313,7 +313,7 @@ export async function verify(out) {
                     return [...root.querySelectorAll('[data-count], [data-panel="rooms"], [data-panel="plan"] [data-action]')]
                         .map(el=>el.dataset.count||el.dataset.action||el.dataset.panel);
                 `);
-                assert.deepEqual(actions, ['coverage','timeOff','messages','requests','rooms','print','email','text'],
+                assert.deepEqual(actions, ['rooms','print','email','text','coverage','timeOff','messages','requests'],
                     'Missing weekly actions at ' + width);
                 for (const i of [0, 1]) {
                     const sizes = metrics.sizes.map((d) => d[i]);
@@ -390,7 +390,16 @@ export async function verify(out) {
             await waitFor(selector);
             await chrome.js('deep(document,'+JSON.stringify(selector)+')[0].click()');
         };
+        assert.equal(await chrome.js("return deep(document,'.moment b')[0].textContent"), '1 needed in 1 post');
         await deskClick('.room[data-room-id="1"]');
+        await waitFor('dialog[open][data-room-id="1"]');
+        assert.deepEqual(await chrome.js(`
+            const box = document.querySelector('dialog[open][data-room-id="1"]');
+            const fields = box.querySelector('form').elements;
+            const result = [box.dataset.start,box.dataset.end,fields.start.value,fields.end.value,box.contains(document.activeElement)];
+            box.close();
+            return result;
+        `), ['16:00','16:15','16:00','16:15',true], 'This week opens the exact post interval');
         await waitFor('c-kvell-daily-view');
         await sleep(100);
         assert.equal(await chrome.js("return deep(document,'c-kvell-daily-view')[0].shadowRoot.activeElement?.dataset.roomId"),'1',

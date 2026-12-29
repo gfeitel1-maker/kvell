@@ -1,11 +1,12 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView, startPlace, startDay, weekPlace, weekCounts } from 'c/kvellRoundUp';
 import { planText } from 'c/kvellPrintDay';
-import { word, Word, Plural } from 'c/kvellWords';
+import { word, Word, Plural, count } from 'c/kvellWords';
 import { onRulesBack, dayStatus } from 'c/kvellRules';
 import { heldDay, holdsAll } from 'c/coverageHeld';
+import { isProgram } from 'c/coveragePlaces';
 import { closedDayText } from 'c/kvellGrid';
-import { addDays, weekdayOf, shortDate } from 'c/kvellDateTime';
+import { addDays, weekdayOf, shortDate, weekdayName, clock, clockSpan, toMinutes } from 'c/kvellDateTime';
 import { tellBar } from 'c/kvellBar';
 import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
 import type { Records, Id, DateText } from 'kvell/types';
@@ -33,9 +34,11 @@ export type Start = ReturnType<typeof startPlace>;
 
 export type Week = ReturnType<typeof weekPlace>;
 
+type Opening = { roomId: Id, start: string, end: string, short: number, detail?: string };
+
 export type AssignmentWeek = {
     data: Records, today: DateText, blocked: boolean,
-    days: { date: DateText, name: string, line: string, chosen: boolean, missing: string[], absent: string[] }[],
+    days: { date: DateText, name: string, line: string, chosen: boolean, missing: string[], absent: string[], openings?: Opening[] }[],
     plan: { all: string, summary: string }
 };
 
@@ -47,26 +50,16 @@ export type Sheet = 'messages' | 'requests' | 'out';
 export type BarAction = import('c/kvellBar').BarAction;
 
 /**
- * This week, the short start place (D207, D214, SHOW-630; called Today before D214): pictures and
- * numbers, its work done in the pop-ups over it. Under the frame's top bar (D218), which holds its week's dates,
- * in this order: the four counts for the week (D237, SHOW-634): Coverage, the rooms short in the week, opening
- * Coverage's Week; Time off, how many are out this week (D256, SHOW-632); Messages, the messages to send; and
- * Requests, the time-off requests to approve; the last three each opening a pop-up over This week, holding who
- * is out with their days, To send's own list or Time off's New list (SHOW-643); then the school week, a day for
- * each day the center opens, its numbers in a row ("10 under · 0 absent", D252), one of them chosen (SHOW-641:
- * today, or the next open day when today is closed, SHOW-640), with arrows to the weeks before and after; right
- * under the days (D236), the rooms short on the chosen day as plain cards of one size, each saying "Short on
- * coverage" (D252, SHOW-631), a room chosen opening its pop-up over This week (SHOW-70); then the chosen day's
- * plan in one quiet row (SHOW-644). A name in Time off's pop-up opens that person's pop-up (SHOW-633), with their week a link away
- * and, for someone out a whole day, who is in their place or could be (SHOW-161). Everything shown is worked
- * out by the round-up (kvellRoundUp's roundUp, startPlace, weekPlace and weekCounts) from the rules' plans;
- * nothing is counted here. The plan is All rooms or Daily summary, to print, email or text (D111): Email and
- * Text open the admin's own apps with the plan filled in; Kvell sends nothing.
+ * This week (SHOW-630): choose an open day, then open any of its staffing gaps.
+ * The first start time groups the people needed across distinct rooms and programs.
+ * Later intervals, the chosen day's print and sharing controls (SHOW-644) and
+ * the four weekly counts (SHOW-634) follow. Time off, Messages and Requests open
+ * their lists here (SHOW-632, SHOW-643). Coverage opens the week.
  *
  * Inputs: `data` (the rules input with its `range`), `today`, `now` (the center's clock, "09:30", or null),
  * `phone`, `saved` (the answer to a change sent with a token, for the stand-in and the two lists), `locations`.
  * Events: `openday` { date, roomId?, start?, end?, view? }: a room short opens its pop-up over This week at its
- * first gap still to come (start, end) on the chosen day (the frame draws it, SHOW-70); Coverage's count opens
+ * selected gap (start, end) on the chosen day (the frame draws it, SHOW-70); Coverage's count opens
  * the week on Coverage's Week (view 'week'); a day named in a list's note opens on Coverage. `navigate`
  * { screen, teacherId?, startTab? }: Time off's pop-up opens Time off's absences, Requests' its New list, a person's week opens
  * `teacher`, a list's own links their screens. `daychange`: another day or week chosen (ACT-16: what the
@@ -79,16 +72,18 @@ export default class KvellHome extends LightningElement {
     view: ReturnType<typeof roundUp> = emptyView();
     start: Start = emptyStart();
     week: Week = emptyWeek();
+    lastOpening?: { roomId: Id, start: string, end: string };
     counts: Counts = emptyCounts();
     picked: DateText | null = null; // SHOW-641: the day the admin chose; null is the start day (today, or the next open day)
     weekFrom: DateText | null = null; // SHOW-641: the Monday of the week moved to with the arrows; null is the start day's
     focusDate: DateText | null = null; // SHOW-641: the days' one Tab stop (roving), once the admin has moved it with the arrows
-    focusDay = false; // the Tab stop takes focus once drawn
+    moveFocusToDay = false; // the Tab stop takes focus once drawn
     shown: DateText | null = null; // the chosen day as worked out: the day the rooms short, the counts and the plan are for
     asked = ''; // the week whose records were last asked for (needdata), once each
     input: Input = { data: undefined, today: undefined, now: null };
     // A director-led roster supplies its day summaries without running classroom counts.
     roster?: AssignmentWeek;
+    focusDay = this.describeOpenings([]);
     @api
     get assignmentWeek() { return this.roster; }
     set assignmentWeek(value: AssignmentWeek | undefined) {
@@ -113,6 +108,7 @@ export default class KvellHome extends LightningElement {
         }));
         this.start = { ...emptyStart(), open: true, short, title: Word('rooms', data.words) + ' short on ' + selected.name,
             calm: 'Every ' + word('room', data.words) + ' has someone assigned.' };
+        this.focusDay = this.describeOpenings(selected.openings ?? short.map(r => ({ roomId: r.id, start: r.start, end: r.end, short: 1 })));
         const drafts = (data.messages ?? []).filter(m => m.status === 'draft').length;
         const requestsWaiting = (data.requests ?? []).filter(r => r.status === 'new').length;
         this.counts = weekCounts({ data, week: this.week, view: { drafts, requestsWaiting, failed: 0 } });
@@ -129,9 +125,9 @@ export default class KvellHome extends LightningElement {
     get assignmentDays() { return this.roster?.days; }
     get plannedDays() {
         if (!this.assignmentDays) return this.week.days;
-        return this.assignmentDays.map(({ date, name, line, chosen }) => ({
-            date, name, line, closed: false, current: String(chosen), label: `${name}, ${line}`,
-            className: `day kv-target kv-focus${chosen ? ' kv-selected' : ''}`, nameClass: 'day-name',
+        return this.assignmentDays.map(({ date, name, line, chosen, missing }) => ({
+            date, name, line, short: new Set(missing).size, closed: false, current: String(chosen), label: `${name}, ${line}`,
+            className: `day kv-target kv-focus${chosen ? ' kv-selected' : ''}`, nameClass: date === this.input.today ? 'day-name kv-today-name kv-small-strong' : 'day-name kv-small-strong',
             facts: [{ key: 'staff', text: line, className: '' }]
         }));
     }
@@ -198,6 +194,7 @@ export default class KvellHome extends LightningElement {
         if (!data || !today) {
             this.view = emptyView();
             this.start = emptyStart();
+            this.focusDay = this.describeOpenings([]);
             this.week = emptyWeek();
             this.counts = emptyCounts();
             this.shown = null;
@@ -214,6 +211,48 @@ export default class KvellHome extends LightningElement {
         this.view = roundUp({ data, today: day });
         this.start = startPlace({ data, today: day, from: today, now: day === today ? now : null });
         this.counts = weekCounts({ data, week: this.week, view: this.view });
+        const plan = heldDay(data, day).plan;
+        // The engine splits under when the quantity changes. The grid's problem
+        // stretches combine adjacent quantities, which would overstate the first need.
+        const openings = this.start.short.flatMap(({ id }) => {
+            const room = plan?.rooms.find(r => r.roomId === id);
+            return (room?.under ?? []).filter(gap => day !== today || !now || toMinutes(gap.end) > toMinutes(now)).map(gap => {
+                const names = plan?.teachers.filter(t => t.homeRoomId === id && t.segments.some(s =>
+                    s.place === 'absent' && s.start < gap.end && s.end > gap.start
+                )).map(t => data.teachers?.find(person => person.id === t.teacherId)?.name).filter(Boolean);
+                return { roomId: id, ...gap, detail: names?.length ? names.join(' & ') + ' out' : '' };
+            });
+        });
+        this.focusDay = this.describeOpenings(openings);
+    }
+
+    describeOpenings(openings: Opening[]) {
+        const normalized = (time: string) => time ? String(Number(time.slice(0, 2)) % 24).padStart(2, '0') + time.slice(2) : '';
+        const names = new Map(this.start.short.map(r => [r.id, r.name]));
+        const rows = openings.filter(o => o.short > 0 && names.has(o.roomId))
+            .sort((a, b) => a.start.localeCompare(b.start))
+            .map(({ roomId: id, start, end, short, detail }) => {
+                const name = names.get(id);
+                // Overnight shifts keep their extended hours for the placement board.
+                const nextDay = end >= '24:00' ? ' next day' : '';
+                const range = clockSpan(normalized(start), normalized(end)) + nextDay || 'All day';
+                const finish = end === '12:00' ? 'noon' : clock(normalized(end)).replace(':00', '');
+                const until = finish ? `${short} needed until ${finish}${nextDay}` : `${short} needed`;
+                return { id, start, end, short, name, key: JSON.stringify([id, start, end]), range,
+                    detail: detail || '', until, label: `Find cover for ${name}, ${range}, ${short} needed` };
+            });
+        const first = rows[0]?.start;
+        const initial = rows.filter(r => r.start === first);
+        const later = rows.slice(initial.length);
+        const [time, period] = first ? clock(normalized(first)).replace(':00', '').split(' ') : ['All day', ''];
+        const total = initial.reduce((n, r) => n + r.short, 0);
+        const locations = new Set(initial.map(r => r.id));
+        const programs = [...locations].filter(id => isProgram(this.input.data, id)).length;
+        const places = [locations.size > programs && count(locations.size - programs, 'room', this.words),
+            programs && count(programs, 'program', this.words)].filter(Boolean).join(' and ');
+        const day = this.shown && this.shown !== this.input.today ? weekdayName(this.shown) : 'today';
+        return { initial, later, hasLater: !!later.length, time, period,
+            headline: `${total} needed in ${places}`, laterTitle: `Later ${day}` };
     }
 
     get words() {
@@ -280,7 +319,10 @@ export default class KvellHome extends LightningElement {
         const open = this.plannedDays.filter((d) => !d.closed).map((d) => d.date);
         const chosen = this.assignmentDays?.find((d) => d.chosen)?.date ?? this.week.chosen;
         const stop = open.includes(this.focusDate as DateText) ? this.focusDate : open.includes(chosen as DateText) ? chosen : open[0];
-        return this.plannedDays.map((d) => ({ ...d, tabIndex: d.date === stop ? '0' : '-1' }));
+        return this.plannedDays.map((d) => ({ ...d, nameClass: d.nameClass.includes('kv-small-strong') ? d.nameClass : d.nameClass + ' kv-small-strong', weekday: weekdayName(d.date).slice(0, 3),
+            number: Number(d.date.slice(-2)), summary: d.short ? `${d.short} short` :
+                this.roster || d.facts[0]?.text === 'Fully staffed' ? 'Covered' : d.facts[0]?.text,
+            tabIndex: d.date === stop ? '0' : '-1' }));
     }
 
     /**
@@ -298,7 +340,7 @@ export default class KvellHome extends LightningElement {
         const next = open[moves[event.key]];
         if (!next) return;
         this.focusDate = next;
-        this.focusDay = true;
+        this.moveFocusToDay = true;
     }
 
     moveWeek(days: number) {
@@ -506,12 +548,12 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * SHOW-631, SHOW-70 (D236): a room short opens its pop-up over This week on the chosen day, at its first gap
-     * still to come; the frame draws the pop-up.
+     * SHOW-631, SHOW-70 (D236): a room short opens its pop-up over This week on the chosen day, at its selected gap; the frame draws the pop-up.
      * @param event a room short
      */
     openRoom(event: { currentTarget: { dataset: { roomId: Id, start: string, end: string } } }) {
         const { roomId, start, end } = event.currentTarget.dataset;
+        this.lastOpening = { roomId, start, end };
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.shown ?? this.input.today, roomId, start, end } }));
     }
 
@@ -607,7 +649,10 @@ export default class KvellHome extends LightningElement {
     focusAssign(roomId: Id): boolean {
         // The template is this component's shadow root; a room is a button and the title takes focus (the casts).
         const root = this.template as ShadowRoot;
-        const target = (root.querySelector(`.room[data-room-id="${roomId}"]`) ?? root.querySelector('[data-rooms-title]')) as HTMLElement | null;
+        const buttons = [...root.querySelectorAll<HTMLElement>('.room[data-room-id]')].filter(b => b.dataset['roomId'] === roomId);
+        const last = this.lastOpening;
+        const target = buttons.find(b => last?.roomId === roomId && last.start === b.dataset['start'] && last.end === b.dataset['end'])
+            ?? buttons[0] ?? root.querySelector<HTMLElement>('[data-rooms-title]');
         target?.focus();
         return Boolean(target);
     }
@@ -784,8 +829,8 @@ export default class KvellHome extends LightningElement {
         const root = this.template as ShadowRoot;
         // D218, SHOW-741: the week's dates, its arrows and Today are in the frame's top bar.
         if (this.input.data && this.input.today && this.week.label) tellBar(this, this.bar);
-        if (this.focusDay) {
-            this.focusDay = false;
+        if (this.moveFocusToDay) {
+            this.moveFocusToDay = false;
             (root.querySelector('.days button[tabindex="0"]') as HTMLElement | null)?.focus();
         }
         // SHOW-70: the room that had focus is no longer short (the cover placed in its pop-up saved): focus goes to the

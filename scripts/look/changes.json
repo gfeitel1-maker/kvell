@@ -1354,5 +1354,323 @@
         "to": "content: attr(aria-description); display: block; font-size: var(--kv-text-sm); font-weight: var(--kv-weight-regular)",
         "decision": "D356",
         "why": "Keep assignments and roles readable when printing Staff"
+    },
+    {
+        "what": "order",
+        "to": "2c2c3cc5383465fa",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home",
+        "to": "display: grid; align-content: start; min-width: 0; gap: var(--kv-space-5)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .days",
+        "to": "display: flex; overflow-x: auto; border-bottom: 1px solid var(--kv-line)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day-slot",
+        "to": "flex: 1 0 var(--kv-target-touch)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day, .home .room, .home .tile",
+        "to": "width: 100%; display: grid; align-items: center; font: inherit; color: var(--kv-ink); background: transparent; border: 0; padding: var(--kv-space-3) 0; text-align: left; gap: var(--kv-space-2)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home button:is(.day, .room, .tile)",
+        "to": "cursor: pointer",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home button:is(.day, .room, .tile):hover",
+        "to": "background: var(--kv-well)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day",
+        "to": "height: 100%; text-align: center; gap: var(--kv-space-1); font-size: var(--kv-text-sm)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day.kv-selected",
+        "to": "box-shadow: inset 0 calc(-1 * var(--kv-space-1)) var(--kv-blue); color: var(--kv-blue)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day-number",
+        "to": "display: block; font-size: var(--kv-text-display); font-weight: var(--kv-weight-regular); font-variant-numeric: tabular-nums",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .kv-selected .day-number, .home b, .home strong, .home .go",
+        "to": "font-weight: var(--kv-weight-strong)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day:not(.kv-selected) .day-summary",
+        "to": "color: var(--kv-muted)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .moment, .home .later-head",
+        "to": "display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: var(--kv-space-2)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .moment",
+        "to": "padding: var(--kv-space-5) 0; font-size: var(--kv-text-lg)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .moment-time",
+        "to": "color: var(--kv-blue); font-size: calc(3 * var(--kv-text-display)); letter-spacing: -0.05em; line-height: 1",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .moment-time span",
+        "to": "font-size: 0.5em; letter-spacing: normal",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .rooms",
+        "to": "border-bottom: 1px solid var(--kv-line)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .room, .home .tile",
+        "to": "grid-template-columns: minmax(0, 1fr) auto auto; border-top: 1px solid var(--kv-line); column-gap: var(--kv-space-4); overflow-wrap: anywhere",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .place",
+        "to": "display: grid; gap: var(--kv-space-1)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .until, .home .range, .home .find-cover",
+        "to": "color: var(--kv-blue); font-weight: var(--kv-weight-strong); font-size: var(--kv-text-sm)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .find-cover",
+        "to": "display: flex; align-items: center; gap: var(--kv-space-2); min-height: var(--kv-target-touch); background: var(--kv-blue); color: var(--kv-white); border-radius: var(--kv-radius-small); padding: 0 var(--kv-space-3)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .week-actions",
+        "to": "display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--kv-space-5)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .later .room",
+        "to": "grid-template-columns: 36% minmax(0, 1fr) auto; color: var(--kv-blue)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .later .room-name",
+        "to": "color: var(--kv-ink)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .tile",
+        "to": "grid-template-columns: 1fr auto; row-gap: 0",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .tile > :first-child",
+        "to": "grid-area: 1 / 2 / 3 / 3; font-size: var(--kv-text-lg); color: var(--kv-blue)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .tile .go",
+        "to": "grid-area: 1 / 1",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .tiles .kv-title, .home .later-head",
+        "to": "margin-bottom: var(--kv-space-2)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .start-foot",
+        "to": "padding-top: var(--kv-space-4)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .home .week-actions",
+        "to": "grid-template-columns: minmax(0, 1fr)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .home .moment",
+        "to": "padding: var(--kv-space-4) 0; font-size: var(--kv-text-sm)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .home .moment-time",
+        "to": "font-size: calc(1.6 * var(--kv-text-display))",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .home .day-summary",
+        "to": "font-size: var(--kv-text-xs)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .home .school .room",
+        "to": "grid-template-columns: minmax(0, 1fr) auto",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .home .find-cover",
+        "to": "grid-area: 1 / 2 / 3 / 3",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .home .room",
+        "to": "column-gap: var(--kv-space-2)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "order",
+        "to": "5c07c8596ecba779",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day",
+        "to": "min-width: 0; overflow-wrap: anywhere; border-bottom: var(--kv-space-1) solid transparent; height: 100%; text-align: center; gap: var(--kv-space-1); font-size: var(--kv-text-sm)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day.kv-selected",
+        "to": "box-shadow: none; border-bottom: var(--kv-space-1) solid var(--kv-blue); color: var(--kv-blue)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .moment-time span",
+        "to": "font-size: var(--kv-text-lg); letter-spacing: normal",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .week-and-rooms, .home .day-work",
+        "to": "min-width: 0",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .week-note, .home .today-note",
+        "to": "margin: var(--kv-space-2) 0",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day-head",
+        "to": "display: block",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day .day-name:not(.kv-today-name)",
+        "to": "color: var(--kv-ink)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .toolbar[data-week] .menu-caption",
+        "to": "display: none",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .toolbar[data-week] .menu-button, .toolbar[data-week] .step",
+        "to": "padding: 0; justify-content: center; width: var(--kv-target-touch); border: 0; background: transparent",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .toolbar[data-week] .date-nav",
+        "to": "margin-left: auto; gap: 0; flex-wrap: nowrap; width: auto; max-width: 100%",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .toolbar[data-week] .date-shown",
+        "to": "font-size: var(--kv-text-sm); min-width: 0",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .toolbar[data-week] .title",
+        "to": "flex: 0 0 auto",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "order",
+        "to": "56bd538b3526c7d6",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day:not(.kv-selected) .day-summary",
+        "to": null,
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .day-fact, .home .day:not(.kv-selected) .day-summary",
+        "to": "color: var(--kv-muted)",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
+    },
+    {
+        "what": "rule .home .tile .what",
+        "to": "overflow-wrap: anywhere",
+        "decision": "D357",
+        "why": "Shared This Week focus and concurrent needs across departments"
     }
 ]

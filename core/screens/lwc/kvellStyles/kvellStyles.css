@@ -3031,3 +3031,208 @@ button.day-mark[aria-pressed='true']:hover {
         font-weight: var(--kv-weight-regular);
     }
 }
+
+/* D357. One weekly surface for all departments. Keep the first concurrent needs together. */
+.home {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: var(--kv-space-5);
+}
+.home .days {
+    display: flex;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--kv-line);
+}
+.home .day-slot {
+    flex: 1 0 var(--kv-target-touch);
+}
+.home .day, .home .room, .home .tile {
+    width: 100%;
+    display: grid;
+    align-items: center;
+    font: inherit;
+    color: var(--kv-ink);
+    background: transparent;
+    border: 0;
+    padding: var(--kv-space-3) 0;
+    text-align: left;
+    gap: var(--kv-space-2);
+}
+.home button:is(.day, .room, .tile) {
+    cursor: pointer;
+}
+.home button:is(.day, .room, .tile):hover {
+    background: var(--kv-well);
+}
+.home .day {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border-bottom: var(--kv-space-1) solid transparent;
+    height: 100%;
+    text-align: center;
+    gap: var(--kv-space-1);
+    font-size: var(--kv-text-sm);
+}
+.home .day.kv-selected {
+    box-shadow: none;
+    border-bottom: var(--kv-space-1) solid var(--kv-blue);
+    color: var(--kv-blue);
+}
+.home .day-number {
+    display: block;
+    font-size: var(--kv-text-display);
+    font-weight: var(--kv-weight-regular);
+    font-variant-numeric: tabular-nums;
+}
+.home .kv-selected .day-number, .home b, .home strong, .home .go {
+    font-weight: var(--kv-weight-strong);
+}
+.home .day-fact, .home .day:not(.kv-selected) .day-summary {
+    color: var(--kv-muted);
+}
+.home .moment, .home .later-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+}
+.home .moment {
+    padding: var(--kv-space-5) 0;
+    font-size: var(--kv-text-lg);
+}
+.home .moment-time {
+    color: var(--kv-blue);
+    font-size: calc(3 * var(--kv-text-display));
+    letter-spacing: -0.05em;
+    line-height: 1;
+}
+.home .moment-time span {
+    font-size: var(--kv-text-lg);
+    letter-spacing: normal;
+}
+.home .rooms {
+    border-bottom: 1px solid var(--kv-line);
+}
+.home .room, .home .tile {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    border-top: 1px solid var(--kv-line);
+    column-gap: var(--kv-space-4);
+    overflow-wrap: anywhere;
+}
+.home .place {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+.home .until, .home .range, .home .find-cover {
+    color: var(--kv-blue);
+    font-weight: var(--kv-weight-strong);
+    font-size: var(--kv-text-sm);
+}
+.home .find-cover {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-2);
+    min-height: var(--kv-target-touch);
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    border-radius: var(--kv-radius-small);
+    padding: 0 var(--kv-space-3);
+}
+.home .week-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--kv-space-5);
+}
+.home .later .room {
+    grid-template-columns: 36% minmax(0, 1fr) auto;
+    color: var(--kv-blue);
+}
+.home .later .room-name {
+    color: var(--kv-ink);
+}
+.home .tile {
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+}
+.home .tile > :first-child {
+    grid-area: 1 / 2 / 3 / 3;
+    font-size: var(--kv-text-lg);
+    color: var(--kv-blue);
+}
+.home .tile .what {
+    overflow-wrap: anywhere;
+}
+.home .tile .go {
+    grid-area: 1 / 1;
+}
+.home .tiles .kv-title, .home .later-head {
+    margin-bottom: var(--kv-space-2);
+}
+.home .start-foot {
+    padding-top: var(--kv-space-4);
+}
+@media (max-width: 900px) {
+    .home .week-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 599.98px) {
+    .home .moment {
+        padding: var(--kv-space-4) 0;
+        font-size: var(--kv-text-sm);
+    }
+    .home .moment-time {
+        font-size: calc(1.6 * var(--kv-text-display));
+    }
+    .home .day-summary {
+        font-size: var(--kv-text-xs);
+    }
+    .home .school .room {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .home .find-cover {
+        grid-area: 1 / 2 / 3 / 3;
+    }
+    .home .room {
+        column-gap: var(--kv-space-2);
+    }
+}
+
+.home .week-and-rooms, .home .day-work {
+    min-width: 0;
+}
+.home .week-note, .home .today-note {
+    margin: var(--kv-space-2) 0;
+}
+.home .day-head {
+    display: block;
+}
+.home .day .day-name:not(.kv-today-name) {
+    color: var(--kv-ink);
+}
+.toolbar[data-week] .menu-caption {
+    display: none;
+}
+.toolbar[data-week] .menu-button, .toolbar[data-week] .step {
+    padding: 0;
+    justify-content: center;
+    width: var(--kv-target-touch);
+    border: 0;
+    background: transparent;
+}
+.toolbar[data-week] .date-nav {
+    margin-left: auto;
+    gap: 0;
+    flex-wrap: nowrap;
+    width: auto;
+    max-width: 100%;
+}
+.toolbar[data-week] .date-shown {
+    font-size: var(--kv-text-sm);
+    min-width: 0;
+}
+.toolbar[data-week] .title {
+    flex: 0 0 auto;
+}

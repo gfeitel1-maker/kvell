@@ -13,7 +13,7 @@
         </div>
         <main class={mainClass}>
             <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
-            <header data-directory={staffDirectory} data-board={boardKind} lwc:if={showToolbar} class="toolbar">
+            <header data-week={weekly} data-directory={staffDirectory} data-board={boardKind} lwc:if={showToolbar} class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg><span class="menu-caption">Menu</span>
                 </button>
@@ -31,6 +31,14 @@
                     </ul>
                 </div>
                 <h1 class="title kv-focus" tabindex="-1">{title}</h1>
+                <template lwc:if={compactWeek}>
+                <span class="date-nav" role="group" aria-label={barDates.group}>
+                    <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
+                    <span class="date-shown kv-focus" tabindex="-1" aria-live="polite" title={barDates.label}>{compactWeek}</span>
+                    <button class="kv-button kv-button_secondary kv-focus step" data-nav="next" aria-label={barDates.next} title={barDates.next} onclick={barNext}><span class="kv-icon kv-icon_forward" aria-hidden="true"></span></button>
+                    <button lwc:if={barDates.away} class="kv-button kv-button_secondary kv-focus today" data-nav="today" aria-label={barDates.today} title={barDates.today} onclick={barToday}>Today</button>
+                </span>
+                </template>
                 <!-- On Coverage the date is said between its arrows under the title row (D193). -->
                 <span lwc:if={toolbarDate} class="date" aria-live="polite">{toolbarDate}</span>
                 <!-- Search at the top, on every screen (D94, SHOW-65); Ctrl/Cmd+K comes here (SHOW-67). -->
@@ -84,7 +92,7 @@
                         </div>
                     </template>
                 </div>
-                <template lwc:if={barDates}>
+                <template lwc:if={otherDates}>
                 <span class="date-nav" role="group" aria-label={barDates.group}>
                     <button class="kv-button kv-button_secondary kv-focus step" data-nav="previous" aria-label={barDates.previous} title={barDates.previous} onclick={barPrevious}><span class="kv-icon kv-icon_back" aria-hidden="true"></span></button>
                     <span class="date-shown kv-focus" tabindex="-1" aria-live="polite">{barDates.label}</span>
