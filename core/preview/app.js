@@ -360,7 +360,7 @@ if (!alone) window.addEventListener('hashchange', showForm);
 
 /** A picker beside the title, in the page's bar (D254, its look in core/build/page.css), that reloads the preview with another example center. */
 function showPicker(chosen) {
-    const header = document.querySelector('header');
+    const header = document.querySelector('[data-preview-tools]') ?? document.querySelector('header');
     const label = document.createElement('label');
     label.className = 'picker';
     const words = document.createElement('span');

@@ -1630,6 +1630,8 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
         // Wait for the requested workspace and its directory, even when the other home rendered first.
         const activeRoot = route === 'index.html' ? '#school' : '#summer';
         await waitFor(activeRoot + ':not([hidden]) c-kvell-app');
+        assert(await chrome.js(`return !document.querySelector('${activeRoot} > .bar') &&
+            !!document.querySelector('${activeRoot} > footer:last-child')`), 'Preview controls outside the workspace: ' + route);
         await waitFor('[data-department][aria-expanded="true"]');
         await waitFor('.day-slot button');
         assert.deepEqual(await chrome.js(`
