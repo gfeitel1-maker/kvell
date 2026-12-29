@@ -223,3 +223,21 @@ test('A restricted director cannot open staff through search or history through 
     key(q(el,'[data-section="setup"]'),'ArrowRight');
     expect(actions.map(a=>a.key)).toEqual(['import']);
 });
+
+test('D356 department Staff search and Coverage share the active department access boundary', async () => {
+    const el = createElement('c-kvell-app', { is: App });
+    const teachers = [{ id: '1', name: 'Demo' }];
+    const camp = { key: 'camp', label: 'Camp', places: 'Groups', pages: ['day', 'teachers'] };
+    el.department = { ...department, key: 'teachers', records: { ...data, teachers } };
+    el.directory = { center: 'Center', active: 'camp', administration: [], departments: [camp] };
+    await mount(el);
+    const queries = listen(el, 'departmentquery');
+    fire(q(el, 'c-kvell-heading') || q(el, 'c-kvell-search'), 'query', { text: 'Demo' });
+    expect(queries).toEqual([{ text: 'Demo' }]);
+    el.department = { ...department, coverage, records: { ...data, teachers } };
+    await flush();
+    expect(el.coverageRoster).toEqual(teachers);
+    el.directory = { ...el.directory, departments: [{ ...camp, pages: ['day'] }] };
+    await flush();
+    expect(el.coverageRoster).toBeUndefined();
+});

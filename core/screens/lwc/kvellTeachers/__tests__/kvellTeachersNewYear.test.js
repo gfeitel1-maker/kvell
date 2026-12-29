@@ -17,11 +17,11 @@ function render(data, from = FIRST) {
 }
 
 const $ = (el, selector) => withCard(el).$(selector);
-const $$ = (el, selector) => withCard(el).$$(selector);
-const groupOf = (el, key) => $$(el, `.group[data-group="${key}"] .kv-row b`).map((b) => b.textContent);
 
 async function choose(el, id) {
     $(el, `.kv-row[data-id="${id}"]`).click();
+    await flush();
+    el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
     await flush();
 }
 
@@ -53,11 +53,11 @@ describe('TEACH-58 Teachers while a new school year is prepared', () => {
         // Ana's Toddlers week ends the day before the new year.
         data.usualBlocks = data.usualBlocks.map((b) => (b.id === 'b1' ? { ...b, effectiveUntil: '2027-01-03' } : b));
         const el = render(data);
-        expect(groupOf(el, 'unplaced')).toContain('Ana Example');
+        expect($(el, '[data-summary="unplaced"]').textContent).toContain('Ana Example');
         await choose(el, 't-ana');
         expect($(el, '[data-block="b1"]')).toBeNull();
         const today = render(data, '');
-        expect(groupOf(today, 'placed')).toContain('Ana Example');
+        expect($(today, '.teacher[data-id="t-ana"]').getAttribute('aria-description')).toContain('Toddlers');
     });
 
     test('TEACH-58 a change to a block in use takes effect from the first day: the old one ends the day before it', async () => {
@@ -152,7 +152,7 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, inactiveFrom: FIRST } : t));
         const el = render(data, '');
         const saved = listen(el, 'save');
-        expect($(el, '.kv-row[data-id="t-ben"]').textContent).toContain(', inactive from Jan 4');
+        expect($(el, '.kv-row[data-id="t-ben"]').getAttribute('aria-description')).toContain(', inactive from Jan 4');
         await choose(el, 't-ben');
         expect($(el, '[data-field="active"]').checked).toBe(true);
         expect($(el, '[id^="active-hint"]').textContent).toBe('Inactive from Mon, Jan 4, 2027. Past days are kept.');
@@ -166,7 +166,7 @@ describe('TEACH-59 Active and a teacher inactive from a later day', () => {
         const later = render(data, '');
         later.today = FIRST;
         await flush();
-        expect($(later, '.kv-row[data-id="t-ben"]').textContent).not.toContain('inactive from');
+        expect($(later, '.kv-row[data-id="t-ben"]').getAttribute('aria-description')).not.toContain('inactive from');
     });
 
     test('TEACH-59 unticking Active working from today makes them inactive now; ticking it again clears a planned stop', async () => {

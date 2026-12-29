@@ -393,7 +393,7 @@ describe('SHOW-65 ROOMS-15 TEACH-3 D155 the screen\'s one search narrows Rooms a
         expect(q(el, 'c-kvell-teachers').query).toBe('');
         q(el, 'c-kvell-heading').dispatchEvent(new CustomEvent('query', { detail: { text: 'ben' } }));
         await flush();
-        expect([...q(el, 'c-kvell-teachers').shadowRoot.querySelectorAll('.kv-row b')].map((b) => b.textContent)).toEqual(['Ben Sample']);
+        expect([...q(el, 'c-kvell-teachers').shadowRoot.querySelectorAll('.kv-row > span:first-child')].map((b) => b.textContent)).toEqual(['Ben Sample']);
         go(el, 'rooms');
         await flush();
         expect([q(el, 'c-kvell-rooms').query, q(el, 'c-kvell-rooms').shadowRoot.querySelectorAll('[data-list="rooms"] button.kv-row').length]).toEqual(['', 2]);

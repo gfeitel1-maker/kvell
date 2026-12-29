@@ -3,25 +3,23 @@
     <c-kvell-one-person lwc:if={comparing} data={state.data} today={state.realToday} teacher-id={state.card.teacherId} person={person}
         onjoin={joinThem} oncancel={stopComparing}></c-kvell-one-person>
     <div class="teachers kv-split kv-enter" lwc:if={view.hasData} hidden={comparing}>
-        <section class="list kv-card kv-surface kv-main" aria-label={view.listLabel}>
-            <div class="kv-list-head">
-                <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} <span class="kv-title-count">· {view.listCount}</span></h2>
-            </div>
+        <section class="list kv-main" aria-label={view.listName}>
+            <c-kvell-person-popup oneditperson={editPerson}></c-kvell-person-popup>
             <template lwc:if={view.hasGroups}>
                 <template for:each={view.groups} for:item="group">
-                    <section key={group.key} class="group" data-group={group.key} aria-label={group.title}>
-                        <div class="kv-group-head">
-                            <h3 class="kv-title" aria-label={group.spoken}>{group.title} <span class="kv-title-count">· {group.count}</span></h3>
+                    <section key={group.key} class="group" data-group={group.key} aria-label={group.key}>
+                        <div class="trail" onpointerdown={startTrail} onpointermove={moveTrail}
+                            onpointerup={endTrail} onpointercancel={endTrail} onlostpointercapture={endTrail}>
+                            <button class="letter kv-focus" onclick={jump}>{group.key}</button>
                         </div>
-                        <template for:each={group.rows} for:item="row">
-                            <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
-                                <span class="kv-row-what">
-                                    <b>{row.name}</b>
-                                    <span class="facts">{row.facts}</span>
-                                </span>
+                        <div>
+                            <button for:each={group.rows} for:item="row" key={row.id} class={row.className}
+                                aria-pressed={row.pressed} aria-description={row.facts} aria-haspopup="dialog" aria-expanded="false"
+                                data-id={row.id} onclick={showPerson}>
+                                <span><b>{row.firstName}</b>{row.rest}</span>
                                 <span lwc:if={row.unsaved} class="kv-tag">Not saved yet</span>
                             </button>
-                        </template>
+                        </div>
                     </section>
                 </template>
             </template>

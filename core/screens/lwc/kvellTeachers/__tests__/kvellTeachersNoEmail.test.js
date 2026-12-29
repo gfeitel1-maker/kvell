@@ -26,6 +26,8 @@ test('MSG-800 MSG-801 TEACH-25 only Copy is offered; the default says Copy; Emai
     const options = () => [...withCard(el).$('[data-field="preferredChannel"]').options].map((o) => [o.value, o.textContent]);
     withCard(el).$('.kv-row[data-id="t-ana"]').click();
     await flush();
+    el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+    await flush();
     expect(options()).toEqual([['', "The center's default (Copy)"], ['copy', 'Copy'], ['email', 'Email (not available now)']]);
     expect(withCard(el).$('[data-field="preferredChannel"]').value).toBe('email');
     expect(withCard(el).$('[id^="channel-hint"]').textContent).toBe('');

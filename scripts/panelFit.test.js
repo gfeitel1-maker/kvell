@@ -42,6 +42,8 @@ describe('the side panel holds its content (U1)', () => {
         document.body.appendChild(el);
         el.shadowRoot.querySelector('.kv-row[data-id="t-long"]').click();
         await Promise.resolve();
+        el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+        await Promise.resolve();
         // The card is its own piece with its own shadow: lay its markup flat where it sits, so one style sheet reaches both.
         const card = el.shadowRoot.querySelector('c-kvell-teacher-card');
         const html = el.shadowRoot.innerHTML.replace(/(<c-kvell-teacher-card[^>]*>)(<\/c-kvell-teacher-card>)/, (all, open, close) => open + card.shadowRoot.innerHTML + close);

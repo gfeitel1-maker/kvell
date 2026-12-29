@@ -185,6 +185,7 @@
             "c/kvellPeopleWords": [
                 "./core/screens/lwc/kvellPeopleWords/kvellPeopleWords"
             ],
+            "c/kvellPersonPopup": ["./core/screens/lwc/kvellPersonPopup/kvellPersonPopup"],
             "c/kvellPersonCard": [
                 "./core/screens/lwc/kvellPersonCard/kvellPersonCard"
             ],

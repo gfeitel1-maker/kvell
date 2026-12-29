@@ -11,7 +11,7 @@ function render(data) {
 }
 
 const $ = (el, selector) => withCard(el).$(selector);
-const namesIn = (el, key) => [...(withCard(el).$(`[data-group="${key}"]`)?.querySelectorAll('.kv-row b') ?? [])].map((b) => b.textContent);
+const namesIn = (el, key) => [...el.shadowRoot.querySelectorAll(`[data-group="${key}"] .teacher`)].map(b => b.textContent);
 
 afterEach(() => {
     clearPage();
@@ -21,13 +21,10 @@ describe('TEACH-50 a substitute role beside lead, assistant and float', () => {
     test('active substitutes are listed as their own group, never as not placed, in the center\'s plural word', async () => {
         const el = render(smallCenter({ teachers: [...smallCenter().teachers, SUB, { ...SUB, id: 't-old', name: 'Old Spare', active: false }] }));
         await flush();
-        expect(namesIn(el, 'substitutes')).toEqual(['Sam Spare']);
-        expect(namesIn(el, 'unplaced')).toEqual(['Cara Float']); // a float on shift, never the substitute
-        expect(namesIn(el, 'inactive')).toEqual(['Old Spare']);
-        const head = $(el, '[data-group="substitutes"]');
-        expect(head.getAttribute('aria-label')).toBe('Substitutes');
-        expect(head.querySelector('p')).toBeNull(); // the heading says it
-        expect($(el, '.kv-row[data-id="t-sam"] .facts').textContent).toBe('No room · Substitute');
+        expect(namesIn(el, 'S')).toEqual(['Sam Spare']);
+        expect(namesIn(el, 'O')).toEqual(['Old Spare']);
+        expect($(el, '[data-summary="unplaced"]').textContent).not.toContain('Sam Spare');
+        expect($(el, '.kv-row[data-id="t-sam"]').getAttribute('aria-description')).toBe('No room · Substitute');
     });
 
     test('a center that renames substitutes sees its own words, and a substitute with a room block still groups as a substitute', async () => {
@@ -38,9 +35,8 @@ describe('TEACH-50 a substitute role beside lead, assistant and float', () => {
         });
         const el = render(data);
         await flush();
-        expect(namesIn(el, 'substitutes')).toEqual(['Sam Spare']);
-        expect(namesIn(el, 'placed')).not.toContain('Sam Spare');
-        expect($(el, '[data-group="substitutes"]').getAttribute('aria-label')).toBe('Relief staff');
+        expect(namesIn(el, 'S')).toEqual(['Sam Spare']);
+        expect($(el, '.kv-row[data-id="t-sam"]').getAttribute('aria-description')).toContain('Relief teacher');
         expect(roleLabel('substitute', data.words)).toBe('Relief teacher');
     });
 
@@ -48,6 +44,8 @@ describe('TEACH-50 a substitute role beside lead, assistant and float', () => {
         const el = render(smallCenter({ teachers: [...smallCenter().teachers, SUB] }));
         await flush();
         $(el, '.kv-row[data-id="t-sam"]').click();
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
         await flush();
         const options = [...withCard(el).$$('select[data-field="role"] option')].map((o) => [o.value, o.textContent]);
         expect(options).toEqual([['lead', 'Lead'], ['assistant', 'Assistant'], ['float', 'Float'], ['substitute', 'Substitute'], ['admin', 'Admin']]);
@@ -78,10 +76,9 @@ describe('TEACH-61 an admin role beside the others, with no usual week, counted 
         const data = smallCenter({ teachers: [...smallCenter().teachers, ADMIN], words: { admin: 'director', admins: 'directors' } });
         const el = render(data);
         await flush();
-        expect(namesIn(el, 'admins')).toEqual(['Ida Office']);
-        expect(namesIn(el, 'unplaced')).not.toContain('Ida Office');
-        expect($(el, '[data-group="admins"]').getAttribute('aria-label')).toBe('Directors');
-        expect($(el, '.kv-row[data-id="t-ida"] .facts').textContent).toBe('No room · Director');
+        expect(namesIn(el, 'I')).toEqual(['Ida Office']);
+        expect($(el, '[data-summary="unplaced"]').textContent).not.toContain('Ida Office');
+        expect($(el, '.kv-row[data-id="t-ida"]').getAttribute('aria-description')).toBe('No room · Director');
         expect(roleLabel('admin', {})).toBe('Admin');
     });
 
@@ -105,6 +102,8 @@ describe('TEACH-660 the role under the name on a teacher\'s card', () => {
             const el = render({ ...data, words });
             await flush();
             $(el, `.kv-row[data-id="${id}"]`).click();
+            await flush();
+            el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
             await flush();
             return $(el, '.kv-panel-kind').textContent;
         };

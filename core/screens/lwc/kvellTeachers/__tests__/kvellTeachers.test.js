@@ -22,10 +22,16 @@ const $$ = (el, selector) => withCard(el).$$(selector);
 /** D218: Add teacher, in the frame's top bar. */
 const add = (el) => barButton(el, 'add');
 const group = (el, key) => $(el, `[data-group="${key}"]`);
-const namesIn = (el, key) => (group(el, key) ? [...group(el, key).querySelectorAll('.kv-row b')].map((b) => b.textContent) : []);
+const namesIn = (el, key) => {
+    const active = $$(el, '.teacher').filter(row => !row.getAttribute('aria-description').endsWith(', inactive'));
+    const unplaced = $$(el, '[data-summary="unplaced"] button').map(b => b.textContent);
+    if (key === 'unplaced') return unplaced;
+    if (key === 'inactive') return $$(el, '.teacher').filter(row => !active.includes(row)).map(r => r.textContent);
+    return active.map(row => row.textContent).filter(name => !unplaced.includes(name));
+};
 const rowOf = (el, id) => $(el, `.kv-row[data-id="${id}"]`);
-/** A row's second line: their rooms, then their role (and qualified as lead when the role doesn't say it). */
-const factsOf = (el, id) => rowOf(el, id).querySelector('.facts').textContent;
+/** A row's accessible description: their rooms, then their role (and qualified as lead when the role doesn't say it). */
+const factsOf = (el, id) => rowOf(el, id).getAttribute('aria-description');
 const panel = (el, key) => $(el, `[data-panel="${key}"]`);
 const daySection = (el, day) => $(el, `.day[data-day="${day}"]`);
 const blocksOn = (el, day) => [...daySection(el, day).querySelectorAll('.block')].map((li) => [li.querySelector('.when').textContent, li.querySelector('.block-what').textContent, li.querySelector('.block-note')?.textContent ?? '']);
@@ -38,6 +44,8 @@ async function answer(el, handler, ok = true, error = null) {
 
 async function choose(el, id) {
     rowOf(el, id).click();
+    await flush();
+    el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
     await flush();
 }
 
@@ -97,25 +105,35 @@ afterEach(() => {
 });
 
 describe('the teachers list', () => {
-    test('TEACH-1 lists every teacher by name, active first then inactive, on two lines: name, then rooms and role; contact is in the editor', () => {
+    test('TEACH-1 lists every teacher by name, one line in name order, irrespective of assignment or role', () => {
         const el = render(center());
         expect(namesIn(el, 'placed')).toEqual(['Ana Example', 'Ben Sample', 'Dov Test']);
         expect(namesIn(el, 'unplaced')).toEqual(['Cara Float']);
         expect(namesIn(el, 'inactive')).toEqual(['Eve Former']);
         const groups = $$(el, '[data-group]').map((g) => g.dataset.group);
-        expect(groups).toEqual(['placed', 'unplaced', 'inactive']);
+        expect(groups).toEqual(['A', 'B', 'C', 'D', 'E']);
+        expect($$(el, '.teacher').map(row => row.textContent)).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test', 'Eve Former']);
         // Qualified as lead only where the role doesn't already say it (D74).
         expect(factsOf(el, 't-ben')).toBe('Toddlers · Assistant, qualified as lead');
         expect(factsOf(el, 't-ana')).toBe('Toddlers · Lead');
         expect(factsOf(el, 't-cara')).toBe('No room · Float');
-        // Two lines and no tag: the email and mobile are in the editor, not the list.
-        expect([rowOf(el, 't-ben').querySelectorAll('.kv-row-what > *').length, rowOf(el, 't-ben').querySelector('.kv-tag'), rowOf(el, 't-ben').textContent.includes('ben@')]).toEqual([2, null, false]);
-        // The list card is headed by what it holds and how many, "Teachers · 5" (U21), with Add as the
-        // secondary button at its right; the count is read as ", 5" rather than a dot.
-        const head = $(el, '.list .kv-list-head h2');
-        // D218: Add sits in the frame's top bar, the main (blue) one whatever the list holds; no actions card.
-        expect([head.textContent, head.getAttribute('aria-label'), add(el).main, panel(el, 'actions')])
-            .toEqual(['Teachers · 5', 'Teachers, 5', true, null]);
+        expect(rowOf(el, 't-ben').querySelector('b').textContent).toBe('Ben');
+        expect([$(el, '.list').getAttribute('aria-label'), add(el).main, panel(el, 'actions')]).toEqual(['Teachers, 5', true, null]);
+    });
+
+    test('directory shows a popup before editing and forwards the exact identity and field to an assignment host', async () => {
+        const el = render(center());
+        el.assignmentEditor = true;
+        const edit = jest.fn();
+        el.addEventListener('openteacher', edit);
+        await flush();
+        rowOf(el, 't-ben').click();
+        await flush();
+        const box = $(el, 'c-kvell-person-popup').shadowRoot;
+        expect(box.querySelector('[role=dialog]').getAttribute('aria-label')).toBe('Ben Sample');
+        expect(edit).not.toHaveBeenCalled();
+        box.querySelector('[data-fact="Placement"]').click();
+        expect(edit.mock.calls[0][0].detail).toEqual({ teacherId: 't-ben', field: 'Placement' });
     });
 
     test('TEACH-1 a teacher in several rooms lists them in the center\'s room order; a missing name shows as (no name)', async () => {
@@ -128,14 +146,18 @@ describe('the teachers list', () => {
             ]
         });
         const el = render(data);
-        expect(rowOf(el, 't-x').querySelector('b').textContent).toBe('(no name)');
+        expect(rowOf(el, 't-x').textContent).toBe('(no name)');
         expect(factsOf(el, 't-x')).toBe('Toddlers, Pre-K · Float');
         expect(factsOf(el, 't-y')).toBe('No room · Coordinator');
         expect(factsOf(el, 't-z')).toBe('No room · No role');
         rowOf(el, 't-x').click();
         await flush();
+        el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+        await flush();
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('(no name)');
         rowOf(el, 't-y').click();
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
         await flush();
         expect(panel(el, 'details').querySelector('[data-field="name"]').value).toBe('');
     });
@@ -143,18 +165,10 @@ describe('the teachers list', () => {
     test('TEACH-1 every term is the center\'s own word', () => {
         const words = { teacher: 'educator', teachers: 'educators', room: 'classroom', rooms: 'classrooms', lead: 'head teacher', assistant: 'aide', float: 'floater', usualSchedule: 'regular week' };
         const el = render(center({ words }));
-        expect(group(el, 'placed').querySelector('h3').textContent).toBe('Placed in classrooms · 3');
-        expect(group(el, 'unplaced').querySelector('h3').textContent).toBe('Not placed in classrooms · 1');
-        // U12: read as "Placed in classrooms, 3 educators", never "dot"; no lone number at the far right.
-        expect(group(el, 'placed').querySelector('h3').getAttribute('aria-label')).toBe('Placed in classrooms, 3 educators');
-        expect(group(el, 'placed').querySelector('.kv-group-head').children).toHaveLength(1);
-        // The heading says it: no line under it.
-        expect(group(el, 'unplaced').querySelector('p')).toBeNull();
-        expect(group(el, 'unplaced').querySelector('h3').getAttribute('aria-label')).toBe('Not placed in classrooms, 1 educator');
         expect(factsOf(el, 't-ben')).toBe('Toddlers · Aide, qualified as head teacher');
         expect(factsOf(el, 't-cara')).toBe('No classroom · Floater');
         expect(add(el).textContent).toBe('Add educator');
-        expect($(el, '.kv-list-head h2').textContent).toBe('Educators · 5');
+        expect($(el, '.list').getAttribute('aria-label')).toBe('Educators, 5');
         expect([$(el, '.find'), $(el, '[data-summary="unplaced"]').previousElementSibling.textContent]).toEqual([null, 'Not placed in classrooms · 1']);
         expect(roleLabel('float', words)).toBe('Floater');
         expect(kindLabel('planning', { planning: 'prep' })).toBe('Prep');
@@ -174,7 +188,7 @@ describe('the teachers list', () => {
         const el = render(data);
         expect(namesIn(el, 'placed')).toEqual(['Ben Sample', 'Dov Test']);
         expect(namesIn(el, 'unplaced')).toEqual(['Ana Example', 'Cara Float']);
-        expect([group(el, 'placed').querySelector('h3').textContent, group(el, 'unplaced').querySelector('h3').textContent]).toEqual(['Placed in rooms · 2', 'Not placed in rooms · 2']);
+        expect($(el, '[data-summary="unplaced"]').previousElementSibling.textContent).toBe('Not placed in rooms · 2');
     });
 
     test('TEACH-2 a room block in an inactive room or a room not on the list places nobody; an inactive room is still named, marked inactive', () => {
@@ -223,8 +237,8 @@ describe('the teachers list', () => {
         expect($(el, '[data-search]')).toBeNull();
         el.query = '  BEN ';
         await flush();
-        expect($$(el, '.kv-row b').map((b) => b.textContent)).toEqual(['Ben Sample']);
-        expect(group(el, 'unplaced')).toBeNull();
+        expect($$(el, '.kv-row').map((b) => b.textContent)).toEqual(['Ben Sample']);
+        expect(group(el, 'C')).toBeNull();
         el.query = 'zz';
         await flush();
         expect($$(el, '.kv-row')).toEqual([]);
@@ -249,7 +263,7 @@ describe('the teachers list', () => {
         const same = (id) => ({ id, name: 'Sam Same', role: 'float', active: true });
         const one = render(center({ teachers: [same('t-2'), same('t-1')] }));
         const two = render(center({ teachers: [same('t-1'), same('t-2')] }));
-        const ids = (el) => [...group(el, 'unplaced').querySelectorAll('.kv-row')].map((r) => r.dataset.id);
+        const ids = (el) => [...group(el, 'S').querySelectorAll('.kv-row')].map((r) => r.dataset.id);
         expect(ids(one)).toEqual(['t-1', 't-2']);
         expect(ids(two)).toEqual(['t-1', 't-2']);
     });
@@ -1756,7 +1770,7 @@ describe('one pattern for every editor', () => {
         const el = render(center({ words, usualBlocks: [block('g', 't-ana', 'room', 1, '07:00', '12:00', { roomId: 'r-gone' })] }));
         const read = () => el.shadowRoot.textContent + el.shadowRoot.querySelector('c-kvell-teacher-card').shadowRoot.textContent;
         expect(read()).toContain('Not placed in units');
-        expect(read()).toContain('No unit');
+        expect(factsOf(el, 't-ana')).toContain('No unit');
         await choose(el, 't-ana');
         expect(read()).toContain('Qualified as lead');
         expect(read()).not.toContain('whatever their role');

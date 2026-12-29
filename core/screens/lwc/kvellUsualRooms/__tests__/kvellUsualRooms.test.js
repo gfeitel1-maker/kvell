@@ -456,7 +456,9 @@ describe('ROOMS-711 Move to… by keyboard', () => {
         el.addEventListener('save', sent);
         await flush();
         const ana = cardIn(el, 'r-tod', 'Ana Example');
-        ana.querySelector('[data-action="move-to"]').click();
+        ana.querySelector('.card-name').click();
+        await flush();
+        $(el, '[data-action="move-to"]').click();
         await flush();
         expect($(el, '.ask-title').textContent).toBe('Move Ana Example');
         const select = $(el, 'select[data-field="to"]');
@@ -481,7 +483,9 @@ describe('ROOMS-711 Move to… by keyboard', () => {
         // Pressing a card's Move to… never starts a drag.
         const ben = cardIn(el, 'r-tod', 'Ben Sample');
         layOut(el);
-        pointer('pointerdown', ben.querySelector('[data-action="move-to"]'), { x: 250, y: 200 });
+        ben.querySelector('.card-name').click();
+        await flush();
+        pointer('pointerdown', $(el, '[data-action="move-to"]'), { x: 250, y: 200 });
         pointer('pointermove', ben, { x: 500, y: 300 });
         await flush();
         expect($(el, '.kv-drag-ghost')).toBeNull();
@@ -490,7 +494,9 @@ describe('ROOMS-711 Move to… by keyboard', () => {
     test('Cancel puts focus back on Move to…', async () => {
         const el = render();
         await flush();
-        cardIn(el, 'r-tod', 'Ana Example').querySelector('[data-action="move-to"]').click();
+        cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
+        await flush();
+        $(el, '[data-action="move-to"]').click();
         await flush();
         $(el, '[data-action="cancel-move"]').click();
         await flush();
@@ -558,9 +564,9 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         name.click();
         await flush();
         expect(opened).not.toHaveBeenCalled();
-        $(el, '[data-fact]').click();
+        $(el, 'c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
         await flush();
-        expect(opened.mock.calls.map((c) => c[0].detail)).toEqual([{ teacherId: 't-ana' }]);
+        expect(opened.mock.calls.map((c) => c[0].detail)).toEqual([{ teacherId: 't-ana', field: 'Role' }]);
         // With no card on the board, the board itself, so focus is never lost.
         expect([el.cardName('t-ana'), el.cardName('t-none')]).toEqual([name, $(el, '.board')]);
         expect($(el, '.board').tabIndex).toBe(-1);
@@ -586,9 +592,9 @@ describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', 
         (held ? card : name).click();
         await flush();
         expect(opened).not.toHaveBeenCalled();
-        $(el, '[data-fact]').click();
+        $(el, 'c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
         await flush();
-        expect([held, opened.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ teacherId: 't-ana' }]]);
+        expect([held, opened.mock.calls.map((c) => c[0].detail)]).toEqual([false, [{ teacherId: 't-ana', field: 'Role' }]]);
     });
 
     test('ROOMS-702 a mouse moving with no button down ends a press whose release the board never heard: no copy left, no move asked', async () => {
@@ -745,7 +751,9 @@ describe('ROOMS-700 ROOMS-703 the board\'s edges', () => {
         await flush();
         expect(all(el, '.column_found, .card_found')).toEqual([]);
         expect(column(el, 'r-blank').querySelector('.room-name').textContent).toBe('(no name)');
-        cardIn(el, 'r-tod', 'Ana Example').querySelector('[data-action="move-to"]').click();
+        cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
+        await flush();
+        $(el, '[data-action="move-to"]').click();
         await flush();
         expect([...$(el, 'select[data-field="to"]').options].map((o) => o.textContent)).toContain('(no name) (Pre-K)');
     });
@@ -802,7 +810,9 @@ describe('ROOMS-718 D260 the age group shown, given by the top bar\'s Age group 
         el.query = 'Pre';
         await flush();
         expect(all(el, '.column_found').map((c) => c.dataset.column)).toEqual([]);
-        cardIn(el, 'r-tod', 'Ana Example').querySelector('[data-action="move-to"]').click();
+        cardIn(el, 'r-tod', 'Ana Example').querySelector('.card-name').click();
+        await flush();
+        $(el, '[data-action="move-to"]').click();
         await flush();
         expect(all(el, 'select[data-field="to"] option').map((o) => o.value)).toContain('r-pre');
     });

@@ -21,8 +21,9 @@ async function mount(data = records()) {
     globalThis.document.body.appendChild(el);
     await flush();
     const root = el.shadowRoot;
-    const one = s => root.querySelector(s);
-    const all = s => [...root.querySelectorAll(s)];
+    const scope = s => /data-fact|weekline|calendar/.test(s) ? root.querySelector('c-kvell-person-popup').shadowRoot : root;
+    const one = s => scope(s).querySelector(s);
+    const all = s => [...scope(s).querySelectorAll(s)];
     const open = async () => {
         one('.card-name').click();
         await flush();
@@ -57,13 +58,14 @@ test('02 Other roles expand and collapse without losing anyone', async () => {
 test('03 Seasonal weeks use compact runs, preserving gaps and the eighth week', async () => {
     const { all, open } = await mount();
     await open();
-    expect(all('[data-fact] b').map(n => n.textContent)).toEqual(['Instructor', 'W1–3, W5, W7–8', 'Ages 5–7', 'First aid · CPR']);
+    expect(all('.weekline .on').map(n => n.textContent)).toEqual(['1', '2', '3', '5', '7', '8']);
+    expect(all('[data-fact] b').map(n => n.textContent)).toEqual(['Instructor', 'Not placed', 'Ages 5–7', 'First aid · CPR']);
 });
 
 test('04 Missing optional facts never create sample qualifications', async () => {
     const { all, open } = await mount(records({}));
     await open();
-    expect(all('[data-fact] b').map(n => n.textContent)).toEqual(['Instructor', 'No days yet']);
+    expect(all('[data-fact] b').map(n => n.textContent)).toEqual(['Instructor', 'Not placed', 'No days yet']);
 });
 
 test('05 Each detail opens the same record by ID even for a duplicate name', async () => {
@@ -125,7 +127,8 @@ test('09 Search can find an otherwise collapsed person', async () => {
 test('10 No shifts and no work weeks are distinct, and strings remain plain text', async () => {
     const { one, all, open } = await mount(records({ workingWeeks: [], preference: '<b>Blue</b>' }));
     await open();
-    expect(all('[data-fact] b').map(n => n.textContent)).toEqual(['Instructor', 'No working weeks', '<b>Blue</b>']);
+    expect(all('[data-fact] b').map(n => n.textContent)).toEqual(['Instructor', 'Not placed', '<b>Blue</b>']);
+    expect(one('.calendar').getAttribute('aria-label')).toBe('No working weeks');
     expect(one('[data-fact] b b')).toBeNull();
 });
 
@@ -143,4 +146,18 @@ test('Primary and secondary trays toggle independently and never duplicate a per
     primary.click();
     await flush();
     expect(new Set(all('.column_out .card').map(c => c.dataset.key)).size).toBe(2);
+});
+
+test('Scrolling a person beyond the sticky tray dismisses the popup even inside the viewport', async () => {
+    const { one, open } = await mount();
+    const name = one('.column_out .card-name');
+    name.closest('.column_out').getBoundingClientRect = () => ({ top: 120, bottom: 220, height: 100 });
+    name.getBoundingClientRect = () => ({ top: 132, bottom: 176 });
+    await open();
+    expect(one('[data-fact]')).not.toBeNull();
+    name.getBoundingClientRect = () => ({ top: 60, bottom: 104 });
+    name.closest('.column_out').dispatchEvent(new globalThis.Event('scroll'));
+    await flush();
+    expect(one('[data-fact]')).toBeNull();
+    expect(name.getAttribute('aria-expanded')).toBe('false');
 });

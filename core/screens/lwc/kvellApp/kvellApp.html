@@ -13,7 +13,7 @@
         </div>
         <main class={mainClass}>
             <!-- Below 900px (D151): the title row over the screen; wider, the top bar holds it (D218, SHOW-740). -->
-            <header data-board={boardKind} lwc:if={showToolbar} class="toolbar">
+            <header data-directory={staffDirectory} data-board={boardKind} lwc:if={showToolbar} class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg><span class="menu-caption">Menu</span>
                 </button>
@@ -238,7 +238,7 @@
                         <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
                         <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
                         <div lwc:else class="body">
-                            <c-kvell-daily-view managed-view timeline={timelineShown} roster={coverageRoster} closures={roomClosures}
+                            <c-kvell-daily-view managed-view timeline={timelineShown} roster={coverageRoster} onnavigate={navigate} closures={roomClosures}
                                 class="day page"
                                 plan={plan}
                                 rooms={places}

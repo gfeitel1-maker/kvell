@@ -31,7 +31,8 @@ const sectionsOfSetup = { setup: 'Your ' + campWords.center, ...(profile.canImpo
 let navigate;
 let rooms;
 frame.addEventListener('departmentquery', ({ detail }) => {
-    if (rooms?.isConnected) rooms.query = detail.text;
+    const view = frame.querySelector('c-kvell-teachers, c-kvell-rooms');
+    if (view) view.query = detail.text;
 });
 const filters = new Map();
 frame.addEventListener('boardresize', () => {
@@ -374,7 +375,7 @@ startWorkspace(
                 if (view === rooms) frame.department = { ...frame.department, bar: event.detail };
             });
             view.addEventListener('placement', e => onMove(e.detail.teacherId, e.detail.roomId));
-            view.addEventListener('openteacher', e => onSelect(e.detail.teacherId));
+            view.addEventListener('openteacher', e => onSelect(e.detail.teacherId, e.detail.field));
             view.addEventListener('editassignment', ({ detail }) => onNavigate(detail.kind === 'room' ? 'rooms' : 'unit', detail.id));
             view.append(...target.childNodes);
             target.append(view);
@@ -396,6 +397,10 @@ startWorkspace(
                 daily.managedView = true;
                 daily.timeline = frame.timelineShown;
                 daily.words = data.words;
+                daily.roster = frame.coverageRoster;
+                daily.addEventListener('navigate', ({ detail }) => {
+                    if (daily.isConnected && detail.screen === 'teachers' && frame.coverageRoster?.some(p => p.id === detail.teacherId)) onSelect(detail.teacherId, detail.field);
+                });
                 daily.rooms = data.rooms;
                 daily.ageGroups = data.ageGroups;
                 if (!dailyPriority.has(plan.date)) dailyPriority.set(plan.date, plan.rooms.filter(room=>room.under.length).map(room=>room.roomId));
@@ -473,7 +478,7 @@ startWorkspace(
         }
         view.today = today;
         view.data = data;
-        view.addEventListener('openteacher', (e) => onSelect(e.detail.teacherId));
+        view.addEventListener('openteacher', (e) => onSelect(e.detail.teacherId, e.detail.field));
         target.append(view);
         if (list) target.querySelector('input[name="name"]')?.focus();
     },

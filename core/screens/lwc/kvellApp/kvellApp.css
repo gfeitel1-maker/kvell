@@ -484,6 +484,11 @@
     .toolbar .search {
         display: none;
     }
+    .toolbar[data-directory] .search {
+        display: block;
+        flex-basis: 100%;
+        order: 5;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

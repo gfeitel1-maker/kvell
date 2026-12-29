@@ -2440,7 +2440,7 @@ button.day-mark[aria-pressed='true']:hover {
         z-index: var(--kv-layer-dialog);
         margin: 0;
         padding: 0;
-        width: min(calc(11 * var(--kv-space-5)), 90vw);
+        width: min(var(--kv-side-width), 90vw);
         max-height: 80dvh;
         overflow: auto;
         box-sizing: border-box;
@@ -2453,13 +2453,6 @@ button.day-mark[aria-pressed='true']:hover {
         cursor: default;
         touch-action: pan-y;
     }
-    .kv-placement-details .card-move {
-        margin: 0 var(--kv-space-3);
-        min-height: var(--kv-target-touch);
-    }
-    .kv-placement-details .kv-row:first-child {
-        border: 0;
-    }
     .kv-placement .lanes .column-head {
         min-height: var(--kv-target);
         padding: var(--kv-space-1);
@@ -2468,15 +2461,8 @@ button.day-mark[aria-pressed='true']:hover {
         min-height: var(--kv-target);
         padding: var(--kv-space-1);
     }
-    .kv-placement .card:has(.kv-placement-details:not([hidden])) {
+    .kv-placement .card:has(.card-name[aria-expanded="true"]) {
         box-shadow: var(--kv-ring-chosen);
-    }
-    .kv-placement-details .kv-row {
-        padding: var(--kv-space-2) var(--kv-space-3);
-        min-height: var(--kv-target-touch);
-    }
-    .kv-placement-details .kv-row-what span {
-        font-size: var(--kv-text-xs);
     }
     .kv-placement .column .cards:empty { display: none; }
     .kv-placement .lanes .column_over {
@@ -2872,4 +2858,176 @@ button.day-mark[aria-pressed='true']:hover {
     }
     .kv-placement .kv-unit-title .kv-icon { display: none; }
     .kv-placement .kv-unit-title::-webkit-details-marker { display: none; }
+}
+
+.kv-coverage-roster button.person:hover,
+.kv-placement-details .item:hover,
+.kv-placement-details .item:focus-visible {
+    background: var(--kv-blue-50);
+    color: var(--kv-blue);
+}
+.teachers .letter:hover,
+.teachers .teacher:hover,
+.teachers .teacher[aria-expanded="true"],
+.kv-placement-details .weekline .on {
+    background-color: var(--kv-blue-50);
+    color: var(--kv-blue);
+}
+.teachers .teacher[aria-expanded="true"] {
+    box-shadow: var(--kv-ring-chosen);
+}
+
+.kv-coverage-roster button.person {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    border-radius: inherit;
+}
+.kv-coverage-roster button.person[aria-expanded="true"] {
+    background: var(--kv-blue-50);
+    box-shadow: var(--kv-ring-chosen);
+}
+
+.teachers .list {
+    width: 100%;
+    max-width: var(--kv-measure);
+}
+.teachers .group {
+    display: grid;
+    grid-template-columns: var(--kv-target-touch) minmax(0, 1fr);
+    gap: var(--kv-space-2);
+    padding-block: var(--kv-space-2);
+    scroll-margin-top: var(--kv-target-touch);
+}
+.teachers .trail {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.teachers .group:not(:last-child) .trail::after {
+    content: '';
+    flex: 1;
+    width: var(--kv-space-1);
+    background: radial-gradient(circle closest-side, var(--kv-blue-wash) 90%, transparent 100%) center / 100% var(--kv-space-3) repeat-y;
+}
+.teachers .letter {
+    display: grid;
+    place-items: center;
+    width: var(--kv-target-touch);
+    height: var(--kv-target-touch);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--kv-blue);
+    background: none;
+    font: inherit;
+    font-size: var(--kv-text-display);
+    font-weight: var(--kv-weight-strong);
+    cursor: pointer;
+}
+.teachers .teacher {
+    min-height: var(--kv-target-touch);
+    padding: var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    font-size: var(--kv-text-lg);
+    overflow-wrap: anywhere;
+}
+
+.kv-placement-details {
+    width: min(var(--kv-side-width),100vw - 2 * var(--kv-space-4));
+    max-height: calc(100dvh - 2 * var(--kv-space-4));
+    overflow: auto;
+    box-sizing: border-box;
+    overscroll-behavior: contain;
+    padding-inline: var(--kv-space-3);
+    border-radius: var(--kv-radius);
+    box-shadow: var(--kv-shadow-overlay);
+    font: var(--kv-text-md)/var(--kv-leading) var(--kv-font);
+}
+.kv-placement-details * {
+    box-sizing: border-box;
+}
+.kv-placement-details button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: inherit;
+    min-height: var(--kv-target-touch);
+    padding: 0;
+}
+.kv-placement-details .item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--kv-space-1) var(--kv-space-2);
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    padding: var(--kv-space-3) var(--kv-space-1);
+    overflow-wrap: anywhere;
+}
+.kv-placement-details .item+.item {
+    border-top: 1px solid var(--kv-line-faint);
+}
+.kv-placement-details .caption {
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading-tight);
+    color: var(--kv-muted);
+}
+.kv-placement-details .item b {
+    grid-column: 1;
+    line-height: var(--kv-leading-tight);
+}
+.kv-placement-details .item::after {
+    content: '';
+    grid-column: 2;
+    grid-row: 1/3;
+    align-self: center;
+    width: var(--kv-space-1);
+    height: var(--kv-space-1);
+    margin-right: var(--kv-space-1);
+    border: solid var(--kv-muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+.kv-placement-details .calendar {
+    grid-template-columns: minmax(0,1fr) auto;
+    padding-block: var(--kv-space-4);
+}
+.kv-placement-details .weekline {
+    display: grid;
+    grid-template-columns: repeat(8,1fr);
+    gap: var(--kv-space-1);
+}
+.kv-placement-details .weekline span {
+    display: grid;
+    place-items: center;
+    min-height: calc(var(--kv-space-5) + var(--kv-space-1));
+    border-radius: var(--kv-radius-mark);
+    font-size: var(--kv-text-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--kv-muted);
+}
+.kv-placement-details .weekline .on {
+    font-weight: var(--kv-weight-strong);
+    color: var(--kv-blue-deep);
+}
+
+@media print {
+    /* On paper there is no popup to open for the assignment and role. */
+    .teachers .teacher {
+        display: block;
+        break-inside: avoid;
+    }
+    .teachers .teacher::after {
+        content: attr(aria-description);
+        display: block;
+        font-size: var(--kv-text-sm);
+        font-weight: var(--kv-weight-regular);
+    }
 }

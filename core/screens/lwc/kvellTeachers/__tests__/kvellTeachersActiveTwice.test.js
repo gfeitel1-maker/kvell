@@ -59,6 +59,8 @@ describe('TEACH-4 TEACH-59 SHOW-134 D93 Active changed again and again saves eac
         const h = host(el, { late: pace === 'quickly' });
         el.shadowRoot.querySelector('.kv-row[data-id="t-ben"]').click();
         await flush();
+        el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
+        await flush();
         let on = true;
         for (let i = 0; i < clicks; i++) {
             on = !on;
@@ -82,6 +84,8 @@ describe('TEACH-4 TEACH-59 SHOW-134 D93 Active changed again and again saves eac
         const el = render();
         const h = host(el);
         el.shadowRoot.querySelector('.kv-row[data-id="t-ben"]').click();
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-person-popup').shadowRoot.querySelector('[data-fact]').click();
         await flush();
         await tick(el, false);
         await h.settle();
