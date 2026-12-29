@@ -1672,3 +1672,16 @@ describe('SHOW-295 D257 the week of the cycle in Coverage\'s top bar', () => {
         expect(cycled.shadowRoot.querySelectorAll('c-kvell-cycle-week').length).toBeGreaterThan(0);
     });
 });
+
+test('Standalone preview can use roster coverage without a department directory', async () => {
+    const el = await render();
+    go(el, 'day');
+    await flush();
+    expect(view(el).roster).toBeUndefined();
+    el.rosterCoverage = true;
+    await flush();
+    expect(view(el).roster.length).toBeGreaterThan(0);
+    el.directory = { center: 'Center', active: 'camp', administration: [], departments: [{ key: 'camp', name: 'Camp', pages: ['day'] }] };
+    await flush();
+    expect(view(el).roster).toBeUndefined();
+});

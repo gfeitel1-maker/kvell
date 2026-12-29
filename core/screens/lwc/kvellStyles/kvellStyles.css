@@ -2648,7 +2648,7 @@ button.day-mark[aria-pressed='true']:hover {
     .kv-unit .place,
     .kv-placement .kv-unit .column .cards {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(5 * var(--kv-space-5) + var(--kv-space-3))), 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(6 * var(--kv-space-5))), 1fr));
         gap: var(--kv-space-2);
     }
     .kv-unit .place > [slot] { grid-column: 1 / -1; }
@@ -2663,7 +2663,7 @@ button.day-mark[aria-pressed='true']:hover {
         text-align: start;
     }
     .kv-unit .kv-person { box-shadow: 0 1px 2px var(--kv-line-faint); }
-    .kv-unit .kv-person-name, .kv-placement .kv-unit .card .card-name { padding-inline: var(--kv-space-3); }
+    .kv-unit .kv-person-name, .kv-placement .kv-unit .card .card-name { padding-inline: var(--kv-space-2); }
     .kv-unit .kv-placement-space { border: 0; background: transparent; }
     .kv-unit .place:has([data-gap]) { border-color: var(--kv-blue-wash); }
     .kv-unit .place [data-gap] {

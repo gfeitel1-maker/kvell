@@ -1289,7 +1289,9 @@ export default class KvellApp extends LightningElement {
     get roomClosures() {
         return this.compactCoverage ? closesEarly(this.data, this.date ?? '').filter(d => d.roomIds?.length) : [];
     }
-    get coverageRoster() { return this.directory && this.permitted('teachers') ? this.teachers : undefined; }
+    /** Standalone hosts can request the same board without inventing a department directory. */
+    @api rosterCoverage = false;
+    get coverageRoster() { return (this.directory || this.rosterCoverage) && this.permitted('teachers') ? this.teachers : undefined; }
     get searchTeachers() { return this.permitted('teachers') ? this.teachers : []; }
     get searchRooms() { return this.permitted('rooms') ? this.rooms : []; }
 
