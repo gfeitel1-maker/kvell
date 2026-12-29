@@ -3325,3 +3325,16 @@ button.day-mark[aria-pressed='true']:hover {
     .kv-deck-head h2 { font-size: calc(1.4 * var(--kv-text-display)); }
     .kv-deck > .kv-tabs > .kv-tab { font-size: var(--kv-text-sm); }
 }
+
+@media print {
+    .kv-deck { max-width: none; }
+    .kv-deck > .kv-deck-page { display: contents; }
+    .kv-list-head.sr {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
+    }
+}

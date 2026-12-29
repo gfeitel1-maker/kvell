@@ -1804,5 +1804,29 @@
         "to": "width: 100%; max-width: calc(2 * var(--kv-field-wide) + var(--kv-day-mark)); min-width: 0",
         "decision": "D358",
         "why": "Align Setup with the shared toolbar edge"
+    },
+    {
+        "what": "order",
+        "to": "9a85805b271484ac",
+        "decision": "D358",
+        "why": "Preserve printed Setup headings and full paper width"
+    },
+    {
+        "what": "rule @media print { .kv-deck",
+        "to": "max-width: none",
+        "decision": "D358",
+        "why": "Preserve printed Setup headings and full paper width"
+    },
+    {
+        "what": "rule @media print { .kv-deck > .kv-deck-page",
+        "to": "display: contents",
+        "decision": "D358",
+        "why": "Preserve printed Setup headings and full paper width"
+    },
+    {
+        "what": "rule @media print { .kv-list-head.sr",
+        "to": "position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal",
+        "decision": "D358",
+        "why": "Preserve printed Setup headings and full paper width"
     }
 ]
