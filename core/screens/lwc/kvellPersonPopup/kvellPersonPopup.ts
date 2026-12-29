@@ -17,6 +17,7 @@ export default class KvellPersonPopup extends LightningElement {
     group = '';
     schedule = '';
     pending = false;
+    tray: Element | null = null;
 
     @api
     open(anchor: HTMLElement, person: Person, group = '', schedule = '') {
@@ -24,6 +25,9 @@ export default class KvellPersonPopup extends LightningElement {
         this.close();
         if (same) return;
         this.anchor = anchor;
+        // A tray scroll inside another shadow root never reaches the window.
+        this.tray = anchor.closest('.column_out');
+        this.tray?.addEventListener('scroll', this.position);
         anchor.setAttribute('aria-expanded', 'true');
         this.group = group;
         this.schedule = schedule;
@@ -84,6 +88,11 @@ export default class KvellPersonPopup extends LightningElement {
         const r = anchor.getBoundingClientRect();
         const w = window.innerWidth;
         const h = window.innerHeight;
+        const clip = this.tray?.getBoundingClientRect();
+        if (clip?.height && (r.bottom <= clip.top || r.top >= clip.bottom)) {
+            this.close();
+            return;
+        }
         if (!anchor.isConnected || r.top > h || r.bottom < 0 || r.right < 0 || r.left > w) {
             this.close();
             return;
@@ -121,6 +130,8 @@ export default class KvellPersonPopup extends LightningElement {
     close() {
         if (!this.anchor) return;
         this.anchor.setAttribute('aria-expanded', 'false');
+        this.tray?.removeEventListener('scroll', this.position);
+        this.tray = null;
         this.anchor = null;
         this.pending = false;
         window.removeEventListener('resize', this.position);

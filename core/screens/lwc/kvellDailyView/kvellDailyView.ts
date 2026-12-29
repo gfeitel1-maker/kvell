@@ -1,3 +1,4 @@
+import { roleWord } from 'c/kvellPlacing';
 import { LightningElement, api } from 'lwc';
 import { dayStatus } from 'c/kvellRules';
 import { word, Word, count, closedDaySentence } from 'c/kvellWords';
@@ -112,7 +113,7 @@ export type Stamped = HTMLElement & { dataset: { roomId?: Id, start?: TimeText, 
  */
 export default class KvellDailyView extends LightningElement {
     @api closures: readonly {roomIds?: Id[], label?: string, closeTime?: TimeText | null}[] = [];
-    @api roster?: readonly { id: Id, name: string }[];
+    @api roster?: readonly { id: Id, name: string, role?: string | null }[];
     @api managedView = false;
     @api timeline = false;
     hourly = false;
@@ -142,7 +143,7 @@ export default class KvellDailyView extends LightningElement {
         const popup = (this.template as ShadowRoot).querySelector('c-kvell-person-popup') as HTMLElement & {
             open(trigger: HTMLElement, record: typeof person, group: string): void
         };
-        popup.open(anchor, person, anchor.dataset['group'] ?? '');
+        popup.open(anchor, { ...person, role: roleWord(person.role, this.words) }, anchor.dataset['group'] ?? '');
     }
 
     editPerson(event: CustomEvent<{id: Id, field: string}>) {

@@ -147,3 +147,17 @@ test('Primary and secondary trays toggle independently and never duplicate a per
     await flush();
     expect(new Set(all('.column_out .card').map(c => c.dataset.key)).size).toBe(2);
 });
+
+test('Scrolling a person beyond the sticky tray dismisses the popup even inside the viewport', async () => {
+    const { one, open } = await mount();
+    const name = one('.column_out .card-name');
+    name.closest('.column_out').getBoundingClientRect = () => ({ top: 120, bottom: 220, height: 100 });
+    name.getBoundingClientRect = () => ({ top: 132, bottom: 176 });
+    await open();
+    expect(one('[data-fact]')).not.toBeNull();
+    name.getBoundingClientRect = () => ({ top: 60, bottom: 104 });
+    name.closest('.column_out').dispatchEvent(new globalThis.Event('scroll'));
+    await flush();
+    expect(one('[data-fact]')).toBeNull();
+    expect(name.getAttribute('aria-expanded')).toBe('false');
+});

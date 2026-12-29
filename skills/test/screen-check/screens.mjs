@@ -114,7 +114,7 @@ export const LINE_UP = `if (!deep(document, 'c-kvell-first-setup').length) {
         : toolbar.getBoundingClientRect().left + parseFloat(getComputedStyle(toolbar).paddingLeft);
     const up = (e) => e.parentElement || e.getRootNode().host;
     const within = (e, test) => { for (e = up(e); e && e.nodeType === 1; e = up(e)) if (test(e)) return true; return false; };
-    const cards = deep(app.querySelector('.screen'), '.kv-card').map((c) => [c, c.getBoundingClientRect()])
+    const cards = deep(app.querySelector('.screen'), '.kv-card, .teachers > .list.kv-main').map((c) => [c, c.getBoundingClientRect()])
         .filter(([c, r]) => r.width > 0 && r.height > 0 && !(c.matches('.kv-status') && !c.textContent.trim()) && !c.matches('.screen-head *, .toolbar *') &&
             getComputedStyle(c).position !== 'fixed' && !within(c, (e) => e.matches('.screen-head, .toolbar') || getComputedStyle(e).position === 'fixed' ||
                 (getComputedStyle(e).overflowX !== 'visible' && r.left < e.getBoundingClientRect().left - 0.5)))

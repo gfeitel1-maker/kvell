@@ -1330,5 +1330,11 @@
         "to": "font-weight: var(--kv-weight-strong); color: var(--kv-blue-deep)",
         "decision": "D356",
         "why": "Shared directory trail and popup states"
+    },
+    {
+        "what": "rule .teachers .list",
+        "to": "width: 100%; max-width: var(--kv-measure)",
+        "decision": "D356",
+        "why": "Align directory start with shared toolbar"
     }
 ]

@@ -427,7 +427,12 @@ export async function verify(out) {
         await waitFor('[data-column="2"]');
         assert.match(await deskText(),/Sat/);
         assert.doesNotMatch(await deskText(),/Mon |Counselor|Acorns/);
-        await deskClick('button[aria-label^="Move Ivy Hart"]');
+        await chrome.js(`
+            const ivy=deep(document,'.card-name').find(b=>b.textContent==='Ivy Hart');
+            ivy.scrollIntoView({block:'center'});
+            ivy.click();
+        `);
+        await deskClick('[data-action="move-to"]');
         await waitFor('select[data-field="to"]');
         await chrome.js(`
             const field=deep(document,'select[data-field="to"]')[0];

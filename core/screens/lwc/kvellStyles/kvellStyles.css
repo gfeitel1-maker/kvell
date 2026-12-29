@@ -2892,7 +2892,6 @@ button.day-mark[aria-pressed='true']:hover {
 .teachers .list {
     width: 100%;
     max-width: var(--kv-measure);
-    margin-inline: auto;
 }
 .teachers .group {
     display: grid;
