@@ -16,7 +16,7 @@ test('The required CI job runs the type checker and the full suite including the
     expect(job).toMatch(/^ {6}- run: npm run -s types$/m);
     expect(job).toMatch(/^ {6}- run: npx sfdx-lwc-jest --coverage -- --maxWorkers=2$/m);
     expect(read('jest.config.js')).toContain('<rootDir>/scripts/**/*.test.js');
-    for (const suite of ['frontendContract', 'lockedLook', 'pageStyles', 'styles', 'typescript', 'types']) {
+    for (const suite of ['placementStandard', 'frontendContract', 'lockedLook', 'pageStyles', 'styles', 'typescript', 'types']) {
         expect(read('scripts/' + suite + '.test.js')).toMatch(/\btest\(/);
     }
 });

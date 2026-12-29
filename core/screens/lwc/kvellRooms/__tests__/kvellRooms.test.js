@@ -1786,6 +1786,8 @@ describe('ROOMS-712 ROOMS-713 D225 a teacher chosen on the board opens in the si
         await flush();
         nameOn(el, name).click();
         await flush();
+        board(el).shadowRoot.querySelector('[data-fact]').click();
+        await flush();
         await flush();
     }
 

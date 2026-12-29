@@ -942,7 +942,8 @@ function present(target: HTMLElement | null) {
     const teachers = staff.flatMap((p, i) =>
         page === 'day' && (!working(i) || job(i) === off)
             ? []
-            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,currentSlot())>=0 ? dutyLabel(i,currentSlot()) : roleName(p), active: true, email: exampleEmail(i) }],
+            : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,currentSlot())>=0 ? dutyLabel(i,currentSlot()) : roleName(p), active: true, email: exampleEmail(i),
+                ...(page === 'rooms' ? { placementFacts: { otherRole: !posts && p.role !== 'Counselor' && p.role !== 'Counselor in training', workingWeeks: seasonWeeks.filter(w => availableOn(i, slot(w))).map(w => w + 1) } } : {}) }],
     );
     const shared=page==='day'&&!wholeWeek?pool(currentSlot()).staff:[];
     const roster = [...teachers,...shared];

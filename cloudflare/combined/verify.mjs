@@ -128,6 +128,7 @@ export async function verify(out) {
                 deviceScaleFactor: 1,
                 mobile: false,
             });
+            await checkPlacementBoards(chrome, waitFor, url, width);
             await chrome.send('Page.navigate', { url: fitness });
             await waitFor('#summer:not([hidden]) c-kvell-home');
             await waitFor('.day-slot button');
@@ -1605,4 +1606,77 @@ async function openShifts(chrome,id) {
         await sleep(20);
     }
     assert.fail('Shift controls did not open for '+id);
+}
+
+// Compare rendered boards, including the independent post hosts, against the same school surface.
+async function checkPlacementBoards(chrome, waitFor, url, width) {
+    let reference;
+    for (const route of ['index.html', 'camp.html', 'front-desk.html', 'security/', 'fitness/']) {
+        await chrome.send('Page.navigate', { url: url + route });
+        for (let n = 0; n < 80; n++) {
+            if (await chrome.js('return location.pathname === ' + JSON.stringify('/' + route) + ' && document.readyState === "complete"')) break;
+            await sleep(80);
+        }
+        assert.equal(await chrome.js('return location.pathname'), '/' + route);
+        await waitFor('.day-slot button');
+        await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
+        await waitFor('.kv-placement .card-name');
+        const label = route + ' at ' + width;
+        const layout = await chrome.js(`
+            const board = deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+            const get = selector => board.querySelector(selector);
+            const surface = get('.board');
+            const last = [...board.querySelectorAll('.column')].at(-1).getBoundingClientRect();
+            const name = get('.card-name');
+            name.scrollIntoView({ block:'center',behavior:'instant' });
+            await document.fonts.ready;
+            for(let root=board;root;root=root.host?.getRootNode()){
+                await Promise.all(root.getAnimations().filter(a=>a.effect?.getComputedTiming().endTime<Infinity).map(a=>a.finished.catch(()=>{})));
+            }
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+            const shape = el => {
+                const s = getComputedStyle(el);
+                return [s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.padding,s.borderWidth,s.borderRadius,s.gap,s.backgroundColor];
+            };
+            const cards=[...board.querySelectorAll('.group .column')];
+            const equal=dimension=>Math.max(...cards.map(c=>c[dimension]))-Math.min(...cards.map(c=>c[dimension]))<=1;
+            const slots=cards.map(c=>c.querySelectorAll('.cards > li').length);
+            const result = {
+                aligned: equal('offsetWidth') && equal('offsetHeight') && slots.every(n=>n===slots[0] && n>0),
+                fits: surface.scrollWidth <= surface.clientWidth && last.left >= 0 && last.right <= innerWidth,
+                noDots: !board.querySelector('.kv-dot,.kv-dots'),
+                geometry: [...board.querySelectorAll('.column,.card')].map(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}),
+                compact: ['.card-line','.card-days'].every(s=>getComputedStyle(get(s)).display==='none'),
+                appearance: ['.column','.card','.card-name','.cards'].map(s=>shape(get(s)))
+            };
+            name.click();
+            return result;
+        `);
+        assert(layout.aligned, 'Unequal room cards or missing slots: ' + label);
+        assert(layout.fits && layout.compact && layout.noDots, 'Placement board overflow or expanded card face: ' + label);
+        await waitFor('[data-fact]');
+        const details = await chrome.js(`
+            const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+            const rows=[...root.querySelectorAll('[data-fact]')];
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+            const popup=rows[0].closest('.kv-placement-details');
+            const r=popup.getBoundingClientRect();
+            const geometry=[...root.querySelectorAll('.column,.card')].map(el=>{const b=el.getBoundingClientRect();return [b.x,b.y,b.width,b.height]});
+            const visible=getComputedStyle(popup).position==='fixed' && r.width>0 && r.height>0 &&
+                r.left>=0 && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth &&
+                popup.contains(root.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            const style=getComputedStyle(rows[0]);
+            return { visible,geometry,labels:rows.map(row=>row.textContent), appearance:[style.fontSize,style.padding,style.borderTopWidth] };
+        `);
+        assert(details.visible, 'Staff popup must be on screen and unobstructed: ' + label);
+        assert.deepEqual(details.geometry, layout.geometry, 'Opening staff details moved the board: ' + label);
+        assert(details.labels.length >= 2, 'Missing placement details: ' + label);
+        if (route !== 'index.html') assert.match(details.labels[1].trim(), /^W[1-8]/, label);
+        const actual = [layout.appearance, details.appearance];
+        if (reference) assert.deepEqual(actual, reference, 'Placement style drift: ' + label);
+        else reference = actual;
+        await chrome.js("deep(document,'[data-fact]')[0].click()");
+        await waitFor(route === 'index.html' ? '[data-editor-title]' : 'form[data-action^="staff:"]');
+        console.log('Placement board passed', label);
+    }
 }

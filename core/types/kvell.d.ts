@@ -164,7 +164,16 @@ export interface DailyCount {
 
 export type Role = 'lead' | 'assistant' | 'float' | 'substitute' | 'admin';
 
+export interface PlacementFacts {
+    /** One-based working weeks provided by a seasonal installation. */
+    workingWeeks?: readonly number[];
+    otherRole?: boolean;
+    preference?: string;
+    certifications?: readonly string[];
+}
+
 export interface Teacher {
+    placementFacts?: PlacementFacts;
     id: Id;
     name?: string;
     role?: Role | string;
