@@ -892,7 +892,7 @@ test('old and new documents load their own startup files across one rollout', t 
 });
 
 test('only selected departments appear in owner order with no implicit dependency', () => {
-    const ids = ['security', 'camp', 'eclc', 'front-desk', 'fitness'];
+    const ids = ['security', 'camp', 'eclc', 'front-desk', 'fitness', 'facilities'];
     for (let mask = 1; mask < (1 << ids.length); mask++) {
         const chosen = ids.filter((_, i) => mask & (1 << i));
         assert.deepEqual([...selection(chosen).keys()], chosen);
@@ -1045,4 +1045,59 @@ test('Fitness desk, gym and class share a schedule without double counting a tra
     const {start,end,need} = posts.session;
     assert.deepEqual(coverageIntervals(start,end,0,need,[]).under,[{start,end,short:1}]);
     assert.deepEqual(coverageIntervals(start,end,0,need,[{person:5,start,end}]).under,[]);
+});
+
+
+test('Facilities permits a qualified overnight shift and refuses an uncleared replacement', async()=>{
+    const {localProfile}=await import('./department.ts');
+    const profile=localProfile('facilities');
+    assert.deepEqual(profile.example.groups.map(g=>g.name),['Workshop','Plant room']);
+    assert.deepEqual([profile.shared,profile.room,profile.canImport],[false,undefined,false]);
+    const {change,desk_hours:hours,desk_shift:shift}=new WebAssembly.Instance(module).exports;
+    if (profile.overnight) assert.equal(change(28,510,990),0);
+    for (const group of profile.example.groups) assert.equal(change(1),0,group.name);
+    for (const {post,jobs} of profile.restrictions) {
+        assert.equal(change(27,post,0),0);
+        for (const id of jobs) assert.equal(change(27,post,id),0);
+    }
+    for (const {home} of profile.example.jobs) assert.equal(change(2,0,home),0);
+    assert.equal(hours(1320,1800),0);
+    assert.equal(shift(0,0,2,1440,1800,1320,1800),11);
+    assert.equal(shift(0,0,1,1440,1800,1320,1800),0);
+    assert.equal(shift(1,0,2,1440,1800,1320,1800),0);
+});
+
+test('a custom profile cannot select sharing or bypass post validation', async()=>{
+    const {assignmentProfile,campProfile}=await import('./department.ts');
+    const config={...campProfile,imports:'disabled',posts:[['North'],['South']],
+        overnight:true,restrictions:[{post:1,jobs:[1,3]}],shared:true,room:0};
+    const local=assignmentProfile(JSON.parse(JSON.stringify(config)));
+    assert.deepEqual([local.room,local.shared,local.overnight],[undefined,false,true]);
+    assert.deepEqual(local.example.groups,[{name:'North',unit:0},{name:'South',unit:1}]);
+    assert.deepEqual(local.restrictions,[{post:1,jobs:[1,3]}]);
+    for (const invalid of [{posts:[]},{posts:[[]]},{posts:[['<bad>']]},{posts:[['A','A']]},
+        {overnight:'true'},{imports:'allowed'},{restrictions:[{post:0,jobs:[1]}]},
+        {restrictions:[{post:1,jobs:[2]}]},{restrictions:[{post:1,jobs:[1,5]}]},
+        {restrictions:[{post:1,jobs:[1]},{post:1,jobs:[1,2]}]}])
+        assert.throws(()=>assignmentProfile({...config,...invalid}));
+});
+
+test('local examples cannot open installed storage or reserve a shared shift', async()=>{
+    const {departmentRequest,sqliteDepartment,openStorage}=await import('./storage.ts');
+    const {installedSelection}=await import('./editions.ts');
+    assert.throws(()=>installedSelection(['camp','facilities']),/Choose each/);
+    assert.throws(()=>sqliteDepartment({},'facilities'),/Choose each/);
+    await assert.rejects(openStorage('facilities'),/Choose each/);
+    let calls=0;
+    for (const method of ['GET','PUT']) {
+        const request=new Request('https://example.invalid/api/kvell/v1/departments/facilities',
+            {method,headers:{Origin:'https://example.invalid'}});
+        const result=await departmentRequest(request,async()=>{calls++;return null;});
+        assert.equal(result.status,404);
+    }
+    assert.equal(calls,0);
+    const state={revision:0,expires:100,rows:[],monday:'2027-01-04'};
+    const attempt=department=>reserve(state,{revision:0,book:{department,person:0,place:0,start:0,end:1,day:0}},1);
+    assert.equal(attempt(5),400);
+    assert.equal(attempt(0).rows.length,1);
 });

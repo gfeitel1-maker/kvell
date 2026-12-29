@@ -36,7 +36,7 @@ export type State = { data: Records | undefined, today: DateText | undefined, da
   screen: string, view: string, focusRoom: Id | null, target: Target };
 
 /** where focus goes once the frame is next drawn */
-export type FocusNext = 'title' | 'date' | 'tab' | 'menu' | 'search' | 'menu-button' | 'location' | { stretch: { roomId: Id, start?: TimeText, end?: TimeText }, also?: undefined }
+export type FocusNext = 'title' | 'date' | 'chapter' | 'tab' | 'menu' | 'search' | 'menu-button' | 'location' | { stretch: { roomId: Id, start?: TimeText, end?: TimeText }, also?: undefined }
   | { also: Id, stretch?: undefined } | null;
 
 /** a location the admin can open */
@@ -110,9 +110,6 @@ export type DailyView = HTMLElement & { openNextUnder(roomId: Id): void, focusSt
 function onThePage(): boolean {
     return !document.activeElement || document.activeElement === document.body;
 }
-
-/** D226: how long a window's size must stay put before Setup's tabs are tried in its top bar again. */
-const SETUP_WIDTH_SETTLE = 150;
 
 export default class KvellApp extends LightningElement {
     /** A host supplies the department's data and content. The frame still owns navigation,
@@ -279,20 +276,6 @@ export default class KvellApp extends LightningElement {
         this.narrowQuery?.addEventListener?.('change', this.onNarrow);
         window.addEventListener('afterprint', this.afterPrint);
         window.addEventListener('beforeprint', this.beforePrint);
-        // D226: a window that has become wider tries Setup's tabs in its top bar again, once it has
-        // settled (not on every step of a drag), and never while one of them has focus (SHOW-760).
-        this.setupWidth = window.innerWidth;
-        this.onSetupWidth = () => {
-            clearTimeout(this.setupWidthTimer);
-            this.setupWidthTimer = setTimeout(() => {
-                const width = window.innerWidth;
-                const wider = width > this.setupWidth;
-                this.setupWidth = width;
-                if (wider && this.setupTabsUnder && !this.setupTabFocused()) this.setupTabsUnder = false;
-                else if (!wider) this.fitSetupTabs();
-            }, SETUP_WIDTH_SETTLE);
-        };
-        window.addEventListener('resize', this.onSetupWidth);
         // ACT-2: the day shown planned again once the rules are back after a stop (heldDay said so meanwhile).
         this.stopRulesBack = onRulesBack(() => this.update({}));
     }
@@ -305,8 +288,6 @@ export default class KvellApp extends LightningElement {
         window.removeEventListener('pointerdown', this.onPress as () => void);
         window.removeEventListener('afterprint', this.afterPrint);
         window.removeEventListener('beforeprint', this.beforePrint);
-        window.removeEventListener('resize', this.onSetupWidth as () => void);
-        clearTimeout(this.setupWidthTimer);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone as (event: MediaQueryListEvent) => void);
         this.narrowQuery?.removeEventListener?.('change', this.onNarrow as (event: MediaQueryListEvent) => void);
     }
@@ -505,9 +486,9 @@ export default class KvellApp extends LightningElement {
         return this.barPicks.length > 0;
     }
 
-    /** Wide, the pick lists sit after the title where Coverage's views and Setup's sections would. */
+    /** Wide, the pick lists sit after the title where Coverage's views would. */
     get barPicksInBar() {
-        return this.hasBarPicks && !this.isDay && !this.setupTabsInBar;
+        return this.hasBarPicks && !this.isDay && !this.isSetup;
     }
 
     /** A choice in one of the screen's pick lists (D260): passed to the screen shown (its `barPick`). */
@@ -1393,70 +1374,12 @@ export default class KvellApp extends LightningElement {
      * it is the one shown, and "Not saved yet" while it holds changes not saved.
      */
     setupSections: { key: string, label: string, short?: string, current: string | null, unsaved: string }[] = [];
-    /**
-     * Wide, Setup's tabs sit in its top bar after the title, as Coverage's views do; where the bar has no room
-     * for them beside the search (a laptop, a long word, a "Not saved yet"), they take Coverage's narrow
-     * place instead, the line under the bar (SHOW-760). Tried in the bar again when the window or the tabs change.
-     */
-    setupTabsUnder = false;
-    onSetupWidth: (() => void) | undefined;
-    setupWidthTimer: number | undefined;
-    setupWidth = 0;
 
-    /**
-     * @param event Setup's `sections`
-     */
     takeSetupSections(event: CustomEvent<{ sections: KvellApp['setupSections'] }>) {
-        // Only tabs grown shorter (a "Not saved yet" gone, a shorter word) may fit the bar again; they are
-        // tried there then, unless one of them has focus. Longer ones are measured as drawn (fitSetupTabs).
-        const size = (list: KvellApp['setupSections']) => list.reduce((n, s) => n + (s.short || s.label).length + s.unsaved.length, 0);
-        if (this.setupTabsUnder && size(event.detail.sections) < size(this.setupSections) && !this.setupTabFocused()) this.setupTabsUnder = false;
         this.setupSections = event.detail.sections;
     }
 
-    /** One of Setup's tabs has focus: they stay where they are, so focus is never lost. */
-    setupTabFocused() {
-        // The template is this component's shadow root (the cast).
-        return (this.template as ShadowRoot).activeElement?.matches?.('[role="tab"][data-section]') ?? false;
-    }
-
-    /** Wide, in the shared top bar (D218) while it has room for them. */
-    get setupTabsInBar() {
-        return this.isSetup && !this.setupTabsUnder;
-    }
-
-    get setupTabsBelow() {
-        return this.showToolbar || this.setupTabsUnder;
-    }
-
-    /** Setup's tabs in the bar push it past its edge: they move under it (setupTabsUnder). */
-    fitSetupTabs() {
-        if (!this.isSetup || !this.wide || this.setupTabsUnder) return;
-        // The template is this component's shadow root (the cast).
-        const head = (this.template as ShadowRoot).querySelector('.screen-head c-kvell-heading');
-        if (!head || head.scrollWidth <= head.clientWidth + 1) return;
-        // A tab with focus as they move (the window narrowed): the same tab takes it again under the bar.
-        const focused = (this.template as ShadowRoot).activeElement;
-        if (focused?.matches?.('[role="tab"][data-section]')) this.setupTabToFocus = (focused as HTMLElement).dataset['section'] ?? null;
-        this.setupTabsUnder = true;
-    }
-
-    /**
-     * the section whose tab takes focus again once the tabs have moved under the bar
-     */
-    setupTabToFocus: string | null = null;
-
-    /** The tab that had focus as the tabs moved under the bar takes it again there. */
-    refocusSetupTab() {
-        if (!this.setupTabToFocus) return;
-        // The template is this component's shadow root (the cast).
-        const tab = (this.template as ShadowRoot).querySelector(`.view-bar [role="tab"][data-section="${this.setupTabToFocus}"]`) as HTMLElement | null;
-        if (!tab) return;
-        this.setupTabToFocus = null;
-        tab.focus();
-    }
-
-    /** The tabs, as Coverage's views are drawn (kv-tabs, roving tabindex): a long name by its short one, said whole. */
+    // Every route through the deck uses this same access-filtered order.
     get allowedSections() {
         return (this.department?.sections ?? this.setupSections).filter(s => this.permitted(s.key === 'history' ? 'history' : 'setup'));
     }
@@ -1482,7 +1405,7 @@ export default class KvellApp extends LightningElement {
 
     /** A section chosen: Setup opens it, finishing the one open as choosing it always has (SETUP-7). */
     openSetupSection(key: string) {
-        if (!this.permitted(key === 'history' ? 'history' : 'setup')) return;
+        if (!this.allowedSections.some(section => section.key === key)) return;
         if (this.department) return this.departmentAction(key);
         // c-kvell-setup is drawn with Setup, and has its own openSection (the casts).
         ((this.template as ShadowRoot).querySelector('c-kvell-setup') as unknown as { openSection(key: string): void } | null)?.openSection(key);
@@ -1495,6 +1418,61 @@ export default class KvellApp extends LightningElement {
      */
     chooseSetupTab(event: { currentTarget: { dataset: { section: string } } }) {
         this.openSetupSection(event.currentTarget.dataset.section);
+        this.focusNext = 'chapter';
+    }
+
+    lastChapter?: string;
+    swipeStart?: { x: number, y: number };
+
+    beginSetupSwipe(event: TouchEvent) {
+        const point = event.touches[0];
+        // Leave text selection, controls, dialogs and horizontally scrolling lists alone.
+        const interactive = event.composedPath().some(node => node instanceof HTMLElement &&
+            (node.matches('button, input, select, textarea, a, [role="dialog"], [contenteditable]') ||
+             (node.clientWidth > 0 && node.scrollWidth > node.clientWidth && node !== event.currentTarget)));
+        this.swipeStart = point && event.touches.length === 1 && !interactive ? { x: point.clientX, y: point.clientY } : undefined;
+    }
+
+    endSetupSwipe(event: TouchEvent) {
+        const start = this.swipeStart;
+        this.swipeStart = undefined;
+        const point = event.changedTouches[0];
+        if (!start || !point || event.touches.length) return;
+        const dx = start.x - point.clientX;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(start.y - point.clientY)) this.rotateSetup(Math.sign(dx));
+    }
+
+    adjacentSetup(step: number) {
+        const list = this.allowedSections;
+        const at = list.findIndex(s => s.current);
+        return list.length > 1 && at >= 0 ? list[(at + step + list.length) % list.length] : undefined;
+    }
+
+    get nextSetupLabel() {
+        const next = this.adjacentSetup(1);
+        return next ? `Next · ${next.short || next.label}` : '';
+    }
+
+    rotateSetup(step: number) {
+        const next = this.adjacentSetup(step);
+        if (!next) return;
+        this.openSetupSection(next.key);
+        this.focusNext = 'chapter';
+    }
+
+    previousSetup() {
+        this.rotateSetup(-1);
+    }
+
+    nextSetup() {
+        this.rotateSetup(1);
+    }
+
+    moveSetupHeading(event: KeyboardEvent) {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            this.rotateSetup(event.key === 'ArrowRight' ? 1 : -1);
+        }
     }
 
     /** Arrow keys, Home and End move between Setup's sections, choosing as they go, as Coverage's views do (moveView). */
@@ -2276,8 +2254,18 @@ export default class KvellApp extends LightningElement {
         // Not on the way to another location: the frame there says them.
         const notes = this.leaving ? [] : takeFrameNotes();
         if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
-        this.fitSetupTabs();
-        this.refocusSetupTab();
+        if (this.isSetup) {
+            const tab = this.template?.querySelector<HTMLElement>('.kv-deck [aria-selected="true"]');
+            if (tab && this.lastChapter !== tab.dataset['section']) {
+                this.lastChapter = tab.dataset['section'];
+                const strip = tab.parentElement;
+                if (strip) {
+                    const edge = tab.getBoundingClientRect();
+                    const box = strip.getBoundingClientRect();
+                    strip.scrollLeft += Math.min(0, edge.left - box.left) || Math.max(0, edge.right - box.right);
+                }
+            }
+        } else this.lastChapter = undefined;
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         // The template is this component's shadow root, and the frame's main and side are always drawn (the casts).
         // The room's pop-up is a dialog of its own over the screen, on any width (D187).
@@ -2304,6 +2292,7 @@ export default class KvellApp extends LightningElement {
         // Each is asked for only once it is drawn: the chosen tab after the arrow keys, the menu's title and
         // search once it opened, Menu once it closed; the others may be gone, and are asked for with ?. (the casts).
         if (to === 'title') this.focusTitle();
+        else if (to === 'chapter') this.template?.querySelector<HTMLElement>('[data-chapter]')?.focus();
         else if (to === 'date') this.focusDate();
         else if (to === 'tab') ((this.template as ShadowRoot).querySelector('.kv-tab[aria-selected="true"]') as HTMLElement).focus();
         else if (to === 'menu') ((this.template as ShadowRoot).querySelector('[data-menu-title]') as HTMLElement).focus();

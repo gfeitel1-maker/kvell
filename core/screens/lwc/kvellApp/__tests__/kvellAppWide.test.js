@@ -228,7 +228,7 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen, This week too, opens 
         // Setup has nothing for it: no row but its sections' tabs (SHOW-760).
         go(el, 'setup');
         await flush();
-        expect([...qq(el, '.view-bar')].map((r) => r.parentElement.className)).toEqual(['setup-page']);
+        expect([q(el, '.view-bar'), Boolean(q(el,'.setup-page [role=tablist]'))]).toEqual([null, true]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
         expect(css).toMatch(/\.view-bar \{[^}]*flex-wrap: wrap;/);
     });
@@ -474,7 +474,7 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
     });
 });
 
-describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar, as Coverage\'s Day, Week and Month are', () => {
+describe('SHOW-760 D358 Setup sections in the shared deck', () => {
     const tabs = (el) => qq(el, '[role="tab"][data-section]');
     const opened = async (wide = true) => {
         mockWide(wide);
@@ -484,13 +484,10 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         return el;
     };
 
-    test('SHOW-760 D261 wide, the tabs sit in the top bar on the title\'s row: short names, full names read, the chosen one selected and the only one reached by Tab', async () => {
-        const el = await opened();
-        const list = q(el, '.screen-head c-kvell-heading > [slot="start"].kv-tabs[role="tablist"]');
-        expect([Boolean(list), list.getAttribute('aria-label'), q(el, '.setup-page > .view-bar')]).toEqual([true, 'Setup sections', null]);
-        // D261: one row, the title and its tabs never wrapping under it (kvellHeading's singleRow); where they don't fit
-        // beside the search they move under the bar (below). D262 to D267: seven tabs, by these names.
-        expect(q(el, '.screen-head c-kvell-heading').singleRow).toBe(true);
+    test.each([true, false])('SHOW-760 short names, full names read, one tab stop, wide = %s', async wide => {
+        const el = await opened(wide);
+        const list = q(el, '.setup-page > .kv-tabs[role="tablist"]');
+        expect([list.getAttribute('aria-label'), q(el, '.screen-head [data-section]')]).toEqual(['Setup sections', null]);
         expect(tabs(el).map((t) => t.textContent)).toEqual(['Your Center', 'Words', 'Time Off', 'Messages', 'Import', 'New Year', 'History']);
         expect(tabs(el).map((t) => [t.className, t.getAttribute('aria-label'), t.getAttribute('aria-selected'), t.tabIndex]).slice(0, 3)).toEqual([
             ['kv-tab kv-focus', 'Your Center', 'true', 0],
@@ -502,7 +499,8 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         // Another screen's bar keeps its own layout.
         go(el, 'rooms');
         await flush();
-        expect(q(el, '.screen-head c-kvell-heading').singleRow).toBe(false);
+        if (wide) expect(q(el, '.screen-head c-kvell-heading').singleRow).toBe(false);
+        else expect(q(el, '.toolbar')).not.toBeNull();
     });
 
     test('a press opens the section; the arrow keys, Home and End move between them and open each, as Coverage\'s views do', async () => {
@@ -539,91 +537,51 @@ describe('SHOW-760 D226 Setup\'s sections are the house view tabs in its top bar
         await flush(); // Setup tells the frame, which draws its tabs again
         const center = tabs(el)[0];
         expect([center.querySelector('.kv-tag')?.textContent, center.getAttribute('aria-label'), tabs(el)[1].querySelector('.kv-tag')]).toEqual(['Not saved yet', 'Your Center, Not saved yet', null]);
+        q(el, 'c-kvell-setup').shadowRoot.querySelector('[data-action="cancel-section"]').click();
+        await flush();
     });
 
-    test('where the bar has no room they move under it; a wider window, once it has settled and no tab has focus, tries the bar again', async () => {
-        jest.useFakeTimers();
-        // The fake clock holds every timer, so only promises are waited for here.
-        const flush = async () => { for (let n = 0; n < 5; n++) await Promise.resolve(); };
-        let tight = true;
-        const scroll = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' && tight ? 900 : 0; });
-        const client = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' ? 800 : 0; });
-        try {
-            mockWide(true);
-            const el = await render();
-            go(el, 'setup');
-            await flush();
-            await flush();
-            const where = () => [Boolean(q(el, '[slot="start"].kv-tabs')), Boolean(q(el, '.setup-page > .view-bar .kv-tabs'))];
-            expect(where()).toEqual([false, true]);
-            tight = false;
-            const resize = async (width) => {
-                window.innerWidth = width;
-                window.dispatchEvent(new Event('resize'));
-                window.dispatchEvent(new Event('resize'));
-                await flush();
-                expect(where()).toEqual([false, true]); // never on each step of a drag
-                jest.advanceTimersByTime(200);
-                await flush();
-            };
-            // A tab with focus keeps them where they are.
-            q(el, '.view-bar [role="tab"][aria-selected="true"]').focus();
-            await resize(window.innerWidth + 100);
-            expect(where()).toEqual([false, true]);
-            el.shadowRoot.activeElement.blur();
-            // The same width: nothing tried again.
-            await resize(window.innerWidth);
-            expect(where()).toEqual([false, true]);
-            await resize(window.innerWidth + 100);
-            expect(where()).toEqual([true, false]);
-        } finally {
-            scroll.mockRestore();
-            client.mockRestore();
-            jest.useRealTimers();
-        }
+    test('Deck controls wrap, restore the heading, preserve an invalid edit and allow recovery', async () => {
+        const el = await opened();
+        const setup = q(el, 'c-kvell-setup').shadowRoot;
+        const name = setup.querySelector('[data-field="name"]');
+        const original = name.value;
+        name.value = ' ';
+        name.dispatchEvent(new CustomEvent('input'));
+        name.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        q(el, '[aria-label="Previous section"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement?.textContent).toBe('History');
+        expect(q(el, '.kv-deck-footer button').textContent).toBe('Next · Your Center');
+        q(el, '.kv-deck-footer button').click();
+        await flush();
+        expect(setup.querySelector('[data-field="name"]').value).toBe(' ');
+        setup.querySelector('[data-action="cancel-section"]').click();
+        await flush();
+        expect(setup.querySelector('[data-field="name"]').value).toBe(original);
+        expect(tabs(el)[0].querySelector('.kv-tag')).toBeNull();
+        q(el, '[aria-label="Next section"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement?.textContent).toBe('Words');
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe(q(el,'[data-chapter]'));
     });
 
-    test('a tab with focus as the window narrows keeps it: the same tab, now under the bar', async () => {
-        jest.useFakeTimers();
-        // The fake clock holds every timer, so only promises are waited for here.
-        const flush = async () => { for (let n = 0; n < 5; n++) await Promise.resolve(); };
-        let tight = false;
-        const scroll = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' && tight ? 900 : 0; });
-        const client = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () { return this.tagName === 'C-KVELL-HEADING' ? 800 : 0; });
-        try {
-            mockWide(true);
-            const el = await render();
-            go(el, 'setup');
-            await flush();
-            q(el, '[slot="start"] [role="tab"][data-section="words"]').focus();
-            tight = true;
-            window.innerWidth -= 100;
-            window.dispatchEvent(new Event('resize'));
-            jest.advanceTimersByTime(200);
-            await flush();
-            const tab = el.shadowRoot.activeElement;
-            expect([Boolean(q(el, '[slot="start"].kv-tabs')), tab?.dataset.section, Boolean(tab?.closest('.view-bar'))]).toEqual([false, 'words', true]);
-        } finally {
-            scroll.mockRestore();
-            client.mockRestore();
-            jest.useRealTimers();
-        }
-    });
-
-    test('under the bar every tab stays in view on a computer, wrapping onto a second line; only a phone scrolls them sideways, the next one cut at the edge', () => {
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        const phone = css.indexOf('@media (max-width: 599.98px)');
-        const base = css.slice(0, phone);
-        expect(base).toMatch(/\.setup-page > \.view-bar \.kv-tabs \{[^}]*flex-wrap: wrap;/);
-        expect(base).not.toMatch(/\.setup-page > \.view-bar \.kv-tabs \{[^}]*overflow-x/);
-        expect(base).toMatch(/\.setup-page > \.view-bar \.kv-tab \{[^}]*flex: none;/);
-        expect(css.slice(phone + 1)).toMatch(/^[^@]*\.setup-page > \.view-bar \.kv-tabs \{\s*flex-wrap: nowrap;\s*overflow-x: auto;/);
-    });
-
-    test('at 900px and narrower the tabs sit on the line under the bar, as Coverage\'s views do there', async () => {
+    test('Only directional swipes away from inputs rotate the deck', async () => {
         const el = await opened(false);
-        expect([Boolean(q(el, '.setup-page > .view-bar > .kv-tabs[role="tablist"]')), q(el, '[slot="start"].kv-tabs')]).toEqual([true, null]);
-        expect(tabs(el)).toHaveLength(7);
+        const swipe = async (target, dx, dy) => {
+            target.dispatchEvent(new TouchEvent('touchstart', {touches: [{clientX:120,clientY:120}], bubbles:true, composed:true}));
+            target.dispatchEvent(new TouchEvent('touchend', {changedTouches: [{clientX:120+dx,clientY:120+dy}], bubbles:true, composed:true}));
+            await flush();
+            return q(el, '[data-chapter]').textContent;
+        };
+        const heading = q(el,'[data-chapter]');
+        expect(await swipe(q(el,'c-kvell-setup').shadowRoot.querySelector('input'), -110, 0)).toBe('Your Center');
+        expect(await swipe(heading, -90, 100)).toBe('Your Center');
+        expect(await swipe(heading, -110, 5)).toBe('Words');
+        expect(await swipe(heading, 110, 5)).toBe('Your Center');
     });
 });
 

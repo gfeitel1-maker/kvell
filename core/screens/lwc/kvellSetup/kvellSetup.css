@@ -1,7 +1,7 @@
 @import 'c/kvellStyles';
 
 /*
- * D226: Setup's sections are tabs in the frame's top bar (kvellApp, SHOW-760), so the page is the chosen
+ * D226: Setup's sections are tabs in the frame's deck (kvellApp, SHOW-760), so the page is the chosen
  * section alone, taking the width; while a thing in it is chosen (a reason) the shared
  * layout (kv-split, kv-main, kv-side) puts the side panel beside it, holding that thing (SHOW-761).
  */

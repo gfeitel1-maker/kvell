@@ -222,6 +222,10 @@ test('A restricted director cannot open staff through search or history through 
     expect(actions).toEqual([]);
     key(q(el,'[data-section="setup"]'),'ArrowRight');
     expect(actions.map(a=>a.key)).toEqual(['import']);
+    q(el,'[aria-label="Previous section"]').click();
+    q(el,'[aria-label="Next section"]').click();
+    q(el,'.kv-deck-footer button').click();
+    expect(actions.map(a=>a.key)).toEqual(['import','import','import','import']);
 });
 
 test('D356 department Staff search and Coverage share the active department access boundary', async () => {

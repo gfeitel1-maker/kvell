@@ -115,23 +115,8 @@
     width: auto;
 }
 
-/*
- * Setup (D226): a tab's "Not saved yet" tag sits a little after its name. Where the top bar has no room
- * for its sections, they sit in the line under it, as Coverage's views do at 900px and narrower (SHOW-760).
- */
 .setup-page {
     min-width: 0;
-}
-
-/* Under the bar its nine tabs are all in view on a computer, wrapping onto a second line rather than scrolling (SHOW-760). */
-.setup-page > .view-bar .kv-tabs {
-    flex-wrap: wrap;
-    max-width: 100%;
-}
-
-.setup-page > .view-bar .kv-tab {
-    flex: none;
-    white-space: nowrap;
 }
 
 .tab-tag {
@@ -405,12 +390,6 @@
 
     .bar-pick .kv-select {
         width: 100%;
-    }
-
-    /* On a phone Setup's tabs keep one line and scroll sideways (U15), each its words' width, so the next one shows cut at the edge. */
-    .setup-page > .view-bar .kv-tabs {
-        flex-wrap: nowrap;
-        overflow-x: auto;
     }
 
     /* D239: the same one space at each side; only the top bar reaches past it, edge to edge. */

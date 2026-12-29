@@ -1678,5 +1678,125 @@
         "to": "padding-inline: 0; white-space: normal; text-align: center; font-size: var(--kv-text-sm); min-width: 0",
         "decision": "D357",
         "why": "Keep the week range beside the title and prevent Today overlap at narrow widths"
+    },
+    {
+        "what": "order",
+        "to": "5ed4ef46e3d44499",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck",
+        "to": "width: 100%; max-width: calc(2 * var(--kv-field-wide) + var(--kv-day-mark)); min-width: 0; margin-inline: auto",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck > .kv-tabs",
+        "to": "display: flex; justify-content: space-between; overflow-x: auto; background: transparent; padding: 0; margin-bottom: var(--kv-space-4)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck > .kv-tabs > .kv-tab",
+        "to": "flex: none; white-space: nowrap; border-radius: 0; padding: var(--kv-space-2); min-height: var(--kv-target-touch); border-bottom: var(--kv-space-1) solid transparent",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck > .kv-tabs > .kv-tab[aria-selected='true']",
+        "to": "background: transparent; color: var(--kv-blue); border-color: var(--kv-blue); box-shadow: none",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck > .kv-tabs > .kv-tab:focus-visible",
+        "to": "box-shadow: var(--kv-focus-ring-inside)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck-page",
+        "to": "min-width: 0; overflow-wrap: anywhere",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule @media screen { .kv-deck-page",
+        "to": "padding: calc(1.5 * var(--kv-space-5)); box-shadow: var(--kv-shadow-lift), 0 var(--kv-space-2) 0 calc(-1 * var(--kv-space-1)) var(--kv-white), 0 var(--kv-space-2) 0 calc(1px - var(--kv-space-1)) var(--kv-line)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule @media screen { [data-deck-form].kv-card",
+        "to": "border: 0; padding: 0",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck-head",
+        "to": "display: flex; align-items: center; justify-content: space-between; gap: var(--kv-space-2); margin-bottom: var(--kv-space-5)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck-head h2",
+        "to": "color: var(--kv-blue); font-size: calc(2 * var(--kv-text-display)); letter-spacing: -0.04em; line-height: var(--kv-leading-tight); margin: 0",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck-arrows",
+        "to": "display: flex",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck-arrows .kv-button",
+        "to": "width: var(--kv-target-touch); height: var(--kv-target-touch); border-color: var(--kv-line); border-radius: var(--kv-radius-small) 0 0 var(--kv-radius-small)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck-arrows .kv-button + .kv-button",
+        "to": "border-left: 0; border-radius: 0 var(--kv-radius-small) var(--kv-radius-small) 0",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck-footer",
+        "to": "display: flex; justify-content: flex-end; border-top: 1px solid var(--kv-line); margin-top: var(--kv-space-5); padding-top: var(--kv-space-4)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-deck-page",
+        "to": "padding: var(--kv-space-4)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-deck-head h2",
+        "to": "font-size: calc(1.4 * var(--kv-text-display))",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-deck > .kv-tabs > .kv-tab",
+        "to": "font-size: var(--kv-text-sm)",
+        "decision": "D358",
+        "why": "Shared Setup deck with a scrolling tab row, chapter title, paired controls and stacked card."
+    },
+    {
+        "what": "rule .kv-deck > .kv-tabs",
+        "to": "display: flex; flex-wrap: nowrap; justify-content: space-between; overflow-x: auto; background: transparent; padding: 0; margin-bottom: var(--kv-space-4)",
+        "decision": "D358",
+        "why": "Keep Setup's tab row on one line at every width."
+    },
+    {
+        "what": "rule .kv-deck > .kv-tabs",
+        "to": "display: flex; width: 100%; border-radius: 0; flex-wrap: nowrap; justify-content: space-between; overflow-x: auto; background: transparent; padding: 0; margin-bottom: var(--kv-space-4)",
+        "decision": "D358",
+        "why": "Align the deck tabs with both card edges."
     }
 ]

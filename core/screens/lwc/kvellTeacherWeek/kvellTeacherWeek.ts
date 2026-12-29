@@ -15,7 +15,7 @@ import { weekLabel, longDate, shortDate, timeWords, addDays, weekdayOf, toMinute
 import { NO_SAVES, send as track, settle, waiting, failedWords, notSavedWords } from 'c/kvellSaveTracker';
 import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 import { tellBar, focusBar } from 'c/kvellBar';
-import type { Records, Id, DateText, TimeText, Hours, Segment, Cover, Problem, UsualBlock, Message, DayPlan, PlannedTeacher, Frozen, DayChange } from 'kvell/types';
+import type { SchoolCover, Records, Id, DateText, TimeText, Hours, Segment, Cover, Problem, UsualBlock, Message, DayPlan, PlannedTeacher, Frozen, DayChange } from 'kvell/types';
 import type { Saves, Answer, Settled } from 'c/kvellSaveTracker';
 import type { Asking } from 'c/kvellAskFirst';
 import type { CenterWords } from 'c/kvellWords';
@@ -1089,6 +1089,7 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /** Assign: refused in words by its field, or sent with its own token; the form closes once it has saved. */
     assign() {
+        if (!this.input.teacherId) return;
         if (waiting(this.saves, { what: 'cover' })) return;
         const errors = this.assignErrors();
         if (Object.keys(errors).length) {
@@ -1102,7 +1103,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const { date, placeId, start, end } = this.assigning as Assigning;
         this.status = 'Saving…';
         this.send(
-            { type: 'addCover', cover: { teacherId, date, start, end, ...coverPlaceFields(data, placeId) } },
+            { type: 'addCover', cover: { teacherId, date, start, end, ...coverPlaceFields(data, placeId) } satisfies SchoolCover },
             // A week shown has the teacher's name (the cast).
             { what: 'cover', teacher: this.view.name as string, place: placeName(data, placeId), date, start, end, form: this.assigning as Assigning }
         );

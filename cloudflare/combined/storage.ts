@@ -1,7 +1,7 @@
 // Installation-only port. The host authenticates the caller and selects a store
 // scoped to that installation. No provider tokens or tenant selectors in the UI.
 import { readState, restoreThreads } from './staffingState.ts';
-import { selection } from './editions.ts';
+import { installedSelection } from './editions.ts';
 
 declare global { interface ImportMeta { readonly kvellInstalled: boolean } }
 
@@ -47,7 +47,7 @@ export async function departmentRequest(request:Request,
     const url = new URL(request.url);
     const id = url.pathname.slice(root.length);
     if (!url.pathname.startsWith(root) || url.search) return response(404);
-    try { selection([id]); } catch { return response(404); }
+    try { installedSelection([id]); } catch { return response(404); }
     const write = request.method === 'PUT';
     if (!write && request.method !== 'GET') return response(405);
     if ((write || request.headers.has('Origin')) && request.headers.get('Origin') !== url.origin) return response(403);
@@ -82,7 +82,7 @@ type Database = {
     };
 };
 export function sqliteDepartment(db:Database, id:string):DepartmentStore {
-    selection([id]);
+    installedSelection([id]);
     db.exec('CREATE TABLE IF NOT EXISTS kvell_departments (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, body TEXT NOT NULL)');
     return {
         async load() {
@@ -101,7 +101,7 @@ export function sqliteDepartment(db:Database, id:string):DepartmentStore {
 }
 
 export async function openStorage(id:string) {
-    selection([id]);
+    installedSelection([id]);
     const status = document.getElementById('installation-status')!;
     const notice = document.getElementById('notice');
     let failed = false;

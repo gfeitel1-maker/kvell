@@ -726,7 +726,11 @@
           }
         ]
       },
-      "error": "Invalid time value"
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Choose a date."
+      }
     },
     {
       "call": "apply",
@@ -746,7 +750,11 @@
           }
         ]
       },
-      "error": "Invalid time value"
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Choose a date."
+      }
     },
     {
       "call": "apply",
@@ -766,7 +774,11 @@
           }
         ]
       },
-      "error": "Invalid time value"
+      "answer": {
+        "ok": false,
+        "kind": "refused",
+        "message": "Choose a date."
+      }
     },
     {
       "call": "apply",
@@ -789,7 +801,7 @@
       "answer": {
         "ok": false,
         "kind": "refused",
-        "message": "Ana Example isn't absent the whole day on Fri, Oct 12 any more, so nobody can be put in their place. Nothing was saved."
+        "message": "Choose a date."
       }
     },
     {
@@ -837,7 +849,7 @@
       "answer": {
         "ok": false,
         "kind": "refused",
-        "message": "Ana Example isn't absent the whole day on Wed, Jan 7 any more, so nobody can be put in their place. Nothing was saved."
+        "message": "Choose a date."
       }
     },
     {

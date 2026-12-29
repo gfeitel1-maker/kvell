@@ -908,6 +908,12 @@ async function verifyTools(chrome, waitFor) {
         return document.getElementById('notice').textContent;
     `);
     assert.match(await rename(''), /not saved/);
+    await click('[aria-label="Previous section"]');
+    await waitFor('c-kvell-history');
+    await click('[aria-label="Next section"]');
+    await waitFor('input[data-field="name"]');
+    assert.equal(await chrome.js(`return deep(document,'c-kvell-setup')[0].shadowRoot.querySelector('input[data-field="name"]').value`), '');
+    assert(await chrome.js(`return deep(document,'[data-section="setup"]')[0].textContent.includes('Not saved yet')`));
     assert.match(await rename('Summer Example'), /settings saved/);
     assert(await chrome.js(`
         const select=deep(document,'c-kvell-setup')[0].shadowRoot.querySelector('select');

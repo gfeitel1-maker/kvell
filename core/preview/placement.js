@@ -188,6 +188,8 @@ frame.addEventListener('click', event => {
 
 // Capture the order once on entry. Rebuilding a day must not move the room just filled.
 const dailyPriority = new Map();
+// Department editors remount on each card. Keep refused settings in this deck only.
+let setupDraft;
 startWorkspace(
     key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
     ({ target, owner, submitRequest, grid, receipt, revert, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
@@ -223,8 +225,9 @@ startWorkspace(
         const summary = daySummary && profile.shared && needsCampCheck()
             ? 'Use Print day to verify shared staffing before printing.' : daySummary;
         const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, timelineAvailable: Boolean(grid?.length), summary } : undefined;
+        if (key !== 'setup' || !target) setupDraft = undefined;
         const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
-            key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: ''
+            key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: section === 'setup' && setupDraft ? 'Not saved yet' : ''
         })) : undefined;
         document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
         frame.querySelector(':scope > [data-open-places]')?.remove();
@@ -306,9 +309,19 @@ startWorkspace(
             view.assignmentPeriod = season.title + (profile.weekdays[0] === 2 ? ' · Tuesday through Saturday' : ' · Monday through Friday') +
                 (profile.overnight ? ' · An earlier closing time ends the next day. Shifts and time off follow the opening date.' : '');
             view.breakIndex = breaks;
-            view.addEventListener('assignmentsettings', event => onSettings(event.detail));
+            view.addEventListener('assignmentsettings', async ({ detail }) => {
+                setupDraft = detail;
+                const accepted = await onSettings(detail);
+                if (setupDraft !== detail) return;
+                if (accepted) setupDraft = undefined;
+                if (frame.department.sections) {
+                    frame.department = { ...frame.department, sections: frame.department.sections.map(section =>
+                        section.key === 'setup' ? { ...section, unsaved: accepted ? '' : 'Not saved yet' } : section) };
+                }
+            });
             view.today = currentDate;
             view.data = data;
+            if (screen === 'setup' && setupDraft) view.restoreSettings(setupDraft);
             view.addEventListener('needhistory', ({ detail: { day, area } }) => {
                 view.history = { day, area, entries: entries.filter(e => e.day === day && (!area || e.area === area)) };
             });

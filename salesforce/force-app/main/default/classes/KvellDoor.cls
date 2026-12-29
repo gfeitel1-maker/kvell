@@ -617,9 +617,10 @@ public with sharing class KvellDoor {
      * special program (ACT-67).
      */
     private static Map<String, Object> cover(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
+        String serviceDate = step.get('date') instanceof String ? (String) step.get('date') : null;
         Kvell_Cover__c c = coverFor(
             (Id) step.get('teacherId'), (Id) step.get('roomId'), (Id) step.get('programId'),
-            step.get('date') == null ? null : Date.valueOf((String) step.get('date')),
+            isDateText(serviceDate) ? Date.valueOf(serviceDate) : null,
             (String) step.get('start'), (String) step.get('end')
         );
         Kvell_Teacher__c teacher = lockedTeacher(c.Teacher__c);
