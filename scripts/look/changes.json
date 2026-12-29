@@ -1798,5 +1798,11 @@
         "to": "display: flex; width: 100%; border-radius: 0; flex-wrap: nowrap; justify-content: space-between; overflow-x: auto; background: transparent; padding: 0; margin-bottom: var(--kv-space-4)",
         "decision": "D358",
         "why": "Align the deck tabs with both card edges."
+    },
+    {
+        "what": "rule .kv-deck",
+        "to": "width: 100%; max-width: calc(2 * var(--kv-field-wide) + var(--kv-day-mark)); min-width: 0",
+        "decision": "D358",
+        "why": "Align Setup with the shared toolbar edge"
     }
 ]

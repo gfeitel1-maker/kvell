@@ -3245,7 +3245,6 @@ button.day-mark[aria-pressed='true']:hover {
     width: 100%;
     max-width: calc(2 * var(--kv-field-wide) + var(--kv-day-mark));
     min-width: 0;
-    margin-inline: auto;
 }
 .kv-deck > .kv-tabs {
     display: flex;
