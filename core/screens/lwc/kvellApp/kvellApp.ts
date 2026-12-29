@@ -352,6 +352,7 @@ export default class KvellApp extends LightningElement {
     /** D155: what is typed in the screen's one search, which Rooms and Teachers narrow their lists to (ROOMS-15, TEACH-3). */
     typed(event: CustomEvent<{ text?: string }>) {
         this.query = event.detail.text ?? '';
+        if (this.department) this.dispatchEvent(new CustomEvent('departmentquery', { detail: { text: this.query } }));
     }
 
     /**

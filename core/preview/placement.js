@@ -30,6 +30,9 @@ const pages = Object.fromEntries(SCREENS.filter(route => route.group).map(route 
 const sectionsOfSetup = { setup: 'Your ' + campWords.center, ...(profile.canImport ? { import: 'Import' } : {}), history: 'History' };
 let navigate;
 let rooms;
+frame.addEventListener('departmentquery', ({ detail }) => {
+    if (rooms?.isConnected) rooms.query = detail.text;
+});
 const filters = new Map();
 frame.addEventListener('boardresize', () => {
     const actions = frame.querySelector('[data-open-places]');

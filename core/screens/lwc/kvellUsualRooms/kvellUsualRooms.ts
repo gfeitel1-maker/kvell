@@ -142,7 +142,28 @@ export default class KvellUsualRooms extends LightningElement {
         this.status = value.ok ? keptWords(p.kept) : '';
     }
 
+    private foldedForPrint?: HTMLDetailsElement[];
+
+    beforePrint = () => {
+        if (this.foldedForPrint) return;
+        this.foldedForPrint = [...this.root.querySelectorAll<HTMLDetailsElement>('details.group:not([open])')];
+        for (const group of this.foldedForPrint) group.open = true;
+    };
+
+    afterPrint = () => {
+        for (const group of this.foldedForPrint ?? []) group.open = false;
+        this.foldedForPrint = undefined;
+    };
+
+    connectedCallback() {
+        window.addEventListener('beforeprint', this.beforePrint);
+        window.addEventListener('afterprint', this.afterPrint);
+    }
+
     disconnectedCallback() {
+        window.removeEventListener('beforeprint', this.beforePrint);
+        window.removeEventListener('afterprint', this.afterPrint);
+        this.afterPrint();
         this.stopFollowing();
         this.sizer?.disconnect();
         this.measured.clear();
@@ -382,7 +403,7 @@ export default class KvellUsualRooms extends LightningElement {
         const over = this.over === NOT_PLACED && Boolean(this.lifted);
         const signature = JSON.stringify(primary.map(c => c.key));
         const section = (key: string, label: string, items: typeof cards, open: boolean) => {
-            const expanded = open || items.some(c => this.found.cards.has(c.key));
+            const expanded = Boolean(this.foldedForPrint) || open || items.some(c => this.found.cards.has(c.key));
             return {key, label, expanded, empty: expanded && !items.length, hidden: !expanded, count: items.length, cards: expanded ? items : []};
         };
         const sections = [section('unplaced', 'Not placed', primary, over || (this.collapsedAt !== signature && (primary.length > 0 || this.emptyOpen)))];
@@ -459,6 +480,9 @@ export default class KvellUsualRooms extends LightningElement {
         const board = this.root.querySelector('.board') as HTMLElement | null;
         if (!column || !board) return;
         const out = this.root.querySelector('.column_out') as HTMLElement | null;
+        for (const group of this.root.querySelectorAll<HTMLDetailsElement>('details.group:not([open])')) {
+            if (group.querySelector('.card_found, .column_found')) group.open = true;
+        }
         column.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         board.scrollLeft = Math.max(0, column.offsetLeft - (out?.offsetWidth ?? 0) - 8);
     }

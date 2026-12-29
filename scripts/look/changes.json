@@ -1048,5 +1048,17 @@
         "to": "padding-inline: 1px",
         "decision": "D354",
         "why": "Keep placement counts and date controls intact at compact widths"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .place, .kv-placement .kv-unit .column .cards",
+        "to": "display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(6 * var(--kv-space-5))), 1fr)); gap: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Keep shared room and coverage cards equal across platforms with two lines for staff names"
+    },
+    {
+        "what": "rule @media screen { .kv-unit .kv-person-name, .kv-placement .kv-unit .card .card-name",
+        "to": "padding-inline: var(--kv-space-2)",
+        "decision": "D354",
+        "why": "Keep shared room and coverage cards equal across platforms with two lines for staff names"
     }
 ]

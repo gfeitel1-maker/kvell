@@ -927,6 +927,12 @@ async function personAppearance(chrome, selector) {
 // Visit through the menu. Compare visible controls as well as their owning screens.
 async function boardHeader(chrome) {
     return chrome.js(`
+        await document.fonts.ready;
+        // The page enters inside a shadow root. Compare settled coordinates, including on slower runners.
+        for (const page of deep(document,'.kv-enter')) {
+            await Promise.all(page.getAnimations().map(a=>a.finished.catch(()=>{})));
+        }
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
         const visible = s => deep(document,s).filter(e => e.getClientRects().length);
         const box = e => e.getBoundingClientRect();
         const center = (a,b,axis,size) => Math.abs(a[axis]+a[size]/2-b[axis]-b[size]/2);
@@ -1786,6 +1792,23 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
                 await chrome.send('Emulation.setEmulatedMedia', {media:'screen'});
                 await waitFor('.kv-placement .card-name');
             }
+        }
+        if (width === 1280) {
+            const revealed = await chrome.js(`
+                const board=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
+                const group=board.querySelector('details.group');
+                const input=deep(document,'input.search-box').find(e=>e.offsetWidth);
+                group.open=false;
+                input.value=group.querySelector('.card-name').textContent.trim();
+                input.dispatchEvent(new Event('input'));
+                await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+                const visible=group.open && Boolean(group.querySelector('.card_found'));
+                input.value='';
+                input.dispatchEvent(new Event('input'));
+                input.blur();
+                return visible;
+            `);
+            assert(revealed,'Search reveals folded staff: '+label);
         }
         const layout = await chrome.js(`
             const board = deep(document,'c-kvell-usual-rooms')[0].shadowRoot;

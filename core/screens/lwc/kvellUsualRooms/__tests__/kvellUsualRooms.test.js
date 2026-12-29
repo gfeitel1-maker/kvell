@@ -499,15 +499,38 @@ describe('ROOMS-711 Move to… by keyboard', () => {
 });
 
 describe('ROOMS-709 ROOMS-712 search, a room\'s details and a teacher\'s card', () => {
+    test('printing includes folded units and waiting staff and restores both folds', async () => {
+        const el = render();
+        await flush();
+        const group = $(el, 'details.group');
+        group.open = false;
+        $(el, '[data-tray="unplaced"]').click();
+        await flush();
+        expect(names(el, '')).toEqual([]);
+        for (const event of ['beforeprint', 'beforeprint']) {
+            window.dispatchEvent(new Event(event));
+            await flush();
+            expect(group.open).toBe(true);
+            expect(names(el, '')).toEqual(['Cara Float', 'Eli Spare']);
+        }
+        window.dispatchEvent(new Event('afterprint'));
+        await flush();
+        expect(group.open).toBe(false);
+        expect(names(el, '')).toEqual([]);
+    });
+
     test('the search outlines what it names and jumps to it', async () => {
         const el = render();
         await flush();
         const board = $(el, '.board');
         Object.defineProperty(column(el, 'r-pre'), 'offsetLeft', { value: 640 });
         Object.defineProperty($(el, '.column_out'), 'offsetWidth', { value: 200 });
+        const folded = column(el, 'r-pre').closest('details');
+        folded.open = false;
         el.query = 'dov';
         await flush();
         await flush();
+        expect(folded.open).toBe(true);
         expect(board.scrollLeft).toBe(432);
         expect(cardIn(el, 'r-pre', 'Dov Test').className).toContain('card_found');
         el.query = 'toddlers';
