@@ -1623,21 +1623,29 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
             await sleep(80);
         }
         assert.equal(await chrome.js('return location.pathname'), '/' + route);
+        // The school mounts a hidden home before the assignment host has finished booting.
+        // Wait for the requested workspace and its directory, even when the other home rendered first.
+        const activeRoot = route === 'index.html' ? '#school' : '#summer';
+        await waitFor(activeRoot + ':not([hidden]) c-kvell-app');
+        await waitFor('[data-department][aria-expanded="true"]');
         await waitFor('.day-slot button');
-        assert(await chrome.js(`
-            const menu = deep(document,'c-kvell-nav')[0].shadowRoot;
+        assert.deepEqual(await chrome.js(`
+            const menu = deep(document.querySelector('${activeRoot}'),'c-kvell-nav')[0].shadowRoot;
             const departments = [...menu.querySelectorAll('[data-department]')];
             const closed = departments.filter(el => el.getAttribute('aria-expanded') === 'false');
             for (const el of closed) el.click();
             await Promise.resolve();
             const buttons = [...menu.querySelectorAll('button')];
-            const single = departments.length === 5 && menu.querySelectorAll('[data-department][aria-expanded="true"]').length === 5 &&
-                buttons.filter(b => b.textContent.trim() === 'This week').length === 1 &&
-                !menu.querySelector('[data-page="home"],[data-destination][data-page="day"]') &&
-                menu.querySelectorAll('[data-destination]').length === 8;
+            const counts = {
+                departments: departments.length,
+                expanded: menu.querySelectorAll('[data-department][aria-expanded="true"]').length,
+                weeks: buttons.filter(b => b.textContent.trim() === 'This week').length,
+                nestedDaily: menu.querySelectorAll('[data-page="home"],[data-destination][data-page="day"]').length,
+                destinations: menu.querySelectorAll('[data-destination]').length
+            };
             for (const el of closed) el.click();
-            return single;
-        `), 'One shared week across all expanded departments: ' + route + ' at ' + width);
+            return counts;
+        `), {departments:5, expanded:5, weeks:1, nestedDaily:0, destinations:8}, 'One shared week across all expanded departments: ' + route + ' at ' + width);
         await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
         await waitFor('.kv-placement .card-name');
         const label = route + ' at ' + width;
