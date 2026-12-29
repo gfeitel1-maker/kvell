@@ -576,7 +576,7 @@ async function verifyIntake(chrome, waitFor, width) {
     `),'An open tab must reject elapsed dates and refresh the displayed weekdays');
     assert(await chrome.js(`
         const el=document.querySelector('#camp-status');
-        return el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
+        return el.matches("#summer > footer:last-child") && !el.closest("#workspace") && el.clientWidth>0 && el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight;
     `), 'Clipped preview notice at ' + width);
     await chrome.js(`deep(document,'[data-screen="people"]')[0].click()`);
     await waitFor('#content .kv-card');
