@@ -441,11 +441,11 @@ describe('SHOW-633 a person\'s pop-up on This week is modal over the whole frame
         const reach = tabbable(el.shadowRoot);
         expect(reach.length).toBeGreaterThan(2);
         expect(reach.filter((n) => !within(n, pop)).map(said)).toEqual([]);
-        expect([q(el, '.side').inert, q(el, '.screen-head').inert, Boolean(home.inert), home.shadowRoot.querySelector('.tiles').inert]).toEqual([true, true, false, true]);
+        expect([q(el, '.side').inert, q(el, '.screen-head').inert, Boolean(home.inert), home.shadowRoot.querySelector('.week-actions').inert]).toEqual([true, true, false, true]);
         pop.querySelector('[data-action="close"]').click();
         await flush();
         expect(tabbable(el.shadowRoot).map(said)).toEqual(before);
-        expect([q(el, '.side').inert, q(el, '.screen-head').inert, home.shadowRoot.querySelector('.tiles').inert]).toEqual([false, false, false]);
+        expect([q(el, '.side').inert, q(el, '.screen-head').inert, home.shadowRoot.querySelector('.week-actions').inert]).toEqual([false, false, false]);
         // Their week, from the pop-up: the frame around it is back in reach.
         // D256: their name in Time off's pop-up opens it.
         home.shadowRoot.querySelector('[data-count="timeOff"]').click();

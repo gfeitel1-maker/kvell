@@ -403,7 +403,7 @@ export default class KvellApp extends LightningElement {
     /** 900px and narrower, the row under the title row, when the screen has anything for it (Coverage has its own). */
     get showNarrowBar() {
         if (this.wide) return false;
-        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.barDates || this.hasBarActions || this.hasBarPicks || ((this.isPeople || this.isMove) && this.barKind));
+        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.otherDates || this.hasBarActions || this.hasBarPicks || ((this.isPeople || this.isMove) && this.barKind));
     }
 
     get barKind() {
@@ -413,6 +413,18 @@ export default class KvellApp extends LightningElement {
     get barDates() {
         if (this.department) return this.department.dates ?? null;
         return this.shownBar?.dates ?? null;
+    }
+
+    get weekly() {
+        return this.isHome || this.department?.key === 'home' ? 'week' : undefined;
+    }
+
+    get compactWeek() {
+        return this.weekly && this.barDates?.label.replace(/, [0-9]{4}/g, '').replace(' to ', ' – ');
+    }
+
+    get otherDates() {
+        return !this.weekly && this.barDates;
     }
 
     get placementBar() {

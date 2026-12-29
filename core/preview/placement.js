@@ -14,7 +14,8 @@ import Home from 'c/kvellHome';
 import Rooms from 'c/kvellRooms';
 import Teachers from 'c/kvellTeachers';
 import Placements from 'c/kvellUsualRooms';
-import { clock, shortDate, toMinutes } from 'c/kvellDateTime';
+import { wallTime } from '../../cloudflare/combined/staffPlan.ts';
+import { clock, shortDate, toMinutes, toTime } from 'c/kvellDateTime';
 import { rulesReady } from 'c/kvellRules';
 import { refreshSchool, canCompare, schoolWeek } from './app';
 import { needsCampCheck, projectSchool, saveSchool, sharedStaffing } from '../../cloudflare/combined/shared.ts';
@@ -44,12 +45,16 @@ frame.addEventListener('departmentaction', ({ detail: { key, id } }) => navigate
 function openInterval(daily, { roomId, start, end }, offset) {
     const room = daily.plan.rooms.find(r => r.roomId === roomId);
     if (!room || !start || !end) return false;
-    const from = toMinutes(start) + offset, until = toMinutes(end) + offset;
+    // Weekly gaps already use opening-day hours. Only the second daily grid resets at midnight.
+    const from = offset ? toTime(toMinutes(start) + offset) : start;
+    const until = offset ? toTime(toMinutes(end) + offset) : end;
     const editor = [...document.querySelectorAll('[data-post-relief]')].find(({ dataset: d }) =>
-        d.postRelief === roomId && toMinutes(d.from) <= from && toMinutes(d.until) >= until);
+        d.postRelief === roomId && d.from <= from && d.until >= until);
     const group = [...document.querySelectorAll('[data-group-relief]')].find(n => n.dataset.groupRelief === roomId);
     const item = editor || group;
     if (!item) return false;
+    start = wallTime(start);
+    end = wallTime(end);
     const form = item.querySelector('form');
     const body = form || item;
     const marker = document.createComment('relief');
@@ -93,8 +98,8 @@ function openInterval(daily, { roomId, start, end }, offset) {
         form.className = 'kv-form';
         form.lastElementChild.before(fields);
         fields.append(form.elements.namedItem('start').closest('label'), form.elements.namedItem('end').closest('label'));
-        form.elements.namedItem('start').value = start === '24:00' ? '00:00' : start;
-        form.elements.namedItem('end').value = end === '24:00' ? '00:00' : end;
+        form.elements.namedItem('start').value = start;
+        form.elements.namedItem('end').value = end;
     }
     const error = document.createElement('span');
     error.setAttribute('role', 'alert');
@@ -111,6 +116,7 @@ function openInterval(daily, { roomId, start, end }, offset) {
         }
         marker.replaceWith(body);
         dialog.remove();
+        if (daily.isConnected) daily.focusStretch(offset === undefined ? { roomId } : { roomId, start, end });
     };
     dialog.showModal();
     form?.querySelector('select')?.focus();
@@ -266,24 +272,16 @@ startWorkspace(
                 const gap = detail.view === 'week' && days.find(d => d.missing.length);
                 onNavigate('day', gap ? gap.date : detail.date);
                 if (!detail.roomId) return;
-                const daily = document.querySelector('c-kvell-daily-view');
-                if (!daily) return;
-                const { roomId } = detail;
+                const { roomId, start, end } = detail;
+                const boards = document.querySelectorAll('c-kvell-daily-view');
+                const daily = boards[start >= '24:00' ? 1 : 0];
+                if (!daily || boards[0].plan.date !== detail.date) return;
                 daily.focusRoom = roomId;
-                const first = daily.plan.rooms.find(r => r.roomId === roomId)?.under[0];
-                // Expand only the shortage the director chose. Keep keyboard focus on the board.
-                if (first && profile.posts) {
-                    const forms = document.querySelectorAll('form[data-action^="relieve:"]');
-                    for (const form of forms) {
-                        if (form.dataset.action.split(':')[1] === String(roomId) &&
-                            form.elements.namedItem('start').value === first.start &&
-                            form.elements.namedItem('end').value === first.end) {
-                            form.closest('details').open = true;
-                            break;
-                        }
-                    }
-                }
-                queueMicrotask(() => daily.focusStretch({ roomId, ...first }));
+                // Give the frame its coverage slot before the modal takes keyboard focus.
+                queueMicrotask(() => {
+                    if (!daily.isConnected) return;
+                    if (!start || !end || !openInterval(daily, detail)) daily.focusStretch({ roomId });
+                });
             });
             view.addEventListener('navigate', ({ detail }) => {
                 if (detail.screen === 'teacher') onNavigate('teachers', detail.teacherId);
@@ -357,11 +355,6 @@ startWorkspace(
             home.addEventListener('printassignment', ({ detail }) => outputPlan(detail.text, 'print'));
             home.addEventListener('daychange', (e) => onDay(e.detail.date));
             target.append(home);
-            // Keep the shared weekly calendar's current and elapsed date treatments.
-            home.shadowRoot.querySelectorAll('.day-name').forEach((label,i) => {
-                if (days[i].date === currentDate) label.classList.add('kv-today-name');
-                if (days[i].date < currentDate) label.classList.add('kv-muted');
-            });
             return;
         }
         if (screen === 'rooms') {

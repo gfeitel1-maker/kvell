@@ -1092,12 +1092,11 @@ describe('SHOW-782 This week\'s polish comes from shared pieces, never a copy in
         expect(home).not.toMatch(/\.plan-name|\.room-earlier|\.day-fact[^{]*kv-blue/);
     });
 
-    test('SHOW-782 one spacing rhythm from the house tokens: space-5 between the bands, space-4 inside the counts, space-3 between the days and their rooms', () => {
-        expect(home).toMatch(/\.home \{[^}]*gap: var\(--kv-space-5\);/);
-        expect(home).toMatch(/\.tiles \{[^}]*gap: var\(--kv-space-4\);/);
-        expect(home).toMatch(/\.week-and-rooms \{[^}]*gap: var\(--kv-space-3\);/);
-        // The rooms are as wide as a column and a space-5 at least, so they never line up under the days by accident.
-        expect(home).toMatch(/\.rooms \{[^}]*minmax\(calc\(var\(--kv-column\) \+ var\(--kv-space-5\)\), 1fr\)/);
+    test('SHOW-782 D357 the day, later openings and weekly counts use shared spacing and flexible rows', () => {
+        expect(shared).toMatch(/\.home \{[^}]*gap: var\(--kv-space-5\);/);
+        expect(shared).toMatch(/\.home \.week-actions \{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\);[^}]*gap: var\(--kv-space-5\);/);
+        expect(shared).toMatch(/\.home \.room, \.home \.tile \{[^}]*column-gap: var\(--kv-space-4\);[^}]*overflow-wrap: anywhere;/);
+        expect(shared).toMatch(/\.home \.later \.room \{[^}]*minmax\(0, 1fr\)/);
     });
 });
 
@@ -1108,20 +1107,22 @@ describe('SHOW-784 a day of This week never cuts off its words, at any width (SH
     test('SHOW-784 no style of a day, its name or its words clips, hides overflow, ellipsizes or forbids wrapping, in This week\'s days or Coverage\'s', () => {
         for (const file of ['kvellHome', 'kvellCalendar']) {
             const css = strip(fs.readFileSync(path.join(lwc, file, `${file}.css`), 'utf8'));
-            for (const body of rulesFor(css, /(^|[\s,>])\.(day|day-head|day-name|day-fact|day-slot|days)\b/)) {
+            const pattern = /(^|[\s,>])\.(day|day-head|day-name|day-fact|day-slot|day-summary|days)\b/;
+            const bodies = rulesFor(css, pattern);
+            if (file === 'kvellHome') bodies.push(...rulesFor(strip(fs.readFileSync(SHARED, 'utf8')), /\.home\s+\.day(s|\b)/));
+            for (const body of bodies) {
                 // Coverage's Week lines each fact on a line of its own and names its own rules (calendar); This week's never forbid wrapping.
                 expect([file, body, /overflow(-x)?:\s*(hidden|clip)|text-overflow/.test(body) || (file === 'kvellHome' && /white-space:\s*nowrap/.test(body))]).toEqual([file, body, false]);
             }
         }
     });
 
-    test('SHOW-784 the days are never narrower than a few words and wrap whole onto a second row, and a long word breaks rather than overflows', () => {
-        const home = strip(fs.readFileSync(path.join(lwc, 'kvellHome', 'kvellHome.css'), 'utf8'));
-        expect(rulesFor(home, /^\s*\.days\s*$/).join(' ')).toMatch(/grid-template-columns: repeat\(auto-fit, minmax\(calc\(6 \* var\(--kv-space-3\)\), 1fr\)\);/);
-        expect(rulesFor(home, /^\s*\.days\s*$/).join(' ')).not.toMatch(/grid-auto-flow: column|grid-auto-columns/);
-        for (const name of ['\\.day-name', '\\.day-fact']) expect([name, rulesFor(home, new RegExp(`^\\s*${name}\\s*$`)).join(' ')]).toEqual([name, expect.stringMatching(/overflow-wrap: (break-word|anywhere);/)]);
-        // Every rule the days and their name and facts use sits in this one file, none in a screen's own copy.
-        expect(home).toMatch(/\.day \{[^}]*min-width: 0;/);
+    test('SHOW-784 D357 days retain a touch target, wrap their words and scroll within the strip', () => {
+        const shared = strip(fs.readFileSync(SHARED, 'utf8'));
+        expect(shared).toMatch(/\.home \.days \{[^}]*display: flex;[^}]*overflow-x: auto;/);
+        expect(shared).toMatch(/\.home \.day-slot \{[^}]*flex: 1 0 var\(--kv-target-touch\);/);
+        expect(shared).toMatch(/\.home \.day \{[^}]*overflow-wrap: anywhere;/);
+        expect(shared).toMatch(/\.home \.day \{[^}]*min-width: 0;/);
     });
 });
 
@@ -1185,8 +1186,8 @@ describe('SHOW-781 D277 small shared pieces and the guards that keep screens fro
         expect(uses.filter((u) => !/\.kv-selected/.test(u) && !LEFT.includes(u))).toEqual([]);
     });
 
-    test('SHOW-781 a size built as a large multiple of one spacing token is a named size, not a hidden one (three others stay until named; the dialog\'s widths are tokens)', () => {
-        const LEFT = ['kvellHome.css .days grid-template-columns', 'kvellRoomPopup.css .gap min-width', 'kvellRoomPopup.css .people min-height'];
+    test('SHOW-781 a size built as a large multiple of one spacing token is a named size, not a hidden one (two others stay until named; the dialog\'s widths are tokens)', () => {
+        const LEFT = ['kvellRoomPopup.css .gap min-width', 'kvellRoomPopup.css .people min-height'];
         const big = screens.flatMap((file) => rulesOf(file).flatMap(([f, sel, body]) => [...body.matchAll(/(width|height|min-width|max-width|min-height|max-height|grid-template-columns|grid-template-rows|flex-basis)\s*:\s*([^;]*)/g)]
             // 5 times a spacing token or more (a small step is fine), either way round.
             .filter((m) => /(?<![\w.])(?:[5-9]|\d{2,})(?:\.\d+)? \* var\(--kv-space-\d\)|var\(--kv-space-\d\) \* (?:[5-9]|\d{2,})\b/.test(m[2]))

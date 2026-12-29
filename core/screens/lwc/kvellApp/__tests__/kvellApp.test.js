@@ -446,7 +446,8 @@ describe('Kvell app shell, home', () => {
         await flush();
         go(el, 'home');
         await flush();
-        expect(el.shadowRoot.querySelector('.view-bar .date-shown').textContent).toBe('Dec 7 to 13, 2026');
+        const dates = el.shadowRoot.querySelector('.toolbar[data-week] .date-shown');
+        expect([dates.textContent, dates.title]).toEqual(['Dec 7 – 13', 'Dec 7 to 13, 2026']);
         expect(needed.mock.calls.map((c) => c[0].detail)).toEqual([{ date: TUESDAY }]);
         expect(el.shadowRoot.querySelector('c-kvell-home').today).toBe(MONDAY);
         go(el, 'day');
@@ -811,10 +812,12 @@ describe('Kvell app shell, home', () => {
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
         // Coverage counts rooms (D83): a room under at several times is one, as This week's rooms short show them.
-        const rooms = home.querySelectorAll('.room').length;
-        expect(rooms).toBeGreaterThan(0);
+        const openings = [...home.querySelectorAll('.room')];
+        expect(openings.map(r => [r.dataset.roomId, r.dataset.start, r.dataset.end])).toEqual([
+            ['r-tod', '07:00', '12:30'], ['r-tod', '14:30', '18:00']
+        ]);
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
-            ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],
+            ['day', '1', ', 1 room to cover today'],
             ['rooms', '1', ', 1 to fix'],
             ['teachers', '1', ', 1 to fix']
         ]);
@@ -931,33 +934,37 @@ describe('Kvell app shell, home', () => {
         document.body.appendChild(el);
         await flush();
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        const rooms = home.querySelectorAll('.room').length;
+        const openings = [...home.querySelectorAll('.room')];
+        expect(openings.map(r => [r.dataset.roomId, r.dataset.start, r.dataset.end])).toEqual([
+            ['r-tod', '07:00', '12:30'], ['r-tod', '14:30', '18:00']
+        ]);
         const item = el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'day');
-        expect(rooms).toBeGreaterThan(0);
-        expect([item.badge, item.badgeWords]).toEqual([String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover on Mon, Dec 14`]);
+        expect([item.badge, item.badgeWords]).toEqual(['1', ', 1 room to cover on Mon, Dec 14']);
     });
 
-    test('SHOW-646 SHOW-640 SHOW-741 on a closed today This week opens on the next open day\'s week; moved away, its Today is named for that week and wraps on a phone', async () => {
+    test('SHOW-646 SHOW-640 SHOW-741 on a closed today This week opens on the next open day\'s week; moved away, its Today is named for that week beside the compact dates on a phone', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = smallCenter();
         el.today = '2026-12-12'; // a Saturday
         document.body.appendChild(el);
         await flush();
         await flush();
-        const shown = () => el.shadowRoot.querySelector('.view-bar .date-shown').textContent;
-        expect([shown(), nav(el, 'today')]).toEqual(['Dec 14 to 20, 2026', null]);
+        const shown = () => {
+            const labels = el.shadowRoot.querySelectorAll('.date-shown');
+            expect(labels).toHaveLength(1);
+            return [labels[0].textContent, labels[0].title];
+        };
+        expect([shown(), nav(el, 'today')]).toEqual([['Dec 14 – 20', 'Dec 14 to 20, 2026'], null]);
         nav(el, 'previous').click();
         for (let i = 0; i < 6; i++) await flush();
         const today = nav(el, 'today');
-        expect([shown(), today.textContent, today.getAttribute('aria-label')]).toEqual(['Dec 7 to 13, 2026', 'Today', 'Back to the week of Mon, Dec 14']);
+        expect([shown(), today.textContent, today.getAttribute('aria-label')]).toEqual([['Dec 7 – 13', 'Dec 7 to 13, 2026'], 'Today', 'Back to the week of Mon, Dec 14']);
         today.click();
         // The week moves, then the frame takes what it tells the top bar (a step later).
         for (let i = 0; i < 6; i++) await flush();
-        expect([shown(), nav(el, 'today'), el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('button.day[aria-current="true"]').dataset.date]).toEqual(['Dec 14 to 20, 2026', null, NEXT_MONDAY]);
-        // On a phone the dates keep their line and Today wraps under them, never past the window.
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
-        const phone = css.slice(css.indexOf('@media (max-width: 599.98px)'));
-        expect(phone).toMatch(/\.date-nav \{\s*flex-wrap: wrap;\s*justify-content: center;\s*max-width: 100%;/);
+        expect([shown(), nav(el, 'today'), el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('button.day[aria-current="true"]').dataset.date]).toEqual([['Dec 14 – 20', 'Dec 14 to 20, 2026'], null, NEXT_MONDAY]);
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/\.toolbar\[data-week\] \.date-nav \{[^}]*max-width: 100%;/);
     });
 
     test('SHOW-640 on a closed today the search\'s Record absence, Time off\'s own Record absence and Coverage open on the next open day; the arrows still go back', async () => {
@@ -1255,13 +1262,13 @@ describe('SHOW-783 This week and the clock (D289)', () => {
         const el = await render(data);
         await flush();
         const home = () => el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        const monday = () => home().querySelector('button.day').textContent;
+        const monday = () => home().querySelector('button.day').title;
         const listed = () => home().querySelectorAll('.room').length;
-        expect([monday(), listed() > 0]).toEqual(['Mon, Dec 71 under1 absent', true]);
+        expect([monday(), listed() > 0]).toEqual(['Mon, Dec 7, today: 1 under, 1 absent', true]);
         jest.advanceTimersByTime(10 * 60 * 1000);
         await flush();
         // 11:05: Toddlers' gap is over: Monday no longer counts it, and the rooms say nothing is left.
-        expect([monday(), home().querySelector('[data-note="over"]').textContent]).toEqual(['Mon, Dec 7Fully staffed1 absent', 'Nothing left to cover today.']);
+        expect([monday(), home().querySelector('[data-note="over"]').textContent]).toEqual(['Mon, Dec 7, today: Fully staffed, 1 absent', 'Nothing left to cover today.']);
         document.body.removeChild(el);
     });
 });

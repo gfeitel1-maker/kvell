@@ -64,7 +64,10 @@ describe('special programs on Today', () => {
         document.body.appendChild(el);
         await flush();
         expect(el.shadowRoot.querySelector('.today-note p').textContent).toContain('Saturday Family Gym runs today in the Gym');
-        expect([el.shadowRoot.querySelector('.room').textContent, el.shadowRoot.querySelector('.room').getAttribute('aria-label')]).toEqual(['Saturday Family GymShort on coverage', 'Saturday Family Gym, short on coverage: up to 2 under, 9:00 AM to 12:00 PM']);
+        const needs = [...el.shadowRoot.querySelectorAll('.room')];
+        expect(needs[0].getAttribute('aria-label')).toBe('Find cover for Saturday Family Gym, 9–10 AM, 1 needed');
+        expect(needs[1].textContent).toContain('2 needed');
+        expect(needs.at(-1).dataset.end).toBe('12:00');
     });
 
     test('SHOW-122 SHOW-634 D237 This week\'s Coverage count and Coverage\'s count include special programs short, each named', async () => {

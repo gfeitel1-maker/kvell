@@ -916,7 +916,7 @@ type SharedScreen = {
     screen: string;
     data: Records;
     today: string;
-    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[] }[];
+    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[]; reviewDuties?: boolean; openings?: { roomId:string; start:string; end:string; short:number }[] }[];
     blocked: boolean;
     plan: { all: string; summary: string };
     onDay(date: string): void;
@@ -985,18 +985,22 @@ function present(target: HTMLElement | null) {
         meetings: [],
         programs: [],
     };
+    const closed = isClosed();
     const summaries = days.map((_, d) => {
         const missing = missingGroups(d);
         const absent = staff.flatMap((_, i) => job(i, d) === off ? [String(i + 1)] : []);
         const away = absent.length;
+        const reviewDuties = uncovered(d).length > 0;
         return {
             date: date(d),
-            missing, absent,
-            line: (missing.length ? missing.length + ' below '+(posts?'target':minimum) : posts?'All posts covered':minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(uncovered(d).length?' · Review duties':''),
+            missing, absent, reviewDuties,
+            openings: page === 'home' && !closed ? missing.flatMap(roomId =>
+                intervals(Number(roomId), slot(week,d)).under.map(({start,end,short}) =>
+                    ({roomId,start,end,short}))) : undefined,
+            line: (missing.length ? missing.length + ' below '+(posts?'target':minimum) : posts?'All posts covered':minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(reviewDuties?' · Review duties':''),
             chosen: d === day,
         };
     });
-    const closed = isClosed();
     const employee=selected;
     mount({
         owner:Boolean(get(3)),
