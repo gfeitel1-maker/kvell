@@ -123,11 +123,13 @@ function installedPage(page) {
 
 let engine;
 // Only the combined synthetic host offers these destinations. Independent builds stay local.
-const directory = [
-    ['eclc','Early Childhood','Rooms','/'], ['camp','Camp','Groups','/camp.html'],
-    ['front-desk','Front Desk','Posts','/front-desk.html'], ['security','Security','Posts','/security/'],
-    ['fitness','Fitness','Posts','/fitness/']
-].map(([key,label,places,path]) => ({key,label,places,path}));
+const directory = [...selection(['eclc', ...editions.keys()])].map(([key, label]) => {
+    if (key === 'eclc') return {key, label, places:'Rooms', path:'/'};
+    const {words} = localProfile(key);
+    const places = words.rooms[0].toUpperCase() + words.rooms.slice(1);
+    const path = ['camp','front-desk'].includes(key) ? '/' + key + '.html' : '/' + key + '/';
+    return {key, label, places, path};
+});
 function combinedDirectory(page) {
     return page.replace(/<div class="bar" id="department-banner">.*?<\/div>/, '').replace('<body>', `<body data-directory='${JSON.stringify(directory)}'>`);
 }
