@@ -1060,5 +1060,53 @@
         "to": "padding-inline: var(--kv-space-2)",
         "decision": "D354",
         "why": "Keep shared room and coverage cards equal across platforms with two lines for staff names"
+    },
+    {
+        "what": "order",
+        "to": "c927a6972f3bf66a",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-board-date.date-nav",
+        "to": "display: grid; grid-template-columns: var(--kv-target-touch) minmax(0,1fr) var(--kv-target-touch)",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-board-date .today",
+        "to": "grid-column: 1 / -1",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-board-date .date-button",
+        "to": "white-space: normal; overflow-wrap: anywhere",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "rule @media screen and (max-width: 540px) { .view-bar .kv-view-picker",
+        "to": "align-self: start",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "rule @media print { .kv-placement .kv-unit-title",
+        "to": "display: flex; gap: var(--kv-space-2); font: inherit; font-weight: var(--kv-weight-strong); color: var(--kv-ink); background: transparent; padding: var(--kv-space-2); border: 0; break-after: avoid",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "rule @media print { .kv-placement .kv-unit-title .kv-icon",
+        "to": "display: none",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
+    },
+    {
+        "what": "rule @media print { .kv-placement .kv-unit-title::-webkit-details-marker",
+        "to": "display: none",
+        "decision": "D354",
+        "why": "Keep away dates clear of arrows and print unit titles with separate counts without controls"
     }
 ]

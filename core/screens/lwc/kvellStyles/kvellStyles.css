@@ -2846,3 +2846,29 @@ button.day-mark[aria-pressed='true']:hover {
     .screen-head .bar-picks[data-board] { grid-template-columns: minmax(var(--kv-field-short),auto) var(--kv-field-short); }
     .screen-head .bar-picks[data-board] .kv-picker:has(.kv-step) { min-width: calc(var(--kv-field-short) + var(--kv-target-touch)); }
 }
+
+@media screen and (max-width: 540px) {
+    .view-bar .kv-board-date.date-nav {
+        display: grid;
+        grid-template-columns: var(--kv-target-touch) minmax(0,1fr) var(--kv-target-touch);
+    }
+    .view-bar .kv-board-date .today { grid-column: 1 / -1; }
+    .view-bar .kv-board-date .date-button { white-space: normal; overflow-wrap: anywhere; }
+    .view-bar .kv-view-picker { align-self: start; }
+}
+
+@media print {
+    .kv-placement .kv-unit-title {
+        display: flex;
+        gap: var(--kv-space-2);
+        font: inherit;
+        font-weight: var(--kv-weight-strong);
+        color: var(--kv-ink);
+        background: transparent;
+        padding: var(--kv-space-2);
+        border: 0;
+        break-after: avoid;
+    }
+    .kv-placement .kv-unit-title .kv-icon { display: none; }
+    .kv-placement .kv-unit-title::-webkit-details-marker { display: none; }
+}

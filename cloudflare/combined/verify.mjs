@@ -1011,6 +1011,19 @@ async function screenContract(chrome, waitFor, recordHeader) {
         if (component === 'c-kvell-daily-view') {
             await waitFor('c-kvell-room-card c-kvell-person-card .person');
             recordHeader(await boardHeader(chrome));
+            if (await chrome.js('return innerWidth <= 540')) {
+                await click('[data-nav="next"]');
+                await waitFor('.kv-board-date .today');
+                assert(await chrome.js(`
+                    const nav=deep(document,'.kv-board-date').find(el=>el.offsetWidth);
+                    const rect=s=>nav.querySelector(s).getBoundingClientRect();
+                    const date=rect('.date-button'), next=rect('[data-nav="next"]');
+                    return rect('[data-nav="previous"]').right<=date.left+1 && date.right<=next.left+1 &&
+                        next.bottom<=rect('.today').top+1;
+                `),'Away date, arrows and Today must not overlap');
+                await click('[data-nav="previous"]');
+                await waitFor('.kv-person .person');
+            }
             await click('.kv-view-picker summary');
             await click('[data-view-toggle]');
             await waitFor('.scroller');
@@ -1783,7 +1796,10 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
                 const paper = await chrome.js(`
                     const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
                     const cards=[...root.querySelectorAll('.group .card')];
-                    return cards.length>1 && root.querySelector('.group .card + .card')!==null &&
+                    const title=root.querySelector('.group .kv-unit-title');
+                    return getComputedStyle(title).display==='flex' && !title.querySelector('.kv-icon').offsetWidth &&
+                        title.querySelector('.lane-head').getBoundingClientRect().right<title.querySelector('.kv-small-muted').getBoundingClientRect().left &&
+                        cards.length>1 && root.querySelector('.group .card + .card')!==null &&
                         cards.every(c=>c.querySelector('.card-line').offsetHeight>0 && c.scrollHeight<=c.clientHeight+1) &&
                         [...root.querySelectorAll('.kv-placement-space')].every(s=>!s.offsetHeight);
                 `);

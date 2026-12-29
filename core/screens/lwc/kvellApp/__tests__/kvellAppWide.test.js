@@ -649,7 +649,7 @@ describe('SHOW-740 SHOW-744 ROOMS-717 ROOMS-718 D260 Rooms\' Day and Age group s
         // Each label tied to its list (label for), so a screen reader names the list by it.
         expect(fields.every((f) => f.querySelector('label').htmlFor === f.querySelector('select').id && f.querySelector('select').id)).toBe(true);
         const [day, group] = fields.map((f) => f.querySelector('select'));
-        expect([day.value, day.options[day.selectedIndex].textContent, group.options[group.selectedIndex].textContent]).toEqual(['', 'Every day', 'All age groups']);
+        expect([day.value, day.options[day.selectedIndex].textContent, group.options[group.selectedIndex].textContent]).toEqual(['', 'Every day', 'All ages']);
         expect([...day.options].map((o) => o.textContent)).toEqual(['Every day', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
         // D260: the board has no title line of its own.
         expect(board(el).shadowRoot.querySelector('.board-title')).toBeNull();
