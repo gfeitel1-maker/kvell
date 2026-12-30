@@ -213,9 +213,12 @@ const tab = (s: string, a: string, current: boolean) =>
 
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
 const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
+function activeResponsibility(p:Staff,i:number,d:number){
+    return duty(p) && availableOn(i,d) && (placed(i,d) || busy(i,d));
+}
 function pendingAssignments(k:number) {
     const d=slot(week,k);
-    return staff.filter((p,i)=>duty(p) && coveredBy(i,d)<0 && availableOn(i,d) && (placed(i,d) || busy(i,d)));
+    return staff.filter((p,i)=>activeResponsibility(p,i,d) && coveredBy(i,d)<0);
 }
 const uncovered = (k:number) => pendingAssignments(k).map(p=>roleName(p)+' · Needs review');
 const planBlocked = () => staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,currentSlot()));
@@ -260,8 +263,8 @@ function matrix() {
     }));
 }
 let wholeWeek = false;
-function missingGroups(d: number) {
-    return groups.flatMap((_, k) => intervals(k+1,slot(week, d)).under.length ? [String(k + 1)] : []);
+function missingGroups(d=currentSlot()) {
+    return groups.flatMap((_, k) => intervals(k+1,d).under.length ? [k+1] : []);
 }
 const busy = (i:number,d:number) => get(7,i) || (get(6,i) && dayOf(d)===2);
 function readPool(d:number){return poolDay(profile.room,seasonDates[d],start,end);}
@@ -391,8 +394,8 @@ function relief() {
                     !segments(id,d).some(s=>s.start<gap.end && s.end>gap.start) &&
                     !postPresence(id,gap,...training(d)).note},pendingShifts));
     }
-    const duties=renderList(staff,(p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? dutyRow(i,d) : '');
-    const shortages=renderList(missingGroups(day).map(Number),g=>{
+    const duties=renderList(staff,(p,i)=>activeResponsibility(p,i,d) ? dutyRow(i,d) : '');
+    const shortages=renderList(missingGroups(),g=>{
         const candidates=staff.flatMap((p,i)=>{
             const source=job(i);
             if(!campPlacement(p.role).relief||covering(i,d)>=0||!working(i)||busy(i,d)||source===off||source===g)return [];
@@ -524,12 +527,12 @@ function board() {
     if(coverageView!=='rooms')return sharedPanel();
     const {partial}=pool(currentSlot());
     const gaps = renderList(days, (label,d) => {
-        const missing = missingGroups(d);
-        return missing.length ? row(missing.map(id => group(Number(id))).join(', '), btn('View '+label,'edit:'+d)) : '';
+        const missing = missingGroups(slot(week,d));
+        return missing.length ? row(missing.map(group).join(', '), btn('View '+label,'edit:'+d)) : '';
     });
     const link = 'kv-link kv-focus';
     const switchView = viewDay ? btn('Placements','layout:0',link) : btn('Back to day','layout:1');
-    const tools = '<div class="kv-actions" data-open-places="'+missingGroups(day).length+'">'+
+    const tools = '<div class="kv-actions" data-open-places="'+missingGroups().length+'">'+
         switchView+(profile.shared ? btn('Shared staffing','room',link) : '')+'</div>';
     const scope = '<div class="kv-actions">'+tab('This day','scope:0',!wholeWeek)+tab('Whole week','scope:1',wholeWeek)+'</div>';
     const shifts = renderList(partial, t => row(t.name,esc(groups[t.group].name)+' · '+t.window));
@@ -813,6 +816,10 @@ function absences():Absence[]{
         return [{teacherId:String(i+1),date,...absenceDetail(absenceDetails,key)}];
     }));
 }
+function cancelAbsence(i:number,d:number){
+    act(busy(i,d) ? 16 : 18, i, 0, d);
+    absenceDetails.delete(i+'-'+d);
+}
 function saveLeave(edits:LeaveEdit[],by?:string){
     const before=absences();
     const plan=planLeave(edits,{dates:seasonDates,requests,absences:before,
@@ -824,8 +831,7 @@ function saveLeave(edits:LeaveEdit[],by?:string){
     for(const a of before){
         if(next.has(key(a)))continue;
         const i=Number(a.teacherId)-1,d=seasonDates.indexOf(a.date);
-        act(busy(i,d)?16:18,i,0,d);
-        absenceDetails.delete(key(a));
+        cancelAbsence(i,d);
         focus??=d;
     }
     for(const a of plan.absences){
@@ -967,16 +973,16 @@ function screenModel(target: HTMLElement | null) {
     };
     const closed = isClosed();
     const summaries = days.map((_, d) => {
-        const missing = missingGroups(d);
+        const missing = missingGroups(slot(week,d));
         const absent = staff.flatMap((_, i) => job(i, d) === off ? [String(i + 1)] : []);
         const away = absent.length;
         const checks = pendingAssignments(d).map(p=>p.name+' · '+duty(p));
         return {
             date: date(d),
-            missing, absent, checks,
+            missing:missing.map(String), absent, checks,
             openings: page === 'home' && !closed ? missing.flatMap(roomId =>
-                intervals(Number(roomId), slot(week,d)).under.map(({start,end,short}) =>
-                    ({roomId,start,end,short}))) : undefined,
+                intervals(roomId, slot(week,d)).under.map(({start,end,short}) =>
+                    ({roomId:String(roomId),start,end,short}))) : undefined,
             line: (missing.length ? missing.length + ' below '+(posts?'target':minimum) : posts?'All posts covered':minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(checks.length?' · '+checks.length+' to check':''),
             chosen: d === day,
         };
@@ -1001,25 +1007,23 @@ function screenModel(target: HTMLElement | null) {
             const edit=++settingsEdit;
             const name=values.name.trim();
             const notice=el('notice');
-            if(!name||!validClock(values.start)||!validClock(values.end)||values.start===values.end||
-                (!profile.overnight && values.start>values.end)){
-                notice.textContent=profile.overnight?'Enter a name and different opening and closing times.':'Enter a name and valid hours with a later closing time. Changes were not saved.';
+            function refuse(reason:string){
+                notice.textContent=reason;
                 return false;
             }
+            if(!name||!validClock(values.start)||!validClock(values.end)||values.start===values.end||
+                (!profile.overnight && values.start>values.end))
+                return refuse(profile.overnight?'Enter a name and different opening and closing times.':'Enter a name and valid hours with a later closing time. Changes were not saved.');
             const open=toMinutes(values.start),close=serviceMinute(toMinutes(values.end),open);
             const closing=toTime(close);
-            if(!breakPolicy(values.breaks,values.start,closing)){
-                notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
-                return false;
-            }
+            if(!breakPolicy(values.breaks,values.start,closing))
+                return refuse('Choose a break shorter than the working day. Changes were not saved.');
             if (fitness) {
                 try { validateFitness(fitness,values.start,closing,staff); }
-                catch (error) { notice.textContent=(error as Error).message; return false; }
+                catch (error) { return refuse((error as Error).message); }
             }
-            if(posts && engine.desk_hours(open,close)){
-                notice.textContent='These hours would cut off a saved shift. Edit the shift first.';
-                return false;
-            }
+            if(posts && engine.desk_hours(open,close))
+                return refuse('These hours would cut off a saved shift. Edit the shift first.');
             if(name!==camp||start!==values.start||end!==closing||breaks!==values.breaks){
                 camp=name;
                 start=values.start;
@@ -1039,7 +1043,7 @@ function screenModel(target: HTMLElement | null) {
         history:log, coverageView, initialDay:seasonDates[currentOpenDay()]??localToday(),currentDate:localToday(),
         season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(seasonDates.length-1)},
         assignmentDays:page==='day' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
-            missing:groups.filter((_,k)=>intervals(k+1,d).under.length).map(g=>g.name),
+            missing:missingGroups(d).map(g=>groups[g-1].name),
             out:absentNames(d)
         }])):undefined,
         receipt:receipt && {roomId:String(receipt.group),label:receipt.label,undo:!!receipt.restore,date:receipt.date},
@@ -1494,8 +1498,7 @@ function action(a: string, f = new FormData()) {
                 act(3, i, off, d);
                 return finish(staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,d)-1]?.name ?? roleName(staff[i])));
             case 'clear':
-                act(busy(i,d) ? 16 : 18, i, 0, d);
-                absenceDetails.delete(i+'-'+d);
+                cancelAbsence(i,d);
                 return finish('Time off canceled. '+assignment(i,d)+'.');
             case 'fitness': {
                 if (!fitness || page!=='setup') throw new Error(err[1]);
@@ -1694,7 +1697,7 @@ export function startWorkspace(accept: typeof isRoute, render: typeof mount, pri
 
 // Room day IDs are anchored to Monday even for a Tuesday opening.
 export function roomMonday(w:number){
-    return new Date(Date.parse(seasonDates[slot(w)])-(profile.weekdays[0]-1)*86400000).toISOString().slice(0,10);
+    return addDays(seasonDates[slot(w)],1-profile.weekdays[0]);
 }
 export function directorWeek(){
     const monday=roomMonday(week);
@@ -1704,7 +1707,7 @@ export function directorWeek(){
         if(closed)return {label,date,text:'Closed for review'};
         const out=absentNames(d).length;
         const conflicts=staff.filter((_,i)=>job(i,k)!==off && working(i,k) && busy(i,d)).length;
-        return {label,date,text:missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' to check'};
+        return {label,date,text:missingGroups(d).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' to check'};
     });
     return {days:summary,monday,...(closed?{windows:[],shifts:[]}:poolWeek(profile.room,monday,weekDates(week),groups,start,end))};
 }
