@@ -1,5 +1,6 @@
 // Installation-only port. The host authenticates the caller and selects a store
 // scoped to that installation. No provider tokens or tenant selectors in the UI.
+import { publicSchedule, type ScheduleGrant } from './scheduleView.ts';
 import { applySchoolCover, assignmentFor, matchesDepartment, placePost, type ActionGrant } from './action-grants.ts';
 export type { GroupGrant, PostGrant, SchoolGrant } from './action-grants.ts';
 import { campPlacement } from './department.ts';
@@ -101,23 +102,37 @@ async function placeAssignment(id:string,grant:ActionGrant,body:unknown) {
 }
 
 export async function departmentRequest(request:Request,
-    authorize:(id:string, write:boolean)=>Promise<DepartmentStore | ActionGrant | null>) {
+    authorize:(id:string, write:boolean)=>Promise<DepartmentStore | ActionGrant | ScheduleGrant | null>) {
     const url = new URL(request.url);
     const id = url.pathname.slice(root.length);
     if (!url.pathname.startsWith(root) || url.search) return response(404);
     try { installedSelection([id]); } catch { return response(404); }
     const write = request.method === 'PUT';
-    if (!write && request.method !== 'GET') return response(405);
+    const probe=request.method==='HEAD';
+    if (!write && !probe && request.method !== 'GET') return response(405);
     if ((write || request.headers.has('Origin')) && request.headers.get('Origin') !== url.origin) return response(403);
     try {
         const store = await authorize(id, write);
         if (!store) return response(403);
+        const access=(mode:'editor'|'schedule')=>new Response(null,{headers:{'Cache-Control':'no-store','X-Kvell-Access':mode}});
+        const view=request.headers.get('X-Kvell-View');
+        if(store.kind==='view-schedule'){
+            if(write || store.department!==id || typeof store.schedule!=='function' ||
+                ['commit','load','allows','transact','seed','commitIfAvailable'].some(key=>key in store)) return response(403);
+            if(probe)return access('schedule');
+            if(view!=='schedule')return response(403);
+            const schedule=publicSchedule(await store.schedule());
+            return bytes(JSON.stringify(schedule))>limit ? response(413) : response(200,schedule);
+        }
+        if(view!==null || 'schedule' in store)return response(403);
         if (store.kind===undefined && ('kind' in store || 'allows' in store || 'transact' in store ||
             'seed' in store || 'actor' in store || 'location' in store || 'department' in store ||
             'commitIfAvailable' in store || typeof store.commit!=='function')) return response(403);
         if (store.kind!==undefined) {
             if (!write || !matchesDepartment(store,id)) return response(403);
         } else if (!write) {
+            if(typeof store.load!=='function')return response(403);
+            if(probe)return access('editor');
             const doc = await store.load();
             if (doc === null) return response(200, {revision:0, value:null});
             if (!valid(doc) || !compatible(id,doc.value) || bytes(JSON.stringify(doc)) > limit) return response(500);

@@ -103,6 +103,27 @@ session and server configuration. Deny disabled departments and unauthorized
 reads and writes. Enforce same-origin writes, JSON, a 2 MiB request limit before
 buffering and no caching. A host can implement these methods in any language.
 
+- Upgrade the host before rebuilding an installed site. Route HEAD to the same handler as GET.
+  Forward the X-Kvell-Access response header and X-Kvell-View request header. A missing
+  access response blocks entry. A successful HEAD never authorizes a subsequent request.
+  Check the signed-in person and department on every request, including direct links.
+- Return a full store only for editors allowed to read and replace the entire department.
+  Deny access during restricted recovery. For someone allowed to see a schedule only,
+  return the following grant after checking that permission for the requested department.
+  The host must select the date and filter all visible assignments and names for this viewer.
+
+  ```ts
+  return {
+      kind: 'view-schedule', department: id,
+      schedule: async () => ({heading: 'Camp', date: '2026-12-30',
+          rows: [{label: 'Maples', names: ['Zoe Cole']}]})
+  };
+  ```
+
+  A schedule GET requires X-Kvell-View set to schedule. The viewer never opens the editor.
+  Verify with one session that can edit one department, view another and cannot open a third.
+  Revoke access and reload each direct link. Confirm no write and no department document
+  reaches the viewer. Return null for denied departments and keep action grants separate.
 - GET returns HTTP 200 with `{"revision":0,"value":null}` only for a genuinely
   new department. Otherwise return its positive revision and saved JSON object.
   A failed read must return an error. Never substitute empty data.
@@ -120,7 +141,7 @@ own authorization and storage. For example, inside an authenticated request hand
 ```ts
 return departmentRequest(request, async (id, write) => {
     if (!session.isOwner || !installation.enabled.has(id)) return null;
-    if (write && installation.readOnly) return null;
+    if (installation.readOnly) return null;
     return sqliteDepartment(installation.privateDatabase, id);
 });
 ```

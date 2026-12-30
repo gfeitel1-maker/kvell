@@ -5,6 +5,7 @@ import { lstatSync, renameSync, existsSync, readFileSync as read, readdirSync, w
 import { resolve, join } from 'node:path';
 import { verify } from './verify.mjs';
 import { screens } from '../../core/build/screens.mjs';
+import erase from '../../core/build/eraseTypes.cjs';
 import { rollup } from 'rollup';
 import school, { combinedPreview } from '../trial/rollup.config.mjs';
 import replace from '@rollup/plugin-replace';
@@ -124,7 +125,12 @@ function installation(enabled) {
     return replace({preventAssignment:true, 'import.meta.kvellInstalled': String(enabled)});
 }
 
-function installedPage(page) {
+function installedPage(page,id) {
+    const marker = '<script type="module"';
+    assert(page.includes(marker));
+    page = page.replace(/<script type="module"([^>]*) src="([^"]+)"><\/script>/,
+        '<script type="application/json"$1 data-department="'+id+'" data-editor="$2"></script><script type="module" src="./access.js"></script>');
+    assert(page.includes('data-editor='));
     return page.replaceAll('Kvell (preview)', 'Kvell')
         .replace('Fictional data only · Reload to reset', 'Sample staffing data')
         .replace('</header>', '<span class="kv-status" role="status" id="installation-status">Opening saved data…</span></header>');
@@ -232,9 +238,12 @@ async function independent(destination, ids, installed) {
     const copy = (from, to) => copyFileSync(from, join(root, to));
     const multi = selected.size > 1;
     if (multi) mkdirSync(root);
+    const access = installed && await rollup({input:'cloudflare/combined/installedAccess.ts',plugins:[erase.eraseTypes()]});
+    if(access && multi)await access.write({file:join(root,'access.js'),format:'es'});
     for (const [id, label] of selected) {
         const dir = multi ? join(root, id) : root;
         await build(dir, id, undefined, installed);
+        if(access)await access.write({file:join(dir,'access.js'),format:'es'});
         const js = read(join(dir, id === 'eclc' ? 'app.js' : 'camp.js'), 'utf8');
         assert.equal(js.includes('/api/kvell/v1/departments/'), installed, 'Wrong storage mode for ' + id);
         if (multi || installed) {
@@ -244,17 +253,20 @@ async function independent(destination, ids, installed) {
                 .replace('href="/favicon.ico"', 'href="./favicon.ico"')
                 .replace('<h1>Kvell (preview)</h1>', '<h1><a href="../">Departments</a> · ' + label + '</h1>');
             const content = multi ? html : source;
-            write(page, installed ? installedPage(content) : content);
+            write(page, installed ? installedPage(content,id) : content);
         }
     }
     if (multi) {
         const first = ids[0] + '/';
         for (const file of ['_headers', 'kvell-page.css', 'favicon.ico', 'kvell-mark.svg']) copy(join(root, first, file), file);
         appendFileSync(join(root, 'kvell-page.css'), shared);
-        const links = [...selected].map(([id, label]) => '<a class="kv-button kv-button_secondary" href="./' + id + '/">' + label + '</a>');
+        const links = [...selected].map(([id, label]) => '<a data-department="'+id+'" class="kv-button kv-button_secondary" href="./' + id + '/">' + label + '</a>').join('');
+        const body = installed
+            ? '<nav class="kv-actions"></nav><template>'+links+'</template><script type="module" src="./access.js"></script>'
+            : '<p>Fictional data only. Leaving a department resets its changes.</p><nav class="kv-actions">'+links+'</nav>';
         const html = read('cloudflare/trial/index.html', 'utf8')
-            .replace(/<div id="app">[\s\S]*?<\/script>/, '<main class="kv-card"><h2>Departments</h2><p>Fictional data only. Leaving a department resets its changes.</p><nav class="kv-actions">' + links.join('') + '</nav></main>');
-        write(join(root, 'index.html'), installed ? html.replace('Fictional data only. Leaving a department resets its changes.', 'Wait for Saved before leaving a department.').replaceAll('Kvell (preview)', 'Kvell') : html);
+            .replace(/<div id="app">[\s\S]*?<\/script>/, '<main class="kv-panel-card"><h2>Departments</h2>'+body+'</main>');
+        write(join(root, 'index.html'), installed ? html.replaceAll('Kvell (preview)', 'Kvell') : html);
     }
 }
 

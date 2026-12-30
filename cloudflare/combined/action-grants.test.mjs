@@ -170,3 +170,60 @@ test('reject mixed host permissions before reading or applying an action', async
     }
     assert.equal(calls,0);
 });
+
+test('installed access follows the authenticated department and never upgrades a schedule to a document', async()=>{
+    const origin='https://example.invalid';
+    let reads=0;
+    const owner={load:async()=>{reads++;return null;},commit:async()=>true};
+    const view={kind:'view-schedule',department:'camp',schedule:async()=>({
+        heading:'Camp',date:'2026-12-30',rows:[{label:'Maples',names:['Zoe'],private:'omit'}],messages:['omit']
+    })};
+    const call=(id,grant,method='HEAD',schedule=false)=>departmentRequest(new Request(
+        origin+'/api/kvell/v1/departments/'+id,{method,headers:{Origin:origin,...(schedule?{'X-Kvell-View':'schedule'}:{})}}
+    ),async()=>grant);
+    for(const [id,grant,mode] of [['camp',view,'schedule'],['fitness',owner,'editor']]){
+        const result=await call(id,grant);
+        assert.equal(result.status,200);
+        assert.equal(result.headers.get('X-Kvell-Access'),mode);
+        assert.equal(await result.text(),'');
+        assert.equal(result.headers.get('Cache-Control'),'no-store');
+    }
+    for(const grant of [null,{...view,commit:owner.commit},{...view,load:owner.load},{...view,department:'security'}])
+        assert.equal((await call('camp',grant)).status,403);
+    assert.equal((await call('camp',view,'PUT')).status,403);
+    assert.equal((await call('camp',view,'GET')).status,403);
+    assert.equal((await call('camp',owner,'GET',true)).status,403);
+    assert.equal(reads,0);
+    assert.deepEqual(await (await call('camp',view,'GET',true)).json(),
+        {heading:'Camp',date:'2026-12-30',rows:[{label:'Maples',names:['Zoe']}]});
+});
+
+test('the installed menu filters access and the schedule never boots an editor',async t=>{
+    const {JSDOM}=await import('jsdom');
+    const original=globalThis.fetch;
+    t.after(()=>{globalThis.fetch=original;delete globalThis.window;delete globalThis.document;});
+    for(const [key,body] of [
+        ['menu','<p id="status"></p><nav></nav><template><a data-department="camp">Camp</a><a data-department="fitness">Fitness</a></template>'],
+        ['schedule','<script data-editor="camp.js" data-department="camp"></script>'],
+        ['unavailable','<script data-editor="camp.js" data-department="camp"></script>']
+    ]){
+        const {window}=new JSDOM('<body>'+body+'</body>');
+        Object.assign(globalThis,{window,document:window.document});
+        const calls=[];
+        globalThis.fetch=async(path,options)=>{
+            calls.push(options.method??'GET');
+            if(key==='unavailable')return new Response(null,{status:503});
+            if(path.endsWith('/fitness'))return new Response(null,{status:403});
+            if(options.method==='HEAD')return new Response(null,{headers:{'X-Kvell-Access':'schedule'}});
+            return Response.json({heading:'Camp',date:'2026-12-30',rows:[{label:'Maples',names:['<Sam>']}]});
+        };
+        const {ready}=await import('./installedAccess.ts?'+key);
+        await ready;
+        assert.equal(window.document.querySelector('script[src]'),null);
+        assert.deepEqual(calls,key==='menu'?['HEAD','HEAD']:key==='schedule'?['HEAD','GET']:['HEAD']);
+        if(key==='menu')assert.equal(window.document.querySelector('nav').textContent,'Camp · View only');
+        if(key==='schedule')assert.match(window.document.body.textContent,/Dec 30, 2026 · View only.*<Sam>/);
+        if(key==='unavailable')assert.ok(window.document.querySelector('[role="alert"]'));
+        window.close();
+    }
+});
