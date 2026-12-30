@@ -295,6 +295,7 @@ export default class KvellSetup extends LightningElement {
     }
     @api today: DateText | undefined;
     @api from: DateText | '' = ''; // SETUP-109: the first day of a new school year being prepared (the frame holds it), or ''
+    @api historyDay?: DateText;
     @api history: unknown; // Setup's History section's entries, from whatever holds the records (R16, D151)
     @api locations: Location[] = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
     @api fileWork: unknown; // the Kvell file being saved or opened (kvellFilePanel)

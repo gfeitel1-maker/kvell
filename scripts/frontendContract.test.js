@@ -74,3 +74,11 @@ test.each([
 ])('Rejects a broken shared component: %s', (html) => {
     expect(checkTemplate(html, 'newScreen').length).toBeGreaterThan(0);
 });
+
+test('Each screen uses its shared heading and Staff keeps its directory type', () => {
+    const { pageTitle } = require('c/kvellBar');
+    expect(['home', 'leave', 'tosend'].map(pageTitle)).toEqual(['daily', 'daily', 'daily']);
+    for (const key of ['day', 'calendar', 'rooms', 'setup', 'history']) expect(pageTitle(key)).toBe('section');
+    expect(['teacher', 'room'].map(pageTitle)).toEqual(['record', 'record']);
+    expect(pageTitle('teachers')).toBe('directory');
+});

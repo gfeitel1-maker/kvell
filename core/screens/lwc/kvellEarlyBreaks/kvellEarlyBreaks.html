@@ -12,7 +12,7 @@
         <!-- SHOW-293, SHOW-623: the form opens as a pop-up over the board, as "Switch hours" does (SHOW-622). -->
         <template lwc:if={open}>
             <div class="kv-scrim" data-action="early-scrim" onclick={cancel}></div>
-            <div class="kv-card kv-surface early-form kv-dialog" role="dialog" aria-modal="true" aria-labelledby="early-title">
+            <div class="kv-card kv-surface early-form kv-dialog" data-surface="OverlaySurface" role="dialog" aria-modal="true" aria-labelledby="early-title">
                 <header class="kv-dialog-head">
                     <h2 id="early-title" class="kv-panel-title">{title}</h2>
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="early-close" aria-label={closeLabel} onclick={cancel}>Close</button>

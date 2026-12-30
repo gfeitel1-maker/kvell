@@ -7,7 +7,7 @@
                 <c-kvell-calendar-file-drop lwc:if={fileListed} data={data} from={from} to={to} year={year} saved={saved} carried={fileCarried}
                     onsave={passSave} onstatus={showStatus} onfocusyear={focusYear} onlisted={fileMoved}></c-kvell-calendar-file-drop>
 
-                <section class="kv-card kv-surface year kv-records" aria-labelledby="year-title">
+                <section class="kv-card kv-surface year" data-surface="ObjectCard" aria-labelledby="year-title">
                     <div class="kv-list-head">
                         <!-- D218: the year moves by the arrows in the top bar, as Coverage's date does. -->
                         <h2 id="year-title" class="kv-title year-title" tabindex="-1">{yearTitle}</h2>
@@ -16,7 +16,7 @@
                     <div class="months" onkeydown={moveInYear}>
                         <template for:each={months} for:item="m">
                             <div key={m.key} class="month" data-month={m.key}>
-                                <h3 class="month-title kv-small-strong">{m.title}</h3>
+                                <h3 lwc:if={showSchoolMonths} class="month-title kv-small-strong">{m.title}</h3>
                                 <div class="month-grid" role="group" aria-label={m.title}>
                                     <template for:each={letters} for:item="l">
                                         <abbr key={l.key} class="letter kv-label" title={l.name} aria-hidden="true">{l.letter}</abbr>
@@ -40,7 +40,7 @@
                 <!-- SETUP-82: the center's special programs (D106), set up once here and then placed on days. -->
                 <template lwc:if={season}><slot></slot></template>
                 <template lwc:else>
-                <section class="kv-card kv-surface programs" aria-labelledby="programs-title">
+                <section class="kv-card kv-surface programs" data-surface="RecordList" aria-labelledby="programs-title">
                     <div class="kv-list-head">
                         <h2 id="programs-title" class="kv-title">{programsTitle}</h2>
                     </div>
@@ -60,7 +60,7 @@
 
                 <!-- Below 1180px the panel is a drawer, closed until a day is chosen: the year's special days are listed here instead (U13).
                      SETUP-40 (D264): each special day's date is a link opening its first day in the panel. -->
-                <section class="kv-card kv-surface year-notes-card year-notes-narrow" aria-labelledby="year-notes-narrow-title">
+                <section class="kv-card kv-surface year-notes-card year-notes-narrow" data-surface="RecordList" aria-labelledby="year-notes-narrow-title">
                     <div class="kv-list-head"><h2 id="year-notes-narrow-title" class="kv-title">{yearNotesTitle}</h2></div>
                     <ul lwc:if={hasYearNotes} class="year-notes kv-plain-list">
                         <template for:each={yearNotes} for:item="n">
@@ -85,14 +85,14 @@
             <div lwc:else class="kv-side">
             <!-- D218: Add special program, the Calendar's own tool, as wide as the column. A special day is added on its day,
                  so "Add special day" stays in the day chosen. -->
-            <div class="kv-card kv-surface kv-side-actions" data-panel="actions">
+            <div class="kv-card kv-surface kv-side-actions" data-surface="PageSurface" data-panel="actions">
                 <button class="kv-button kv-focus" data-action="add-program" onclick={addProgram}>{addProgramLabel}</button>
                 <!-- D217: the school's calendar's drop box, under the main button (its list, once read, opens atop the middle). -->
                 <c-kvell-calendar-file-drop lwc:if={fileInPanel} place="panel" data={data} from={from} to={to} year={year} saved={saved} carried={fileCarried}
                     onsave={passSave} onstatus={showStatus} onfocusyear={focusYear} onlisted={fileMoved}></c-kvell-calendar-file-drop>
             </div>
             <!-- SHOW-156 (D155): with no day chosen, the setup needs fixed here, only when there are any: shown at every width. -->
-            <section lwc:if={needsShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="needs" aria-labelledby="calendar-needs-title">
+            <section lwc:if={needsShown} class="kv-card kv-surface kv-side-card kv-side-needs" data-surface="RecordList" data-panel="needs" aria-labelledby="calendar-needs-title">
                 <div class="kv-list-head"><h2 id="calendar-needs-title" class="kv-title">Setup needs <span class="kv-title-count">· {needs.count}</span></h2></div>
                 <ul class="kv-lines" data-summary="needs">
                     <template for:each={needs.rows} for:item="n">
@@ -105,7 +105,7 @@
                 </ul>
             </section>
             <!-- U13, SHOW-156: with no day chosen, the right column lists the year's special days and programs: the Calendar's summary (D151). -->
-            <section lwc:if={yearNotesShown} class="kv-card kv-surface kv-panel-card year-notes-card kv-side-summary" data-panel="summary" aria-labelledby="year-notes-title">
+            <section lwc:if={yearNotesShown} class="kv-card kv-surface kv-panel-card year-notes-card kv-side-summary" data-surface="RecordList" data-panel="summary" aria-labelledby="year-notes-title">
                 <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
                 <ul lwc:if={hasYearNotes} class="year-notes kv-plain-list">
                     <template for:each={yearNotes} for:item="n">
@@ -125,7 +125,7 @@
             </section>
             <aside class={panelClass} aria-label={panelLabel} onkeydown={panelKey}>
                 <p class="kv-status kv-label" role="status">{statusShown}</p>
-                <section lwc:if={panelOpen} class="kv-card kv-surface kv-panel-card" aria-label={chosenTitle}>
+                <section lwc:if={panelOpen} class="kv-card kv-surface kv-panel-card" data-surface="ObjectCard" aria-label={chosenTitle}>
                     <div class="kv-panel-head">
                         <div class="kv-panel-heading">
                             <h2 class="kv-panel-title kv-focus" tabindex="-1">{chosenTitle}</h2>

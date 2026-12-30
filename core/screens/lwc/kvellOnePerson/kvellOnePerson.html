@@ -1,6 +1,6 @@
 <template>
     <!-- SHOW-852 (D320): two cards side by side, in the middle of the Teachers screen, before anyone says they are one person. -->
-    <section lwc:if={view} class="kv-card kv-surface kv-panel-card kv-enter" aria-labelledby="one-person-title" onkeydown={keys}>
+    <section lwc:if={view} class="kv-card kv-surface kv-panel-card kv-enter" data-surface="ObjectCard" aria-labelledby="one-person-title" onkeydown={keys}>
         <h2 id="one-person-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>Are these one person?</h2>
         <div class="kv-form two">
             <template for:each={view.cards} for:item="card">

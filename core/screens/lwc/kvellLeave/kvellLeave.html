@@ -1,13 +1,13 @@
 <template>
     <section lwc:if={hasData} class={rootClass} aria-label={screenLabel}>
-        <div class="leave-main kv-main">
+        <div class="leave-main kv-main kv-daily-block" data-surface="ObjectCard">
             <!-- D155, LEAVE-77: one switcher, New · Set aside · Done · Absences, switching the whole view (U5), in a card head at the top of the middle (D151). -->
             <template lwc:if={showTabs}>
-            <div class="kv-card kv-surface views-card">
+            <div class="kv-card kv-surface views-card" data-surface="RecordList" data-queue={queueTabs}>
                 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
                     <template for:each={tabs} for:item="t">
                         <button key={t.key} id={t.id} role="tab" class={t.className} aria-selected={t.selected} aria-controls={t.controls} tabindex={t.tabIndex} data-section={t.section} data-tab={t.key} aria-label={t.name} onclick={chooseTab}>
-                            {t.label}<span lwc:if={t.count} class="kv-count" aria-hidden="true">{t.count}</span>
+                            {t.label}<span lwc:if={t.count} aria-hidden="true">&nbsp;·&nbsp;{t.count}</span>
                         </button>
                     </template>
                 </div>
@@ -17,12 +17,12 @@
             <!-- LEAVE-15 (D221): one teacher chosen from the top bar's search: whose lists these are, and the way back to everyone.
                  What it says is in a status line drawn from the start, empty, so its words are said as they arrive. -->
             <p class="sr" role="status" data-said="person">{personOnly}</p>
-            <div lwc:if={personOnly} class="kv-card kv-surface kv-status person" data-note="person">
+            <div lwc:if={personOnly} class="kv-card kv-surface kv-status person" data-surface="PageSurface" data-note="person">
                 <span aria-hidden="true">{personOnly}</span>
                 <button class="kv-link kv-screen-only kv-focus" data-action="everyone" onclick={showEveryone}>Show everyone</button>
             </div>
 
-            <div lwc:if={listNote} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
+            <div lwc:if={listNote} class="kv-card kv-surface kv-status note kv-focus" data-surface="PageSurface" role="status" tabindex="-1">
                 <span>{noteText}</span>
                 <button lwc:if={noteDate} class="kv-link kv-link_forward kv-screen-only kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
                 <button lwc:if={bringBackShown} class="kv-link kv-screen-only kv-focus" data-action="bring-back" disabled={bringBackWaits} onclick={bringBack}>Bring it back</button>
@@ -34,18 +34,16 @@
                 drawer over the right side (kv-panel, kv-panel-open), the list keeping its full width.
             -->
             <div lwc:if={isRequests} id="panel-requests" class="split" data-section="requests" role={requestsRole} aria-labelledby={requestsLabelledBy}>
-                <div class="kv-card kv-surface list kv-records">
-                    <!-- The house list head (U8); Add request is in the right column's main buttons (D151). -->
-                    <div class="kv-list-head">
-                        <!-- LEAVE-75: the count is said once, in the line over the list ("1 new request"), not again here. -->
+                <div class="kv-card kv-surface list kv-records" data-surface="RecordList" data-queue={queueList}>
+                    <div lwc:if={inPopup} class="kv-list-head">
                         <h2 class="kv-title">Requests</h2>
                     </div>
                     <template lwc:if={hasRequestRows}>
-                        <p class="kv-label list-count" data-note="count">{requestsCount}</p>
+                        <p lwc:if={showRequestCount} class="kv-label list-count" data-note="count">{requestsCount}</p>
                         <template for:each={requestRows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={chooseRequest}>
-                                <span class="kv-row-what"><b>{row.who}</b><span>{row.when}</span><span>{row.source}</span></span>
-                                <span class="kv-tag">{row.tag}</span>
+                                <span class="kv-row-what"><b>{row.who}</b><span>{row.when}</span></span>
+                                <span lwc:if={row.hasReason} class="kv-tag">{row.tag}</span>
                             </button>
                         </template>
                     </template>
@@ -55,7 +53,7 @@
 
             <!-- Absences: the records held, the only place a reason shows (D25), and recording one. -->
             <div lwc:if={isAbsences} id="panel-absences" class="split" data-section="absences" role="tabpanel" aria-labelledby="tab-absences">
-                <div class="kv-card kv-surface list kv-records">
+                <div class="kv-card kv-surface list kv-records" data-surface="RecordList" data-queue={queueList}>
                     <div class="kv-list-head">
                         <h2 class="kv-title">{absenceHeads.title}</h2>
                     </div>
@@ -99,7 +97,7 @@
              and Record absence are in the top bar. -->
         <div class="kv-side">
             <!-- LEAVE-61: where requests are added, the address to forward time-off emails to (Add request shows it itself while open); never left out at narrow widths. -->
-            <div lwc:if={sideAddress} class="kv-card kv-surface kv-side-actions" data-panel="address">
+            <div lwc:if={sideAddress} class="kv-card kv-surface kv-side-actions" data-surface="PageSurface" data-panel="address">
                 <p class="kv-label" data-note="forward-to">Forward time-off emails to</p>
                 <div class="forward" data-note="address">
                     <span class="address">{kvellEmail}</span>
@@ -110,7 +108,7 @@
             <template lwc:if={isRequests}>
 
                 <div lwc:if={adding} class={openPanelClass} data-panel="add" onkeydown={addKey}>
-                    <div class="kv-card kv-surface kv-panel-card leave-card">
+                    <div class="kv-card kv-surface kv-panel-card leave-card" data-surface="ObjectCard">
                         <div class="kv-panel-head">
                             <div class="kv-panel-heading">
                                 <h2 class="kv-panel-title kv-focus" tabindex="-1">New request</h2>
@@ -149,7 +147,7 @@
                 <div lwc:if={showDetail} class={openPanelClass} data-panel="request" onkeydown={panelKey}>
                     <!-- The panel's one status line, at its top as on Rooms, Teachers and To send (the screen audit's fix 6, SHOW-190). -->
                     <p class="kv-label kv-status" data-status="request" role="status">{detail.status}</p>
-                    <div class="kv-card kv-surface kv-panel-card leave-card">
+                    <div class="kv-card kv-surface kv-panel-card leave-card" data-surface="ObjectCard">
                         <!-- One panel head everywhere (U7): the thing's name, a quiet kind line, Close at top right. -->
                         <div class="kv-panel-head">
                             <div class="kv-panel-heading">
@@ -263,7 +261,7 @@
                 <div lwc:if={recording} class={openPanelClass} data-panel="record" onkeydown={panelKey}>
                     <!-- The panel's one status line, at its top as on Rooms, Teachers and To send (the screen audit's fix 6, SHOW-190). -->
                     <p class="kv-label kv-status" data-status="record" role="status">{formView.status}</p>
-                    <div class="kv-card kv-surface kv-panel-card leave-card">
+                    <div class="kv-card kv-surface kv-panel-card leave-card" data-surface="ObjectCard">
                         <div class="kv-panel-head">
                             <div class="kv-panel-heading">
                                 <h2 class="kv-panel-title kv-focus" tabindex="-1">{recordHead.title}</h2>

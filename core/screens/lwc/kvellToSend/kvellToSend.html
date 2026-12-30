@@ -1,7 +1,7 @@
 <template>
     <div class={rootClass} lwc:if={hasData}>
         <div class="kv-split">
-            <div class="send-main kv-main">
+            <div class="send-main kv-main kv-daily-block" data-surface="ObjectCard">
                 <!-- MSG-15: Email N (in the top bar, D218) asks first here, at the top of the list, in the shared question box. -->
                 <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
                     <p>{askAllText}</p>
@@ -9,7 +9,7 @@
                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="send-all-no" onclick={keepAll}>Keep</button>
                 </div>
                 <!-- D151: the two tabs, alone in a card head at the top of the middle, level with the menu and the heading card. -->
-                <div class="kv-card kv-surface views-card">
+                <div class="kv-card kv-surface views-card" data-surface="RecordList" data-queue={queueTabs}>
                 <!-- The shared segmented control (U5); each tab's name is its words as shown, "Waiting · 2", never repeating the page title. -->
                 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
                     <button id="tab-drafts" role="tab" class={draftsTab.className} aria-selected={draftsTab.selected} aria-controls="panel-messages" tabindex={draftsTab.tabIndex} data-section="drafts" onclick={showSection}>{draftsTab.label}</button>
@@ -17,16 +17,13 @@
                 </div>
                 </div>
                 <div id="panel-messages" class="send-lists" role="tabpanel" aria-labelledby={tabLabelledBy}>
-                    <section lwc:if={isDrafts} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
-                        <div class="kv-list-head">
-                            <h2 class="kv-title">Waiting<span lwc:if={draftCount} class="kv-title-count"> · {draftCount}</span></h2>
-                        </div>
+                    <section lwc:if={isDrafts} class="kv-card kv-surface list" data-surface="RecordList" data-queue={queueList} data-list="drafts" aria-label="Waiting">
                         <p lwc:if={introText} id="send-all-hint" class="kv-label intro">{introText}</p>
                         <template lwc:if={hasDrafts}>
                             <template for:each={groups} for:item="group">
                                 <section key={group.key} data-group={group.key} aria-label={group.title}>
-                                    <div class="kv-group-head">
-                                        <h3 class="kv-title" aria-label={group.name}>{group.title} <span class="kv-title-count" aria-hidden="true">· {group.count}</span></h3>
+                                    <div lwc:if={group.showTitle} class="kv-group-head">
+                                        <h2 class="kv-title" aria-label={group.name}>{group.title} <span lwc:if={group.count} class="kv-title-count" aria-hidden="true">· {group.count}</span></h2>
                                     </div>
                                     <template for:each={group.rows} for:item="row">
                                         <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
@@ -40,13 +37,8 @@
                         <p lwc:else class="kv-empty" role="status">{emptyText}</p>
                     </section>
 
-                    <section lwc:if={isHistory} class="kv-card kv-surface list" data-list="history" aria-label="Sent and failed">
-                        <div class="kv-list-head">
-                            <div class="head-words">
-                                <h2 class="kv-title">Sent and failed</h2>
-                                <p class="kv-label intro">The last 30 days</p>
-                            </div>
-                        </div>
+                    <section lwc:if={isHistory} class="kv-card kv-surface list" data-surface="RecordList" data-queue={queueList} data-list="history" aria-label="Sent and failed">
+                        <p class="kv-label intro">The last 30 days</p>
                         <template lwc:if={hasHistory}>
                             <template for:each={historyRows} for:item="row">
                                 <div key={row.id} class={row.rowClass}>
@@ -69,7 +61,7 @@
                     <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
                         onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>
                     <template lwc:if={panel}>
-                        <section class="kv-card kv-surface kv-panel-card" data-panel="message" aria-label={panel.title}>
+                        <section class="kv-card kv-surface kv-panel-card" data-surface="ObjectCard" data-panel="message" aria-label={panel.title}>
                             <div class="kv-panel-head">
                                 <div class="kv-panel-heading">
                                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-panel-title>{panel.title}</h2>

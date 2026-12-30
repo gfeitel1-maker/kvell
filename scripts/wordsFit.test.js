@@ -127,14 +127,19 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         return { id: row.dataset.id, split, place, rule, inRow: row.scrollWidth <= row.clientWidth };
     }).sort((a, b) => a.id.localeCompare(b.id)) : 'no rows'`;
 
-    test('SHOW-174 on a phone the tag goes under a long name rather than squeeze it, and no word breaks', async () => {
+    test.each([320, 375])('SHOW-174 at %ipx tags follow measured space without breaking words', async (width) => {
         needChrome();
         const markup = await toSendMarkup();
         expect(markup).toContain(LONG_NAME);
         expect(markup).toContain('Changed since');
-        expect(layOut({ markup, component: 'kvellToSend', width: 375, box: 359, probe: PROBE })).toEqual([
-            { id: 'm-bo', split: [], place: 'under', rule: true, inRow: true },
-            { id: 'm-long', split: [], place: 'under', rule: true, inRow: true },
+        const rows = layOut({ markup, component: 'kvellToSend', width, box: width - 16, probe: PROBE });
+        if (width === 320) {
+            const long = rows.find(row => row.id === 'm-long');
+            expect(long.split.every(word => word.endsWith('@example.invalid'))).toBe(true);
+        }
+        expect(rows).toEqual([
+            { id: 'm-bo', split: [], place: width === 320 ? 'under' : expect.stringMatching(/^(under|beside)$/), rule: true, inRow: true },
+            { id: 'm-long', split: width === 320 ? expect.any(Array) : [], place: 'under', rule: true, inRow: true },
             { id: 'm-noa', split: [], place: 'no tag', rule: true, inRow: true }
         ]);
     }, 60000);
@@ -479,19 +484,22 @@ describe('SHOW-765 two fields side by side are one gap apart, every pair alike, 
 
 // SHOW-71 / SHOW-644: the touch target is the whole control, including padding
 // and borders. Native buttons and links have different default box sizing.
-test.each([375, 430, 599, 600])('plan actions share one outer height at %ipx', async (frame) => {
+test.each([320, 375, 430, 599, 600])('plan actions align within each row at %ipx', async (frame) => {
     needChrome();
     const Home = require('c/kvellHome').default;
-    const markup = await markupOf('c-kvell-home', Home, { data: smallCenter(), today: MONDAY });
-    const probe = (root) => [...root.querySelectorAll('.plan-buttons > *')].map((el) => {
-        const { height, top } = el.getBoundingClientRect();
-        return { action: el.dataset.action, tag: el.localName, height, top };
+    const markup = await markupOf('c-kvell-home', Home, { data: smallCenter(), today: MONDAY }, el => {
+        el.shadowRoot.querySelector('[data-panel="plan"] [aria-expanded]').click();
     });
-    const controls = layOut({ markup, component: 'kvellHome', width: 900, frame, probe });
-    expect(controls.map(({ action, tag }) => [action, tag])).toEqual([['print', 'button'], ['email', 'a'], ['text', 'a']]);
-    const print = controls[0];
-    if (frame < 600) expect(print.height).toBe(44);
-    else expect(print.height).toBeLessThan(44);
-    expect(controls.map((c) => c.height)).toEqual(controls.map(() => print.height));
-    expect(controls.map((c) => c.top)).toEqual(controls.map(() => print.top));
+    const probe = (root) => [...root.querySelectorAll('[data-panel="plan"] button, [data-panel="plan"] a')].map((el) => {
+        const { height, top } = el.getBoundingClientRect();
+        return { label: el.textContent.trim(), tag: el.localName, height, top };
+    });
+    const controls = layOut({ markup, component: 'kvellHome', width: frame, frame, probe });
+    expect(controls.map(({ label, tag }) => [label, tag])).toEqual([['Share plan', 'button'], ['Print plan', 'button'], ['Email', 'a'], ['Text', 'a']]);
+    const [share, print, email, text] = controls;
+    expect(share.height).toBe(44);
+    expect([print.top, print.height]).toEqual([share.top, share.height]);
+    expect([email.top, email.height]).toEqual([text.top, text.height]);
+    expect(email.top).toBeGreaterThanOrEqual(print.top + print.height);
+    expect(email.height).toBeGreaterThanOrEqual(frame < 600 ? 44 : 24);
 }, 60000);

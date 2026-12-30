@@ -38,8 +38,13 @@ type Opening = CoverageOpening & { detail?: string };
 
 export type AssignmentWeek = {
     data: Records, today: DateText, blocked: boolean,
-    days: { date: DateText, name: string, line: string, chosen: boolean, missing: string[], absent: string[], reviewDuties?: boolean, openings?: Opening[] }[],
+    days: { date: DateText, name: string, line: string, chosen: boolean, missing: string[], absent: string[], checks?: string[], openings?: Opening[] }[],
     plan: { all: string, summary: string }
+};
+
+export type WeekStrip = {
+    today: DateText,
+    days: Pick<AssignmentWeek['days'][number], 'date' | 'name' | 'line' | 'chosen' | 'missing' | 'checks'>[]
 };
 
 export type Counts = ReturnType<typeof weekCounts>;
@@ -107,7 +112,7 @@ export default class KvellHome extends LightningElement {
             start: data.center?.openTime ?? '', end: data.center?.closeTime ?? ''
         }));
         this.start = { ...emptyStart(), open: true, short, title: Word('rooms', data.words) + ' short on ' + selected.name,
-            calm: selected.reviewDuties ? 'Review duties in Coverage.' : 'Every ' + word('room', data.words) + ' has someone assigned.' };
+            calm: 'Every ' + word('room', data.words) + ' has someone assigned.' };
         this.focusDay = this.describeOpenings(selected.openings ?? short.map(r => ({ roomId: r.id, start: r.start, end: r.end, short: 1 })));
         const drafts = (data.messages ?? []).filter(m => m.status === 'draft').length;
         const requestsWaiting = (data.requests ?? []).filter(r => r.status === 'new').length;
@@ -122,12 +127,13 @@ export default class KvellHome extends LightningElement {
             { label: 'Daily summary', value: 'summary', note: 'The day on one page.' }
         ] };
     }
-    get assignmentDays() { return this.roster?.days; }
+    @api queueWeek?: WeekStrip;
+    get assignmentDays() { return this.queueWeek?.days ?? this.roster?.days; }
     get plannedDays() {
         if (!this.assignmentDays) return this.week.days;
         return this.assignmentDays.map(({ date, name, line, chosen, missing }) => ({
             date, name, line, short: new Set(missing).size, closed: false, current: String(chosen), label: `${name}, ${line}`,
-            className: `day kv-target kv-focus${chosen ? ' kv-selected' : ''}`, nameClass: date === this.input.today ? 'day-name kv-today-name kv-small-strong' : 'day-name kv-small-strong',
+            className: `day kv-target kv-focus${chosen ? ' kv-selected' : ''}`, nameClass: date === (this.queueWeek?.today ?? this.input.today) ? 'day-name kv-today-name kv-small-strong' : 'day-name kv-small-strong',
             facts: [{ key: 'staff', text: line, className: '' }]
         }));
     }
@@ -312,6 +318,16 @@ export default class KvellHome extends LightningElement {
         }
     }
 
+    get selectedChecks() {
+        return this.assignmentDays?.find(day => day.chosen)?.checks?.join(', ');
+    }
+
+    checkSummary(date: DateText, short: number) {
+        const count = this.assignmentDays?.find(day => day.date === date)?.checks?.length;
+        if (count) return (short ? short + ' short · ' : '') + count + ' to check';
+        return undefined;
+    }
+
     /**
      * SHOW-641: the week's days, one Tab stop among them (U18): the day the arrows moved to, else the chosen
      * day, else the first that can be chosen. A closed day is no button, so it is never the Tab stop.
@@ -320,9 +336,9 @@ export default class KvellHome extends LightningElement {
         const open = this.plannedDays.filter((d) => !d.closed).map((d) => d.date);
         const chosen = this.assignmentDays?.find((d) => d.chosen)?.date ?? this.week.chosen;
         const stop = open.includes(this.focusDate as DateText) ? this.focusDate : open.includes(chosen as DateText) ? chosen : open[0];
-        return this.plannedDays.map((d) => ({ ...d, nameClass: this.roster ? d.nameClass : d.nameClass + ' kv-small-strong', weekday: weekdayName(d.date).slice(0, 3),
-            number: Number(d.date.slice(-2)), summary: this.assignmentDays?.find(day => day.date === d.date)?.reviewDuties ? (d.short ? d.short + ' short · Duties' : 'Review duties') : d.short ? `${d.short} short` :
-                this.roster || d.facts[0]?.text === 'Fully staffed' ? 'Covered' : d.facts[0]?.text,
+        return this.plannedDays.map((d) => ({ ...d, nameClass: this.assignmentDays ? d.nameClass : d.nameClass + ' kv-small-strong', weekday: weekdayName(d.date).slice(0, 3),
+            number: Number(d.date.slice(-2)), summary: this.checkSummary(d.date, d.short) ?? ( d.short ? `${d.short} short` :
+                this.assignmentDays || d.facts[0]?.text === 'Fully staffed' ? 'Covered' : d.facts[0]?.text),
             tabIndex: d.date === stop ? '0' : '-1' }));
     }
 
@@ -363,6 +379,7 @@ export default class KvellHome extends LightningElement {
      */
     chooseDay(event: { currentTarget: { dataset: { date: DateText } } }) {
         if (this.assignmentDays) {
+            this.focusDate = event.currentTarget.dataset.date;
             this.dispatchEvent(new CustomEvent('daychange', { detail: { date: event.currentTarget.dataset.date } }));
             return;
         }
@@ -778,6 +795,9 @@ export default class KvellHome extends LightningElement {
     }
 
     /** D104: a closed day has nothing to print, email or text, so the plan says that instead of its choices. */
+    showPlanOptions = false;
+    togglePlanOptions() { this.showPlanOptions = !this.showPlanOptions; }
+
     get planOffered() {
         return Boolean(this.shown) && !this.view.nothingToPrint;
     }

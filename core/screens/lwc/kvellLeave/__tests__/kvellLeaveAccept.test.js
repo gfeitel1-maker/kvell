@@ -549,7 +549,7 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
         const data = cancelling({ status: 'accepted' });
         data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, status: 'replaced' } : r));
         const el = render(data);
-        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New3', 'New, 3 requests']);
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New · 3', 'New, 3 requests']);
         await click(el, '[role="tab"][data-tab="done"]');
         await choose(el, 'rq-c');
         expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: it canceled the earlier request.');

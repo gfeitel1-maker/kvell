@@ -218,12 +218,12 @@ describe('SHOW-740 SHOW-143 wider than 900px every screen, This week too, opens 
         expect([q(el, '.screen-head'), Boolean(q(el, '.toolbar')), [...row.querySelectorAll('[data-bar]')].map((b) => b.textContent)]).toEqual([null, true, ['Add room', 'Add age group']]);
         go(el, 'room', { roomId: 'r-pre' });
         await flush();
-        expect([q(el, '.view-bar [data-action="back"]').textContent, q(el, '.view-bar .date-shown').textContent, q(el, '.view-bar [data-bar]')]).toEqual(['Rooms', 'Dec 7 to 11, 2026', null]);
+        expect([q(el, '.view-bar [data-action="back"]').textContent, q(el, '.toolbar .date-shown').textContent, q(el, '.view-bar [data-bar]')]).toEqual(['Rooms', 'Dec 7 to 11, 2026', null]);
         // A teacher's week: the way back, their role, the week and their actions (TEACH-663).
         go(el, 'teacher', { teacherId: 't-ana' });
         await flush();
         await flush();
-        expect([q(el, '.view-bar [data-action="back"]').textContent, q(el, '.view-bar [data-bar-kind]').textContent, q(el, '.view-bar .date-shown').textContent,
+        expect([q(el, '.view-bar [data-action="back"]').textContent, q(el, '.view-bar [data-bar-kind]').textContent, q(el, '.toolbar .date-shown').textContent,
             [...q(el, '.view-bar').querySelectorAll('[data-bar]')].map((b) => b.textContent)]).toEqual(['Teachers', 'Lead', 'Dec 7 to 11, 2026', ['Record absence', 'Assign cover']]);
         // Setup has nothing for it: no row but its sections' tabs (SHOW-760).
         go(el, 'setup');

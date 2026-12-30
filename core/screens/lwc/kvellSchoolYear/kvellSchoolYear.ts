@@ -78,6 +78,9 @@ const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const pad: (n: number) => string = (n) => String(n).padStart(2, '0');
 const groupOf: (related: Readonly<Record<string, string[]>>, field: string) => string[][] = (related, field) => [related[field] ?? [field]];
 
+type MonthBar = import('c/kvellBar').BarDates & { previousDisabled: boolean, nextDisabled: boolean };
+type SeasonMonth = { key: string, title: string, selected: boolean, firstOpen: DateText };
+
 /** The year shown that a date falls in: the year its first month is in (a school year's September). */
 function yearOf(date: DateText, firstMonth: number) {
     const [y, m] = date.split('-').map(Number);
@@ -616,6 +619,50 @@ export default class KvellSchoolYear extends LightningElement {
         return specialDayLine(d, this.words, this.roomNames(d));
     }
 
+    /** The keyboard stop and the frame always refer to the same month. */
+    get showSchoolMonths() {
+        return !this.season;
+    }
+
+    get seasonMonths(): SeasonMonth[] {
+        if (!this.season) return [];
+        const selected = this.tabStop?.slice(0, 7);
+        const months = new Map<string, SeasonMonth>();
+        for (const date of this.season.dates) {
+            const key = date.slice(0, 7);
+            if (!months.has(key)) months.set(key, { key, title: monthYear(date), selected: key === selected, firstOpen: date });
+        }
+        return [...months.values()];
+    }
+
+    @api
+    get monthBar(): MonthBar | null {
+        const months = this.seasonMonths;
+        const index = months.findIndex(m => m.selected);
+        if (index < 0) return null;
+        return {
+            label: months[index].title, group: 'Choose a month',
+            previous: 'Previous month', next: 'Next month',
+            previousDisabled: index === 0, nextDisabled: index === months.length - 1,
+            today: 'Today', away: false
+        };
+    }
+
+    @api
+    stepMonth(direction: 'previous' | 'next') {
+        const months = this.seasonMonths;
+        const index = months.findIndex(m => m.selected);
+        if (index < 0) return;
+        const month = months[index + (direction === 'previous' ? -1 : 1)];
+        if (!month) return;
+        this.focusDate = month.firstOpen;
+        this.notifyMonth();
+    }
+
+    notifyMonth() {
+        this.dispatchEvent(new CustomEvent('monthchange', { detail: this.monthBar }));
+    }
+
     /** Twelve months from the year's first: each day a button (or, on a day the center never opens, a quiet number), and its special days in words. */
     get months() {
         // The opening pattern is identical for every cell in this render.
@@ -628,7 +675,7 @@ export default class KvellSchoolYear extends LightningElement {
             const m = ((this.firstMonth - 1 + i) % 12) + 1;
             const y = m >= this.firstMonth ? this.year : this.year + 1;
             const first = `${y}-${pad(m)}-01`;
-            if (this.season && !this.season.dates.some(date => date.slice(0, 7) === first.slice(0, 7))) continue;
+            if (this.season && stop?.slice(0, 7) !== first.slice(0, 7)) continue;
             const cells: object[] = [];
             for (let b = 1; b < weekdayOf(first); b++) cells.push({ key: `${first}-blank-${b}`, blank: true });
             const notes: Note[] = [];
@@ -763,6 +810,7 @@ export default class KvellSchoolYear extends LightningElement {
         event.preventDefault();
         if (!next) return;
         this.focusDate = next;
+        if (this.season && at.slice(0, 7) !== next.slice(0, 7)) this.notifyMonth();
         this.focusAfter = `.day[data-date="${next}"]`;
     }
 

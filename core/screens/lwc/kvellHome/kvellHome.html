@@ -1,7 +1,50 @@
 <template>
     <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus} onfocusout={noteFocusOut}>
         <div class="week-and-rooms" data-panel="pair">
-        <section class="week" data-panel="week" aria-label={weekName}>
+        <nav if:false={queueWeek} data-surface="PageSurface" class="kv-page-actions kv-screen-only" data-panel="plan" aria-label="Actions">
+            <div class="kv-actions kv-queue-actions" lwc:if={planOffered}>
+                <button class="kv-button kv-focus" aria-expanded={showPlanOptions} onclick={togglePlanOptions}>Share plan</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={plan.disabled} data-action="print" onclick={printPlan}>Print plan</button>
+            </div>
+            <p lwc:if={nothingToPrint} class="kv-label hint" data-note="nothing-to-print">{nothingToPrint}</p>
+            <section lwc:if={showPlanOptions} class="kv-plan-options">
+                <span class="kv-choice-label">{planName}</span>
+            <div class="plan-row">
+
+                <!-- D104: a closed day has nothing to print, email or text, said in one line. -->
+                <template lwc:if={planOffered}>
+                    <!-- SETUP-94: which plan; the choices name themselves, so the group's name is for a screen reader only. -->
+                    <fieldset class="kv-fieldset plan-which" disabled={plan.disabled}>
+                        <legend class="sr">Which plan</legend>
+                        <template for:each={plan.choices} for:item="choice">
+                            <label key={choice.value} class="kv-check">
+                                <input type="radio" class="kv-focus" name="plan-which" value={choice.value} checked={choice.checked} data-plan={choice.value} onchange={choosePlan} />
+                                <span>{choice.label}</span>
+                            </label>
+                        </template>
+                    </fieldset>
+                    <!-- Email and Text open the admin's own apps (mailto: and sms: links), so they are links shaped like the buttons beside them. -->
+                    <div class="kv-actions plan-buttons">
+
+                        <template lwc:if={share.on}>
+                            <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.email} data-action="email" aria-describedby="plan-hint" onclick={sharePlan}>Email</a>
+                            <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.text} data-action="text" aria-describedby="plan-hint" onclick={sharePlan}>Text</a>
+                        </template>
+                        <!-- A day not loaded yet: Email and Text are there but can't be used, as Print. -->
+                        <template lwc:else>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled data-action="email" aria-describedby="plan-hint">Email</button>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled data-action="text" aria-describedby="plan-hint">Text</button>
+                        </template>
+                    </div>
+                    <!-- One hint saying what the chosen plan holds. -->
+                    <p id="plan-hint" class="kv-label hint">{plan.note}</p>
+                </template>
+                <p class={planStatusClass} role="status" data-note="plan-status">{planStatus}</p>
+            </div>
+            <textarea lwc:if={fallback} class="kv-textarea fallback" readonly aria-label="The plan, to copy">{fallback}</textarea>
+            </section>
+        </nav>
+        <section data-surface="RecordList" class="week" data-panel="week" aria-label={weekName}>
             <!-- SHOW-640, SHOW-642: which day is shown when today is closed, or a week closed throughout. -->
             <p lwc:if={weekNote} class="week-note" role="status" data-note="week">{weekNote}</p>
             <!-- SHOW-641: one Tab stop, the arrow keys moving between the days (U18), as Coverage's Week. -->
@@ -24,8 +67,9 @@
             </div>
         </section>
 
+        <template if:false={queueWeek}>
         <!-- ACT-2, SHOW-121: the chosen day loading, not plannable, or running only special programs. -->
-        <div lwc:if={dayNote} class="kv-card kv-surface kv-notice today-note">
+        <div lwc:if={dayNote} class="kv-card kv-surface kv-notice today-note" data-surface="PageSurface">
             <p role="status">{dayNote}</p>
         </div>
 
@@ -48,9 +92,18 @@
                 </ul>
             </template>
             <p lwc:elseif={start.over} class="kv-label" data-note="over">{start.overText}</p>
-            <p lwc:else class="kv-label" data-note="calm">{start.calm}</p>
+            <template lwc:else>
+                <p if:false={selectedChecks} class="kv-label" data-note="calm">{start.calm}</p>
+            </template>
+
         </section>
+        </template>
         </div>
+        <template if:false={queueWeek}>
+        <section class="kv-daily-checks" lwc:if={selectedChecks}>
+            <h2 class="kv-title">Assignments to check</h2>
+            <button class="kv-daily-review kv-focus" onclick={openCoverage}><span class="kv-daily-name">{selectedChecks}</span><span>Check availability</span></button>
+        </section>
         <div class="week-actions">
         <div class="day-work">
         <section lwc:if={focusDay.hasLater} class="later">
@@ -68,47 +121,11 @@
                 </li>
             </ul>
         </section>
-        <!-- SHOW-644: the chosen day's plan, quiet, at the foot. -->
-        <div class="start-foot" data-panel="plan">
-            <div class="plan-row">
-                <span class="kv-choice-label">{planName}</span>
-                <!-- D104: a closed day has nothing to print, email or text, said in one line. -->
-                <p lwc:if={nothingToPrint} class="kv-label hint" data-note="nothing-to-print">{nothingToPrint}</p>
-                <template lwc:if={planOffered}>
-                    <!-- SETUP-94: which plan; the choices name themselves, so the group's name is for a screen reader only. -->
-                    <fieldset class="kv-fieldset plan-which" disabled={plan.disabled}>
-                        <legend class="sr">Which plan</legend>
-                        <template for:each={plan.choices} for:item="choice">
-                            <label key={choice.value} class="kv-check">
-                                <input type="radio" class="kv-focus" name="plan-which" value={choice.value} checked={choice.checked} data-plan={choice.value} onchange={choosePlan} />
-                                <span>{choice.label}</span>
-                            </label>
-                        </template>
-                    </fieldset>
-                    <!-- Email and Text open the admin's own apps (mailto: and sms: links), so they are links shaped like the buttons beside them. -->
-                    <div class="kv-actions plan-buttons">
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={plan.disabled} data-action="print" aria-describedby="plan-hint" onclick={printPlan}>Print</button>
-                        <template lwc:if={share.on}>
-                            <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.email} data-action="email" aria-describedby="plan-hint" onclick={sharePlan}>Email</a>
-                            <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.text} data-action="text" aria-describedby="plan-hint" onclick={sharePlan}>Text</a>
-                        </template>
-                        <!-- A day not loaded yet: Email and Text are there but can't be used, as Print. -->
-                        <template lwc:else>
-                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled data-action="email" aria-describedby="plan-hint">Email</button>
-                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled data-action="text" aria-describedby="plan-hint">Text</button>
-                        </template>
-                    </div>
-                    <!-- One hint saying what the chosen plan holds. -->
-                    <p id="plan-hint" class="kv-label hint">{plan.note}</p>
-                </template>
-                <p class={planStatusClass} role="status" data-note="plan-status">{planStatus}</p>
-            </div>
-            <textarea lwc:if={fallback} class="kv-textarea fallback" readonly aria-label="The plan, to copy">{fallback}</textarea>
-        </div>
+
 
         </div>
-        <div class="tiles" data-panel="tiles">
-            <h2 class="kv-title">Week at a glance</h2>
+        <div class="tiles kv-daily-block" data-surface="ObjectCard" data-panel="tiles">
+            <h2 class="kv-title sr">Week at a glance</h2>
             <button class="tile kv-focus" data-count="coverage" aria-label={counts.coverage.label} onclick={openCoverage}>
                 <span class={counts.coverage.numberClass} aria-hidden="true">{counts.coverage.number}</span>
                 <span class="what kv-small-muted" aria-hidden="true">{counts.coverage.words}<template lwc:if={counts.coverage.also}>&nbsp;· <span class="kv-problem-words">{counts.coverage.also}</span></template></span>
@@ -136,7 +153,7 @@
         <!-- SHOW-633: a person out this week, chosen: their pop-up over the page, the room pop-up's pattern (D187). -->
         <template lwc:if={person}>
             <div class="kv-scrim" onclick={closePerson}></div>
-            <section class="kv-card kv-surface kv-dialog" role="dialog" aria-modal="true" aria-labelledby="person-title" data-panel="person">
+            <section class="kv-card kv-surface kv-dialog" data-surface="OverlaySurface" role="dialog" aria-modal="true" aria-labelledby="person-title" data-panel="person">
                 <header class="kv-dialog-head">
                     <div>
                         <h2 id="person-title" class="kv-panel-title" tabindex="-1" data-person-title>{person.name}</h2>
@@ -154,7 +171,7 @@
         <!-- D237, D256, SHOW-643: Messages', Requests' or Time off's list in a pop-up over the page, the person's pattern: To send's own list, Time off's New list, or who is out this week. -->
         <template lwc:if={sheet}>
             <div class="kv-scrim" onclick={closeSheet}></div>
-            <section class={sheetClass} role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-panel="sheet" data-sheet={sheet}>
+            <section data-surface="OverlaySurface" class={sheetClass} role="dialog" aria-modal="true" aria-labelledby="sheet-title" data-panel="sheet" data-sheet={sheet}>
                 <header class="kv-dialog-head">
                     <h2 id="sheet-title" class="kv-panel-title kv-focus" tabindex="-1" data-sheet-title>{sheetView.title}</h2>
                     <div class="kv-actions sheet-head-actions">
@@ -201,5 +218,6 @@
             </section>
         </template>
         <c-kvell-print-plan lwc:if={printing} class="print-plan" data={data} today={today} date={shown} which={chosenPlan}></c-kvell-print-plan>
+        </template>
     </div>
 </template>

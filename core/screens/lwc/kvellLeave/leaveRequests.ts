@@ -191,6 +191,7 @@ export function requestRows(ctx: Ctx, { statusFilter, chosenId, adding, query = 
                 id: r.id,
                 who: whoOf(r, ctx.teachers, ctx.words),
                 when: `${datesText(r.startDate, r.endDate)}${r.start || r.end ? `, ${timesText(r.start, r.end)}` : ''}`,
+                hasReason: Boolean(requestReason(r, ctx.reasonNames).reason),
                 tag: reasonTag(r, ctx.reasonNames, ctx.words),
                 source: sourceLabel(r.source, ctx.words),
                 pressed: String(chosen),

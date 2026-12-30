@@ -110,11 +110,11 @@ export const LINE_UP = `if (!deep(document, 'c-kvell-first-setup').length) {
     const app = sr('c-kvell-app');
     const heading = app.querySelector('.screen-head c-kvell-heading');
     const toolbar = app.querySelector('.toolbar');
-    const bar = heading ? heading.shadowRoot.querySelector('.kv-card').getBoundingClientRect().left
+    const bar = heading ? heading.shadowRoot.querySelector('.kv-frame-bar').getBoundingClientRect().left
         : toolbar.getBoundingClientRect().left + parseFloat(getComputedStyle(toolbar).paddingLeft);
     const up = (e) => e.parentElement || e.getRootNode().host;
     const within = (e, test) => { for (e = up(e); e && e.nodeType === 1; e = up(e)) if (test(e)) return true; return false; };
-    const cards = deep(app.querySelector('.screen'), '.week-and-rooms, .kv-card, .teachers > .list.kv-main').map((c) => [c, c.getBoundingClientRect()])
+    const cards = deep(app.querySelector('.screen'), '.week-and-rooms, .kv-daily-block, .kv-card, .teachers > .list.kv-main').map((c) => [c, c.getBoundingClientRect()])
         .filter(([c, r]) => r.width > 0 && r.height > 0 && !(c.matches('.kv-status') && !c.textContent.trim()) && !c.matches('.screen-head *, .toolbar *') &&
             getComputedStyle(c).position !== 'fixed' && !within(c, (e) => e.matches('.screen-head, .toolbar') || getComputedStyle(e).position === 'fixed' ||
                 (getComputedStyle(e).overflowX !== 'visible' && r.left < e.getBoundingClientRect().left - 0.5)))
@@ -319,6 +319,7 @@ export const SIZES = [
 // the paper's edge.
 export const PAPER = { key: 'print-letter', width: 720, height: 960 };
 const printPlan = (which) => `window.print = () => {}; ${today} const r = sr('c-kvell-home');
+    r.querySelector('[data-panel=plan] button[aria-expanded=false]').click(); await settle();
     const choice = r.querySelector('input[name=plan-which][value=${which}]'); choice.click(); choice.dispatchEvent(new Event('change')); await settle();
     r.querySelector('[data-panel=plan] [data-action=print]').click(); await wait(1500);`;
 export const PRINTS = [

@@ -1567,3 +1567,32 @@ describe('SHOW-741 the year in the top bar, never links in the page', () => {
         expect(css).not.toMatch(/\.year-nav|\.year-word/);
     });
 });
+
+test('assignment Calendar keeps one month and one tab stop through frame arrows and keyboard travel', async () => {
+    const el = render(center(), '2026-12-31');
+    el.season = { title: 'Winter', dates: ['2026-12-30', '2026-12-31', '2027-01-04'] };
+    const opened = jest.fn();
+    el.addEventListener('openday', opened);
+    await flush();
+    const visible = () => $$(el, '.months button').map(button => button.dataset.date);
+    expect(visible()).toEqual(['2026-12-30', '2026-12-31']);
+    const changed = jest.fn();
+    el.addEventListener('monthchange', changed);
+    expect($(el, '[data-season-month], .month-title')).toBeNull();
+    expect(el.monthBar).toMatchObject({ label: 'December 2026', previousDisabled: true, nextDisabled: false });
+    el.stepMonth('previous');
+    expect(changed).not.toHaveBeenCalled();
+    el.stepMonth('next');
+    expect(changed.mock.calls[0][0].detail).toMatchObject({ label: 'January 2027', previousDisabled: false, nextDisabled: true });
+    el.stepMonth('next');
+    expect(changed).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(visible()).toEqual(['2027-01-04']);
+    expect(day(el, '2027-01-04').tabIndex).toBe(0);
+    await key(day(el, '2027-01-04'), 'ArrowLeft');
+    expect(changed.mock.calls[1][0].detail.label).toBe('December 2026');
+    expect(focused(el)).toBe(day(el, '2026-12-31'));
+    expect(opened).not.toHaveBeenCalled();
+    focused(el).click();
+    expect(opened.mock.calls[0][0].detail).toEqual({ date: '2026-12-31' });
+});

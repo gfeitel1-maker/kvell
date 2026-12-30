@@ -9,7 +9,7 @@ import { NO_SAVES, send as sendTracked, settle, waiting, outcomeUnknown } from '
 import { fieldAria } from 'c/kvellFieldErrors';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
-import { tellBar, focusBar } from 'c/kvellBar';
+import { tellBar, focusBar, type QueueSurface } from 'c/kvellBar';
 import type { Records, Id, DateText, Message, Teacher } from 'kvell/types';
 import type { Saves, Answer, Settled } from 'c/kvellSaveTracker';
 import type { Session } from 'c/kvellEditorSession';
@@ -65,6 +65,9 @@ export type Route = { line: string, canEmail: boolean, problem: string };
  * Types: written in TypeScript (`npm run types`), from core/types/kvell.d.ts.
  */
 export default class KvellToSend extends LightningElement {
+    readonly queueTabs: QueueSurface = 'tabs';
+    readonly queueList: QueueSurface = 'list';
+
     @api today: DateText | undefined;
     section: 'drafts' | 'history' = 'drafts';
 
@@ -357,7 +360,7 @@ export default class KvellToSend extends LightningElement {
         if (kept) return { line: 'Copy it and send it yourself', canEmail: false, problem: kept };
         const problem = emailProblem(m, teacher, this.source?.center, this.words);
         // No problem by email means the teacher has an email address (emailProblem) (the cast).
-        if (m.channel === 'email' && !problem) return { line: `By email to ${((teacher as Teacher).email as string).trim()}`, canEmail: true, problem };
+        if (m.channel === 'email' && !problem) return { line: `${((teacher as Teacher).email as string).trim()}`, canEmail: true, problem };
         if (m.channel === 'email') return { line: 'Can\'t go by email', canEmail: false, problem };
         return { line: 'Copy it and send it yourself', canEmail: false, problem };
     }
@@ -394,8 +397,9 @@ export default class KvellToSend extends LightningElement {
             return {
                 key: date,
                 title,
-                count: String(list.length),
-                name: `${title}, ${this.count(list.length)}`,
+                showTitle: byDate.size > 1 || date !== '~',
+                count: byDate.size > 1 ? String(list.length) : '',
+                name: byDate.size > 1 ? `${title}, ${this.count(list.length)}` : title,
                 rows: list.map((m) => this.row(m))
             };
         });
@@ -403,17 +407,6 @@ export default class KvellToSend extends LightningElement {
 
     get hasDrafts() {
         return this.drafts.length > 0;
-    }
-
-    /** The list's name ("Waiting · 4"), as its head shows it (the section's label). */
-    get listTitle() {
-        const n = this.drafts.length;
-        return n ? `Waiting · ${n}` : 'Waiting';
-    }
-
-    /** How many wait, beside "Waiting" in the shared count look (SHOW-189); none, no count. */
-    get draftCount() {
-        return this.drafts.length;
     }
 
     get emptyText() {
@@ -1086,7 +1079,11 @@ export default class KvellToSend extends LightningElement {
      */
     get bar(): import('c/kvellBar').Bar {
         const actions: import('c/kvellBar').BarAction[] = [];
-        if (this.showSendAll) actions.push({ key: 'send-all', label: this.sendAllLabel, main: true, disabled: this.sendAllDisabled, hint: this.introText || undefined });
+        if (this.showSendAll) {
+            const name = this.sendAllLabel;
+            const label = this.ready.length === this.drafts.length ? 'Email' : name;
+            actions.push({ key: 'send-all', label, name, main: true, disabled: this.sendAllDisabled, hint: this.introText || undefined });
+        }
         actions.push({ key: 'write', label: this.writeLabel });
         return { actions };
     }

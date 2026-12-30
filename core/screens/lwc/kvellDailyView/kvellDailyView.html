@@ -1,7 +1,7 @@
 <template>
     <div class="view kv-enter" lwc:if={hasPlan}>
         <template lwc:if={isClosed}>
-            <div class="kv-card kv-surface kv-notice closed-day">
+            <div class="kv-card kv-surface kv-notice closed-day" data-surface="PageSurface">
                 <p class="closed-text">{closedSentence}</p>
                 <!-- SHOW-114: a special program running on the closed day, one line each, before its grid. -->
                 <template for:each={programLines} for:item="line">
@@ -12,7 +12,7 @@
             </div>
         </template>
         <template lwc:if={showsGrid}>
-            <p lwc:if={hasNoRooms} class="kv-card kv-surface kv-notice">{noRoomsText}</p>
+            <p lwc:if={hasNoRooms} class="kv-card kv-surface kv-notice" data-surface="PageSurface">{noRoomsText}</p>
             <template lwc:else>
                 <c-kvell-board-tools lwc:if={hasRoster} class="kv-coverage-tools kv-actions" role="group" aria-label="Coverage actions">
                     <button lwc:if={showLocalToggle} class="kv-link kv-focus" data-view-toggle onclick={toggleView}>{toggleLabel}</button>
@@ -54,7 +54,7 @@
                     <!-- Which rooms are in view while some are off to the side, at the right end of the age-group row, or just above the board's right end where it would hide a group's name (D209, SHOW-621;
                          D155: no link to the rooms under; the day opens on the first, SHOW-87). -->
                     <span lwc:if={shownText} class={shownClass} aria-hidden="true">{shownText}</span>
-                    <div class={scrollerClass} onscroll={measure} onkeydown={handleKeydown} onfocusin={handleFocus}>
+                    <div data-surface="RecordList" class={scrollerClass} onscroll={measure} onkeydown={handleKeydown} onfocusin={handleFocus}>
                         <div class="head" style={layout.gridStyle}>
                             <!-- D253: the corner over the time holds what the frame puts there: "Switch hours" as an icon button (SHOW-620). -->
                             <div class="gutter corner"><slot name="corner"></slot></div>

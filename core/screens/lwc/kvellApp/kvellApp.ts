@@ -1,3 +1,4 @@
+import { frameBar, pageTitle } from 'c/kvellBar';
 import { LightningElement, api } from 'lwc';
 import { closesEarly } from 'c/kvellEarlyBreaks';
 import { dayStatus, nextOpenDay, teachersAsOf, onRulesBack, cycleWeeks } from 'c/kvellRules';
@@ -132,10 +133,11 @@ export default class KvellApp extends LightningElement {
 
     @api department?: {
         owner?: boolean,
+        queueWeek?: import('c/kvellHome').WeekStrip,
         coverage?: { timelineAvailable?: boolean, date: DateText, today: DateText, start: DateText, view: string, summary?: string },
         sections?: SetupTab<AssignmentSection>[],
         title: string, name: string, key: string, bar?: import('c/kvellBar').Bar, badges?: Record<string, number>, records: Pick<Records, 'words' | 'teachers' | 'rooms'>,
-        dates?: { label: string, previous: string, next: string, today: string, away: boolean, group: string }
+        dates?: import('c/kvellBar').BarDates
     };
 
     departmentAction(key: string, id?: string) {
@@ -266,6 +268,8 @@ export default class KvellApp extends LightningElement {
             this.pressedLocations = false;
         };
         window.addEventListener('pointerdown', this.onPress);
+        this.measureViewport();
+        window.addEventListener('resize', this.measureViewport);
         this.phoneQuery = window.matchMedia?.(PHONE);
         this.phone = Boolean(this.phoneQuery?.matches);
         this.onPhone = (event: MediaQueryListEvent) => {
@@ -296,6 +300,7 @@ export default class KvellApp extends LightningElement {
         window.removeEventListener('pointerdown', this.onPress as () => void);
         window.removeEventListener('afterprint', this.afterPrint);
         window.removeEventListener('beforeprint', this.beforePrint);
+        window.removeEventListener('resize', this.measureViewport);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone as (event: MediaQueryListEvent) => void);
         this.narrowQuery?.removeEventListener?.('change', this.onNarrow as (event: MediaQueryListEvent) => void);
     }
@@ -392,28 +397,49 @@ export default class KvellApp extends LightningElement {
     /** 900px and narrower, the row under the title row, when the screen has anything for it (Coverage has its own). */
     get showNarrowBar() {
         if (this.wide) return false;
-        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.otherDates || this.hasBarActions || this.hasBarPicks || ((this.isPeople || this.isMove) && this.barKind));
+        return this.isDay ? Boolean(this.backLabel) : Boolean(this.backLabel || this.toolbarActions || this.hasBarPicks || ((this.isPeople || this.isMove) && this.barKind));
     }
 
     get barKind() {
         return this.shownBar?.kind ?? '';
     }
 
-    get barDates() {
-        if (this.department) return this.department.dates ?? null;
-        return this.shownBar?.dates ?? null;
+    get frame() {
+        return frameBar(this.department?.key ?? this.screen, this.department ? this.department.dates : this.shownBar?.dates);
     }
 
-    get weekly() {
-        return this.isHome || this.department?.key === 'home' ? 'week' : undefined;
+    get barDates() {
+        return this.frame.dates;
     }
+
+    compactViewport = false;
+    measureViewport = () => { this.compactViewport = window.innerWidth < 360; };
 
     get compactWeek() {
-        return this.weekly && this.barDates?.label.replace(/, [0-9]{4}/g, '').replace(' to ', ' – ');
+        const frame = this.frame;
+        if (this.compactViewport && frame.dates) {
+            const label = frame.dates.label;
+            if (frame.kind === 'week' && label.includes(' · ')) return label.split(' · ')[0];
+            if (frame.kind === 'period') return label.replace(/^[A-Za-z]+, /, '').replace(/^([A-Za-z]{3})[a-z]+ (\d{4})$/, '$1 $2');
+        }
+        return frame.kind === 'week' ? frame.dates.label.replace(/^Week [0-9]+ · /, '').replace(/, [0-9]{4}/g, '').replace(' to ', ' – ') : frame.dates?.label;
     }
 
-    get otherDates() {
-        return !this.weekly && this.barDates;
+    get titleKind() {
+        const key = this.department?.key ?? this.screen;
+        return pageTitle(key);
+    }
+
+    get queueScreen() {
+        return this.department ? Boolean(this.department.queueWeek) : this.isLeave || this.isToSend;
+    }
+
+    get queueActions() {
+        return this.hasBarActions && this.queueScreen;
+    }
+
+    get toolbarActions() {
+        return !this.queueActions && this.hasBarActions;
     }
 
     get placementBar() {
@@ -442,7 +468,7 @@ export default class KvellApp extends LightningElement {
 
     get boardKind() { return this.placementBar ? 'placement' : this.isDay ? 'coverage' : undefined; }
     get placementActions() { return this.placementBar && this.hasBarActions; }
-    get narrowActions() { return !this.placementBar && this.hasBarActions; }
+    get narrowActions() { return !this.placementBar && this.toolbarActions; }
     get boardDate() { return !this.wide && this.isRoomsView ? this.dateLabel.replace(/, [0-9]{4}$/, '') : this.dateLabel; }
     get boardYear() { return this.dateLabel.slice(this.boardDate.length); }
 
@@ -469,7 +495,7 @@ export default class KvellApp extends LightningElement {
             hint: a.hint ?? '',
             // Its hint, said after its name (aria-describedby), drawn beside it for screen readers only.
             hintId: a.hint ? `bar-hint-${a.key}` : null,
-            className: this.placementBar ? 'kv-link kv-focus' : a.main ? 'kv-button kv-focus' : 'kv-button kv-button_secondary kv-focus'
+            className: this.placementBar ? 'kv-link kv-focus' : this.queueScreen || this.frame.kind === 'week' ? 'kv-button kv-button_secondary kv-button_small kv-focus' : a.main ? 'kv-button kv-focus' : 'kv-button kv-button_secondary kv-focus'
         }));
     }
 
@@ -1182,6 +1208,10 @@ export default class KvellApp extends LightningElement {
 
     get focusRoom() {
         return this.state.focusRoom;
+    }
+
+    chooseQueueDay(event: CustomEvent<{ date: DateText }>) {
+        this.departmentAction('queue-day', event.detail.date);
     }
 
     get slottedPage() {

@@ -4,7 +4,7 @@
     <section class="week kv-split kv-enter" lwc:if={view.ready} aria-label={view.weekAria}>
         <div class="kv-main">
         <template lwc:if={view.unknown}>
-            <div class="kv-card kv-surface kv-notice missing" role="status">
+            <div class="kv-card kv-surface kv-notice missing" data-surface="PageSurface" role="status">
                 <p>{view.unknownText}</p>
             </div>
         </template>
@@ -149,7 +149,7 @@
             </div>
             <p class="kv-label kv-status status" role="status">{status}</p>
             <p lwc:if={view.older} class="kv-label" role="note" data-note="older">{view.older}</p>
-            <div class="scroller kv-card kv-surface kv-grid">
+            <div class="scroller kv-card kv-surface kv-grid" data-surface="ObjectCard">
                 <div class="head" style={view.gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={view.columns} for:item="column">
@@ -273,7 +273,7 @@
                 </div>
             </div>
             <!-- TEACH-66: the week's breaks and planning time changed for one day only, each with Back to usual. -->
-            <section lwc:if={hasDayChanges} class="kv-card kv-surface" data-day-changes aria-labelledby="week-day-changes">
+            <section lwc:if={hasDayChanges} class="kv-card kv-surface" data-surface="ObjectCard" data-day-changes aria-labelledby="week-day-changes">
                 <div class="kv-list-head"><h2 id="week-day-changes" class="kv-title">{view.dayChangesTitle}</h2></div>
                 <ul class="messages kv-plain-list" aria-labelledby="week-day-changes">
                     <template for:each={view.dayChanges} for:item="d">
@@ -285,7 +285,7 @@
                 </ul>
             </section>
             <!-- Their messages about the days shown (TEACH-22), each opening in To send; nothing when there are none. -->
-            <section lwc:if={hasMessages} class="kv-card kv-surface" aria-labelledby="week-messages">
+            <section lwc:if={hasMessages} class="kv-card kv-surface" data-surface="ObjectCard" aria-labelledby="week-messages">
                 <div class="kv-list-head"><h2 id="week-messages" class="kv-title">{messagesTitle}</h2></div>
                 <ul class="messages kv-plain-list" aria-labelledby="week-messages">
                     <template for:each={messages} for:item="m">

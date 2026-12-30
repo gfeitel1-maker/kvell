@@ -411,7 +411,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     test('SHOW-190 one way to report saving and errors: the status line atop the panel, one error summary under the head, a failure in the warning\'s look', () => {
         const html = (c) => fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8');
         // Salesforce's blocking failure box: the warning's look, never the hatch kept for a room under.
-        expect(html('kvellSalesforceApp')).toMatch(/<p lwc:if=\{error\} class="error kv-card kv-surface kv-warning" role="alert">/);
+        expect(html('kvellSalesforceApp')).toMatch(/<p lwc:if=\{error\} class="error kv-card kv-surface kv-warning" data-surface="PageSurface" role="alert">/);
         expect(html('kvellSalesforceApp')).not.toMatch(/kv-alert/);
         // A day of History that couldn't load says so, never as quiet as an empty day.
         expect(html('kvellHistory')).toMatch(/<p lwc:elseif=\{error\} class="kv-empty kv-warning" role="alert">/);
@@ -422,7 +422,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         }
         // Time off's panels: the status line first, then the card, its summary right under the head.
         for (const [panel, status] of [['request', 'detail.status'], ['record', 'formView.status']]) {
-            expect(html('kvellLeave')).toMatch(new RegExp(`data-panel="${panel}"[^>]*>\\s*(<!--[^>]*-->\\s*)?<p class="kv-label kv-status" data-status="${panel}" role="status">\\{${status.replace('.', '\\.')}\\}</p>\\s*<div class="kv-card kv-surface kv-panel-card leave-card">`));
+            expect(html('kvellLeave')).toMatch(new RegExp(`data-panel="${panel}"[^>]*>\\s*(<!--[^>]*-->\\s*)?<p class="kv-label kv-status" data-status="${panel}" role="status">\\{${status.replace('.', '\\.')}\\}</p>\\s*<div class="kv-card kv-surface kv-panel-card leave-card" data-surface="ObjectCard">`));
         }
         // Time off's three panels: the summary is the first thing after the panel's head.
         const afterHead = [...html('kvellLeave').matchAll(/kv-panel-close[^>]*>[^<]*<\/button>\s*<\/div>\s*<(ul|p) lwc:if=\{(\w+)\.(hasErrors|hasError)\} class="([^"]*)"/g)].map((m) => [m[2], m[4]]);
@@ -618,11 +618,13 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(LEFT.filter((c) => !copies.includes(c))).toEqual([]);
     });
 
-    test('only the house widths break the layout: 1179.98px, 900px, 720px (721px above) and the phone, 599.98px (D94)', () => {
+    test('only the shared frame owns compact phone and desktop layout boundaries (D94)', () => {
         const HOUSE = ['(max-width: 1179.98px)', '(max-width: 900px)', '(max-width: 720px)', '(min-width: 721px)', '(max-width: 599.98px)'];
         for (const file of cssFiles.filter((f) => !PENDING.breakpoints.includes(path.basename(f)))) {
             const widths = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/\((?:max|min)-width:[^)]*\)/g)].map((m) => m[0]).filter((w) => !HOUSE.includes(w));
-            expect([path.basename(file), widths]).toEqual([path.basename(file), []]);
+            if (file === SHARED) {
+                expect(widths).toEqual(['(max-width: 359px)', '(max-width: 374px)', '(max-width: 374px)', '(min-width: 901px)']);
+            } else expect([path.basename(file), widths]).toEqual([path.basename(file), []]);
         }
     });
 
@@ -894,7 +896,7 @@ describe('SHOW-172 the tabs on a phone', () => {
         expect(block).toMatch(/\.kv-card > \.kv-tabs > \.kv-tab \{\s*font-size: var\(--kv-text-sm\);\s*\}/);
         expect(fs.readFileSync(path.join(lwc, 'kvellApp', 'kvellApp.html'), 'utf8')).toContain('<div lwc:if={showToolbar} class="view-bar">');
         for (const c of ['kvellLeave', 'kvellToSend']) {
-            expect([c, /<div class="kv-card kv-surface views-card">\s*(<!--[^]*?-->\s*)*<div class="kv-tabs"/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
+            expect([c, /<div class="kv-card kv-surface views-card" data-surface="RecordList" data-queue=\{queueTabs\}>\s*(<!--[^]*?-->\s*)*<div class="kv-tabs"/.test(fs.readFileSync(path.join(lwc, c, `${c}.html`), 'utf8'))]).toEqual([c, true]);
         }
         // Inside the phone's own block (below 600px), never wider.
         const before = shared.slice(0, shared.indexOf('SHOW-172'));

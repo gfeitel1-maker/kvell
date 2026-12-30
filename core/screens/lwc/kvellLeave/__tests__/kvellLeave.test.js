@@ -50,7 +50,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         const el = render(center({ words }));
         expect($(el, 'section').getAttribute('aria-label')).toBe('Time off: requests and time off records');
         await click(el, '[role="tab"][data-tab="setAside"]');
-        expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
+        expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10']);
         await choose(el, 'rq-3');
         expect(text(panel(el, 'request').querySelector('.kv-panel-head + .kv-label'))).toBe('Educator form');
         const plain = render();
@@ -322,11 +322,11 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
             { id: 'q4', kind: 'other', teacherId: 't-ana', startDate: '2026-12-09' }
         ];
         const el = render(data);
-        expect(rows(el).map((r) => [text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), text(r.querySelector('.kv-tag'))])).toEqual([
-            ['No teacher matched', ['No dates yet', 'Pasted'], 'Sick'],
-            ['No teacher matched', ['No dates yet', 'Pasted'], 'Sick'],
-            ['(no name)', ['Wed, Dec 9, 9am to 10:00', 'Pasted'], 'No reason yet'],
-            ['Ana Example', ['Wed, Dec 9', 'Pasted'], 'No reason yet']
+        expect(rows(el).map((r) => [text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), r.querySelector('.kv-tag')?.textContent])).toEqual([
+            ['No teacher matched', ['No dates yet'], 'Sick'],
+            ['No teacher matched', ['No dates yet'], 'Sick'],
+            ['(no name)', ['Wed, Dec 9, 9am to 10:00'], undefined],
+            ['Ana Example', ['Wed, Dec 9'], undefined]
         ]);
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['q0', 'q2', 'q1', 'q4']);
         const sent = saves(el);
@@ -368,7 +368,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
     test('SHOW-21 a request with a blank status is new: in the New list and its count, as on the home', () => {
         const el = render(center({ requests: [{ id: 'b', status: '', text: 'x' }, { id: 'u', status: 'odd', text: 'y' }, { id: 'n', text: 'z' }, { id: 'd', status: 'accepted', text: 'w' }] }));
         expect(rows(el).map((r) => r.dataset.id).sort()).toEqual(['b', 'n', 'u']);
-        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New3', 'New, 3 requests']);
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New · 3', 'New, 3 requests']);
     });
 
     test('long names and long messages wrap instead of spilling', () => {
