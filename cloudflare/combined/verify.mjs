@@ -741,6 +741,16 @@ async function verifyGroups(chrome, waitFor) {
 }
 
 // Check every rendered group-day, independently of the assignment engine's counters.
+const otherRoles = '[data-tray="other"]';
+async function openOtherRoles(chrome, waitFor) {
+    await waitFor(otherRoles);
+    await chrome.js(`
+        const tray=deep(document,'${otherRoles}')[0];
+        if(tray.getAttribute('aria-expanded')==='false')tray.click();
+    `);
+    await waitFor('[data-tray="other"][aria-expanded="true"]');
+}
+
 async function verifySeason(chrome, waitFor) {
     const click = async selector => {
         await waitFor(selector);
@@ -758,6 +768,7 @@ async function verifySeason(chrome, waitFor) {
         for (let day = 0; day < 5; day++) {
             await click('[data-action="day:' + day + '"]');
             await waitFor('[data-column="14"]');
+            await openOtherRoles(chrome, waitFor);
             const roster = await chrome.js(`
                 const root=deep(document,'c-kvell-usual-rooms')[0].shadowRoot;
                 const columns=[...root.querySelectorAll('[data-column]:not([data-column=""])')];
@@ -1368,11 +1379,20 @@ async function verifyStaffWeeks(chrome, waitFor, url) {
     const names = () => chrome.js("return deep(document,'.card-name').map(el=>el.textContent)");
     await waitFor('[data-column="14"]');
     assert((await names()).includes('Robin West'));
+    assert.equal(await chrome.js(`return deep(document,'${otherRoles}')[0]?.getAttribute('aria-expanded')`), 'false',
+        'Coverage placements must keep specialist jobs in the collapsed Other roles tray');
+    await openOtherRoles(chrome, waitFor);
+    assert((await names()).includes('Jo Park'));
     assert(!(await names()).includes('Jordan Sample'));
+    await click(otherRoles);
+    await waitFor('[data-tray="other"][aria-expanded="false"]');
     await click('[data-action="day:4"]');
     await click('[data-nav="next"]');
     await waitFor('[data-column="14"]');
     assert(!(await names()).includes('Robin West'));
+    assert(!(await names()).includes('Jordan Sample'));
+    await click(otherRoles);
+    await waitFor('[data-tray="other"][aria-expanded="true"]');
     assert((await names()).includes('Jordan Sample'));
     await click('[data-screen="teachers"]');
     await choose(62);

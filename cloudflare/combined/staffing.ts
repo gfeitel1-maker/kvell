@@ -952,7 +952,7 @@ function present(target: HTMLElement | null) {
         page === 'day' && (!working(i) || job(i) === off)
             ? []
             : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,currentSlot())>=0 ? dutyLabel(i,currentSlot()) : roleName(p), active: true, email: exampleEmail(i),
-                placementFacts: { otherRole: page === 'rooms' && !posts && p.role !== 'Counselor' && p.role !== 'Counselor in training', workingWeeks: seasonWeeks.filter(w => availableOn(i, slot(w))).map(w => w + 1) } }],
+                placementFacts: { otherRole: !posts && p.role !== 'Counselor' && p.role !== 'Counselor in training', workingWeeks: seasonWeeks.filter(w => availableOn(i, slot(w))).map(w => w + 1) } }],
     );
     const selectStaff = (id: string, field?: string) => {
         if (isClosed() || !target?.isConnected || !teachers.some(t => t.id === id)) return;
