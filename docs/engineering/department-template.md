@@ -61,7 +61,7 @@ sibling before accepting the module. A maintainer without the skill can use this
    provider assumptions or duplicated rules left outside it. Compare putting the
    behavior behind an existing interface with leaving it in the department.
 3. Have a different reviewer examine the change. Record the shared boundary,
-   department exception and an executable scenario in department-reviews.json.
+   department exception and the required test titles in department-reviews.json.
    For a proposed redesign, present options before changing the product.
 4. Run npm run lint and the combined browser build. Repeat the review after fixes.
    A missing module review fails prelint. The check verifies inventory and evidence
@@ -85,9 +85,10 @@ Run npm run lint for the host and review checks, npm run types for negative type
 cases, npm test for screen behavior, then the combined browser build from OWNER.md.
 Keep guidance in project documentation. Code comments explain product behavior.
 
-Pre-push lint checks for a successful Node test from the registered file and
-title prefix. Include the test through camp.test.mjs. Skipped and pending
-tests provide no evidence. Screens part 1 separately drives standalone
+List all required test titles in the fourth field as an array. Include the tests
+through camp.test.mjs. Pre-push lint requires exactly one executed pass per
+title in the registered file. Skipped tests, pending tests and suite names
+provide no evidence. Screens part 1 separately drives standalone
 Facilities in Chrome and compares observed states in order with the feature
 index. Update the index, procedure and driver together when behavior changes.
 Keep independent review evidence private and tied to the final commit.

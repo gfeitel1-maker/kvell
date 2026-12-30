@@ -1280,14 +1280,16 @@ test('Every department has an architecture review and a regression check', async
         assert.deepEqual(Object.keys(records).sort(),[...names].sort(),
             'Run Improve Codebase Architecture and the bug regression loop in docs/engineering/department-template.md');
         for(const id of names){
-            const [shared,exception,proof,scenario]=records[id];
+            const [shared,exception,proof,scenarios]=records[id];
             assert(shared?.trim() && exception?.trim() && shared!==exception,id);
             assert.match(proof,/^(?:scripts|core|cloudflare)\/[a-zA-Z0-9_/-]+(?:\.test|\/verify)\.m?[jt]s$/);
-            assert(scenario?.trim() && readFileSync(proof,'utf8').includes(scenario),'Missing regression scenario for '+id);
+            assert(Array.isArray(scenarios) && scenarios.length && scenarios.every(name=>typeof name==='string' && name.trim()),
+                'Missing regression scenario for '+id);
+            assert.equal(new Set(scenarios).size,scenarios.length,'Duplicate regression scenario for '+id);
         }
     };
     check(ids,reviews);
-    assert.throws(()=>check(ids,{...reviews,camp:[...reviews.camp.slice(0,3),'deleted scenario']}),/Missing regression scenario/);
+    assert.throws(()=>check(ids,{...reviews,camp:[...reviews.camp.slice(0,3),[]]}),/Missing regression scenario/);
     assert.throws(()=>check([...ids,'unreviewed'],reviews),/Improve Codebase Architecture/);
     assert.throws(()=>check(ids,{...reviews,camp:['shared','',reviews.camp[2]]}));
 });

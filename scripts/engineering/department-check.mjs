@@ -5,10 +5,14 @@ import assert from 'node:assert/strict';
 import console from 'node:console';
 
 export function checkRuns(reviews,events) {
-    const passed=events.filter(({type,data})=>type==='test:pass' && !data.skip && !data.todo);
-    for(const [id,[,,file,scenario]] of Object.entries(reviews)){
-        assert(passed.some(({data})=>data.file===resolve(file) && data.name.startsWith(scenario)),
-            id+': run the named regression in '+file+' from camp.test.mjs or register its verification runner');
+    const passed=events.filter(({type,data})=>type==='test:pass' && data.details?.type==='test'
+        && data.skip===undefined && data.todo===undefined);
+    for(const [id,[,,file,scenarios]] of Object.entries(reviews)){
+        const source=resolve(file);
+        for(const title of scenarios){
+            const matches=passed.filter(({data})=>data.file===source && data.name===title);
+            assert.equal(matches.length,1,id+': expected one passing test named "'+title+'" in '+file);
+        }
     }
 }
 
