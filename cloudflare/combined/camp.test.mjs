@@ -684,8 +684,8 @@ test('a shared handoff closes only its exact staffing gap',async()=>{
 test('pool windows subtract both departments and never extend beyond opening hours',async()=>{
     const {unbooked}=await import('./staffPlan.ts');
     const gaps=rows=>unbooked('08:30','16:30',rows);
-    assert.deepEqual(gaps([]),['08:30–16:30']);
-    assert.deepEqual(gaps([{start:'12:00',end:'16:00'},{start:'09:00',end:'12:00'}]),['08:30–09:00','16:00–16:30']);
+    assert.deepEqual(gaps([]),['8:30 AM–4:30 PM']);
+    assert.deepEqual(gaps([{start:'12:00',end:'16:00'},{start:'09:00',end:'12:00'}]),['8:30 AM–9:00 AM','4:00 PM–4:30 PM']);
     assert.deepEqual(gaps([{start:'07:00',end:'18:00'}]),[]);
 });
 
@@ -705,7 +705,7 @@ test('post coverage splits changes in demand, tours and relief at exact boundari
     assert.deepEqual(check([...staff,{...relief,end:'16:15'}]).under,[]);
     const {summary}=staffPlan({center:'Desk',date:'Sat',hours:'15:00–17:00',minimum:2,rooms:'posts',
         groups:[{name:'Welcome',people:[],count:1,gaps:result.under}],duties:[],absent:[],unassigned:[],uncovered:[]});
-    assert.match(summary,/1 short of 3 · 16:00–16:15/);
+    assert.match(summary,/1 short of 3 · 4:00 PM–4:15 PM/);
 });
 
 test('desk edits cross the WASM boundary atomically and stay scoped to the post and day',()=>{
@@ -1324,7 +1324,7 @@ test('restored references cannot acquire a new time off decision',async()=>{
 test('daily rows pair assignments with names and keep imported text literal', () => {
     const view = JSDOM.fragment(staffSummary({
         kind:'day', metadata:['Camp & Club','Wed 30'], rows:[
-            {label:'A <B>', names:['Sam <Lee>', 'Jo (shared) 09:00–12:00']},
+            {label:'A <B>', names:['Sam <Lee>', 'Jo (shared) 9:00 AM–12:00 PM']},
             {label:'Pines', names:[]}
         ]
     }));
@@ -1332,7 +1332,7 @@ test('daily rows pair assignments with names and keep imported text literal', ()
     assert.equal(view.querySelectorAll('.kv-staff-value br').length,1);
     assert.deepEqual([...view.querySelectorAll('.kv-staff-row')].map(row =>
         [...row.children].map(cell=>cell.textContent)), [
-        ['A <B>', 'Sam <Lee>\nJo (shared) 09:00–12:00'],
+        ['A <B>', 'Sam <Lee>\nJo (shared) 9:00 AM–12:00 PM'],
         ['Pines', 'No assignment']
     ]);
     assert.equal(view.querySelector('details'), null);
@@ -1404,3 +1404,16 @@ test('Coverage crosses months at the nearest open date without wrapping the seas
     assert.equal(adjacent(39,'month',1),-1);
 });
 import './organization.test.mjs';
+
+test('Restoring an overnight post does not draft a change for a clock format alone', async()=>{
+    const {restoreThreads}=await import('./staffingState.ts');
+    const {nextNotice}=await import('./assignmentMessages.ts');
+    const old={place:'Gate · 22:00–06:00 next day · Patrol 00:15–00:45 next day',hours:''};
+    const state={messages:[],staff:[{}],conversations:[{i:0,d:0,last:old,baseline:old}]};
+    const thread=restoreThreads(state).get('0:0');
+    const now={hours:'',place:'Gate · 10:00 PM–6:00 AM next day · Patrol 12:15 AM–12:45 AM next day'};
+    assert.equal(nextNotice(thread.last,now).action,'same');
+    assert.equal(nextNotice(thread.last,{...now,place:now.place.replace('6:00','6:15')}).action,'draft');
+    assert.equal(thread.baseline.place,now.place);
+    assert.match(old.place,/22:00–06:00/);
+});

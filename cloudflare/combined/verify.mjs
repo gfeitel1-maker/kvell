@@ -176,7 +176,7 @@ export async function verify(out) {
             await chrome.js(`deep(document,'.day-slot button')[0].click(); deep(document,'[data-screen="leave"]')[0].click()`);
             await waitFor('[data-action="away:3"]');
             assert(await chrome.js(`const text=document.querySelector('#content').textContent;
-                return text.includes('Spin') && text.includes('Training 14:00–15:00') && text.includes('Morning mobility') && text.includes('Training 08:45–10:00')`));
+                return text.includes('Spin') && text.includes('Training 2:00 PM–3:00 PM') && text.includes('Morning mobility') && text.includes('Training 8:45 AM–10:00 AM')`));
 
             await waitFor('[data-action="away:3"]');
             await chrome.js(`document.querySelector('[data-action="away:3"]').click()`);
@@ -430,7 +430,7 @@ export async function verify(out) {
         assert.equal(await chrome.js("return deep(document,'c-kvell-daily-view')[0].shadowRoot.activeElement?.dataset.roomId"),'1',
             'This week must focus the selected post in Coverage');
         const deskText=()=>chrome.js("return document.getElementById('content').innerText");
-        assert.match(await deskText(),/16:00–16:15 · 1 short of 3/);
+        assert.match(await deskText(),/4:00 PM–4:15 PM · 1 short of 3/);
         assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'1');
         await deskClick('[data-gap]');
         assert.deepEqual(await chrome.js(`
@@ -548,7 +548,7 @@ export async function verify(out) {
         assert.match(await saveDesk('relieve:1:3:0',{}),/Choose available/);
         assert.match(await saveDesk('relieve:1:3:0',{person:'1',start:'15:00',end:'15:30'}),/covers part/);
         await saveDesk('relieve:1:3:0',{person:'1',start:'16:00',end:'16:10'});
-        assert.match(await deskText(),/16:10–16:15 · 1 short of 3/);
+        assert.match(await deskText(),/4:10 PM–4:15 PM · 1 short of 3/);
         assert.match(await deskText(),/No unassigned staff/);
         assert.equal(await chrome.js(`return !!document.querySelector('form[data-action^="relieve:"]')`),false);
         assert.match(await saveDesk('shift:6:1:3',{end:'15:55'}),/start before/);
@@ -556,14 +556,14 @@ export async function verify(out) {
         assert.equal(await chrome.js("return document.querySelector('[data-open-places]').dataset.openPlaces"),'0');
         await deskClick('[data-screen="leave"]');
         await deskClick('[data-action="away:6"]');
-        assert.match(await deskText(),/16:00–16:15 · 1 short of 3/);
+        assert.match(await deskText(),/4:00 PM–4:15 PM · 1 short of 3/);
         await deskClick('[data-action="clear:6"]');
         assert.doesNotMatch(await deskText(),/short of/);
         assert.match(await saveDesk('need:2',{base:'0'}),/1 to 99/);
         await saveDesk('need:2',{base:'2',at:'13:30',peak:'4'});
         for(const index of [4,3]){
             await deskClick('.days .day-slot:nth-child('+(index+1)+') button');
-            assert.match(await deskText(),/13:30–16:30 · 1 short of 4/);
+            assert.match(await deskText(),/1:30 PM–4:30 PM · 1 short of 4/);
             assert.doesNotMatch(await deskText(),/short of 3/);
         }
         await deskClick('[data-screen="day"]');
@@ -1194,10 +1194,10 @@ async function verifyManualMove(chrome, waitFor) {
     `),'Full and partial shared bookings must display only the actual names');
     await click('[data-screen="tosend"]');
     await waitFor('#content [data-action="copy"]');
-    assert(await chrome.js("return document.getElementById('content').innerText.includes('Jess Lake (shared) 09:00–12:00')"),'Partial shift missing from daily summary');
+    assert(await chrome.js("return document.getElementById('content').innerText.includes('Jess Lake (shared) 9:00 AM–12:00 PM')"),'Partial shift missing from daily summary');
     await click('[data-overview]');
     await waitFor('#overview[open]');
-    assert(await chrome.js("return document.getElementById('summary').textContent.includes('Jess Lake · 09:00–12:00 · Camp · Acorns')"),'Owner needs exact shared intervals');
+    assert(await chrome.js("return document.getElementById('summary').textContent.includes('Jess Lake · 9:00 AM–12:00 PM · Camp · Acorns')"),'Owner needs exact shared intervals');
     await click('#close');
     const result=await chrome.js(`
         const descriptor=Object.getOwnPropertyDescriptor(navigator,'clipboard');
@@ -1324,7 +1324,7 @@ async function verifyManualMove(chrome, waitFor) {
     assert(await chrome.js(`
         const panel=document.querySelector('[data-action="review"]').closest('article');
         return [...panel.querySelectorAll('.row')].some(r=>r.textContent.includes('Cam Harper (shared)') &&
-            r.textContent.includes('08:00–09:00'));
+            r.textContent.includes('8:00 AM–9:00 AM'));
     `),'Include partial shared bookings even on the last day');
     await click('[data-action="review"]');
     await click('[data-action="disable"]');

@@ -6,12 +6,12 @@ import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Co
 import { departmentCalendar, validClock } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
-import { clockSpan, gridPeople, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
+import { clockSpan, shiftClock, gridPeople, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffSummary } from './staffSummary.ts';
 import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
-import { addDays, clock, localToday, toMinutes, toTime } from 'c/kvellDateTime';
+import { addDays, localToday, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision, campPlacement } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
@@ -419,7 +419,7 @@ function destination(i:number,d:number):Assignment {
     const g=placed(i,d);
     if(!availableOn(i,d) || g===off) return {place:g===off?'Time off':'Not working',hours:'',away:true};
     if(posts && g)return {place:itinerary(i,d),hours:''};
-    return {place:groups[g-1]?.name ?? (dutyLabel(i,d)||'Unassigned'),hours:clock(start)+'–'+clock(wallTime(end))+(end>='24:00'?' next day':'')};
+    return {place:groups[g-1]?.name ?? (dutyLabel(i,d)||'Unassigned'),hours:clockSpan(start,end)};
 }
 function trackChanges(i:number,dates:number[],apply:()=>void){
     const prior=dates.map(d=>destination(i,d));
@@ -1225,7 +1225,7 @@ function saveDesk(parts:string[],val:(key:string)=>string){
         if(base===prior.base && at===prior.at && peak===prior.peak)return 'Staffing already matches.';
         const code=engine.desk_need(g,base,toMinutes(wallTime(at)),peak);
         if(code)throw new Error(err[code]);
-        const text=post.name+' · '+base+' at opening · '+peak+' from '+wallTime(at)+' every open day.';
+        const text=post.name+' · '+base+' at opening · '+peak+' from '+shiftClock(at)+' every open day.';
         record('Setup',text);
         return text;
     }
