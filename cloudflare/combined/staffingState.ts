@@ -8,6 +8,7 @@ import { breakPolicy } from './staffPlan.ts';
 export type Staff = { name:string; role:string; activity?:string; rotation?:number; headOf?:number };
 export type Entry = {day:string;id:string;area:string;label:string;at:number;by:string};
 type Thread = {i:number;d:number;last:Assignment;baseline:Assignment;notice?:string};
+export type Conversation = Omit<Thread,'notice'> & {notice?:Message};
 const arity = {change:4,desk_hours:2,desk_need:4,desk_leg:8,desk_shift:7,desk_split:7};
 type Operation = keyof typeof arity;
 export type Command = [Operation,...number[]];
@@ -77,7 +78,7 @@ export function readState(value:unknown, department:string):StaffingState {
 
 export function restoreThreads(s:StaffingState) {
     const messages=new Map(s.messages.map(m=>[m.id,m]));
-    const threads=new Map<string, Omit<Thread,'notice'> & {notice?:Message}>();
+    const threads=new Map<string,Conversation>();
     for (const t of s.conversations) {
         const key=t.i+':'+t.d;
         check(!threads.has(key) && index(t.i,s.staff.length) && index(t.d,40));

@@ -2,7 +2,7 @@ import { staffingCover } from 'c/kvellAssignCover';
 import {expand,row,field,form,select,esc} from './controls.ts';
 import { editFitness, fitnessForm, validateFitness, readFitness, type Fitness } from './fitness.ts';
 import { openStorage } from './storage.ts';
-import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Command, type StaffingState } from './staffingState.ts';
+import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Conversation, type Command, type StaffingState } from './staffingState.ts';
 import { departmentCalendar } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
@@ -11,11 +11,11 @@ import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffSummary } from './staffSummary.ts';
 import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
-import { addDays, clock, toMinutes, toTime } from 'c/kvellDateTime';
+import { addDays, clock, localToday, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision, campPlacement } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
-import type { CoverageOpening, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
+import type { Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
 // Only reserved fixture IDs can enter a shared room.
 type Engine = {
@@ -75,7 +75,7 @@ function act(op: number, i = 0, v = 0, d = 0) {
     if (code) throw new Error(err[code]);
 }
 const off = 4294967295;
-const { seasonWeeks, offsets, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
+const { seasonWeeks, offsets, adjacent, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
     labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays,saved ? new Date(saved.first+'T12:00:00') : undefined);
 // Stored assignments use fixed slots. Never move them onto another week on reload.
 const initial = saved ? currentOpenDay() : firstDay;
@@ -88,14 +88,14 @@ let camp = profile.name,
     breaks = 0;
 export const campWords = profile.words;
 const staff: Staff[] = [];
-const log:Entry[]=[];
+const log:Entry[]=saved?.log ?? [];
 function record(area:string,label:string,by=get(3)?'Owner':'Director'){
     log.unshift({day:localToday(),id:'event-'+log.length,area,label,at:Date.now(),by});
 }
-const absenceDetails=new Map<string,Pick<Absence,'id'|'reason'|'requestId'>>();
-const requests: LeaveRequest[] = [{ id: 'request1', teacherId: '4', startDate: seasonDates[3], endDate: seasonDates[3], status: 'new', checked: true, source: 'manual', text: 'Please may I take '+weekdayName(3)+' off?' }];
-const messages: Message[] = posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
-    subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }];
+const absenceDetails=new Map(saved?.absenceDetails);
+const requests: LeaveRequest[] = saved?.requests ?? [{ id: 'request1', teacherId: '4', startDate: seasonDates[3], endDate: seasonDates[3], status: 'new', checked: true, source: 'manual', text: 'Please may I take '+weekdayName(3)+' off?' }];
+const messages: Message[] = saved?.messages ?? (posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
+    subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }]);
 let recorded=0;
 const describePlacement=placementHistory();
 function remember(seed=false) {
@@ -113,9 +113,9 @@ let day = initial<0 ? offsets.length-1 : dayOf(initial),
     pasted = '',
     pending = -1;
 const currentSlot = () => slot(week, day);
-function add(name: string, role: string, g: number) {
-    act(2, 0, g);
-    staff.push({ name, role });
+function add(person: Staff, home: number) {
+    act(2, 0, home);
+    staff.push(person);
 }
 const validClock=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const serviceTime=(time:string)=>end>='24:00' ? toTime(serviceMinute(toMinutes(time),toMinutes(start))) : time;
@@ -130,8 +130,7 @@ for (const {post,jobs} of profile.restrictions) {
 }
 const eligible = (id:number, post:number) => !post || Boolean(get(35,id,post));
 for (const [index, { person, home, weeks }] of seedJobs.entries()) {
-    act(2, 0, home);
-    staff.push(person);
+    add(person,home);
     act(17, index, weeks);
     if (person.activity || person.headOf !== undefined) act(23, index, 1);
 }
@@ -193,8 +192,12 @@ function dutyLabel(i:number,d:number){
     const holder=covering(i,d);
     return holder<0 ? duty(staff[i]) : duty(staff[holder])+' (cover)';
 }
-const assignment = (i: number, d = day) => !working(i,d) ? 'Not working this week' :
-    job(i,d) === off ? 'Time off' : busy(i,slot(week, d)) ? 'Check availability' : job(i,d) ? itinerary(i,slot(week,d)) : (dutyLabel(i,slot(week, d)) || 'Unassigned');
+function assignment(i:number,d:number,inactive='Not working this week'){
+    if(!availableOn(i,d))return inactive;
+    if(placed(i,d)===off)return 'Time off';
+    if(busy(i,d))return 'Check availability';
+    return placed(i,d) ? itinerary(i,d) : dutyLabel(i,d)||'Unassigned';
+}
 const sharedPanel = (body = '') => '<div id="shared">' + body + '</div>';
 const renderList = <T>(items: readonly T[], render: (item:T, index:number)=>string) => items.map(render).join('');
 const panel = (title: string, body: string, surface: Extract<SurfaceKind, 'RecordList' | 'ObjectCard'>) =>
@@ -228,28 +231,30 @@ function planBlocked(){
 function currentBreak(){
     return breakPolicy(breaks,start,end) ?? 'Check break length';
 }
-function plans(){
+const plans=()=>staffPlan(dailyPlan());
+const absentNames=(d:number)=>staff.filter((_,i)=>placed(i,d)===off).map(p=>p.name);
+function dailyPlan(){
     const d=currentSlot();
-    return staffPlan({
+    return {
         center:camp,date:labelDay(d),hours:clockSpan(start,end),breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
         groups:groups.map((g,k)=>{
             const {lowest,under,relief}=intervals(k+1,d);
             return {name:g.name,count:lowest,gaps:under,people:rosterNames(k+1,d,relief)};
         }),
         duties:onDuty(day),uncovered:uncovered(day),
-        absent:staff.filter((_,i)=>job(i)===off).map(p=>p.name),
+        absent:absentNames(d),
         unassigned:staff.filter((_,i)=>working(i)&&!job(i)&&!dutyLabel(i,d)&&!busy(i,d)).map(p=>p.name),
-    });
+    };
 }
-function roster(d: number) {
-    const away = staff.flatMap((p,i) => job(i,d) === off ? [p.name] : []);
+function roster() {
+    const {center,date,hours,breakLabel,groups,duties,uncovered,absent}=dailyPlan();
     return staffSummary({
-        kind:'day', metadata:[camp, labelDay(slot(week,d)), clockSpan(start,end), currentBreak()],
+        kind:'day', metadata:[center,date,hours,breakLabel],
         rows:[
-            ...groups.map((g,k) => ({label:g.name, names:rosterNames(k+1,slot(week,d))})),
-            ...onDuty(d).map(p => ({label:p.label, names:[p.name]})),
-            ...uncovered(d).map(label => ({label, names:[]})),
-            ...(away.length ? [{label:'Time off', names:away}] : [])
+            ...groups.map(g=>({label:g.name,names:g.people})),
+            ...duties.map(p=>({label:p.label,names:[p.name]})),
+            ...uncovered.map(label=>({label,names:[]})),
+            ...(absent.length ? [{label:'Time off', names:absent}] : [])
         ]
     });
 }
@@ -419,18 +424,22 @@ function relief() {
     return shortages.join('')+(duties.length?records('Coverage · '+labelDay(d),duties.join('')):'');
 }
 // Only successful local coverage moves start a thread. One person, one calendar day.
-type Conversation={i:number,d:number,last:Assignment,baseline:Assignment,notice?:Message};
-const conversations=new Map<string,Conversation>();
+const conversations=saved ? restoreThreads(saved) : new Map<string,Conversation>();
 function destination(i:number,d:number):Assignment {
     const g=placed(i,d);
     if(!availableOn(i,d) || g===off) return {place:g===off?'Time off':'Not working',hours:'',away:true};
     if(posts && g)return {place:itinerary(i,d),hours:''};
     return {place:groups[g-1]?.name ?? (dutyLabel(i,d)||'Unassigned'),hours:clock(start)+'–'+clock(wallTime(end))+(end>='24:00'?' next day':'')};
 }
-function trackDay(i:number,d:number,before:Assignment){
-    if(seasonDates[d]<localToday())return;
-    const key=i+':'+d;
-    if(!conversations.has(key))conversations.set(key,{i,d,last:before,baseline:before});
+function trackChanges(i:number,dates:number[],apply:()=>void){
+    const prior=dates.map(d=>destination(i,d));
+    apply();
+    dates.forEach((d,n)=>{
+        if(seasonDates[d]<localToday())return;
+        const key=i+':'+d;
+        if(!conversations.has(key))conversations.set(key,{i,d,last:prior[n],baseline:prior[n]});
+    });
+    return prior;
 }
 function refreshNotice(thread:Conversation){
     const {i,d,last,notice}=thread;
@@ -471,7 +480,7 @@ function canSimulate(m:Message){
     const thread=conversations.get((Number(m.teacherId)-1)+':'+seasonDates.indexOf(m.date??''));
     return thread?.notice!==m || !busy(thread.i,thread.d);
 }
-const dutyLog=new Map<string,{holder:number,sub:number,d:number,label:string}>();
+const dutyLog=new Map(saved?.dutyLog);
 function reconcile(){
     for(const [key,m] of dutyLog){
         if(coveredBy(m.holder,m.d)===m.sub)continue;
@@ -581,10 +590,7 @@ function edit(i: number) {
     )+(p?placementChoices(i):'');
 }
 function staffFields(editor: HTMLFormElement) {
-    const preview=editor.parentElement?.querySelector<HTMLElement>('[data-personal]');
-    if(preview)preview.hidden=true;
-    const choices=editor.parentElement?.querySelector<HTMLElement>('[data-fill]');
-    if(choices)choices.hidden=true;
+    editor.parentElement?.querySelectorAll<HTMLElement>('[data-fill],[data-personal]').forEach(node=>node.hidden=true);
     const role=roles[Number(editor.querySelector<HTMLSelectElement>('[name=role]')!.value)];
     editor.querySelector<HTMLElement>('[data-activity]')!.hidden=role!=='Specialist';
     editor.querySelector<HTMLElement>('[data-head]')!.hidden=role!=='Unit head';
@@ -607,41 +613,35 @@ function submitStaff(editor: HTMLFormElement, data: FormData) {
             return [groups[days[0]-1].name+' · '+labelDay(slot(w))+' – '+labelDay(lastSlot(w))];
         return days.flatMap((g,j)=>g?[labelDay(slot(w, j))+' · '+(g===off?'Time off':groups[g-1].name)]:[]);
     });
+    const warn=(text:string)=>{
+        note.textContent=text;
+        note.hidden=false;
+        note.scrollIntoView({block:'nearest'});
+    };
     if(staff[i] && requests.some(request=>{
         if(request.status!=='new' || request.teacherId!==String(i+1))return false;
         return seasonDates.some((date,d)=>date>=(request.startDate??'') && date<=(request.endDate??request.startDate??'9999-12-31') && availableOn(i,d) && !(mask & (1<<weekOf(d))));
-    })){
-        note.textContent='Review the pending time off request before removing its week.';
-        note.hidden=false;
-        note.scrollIntoView({block:'nearest'});
-        return;
-    }
+    }))return warn('Review the pending time off request before removing its week.');
     const summary='Remove these daily placements? '+removed.join(', ');
     if(mask && removed.length && (note.hidden || note.textContent!==summary)){
-        if(seasonDates.some((_,d)=>!(mask & (1<<weekOf(d))) && placed(i,d)===off)){
-            note.textContent='Keep weeks with approved time off selected. Review time off separately.';
-        } else {
-            note.textContent=summary;
-            editor.querySelector('button:not([type])')!.textContent='Remove placements and save';
-        }
-        note.hidden=false;
-        note.scrollIntoView({block:'nearest'});
-        return;
+        if(seasonDates.some((_,d)=>!(mask & (1<<weekOf(d))) && placed(i,d)===off))
+            return warn('Keep weeks with approved time off selected. Review time off separately.');
+        editor.querySelector('button:not([type])')!.textContent='Remove placements and save';
+        return warn(summary);
     }
     data.set('mask',String(mask));
     data.set('confirmed',removed.length?'yes':'no');
     run(editor.dataset['action']!,data);
 }
 let selected = -1;
-const approvals=new Map<string,Map<string,string>>();
+const approvals=new Map(saved?.approvals.map(([id,days])=>[id,new Map(days)]));
 const exampleEmail=(i:number)=>'staff'+i+'@example.invalid';
 function personal(i:number){
     const shifts=seasonWeeks.map(w=>{
-        const list=weekDates(w).map((_,k)=>{
-            const d=slot(w, k),g=placed(i,d);
-            const place=!availableOn(i,d)?'Not working':g===off?'Time off':busy(i,d)?'Check availability':destination(i,d).place;
-            return row(labelDay(d),esc(place));
-        }).join('');
+        const list=renderList(offsets,k => {
+            const d=slot(w,k);
+            return row(labelDay(d),esc(assignment(i,d,'Not working')));
+        });
         const title='Week '+(w+1),range=labelDay(slot(w))+' – '+labelDay(lastSlot(w));
         return w===week?list:expand(title,range,list);
     }).join('');
@@ -704,10 +704,6 @@ function intake() {
         form('paste',rows,'Check rows')+(batch.length ? form('commit',importFields(),'Add to '+campWords.teachers) : ''));
 }
 let reviewedWork='';
-function localToday(){
-    const now=new Date();
-    return new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10);
-}
 function currentOpenDay(now=localToday()){ return seasonDates.findIndex(d=>d>=now); }
 function upcoming(){
     const today=localToday();
@@ -801,7 +797,7 @@ function view() {
     if (isClosed() || page === 'people') return owner();
     if (page === 'calendar') {
         const byPerson = renderList(staff, (p,i) => expand(person(i), esc(roleName(p)),
-            renderList(days, (d,k) => row(d,esc(assignment(i,k))+btn('Edit','edit:'+k)))));
+            renderList(days, (d,k) => row(d,esc(assignment(i,slot(week,k)))+btn('Edit','edit:'+k)))));
         return sharedPanel(matrix()+records(cap(campWords.teachers)+' by day', byPerson));
     }
     if (page === 'day') return board();
@@ -816,7 +812,7 @@ function view() {
     if (page !== 'tosend') return sharedPanel();
     if (planBlocked()) return card('Check availability',
         '<p>Refresh availability and resolve conflicts before sharing this day.</p>'+btn('Check coverage','go:day'));
-    return sharedPanel()+'<section class="kv-daily-checks">'+records('Staffing', roster(day)+
+    return sharedPanel()+'<section class="kv-daily-checks">'+records('Staffing', roster()+
         '<div class="kv-actions">'+btn('Print','print')+btn('Copy summary','copy')+'</div>')+'</section>';
 }
 type Edit = LeaveEdit | {type:'saveRecord';kind:'message';record:Message};
@@ -909,36 +905,7 @@ function queueAction(change: QueueAction) {
     return storage ? 'Message updated. Wait for Saved.' : 'Message saved in the preview.';
 }
 
-type SharedScreen = {
-    target: HTMLElement | null;
-    history: Entry[];
-    owner:boolean;
-    submitRequest?:(request:StaffRequest)=>Promise<{outcome:string;message?:string}>;
-    grid?:DayPlan[];
-    receipt?: {roomId:string; label:string; undo:boolean; date:string};
-    revert:()=>void;
-    coverageView:string;
-    season:{dates:string[]; title:string};
-    initialDay:string;
-    currentDate:string;
-    assignmentDays?:Record<string,{missing:string[];out:string[]}>;
-    week: string;
-    name: string;
-    breaks:number;
-    onSettings(values:{name:string;start:string;end:string;breaks:number}): Promise<boolean>;
-    onQueue(change: QueueAction, settle:(ok:boolean,said:string)=>void): Promise<void>;
-    onNavigate(key: string, id?: string): void;
-    screen: string;
-    data: Records;
-    today: string;
-    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[]; checks?: string[]; openings?: CoverageOpening[] }[];
-    blocked: boolean;
-    plan: { all: string; summary: string };
-    onDay(date: string): void;
-    onSelect(id: string, field?: string): void;
-    onMove(id: string, room: string | null): void;
-};
-let mount: (screen: SharedScreen) => void;
+let mount: (screen: ReturnType<typeof screenModel>) => void;
 function focusDay(index:number) {
     week=weekOf(index);
     days=weekDays(week);
@@ -949,7 +916,7 @@ function selectDate(index:number, error:string, openCoverage=false) {
     focusDay(index);
     run(openCoverage ? 'go:day' : 'day:'+day);
 }
-function present(target: HTMLElement | null) {
+function screenModel(target: HTMLElement | null) {
     const date = (i: number) => seasonDates[slot(week, i)];
     const today = date(day);
     const words = campWords;
@@ -1027,9 +994,9 @@ function present(target: HTMLElement | null) {
         };
     });
     const employee=selected;
-    mount({
+    return {
         owner:Boolean(get(3)),
-        submitRequest:page==='teachers'&&staff[employee]&&!closed ? async request=>{
+        submitRequest:page==='teachers'&&staff[employee]&&!closed ? async (request:StaffRequest)=>{
             if(!target?.isConnected || page!=='teachers'||employee!==selected || isClosed())return {outcome:'closed'};
             try{
                 const entry=staffRequest(request,employee,exampleEmail(employee),localToday(),{
@@ -1041,7 +1008,7 @@ function present(target: HTMLElement | null) {
             }catch(error){return {outcome:'refused',message:error instanceof Error?error.message:'Check the request.'};}
         }:undefined,
         target, breaks,
-        async onSettings(values){
+        async onSettings(values:{name:string;start:string;end:string;breaks:number}){
             if(isClosed()||page!=='setup')return false;
             const edit=++settingsEdit;
             const name=values.name.trim();
@@ -1085,7 +1052,7 @@ function present(target: HTMLElement | null) {
         season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(seasonDates.length-1)},
         assignmentDays:page==='day' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
             missing:groups.filter((_,k)=>intervals(k+1,d).under.length).map(g=>g.name),
-            out:staff.filter((_,i)=>placed(i,d)===off).map(p=>p.name)
+            out:absentNames(d)
         }])):undefined,
         receipt:receipt && {roomId:String(receipt.group),label:receipt.label,undo:!!receipt.restore,date:receipt.date},
         revert:()=>run('revert'),
@@ -1098,7 +1065,7 @@ function present(target: HTMLElement | null) {
         plan: page==='home'||page==='day' ? plans() : {all:'',summary:''},
         name: camp,
         week: 'Week ' + (week + 1) + ' · ' + weekRange(week),
-        async onQueue(change,settle) {
+        async onQueue(change:QueueAction,settle:(ok:boolean,said:string)=>void) {
             let ok=false;
             try {
                 message = queueAction(change);
@@ -1121,7 +1088,7 @@ function present(target: HTMLElement | null) {
                 change.kind==='request' && (!change.record.status || change.record.checked));
             if(!editing && ok)show();
         },
-        onNavigate(key, id) {
+        onNavigate(key:string, id?:string) {
             if(key==='view' && id && ['rooms','week','month'].includes(id)){
                 coverageView=id;
                 run('layout:1');
@@ -1131,18 +1098,10 @@ function present(target: HTMLElement | null) {
             if (key==='placements' && id) return run('layout:0');
             if (key === 'add' && page==='teachers') return run('editstaff:'+staff.length);
             if (key === 'previous' || key === 'next' || key === 'today') {
-                if(page==='day'){
-                    const dir=key==='next'?1:-1;
-                    let next=currentSlot()+dir*(coverageView==='week'?offsets.length:1);
-                    if(coverageView==='month'){
-                        const month=today.slice(0,7);
-                        const choices=seasonDates.filter(d=>dir>0?d.slice(0,7)>month:d.slice(0,7)<month);
-                        next=seasonDates.indexOf(choices[dir>0?0:choices.length-1]);
-                    }
-                    if(key==='today')next=currentOpenDay();
-                    return selectDate(next,'Outside the season.');
-                }
-                const n = key === 'today' ? weekOf(currentOpenDay()) : week + (key === 'next' ? 1 : -1);
+                const direction = key === 'next' ? 1 : -1;
+                if (page==='day') return selectDate(key==='today' ? currentOpenDay() :
+                    adjacent(currentSlot(),coverageView,direction),'Outside the season.');
+                const n = key === 'today' ? weekOf(currentOpenDay()) : week + direction;
                 if (seasonWeeks.includes(n)) run('week:'+n);
                 else el('notice').textContent='Outside the season.';
                 return;
@@ -1156,12 +1115,12 @@ function present(target: HTMLElement | null) {
             if (key === 'teachers' && id) selectStaff(id);
             else run('go:' + key);
         },
-        onDay(value) {
+        onDay(value:string) {
             const d = summaries.findIndex(x => x.date === value);
             if (d >= 0) run('day:'+d);
         },
         onSelect: selectStaff,
-        onMove(id, room) {
+        onMove(id:string, room:string|null) {
             const person= profile.shared ? floatIndex(id) : -1;
             if(person>=0){
                 if(profile.room===undefined||page!=='day'||wholeWeek||isClosed())return;
@@ -1176,7 +1135,7 @@ function present(target: HTMLElement | null) {
             form.set('span', wholeWeek ? '1' : '0');
             run((page === 'rooms' ? 'home:' : 'assign:') + (Number(id) - 1), form);
         },
-    });
+    };
 }
 export function refreshCamp(){reviewedWork='';show();}
 type Receipt = { group:number; date:string; label:string; restore?:()=>void };
@@ -1188,9 +1147,7 @@ function assigned(i:number,d:number,g:number,restore:()=>void,from=start) {
     receipt={group:g,date:addDays(seasonDates[d],from>='24:00'?1:0),label:staff[i].name+' assigned',restore:()=>{
         if(d!==currentSlot()||busy(i,d)||JSON.stringify(segments(i,d))!==expected)
             throw new Error('Assignment changed. Review coverage before making another move.');
-        const prior=destination(i,d);
-        restore();
-        trackDay(i,d,prior);
+        trackChanges(i,[d],restore);
     }};
 }
 function show() {
@@ -1210,7 +1167,7 @@ function show() {
     paint=renderReads();
     try {
         el('content').innerHTML = view();
-        present(document.getElementById('shared'));
+        mount(screenModel(document.getElementById('shared')));
         checkpoint();
     } finally { paint=undefined; }
 }
@@ -1257,8 +1214,8 @@ async function copySummary(summary:string){
     }
     if(button?.isConnected)el('notice').textContent=notice;
 }
-function saveDesk(action:string,val:(key:string)=>string){
-    const [op,x,y,z,key='0']=action.split(':');
+function saveDesk(parts:string[],val:(key:string)=>string){
+    const [op,x,y,z,key='0']=parts;
     const g=Number(op==='need'||op==='relieve'?x:y),d=currentSlot();
     const post=groups[g-1];
     if(!posts || !post || !['leave','day'].includes(page))throw new Error(err[1]);
@@ -1295,7 +1252,6 @@ function saveDesk(action:string,val:(key:string)=>string){
             throw new Error('This shift overlaps a '+away.label.toLowerCase()+'. Adjust the times or choose another person.');
     }
     if(!staff[i] || (!relief && Number(z)!==d))throw new Error(err[1]);
-    const before=destination(i,d);
     const schedule=segments(i,d);
     const index=Number(key);
     const source=schedule.find(s=>s.index===index);
@@ -1304,20 +1260,21 @@ function saveDesk(action:string,val:(key:string)=>string){
     if((op==='leg'||op==='split') && (!groups[target-1] || (op==='split' && target===g)))
         throw new Error('Choose a destination post for this shift.');
     const open=minutes(start),close=minutes(end);
-    let code:number;
-    if(op==='split'){
-        const at=time('at');
-        if(!at||at<=source.start||at>=source.end)throw new Error('Choose a handoff inside this shift.');
-        code=engine.desk_split(i,d,index,target,minutes(at),open,close);
-    }else if(relief){
-        const cover=staffingCover({kind:'post',person:i,target:g,date:seasonDates[d],start:from,end:until});
-        code=engine.desk_leg(cover.person,d,source.group?schedule.length:0,cover.target,cover.from,cover.until,open,close);
-    }else{
-        code=engine.desk_leg(i,d,op==='leg'?schedule.length:index,op==='remove'?0:op==='leg'?target:g,
-            timed?minutes(from):0,timed?minutes(until):0,open,close);
-    }
-    if(code)throw new Error(code===1?'Check the post and hours. Shifts cannot overlap.':err[code]);
-    trackDay(i,d,before);
+    const [before]=trackChanges(i,[d],()=>{
+        let code:number;
+        if(op==='split'){
+            const at=time('at');
+            if(!at||at<=source.start||at>=source.end)throw new Error('Choose a handoff inside this shift.');
+            code=engine.desk_split(i,d,index,target,minutes(at),open,close);
+        }else if(relief){
+            const cover=staffingCover({kind:'post',person:i,target:g,date:seasonDates[d],start:from,end:until});
+            code=engine.desk_leg(cover.person,d,source.group?schedule.length:0,cover.target,cover.from,cover.until,open,close);
+        }else{
+            code=engine.desk_leg(i,d,op==='leg'?schedule.length:index,op==='remove'?0:op==='leg'?target:g,
+                timed?minutes(from):0,timed?minutes(until):0,open,close);
+        }
+        if(code)throw new Error(code===1?'Check the post and hours. Shifts cannot overlap.':err[code]);
+    });
     if(relief)assigned(i,d,g,()=>{
         if(!source.group)act(3,i,0,d);
         else {
@@ -1361,7 +1318,8 @@ function updateClasses(next:Fitness) {
     fitness=next;
 }
 function action(a: string, f = new FormData()) {
-    const [op, x] = a.split(':');
+    const parts = a.split(':');
+    const [op, x, y, z, expectedMask] = parts;
     if (!canImport && ['example','paste','commit'].includes(op)) return;
     const i = Number(x);
     const val = (k: string) => String(f.get(k) ?? '').trim();
@@ -1372,18 +1330,34 @@ function action(a: string, f = new FormData()) {
     receipt=undefined;
     message = '';
     review='';
+    function finish(text='',area?:string,detail?:string){
+        message=text;
+        if(area)record(area,text+(detail!==undefined?' · '+detail:''));
+        show();
+        if(page==='rooms' && (lastHome || (op==='undo-home' && homeMove))) {
+            const move=lastHome ?? homeMove;
+            const board=el('content').querySelector('c-kvell-rooms')?.shadowRoot?.querySelector('c-kvell-usual-rooms') as (HTMLElement & {cardName(id:string):HTMLElement|null})|null;
+            if(move)queueMicrotask(()=>{
+                const button=board?.cardName(String(move.person+1));
+                button?.focus({preventScroll:true});
+                button?.scrollIntoView({block:'nearest',inline:'nearest'});
+            });
+        }else if(op==='review'){
+            el('content').querySelector<HTMLButtonElement>('[data-action="disable"]')?.focus();
+        }else if (!receipt && (message || op === 'go' || op === 'edit')) window.scrollTo(0, 0);
+    }
     switch (op) {
         case 'revert':
             if(!last?.restore || page!=='day')return;
             last.restore();
             receipt={group:last.group,date:last.date,label:'Assignment undone'};
-            break;
+            return finish();
         case 'editgroup':
         case 'editunit':
-            editingGroup = { kind: op === 'editgroup' ? 'group' : 'unit', index: i, unit: Number(a.split(':')[2] ?? 1) - 1 };
+            editingGroup = { kind: op === 'editgroup' ? 'group' : 'unit', index: i, unit: Number(y ?? 1) - 1 };
             page = 'rooms';
-            break;
-        case 'closegroup': editingGroup = null; break;
+            return finish();
+        case 'closegroup': editingGroup = null; return finish();
         case 'go':
             if (!isRoute(x) || (x === 'people' && !get(3))) return;
             coverageView='rooms';
@@ -1394,21 +1368,21 @@ function action(a: string, f = new FormData()) {
             page = x;
             pending = -1;
             batch = [];
-            break;
+            return finish();
         case 'week': {
             const today = currentOpenDay();
             focusDay(i===weekOf(today) ? today : slot(i));
-            break;
+            return finish();
         }
         case 'layout':
             viewDay=i===1;
             wholeWeek=false;
-            break;
-        case 'scope': wholeWeek = i === 1; break;
+            return finish();
+        case 'scope': wholeWeek = i === 1; return finish();
         case 'editstaff':
             selected = i;
             page = 'teachers';
-            break;
+            return finish();
         case 'day':
         case 'edit':
             if (op==='edit') {
@@ -1417,12 +1391,12 @@ function action(a: string, f = new FormData()) {
                 page='day';
             }
             day = i;
-            break;
+            return finish();
         case 'access':
             act(13, 0, 1 - get(3));
             if (!get(3) && page === 'people') page = 'home';
             pending = -1;
-            break;
+            return finish();
         case 'print':
         case 'copy': {
             if(page==='tosend')void outputPlan(plans().summary,op);
@@ -1431,40 +1405,34 @@ function action(a: string, f = new FormData()) {
         case 'match':
             if(page!=='people' || !get(3) || isClosed() || !exampleJobs[i] || get(6,i))throw new Error(err[8]);
             pending = i;
-            break;
-        case 'decline': pending = -1; break;
+            return finish();
+        case 'decline': pending = -1; return finish();
         case 'link':
             if (page!=='people' || !exampleJobs[i] || pending !== i) throw new Error(err[8]);
             act(4, i, 1);
             pending = -1;
-            message = 'Linked. Refresh availability before assigning.';
-            break;
+            return finish('Linked. Refresh availability before assigning.');
         case 'refresh':
             act(6, i);
-            message =
-                'Availability refreshed. Wednesday is unavailable.' +
-                (job(i, 2) > 0 && job(i, 2) !== off ? ' Reassign Wednesday coverage.' : '');
-            break;
+            return finish('Availability refreshed. Wednesday is unavailable.' +
+                (job(i, 2) > 0 && job(i, 2) !== off ? ' Reassign Wednesday coverage.' : ''));
         case 'stale':
             act(5, i);
-            message = 'Assignments blocked until refreshed.';
-            break;
+            return finish('Assignments blocked until refreshed.');
         case 'recover':
             act(7);
             pending = -1;
-            break;
+            return finish();
         case 'restore':
             act(8, i, 1);
-            break;
+            return finish();
         case 'reopen':
             act(9);
-            message = 'Reopened. Refresh linked staff before assigning.';
-            break;
+            return finish('Reopened. Refresh linked staff before assigning.');
         case 'review':
             act(10);
             reviewedWork=workKey(upcoming());
-            message = 'Review complete. Disable below or continue scheduling.';
-            break;
+            return finish('Review complete. Disable below or continue scheduling.');
         case 'disable': {
             const button=el('content').querySelector<HTMLButtonElement>('[data-action="disable"]');
             if(button)void disableDepartment(button);
@@ -1473,118 +1441,86 @@ function action(a: string, f = new FormData()) {
         case 'enable':
             act(12);
             record('Setup',profile.words.center+' enabled');
-            break;
+            return finish();
         default:
             if (isClosed()) throw new Error(err[2]);
             if (['group', 'unit', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
             switch (op) {
                 case 'clearance': {
-                    const [,,post,grant]=a.split(':').map(Number);
+                    const post=Number(y), grant=Number(z);
                     if(page!=='people'||!get(3)||!staff[i]||!profile.restrictions.some(r=>r.post===post))throw new Error(err[5]);
                     if(grant!==Number(!eligible(i,post)))throw new Error('Review the current clearance first.');
                     const code=engine.change(29,i,post,grant);
                     if(code)throw new Error(code===11?'Remove the home post and all shifts here, including those held during time off, before revoking clearance.':err[code]);
-                    message=staff[i].name+' · '+groups[post-1].name+' clearance '+(grant?'granted.':'revoked.');
-                    record('Setup',message);
-                    break;
+                    return finish(staff[i].name+' · '+groups[post-1].name+' clearance '+(grant?'granted.':'revoked.'),'Setup');
                 }
-                case 'remove':
-                case 'split':
-                case 'leg':
-                case 'shift':
-                case 'need':
-                case 'relieve':
-                    message=saveDesk(a,val);
-                    break;
                 case 'placeOpen': {
-                    const [,,w,home,expected]=a.split(':').map(Number);
+                    const w=Number(y), home=Number(z), expected=Number(expectedMask);
                     const {first,mask,dates}=placementDays(i,w);
                     if(page!=='teachers'||selected!==i||!seasonWeeks.includes(w)||!mask||mask!==expected||
                         home!==get(8,i)||!el('content').querySelector('[data-fill]:not([hidden])'))
                         throw new Error('Review the saved job and open days again.');
-                    const before=dates.map(d=>destination(i,d));
-                    act(26,i,mask,first);
-                    dates.forEach((d,n)=>trackDay(i,d,before[n]));
-                    message=staff[i].name+' · '+groups[home-1].name+' · Week '+(w+1)+' · '+dates.length+
-                        (dates.length===1?' day':' days')+'. Check To send.';
-                    break;
+                    trackChanges(i,dates,()=>act(26,i,mask,first));
+                    return finish(staff[i].name+' · '+groups[home-1].name+' · Week '+(w+1)+' · '+dates.length+
+                        (dates.length===1?' day':' days')+'. Check To send.');
                 }
                 case 'home': {
                     const before=get(8,i), after=+val('group');
                     act(14,i,after);
                     if(page==='rooms' && before!==after)lastHome={person:i,before,after};
-                    message = 'Home '+campWords.room+' updated. Daily coverage is unchanged.';
-                    break;
+                    return finish('Home '+campWords.room+' updated. Daily coverage is unchanged.','Teachers',name || undefined);
                 }
                 case 'undo-home': {
                     if(page!=='rooms'||!homeMove||get(8,homeMove.person)!==homeMove.after)return;
                     act(14,homeMove.person,homeMove.before);
-                    message='Placement undone. Daily coverage is unchanged.';
-                    break;
+                    return finish('Placement undone. Daily coverage is unchanged.');
                 }
                 case 'release-duty':
                     act(25,i,0,currentSlot());
-                    message='Cover released. Review this duty.';
-                    break;
+                    return finish('Cover released. Review this duty.');
                 case 'duty': {
                     const d=currentSlot(),sub=Number(val('sub'));
                     if(!val('sub') || !dutyChoices(d).some(o=>o.i===sub))throw new Error(err[10]);
-                    const before=destination(sub,d);
-                    act(24,i,sub,d);
+                    trackChanges(sub,[d],()=>act(24,i,sub,d));
                     const label=labelDay(d)+' · '+staff[sub].name+' covering '+duty(staff[i])+' for '+staff[i].name;
                     record('Schedules',label);
                     dutyLog.set(i+':'+d,{holder:i,sub,d,label});
-                    trackDay(sub,d,before);
-                    message=label+'.'+(seasonDates[d]>=localToday()?' Check To send.':'');
-                    break;
+                    return finish(label+'.'+(seasonDates[d]>=localToday()?' Check To send.':''));
                 }
                 case 'relief': {
-                    const g=Number(a.split(':')[2]), d=currentSlot();
+                    const g=Number(y), d=currentSlot();
                     if(!groups[g-1] || !campPlacement(staff[i]?.role).relief)throw new Error(err[1]);
-                    const before=destination(i,d);
                     const previous=job(i);
                     const cover=staffingCover({kind:'group',person:i,target:g,date:seasonDates[d],start,end});
-                    act(19,cover.person,cover.target,d);
+                    trackChanges(i,[d],()=>act(19,cover.person,cover.target,d));
                     assigned(i,d,g,()=>act(3,i,previous,d));
-                    trackDay(i,d,before);
-                    message=staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(seasonDates[d]>=localToday()?' Check To send.':'');
-                    break;
+                    return finish(staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(seasonDates[d]>=localToday()?' Check To send.':''));
                 }
                 case 'proceed':
                 case 'assign': {
-                    const [, ,room,scope]=a.split(':');
-                    const g=Number(room??val('group')), span=(scope??val('span'))==='1';
+                    const g=Number(y??val('group')), span=(z??val('span'))==='1';
                     const warning=impact(i,g,span);
                     if(op==='assign' && warning){
                         review=card('Review '+person(i)+' → '+group(g),'<p>'+warning+'</p><div class="kv-actions">'+
                             btn('Move anyway','proceed:'+i+':'+g+':'+Number(span))+btn('Keep placement','day:'+day)+'</div>');
-                        message='Review the effect on coverage before moving.';
-                        break;
+                        return finish('Review the effect on coverage before moving.');
                     }
-                    const moved=(span?offsets:[day]).filter(k=>job(i,k)!==g);
-                    const prior=moved.map(k=>destination(i,slot(week, k)));
-                    if(span)act(15,i,g,slot(week));
-                    else act(3,i,g,currentSlot());
-                    moved.forEach((k,n)=>trackDay(i,slot(week, k),prior[n]));
-                    message = 'Assignment updated.'+(moved.some(k=>seasonDates[slot(week, k)]>=localToday())?' Check To send.':'');
-                    break;
+                    const moved=(span?offsets:[day]).filter(k=>job(i,k)!==g).map(k=>slot(week,k));
+                    trackChanges(i,moved,()=>span ? act(15,i,g,slot(week)) : act(3,i,g,currentSlot()));
+                    return finish('Assignment updated.'+(moved.some(d=>seasonDates[d]>=localToday())?' Check To send.':''));
                 }
                 case 'away':
                     act(3, i, off, currentSlot());
-                    message = staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,currentSlot())-1]?.name ?? roleName(staff[i]));
-                    break;
+                    return finish(staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,currentSlot())-1]?.name ?? roleName(staff[i])));
                 case 'clear':
                     act(busy(i,currentSlot()) ? 16 : 18, i, 0, currentSlot());
                     absenceDetails.delete(i+'-'+(currentSlot()));
-                    message = 'Time off canceled. '+assignment(i)+'.';
-                    break;
+                    return finish('Time off canceled. '+assignment(i,currentSlot())+'.');
                 case 'fitness': {
                     if (!fitness || page!=='setup') throw new Error(err[1]);
                     const next=validateFitness(readFitness(f),start,end,staff);
                     updateClasses(next);
-                    message='Fitness schedule updated. Review Coverage.';
-                    record('Setup',message+' '+next.sessions.map(t=>t.label).join(', '));
-                    break;
+                    return finish('Fitness schedule updated. Review Coverage.','Setup',next.sessions.map(t=>t.label).join(', '));
                 }
                 case 'staff': {
                     const role=roles[Number(val('role'))], g=Number(val('group')), mask=Number(val('mask'));
@@ -1603,10 +1539,7 @@ function action(a: string, f = new FormData()) {
                     if(prior && prior.name===name && prior.role===role && next.activity===prior.activity &&
                         next.headOf===prior.headOf && g===get(8,i) &&
                         seasonWeeks.every(w=>availableOn(i,slot(w))===Boolean(mask&(1<<w)))){
-                        const choices=el('content').querySelector<HTMLElement>('[data-fill]');
-                        if(choices)choices.hidden=false;
-                        const preview=el('content').querySelector<HTMLElement>('[data-personal]');
-                        if(preview)preview.hidden=false;
+                        el('content').querySelectorAll<HTMLElement>('[data-fill],[data-personal]').forEach(node=>node.hidden=false);
                         el('notice').textContent='No changes to save.';
                         return;
                     }
@@ -1616,8 +1549,7 @@ function action(a: string, f = new FormData()) {
                     act(val('confirmed')==='yes'?22:21,i,g,mask);
                     if(changedDuty)act(23,i,Number(Boolean(duty(next))));
                     staff[i]=next;
-                    message=cap(campWords.teachers)+' saved. '+roleName(next)+' · Weeks '+seasonWeeks.filter(w=>mask&(1<<w)).map(w=>w+1).join(', ');
-                    break;
+                    return finish(cap(campWords.teachers)+' saved. '+roleName(next)+' · Weeks '+seasonWeeks.filter(w=>mask&(1<<w)).map(w=>w+1).join(', '),'Teachers',name || undefined);
                 }
                 case 'unit':
                     if (units.some((u, k) => k !== i && u.toLowerCase() === name.toLowerCase()))
@@ -1625,8 +1557,7 @@ function action(a: string, f = new FormData()) {
                     if(staff.some((p,n)=>p.headOf===i && seasonDates.some((_,d)=>coveredBy(n,d)>=0)))throw new Error(err[10]);
                     units[i] = name;
                     editingGroup = null;
-                    message = cap(campWords.ageGroup)+' saved.';
-                    break;
+                    return finish(cap(campWords.ageGroup)+' saved.','Rooms',name || undefined);
                 case 'group':
                     if (
                         ['unassigned', 'time off'].includes(name.toLowerCase()) ||
@@ -1637,14 +1568,13 @@ function action(a: string, f = new FormData()) {
                     if (i === groups.length) act(1);
                     groups[i] = { name, unit: +val('unit') };
                     editingGroup = null;
-                    message = cap(campWords.room)+' saved.';
-                    break;
+                    return finish(cap(campWords.room)+' saved.','Rooms',name || undefined);
                 case 'example':
                 case 'paste':
                     pasted = op==='example' ? 'Alex Reed\tUnit head\t'+groups[0].name+'\nSam Lee\tCounselor' : String(f.get('rows') ?? '');
                     batch = [];
                     batch = staffRows(pasted,{room:campWords.room,roles,groups:picks()});
-                    break;
+                    return finish();
                 case 'commit': {
                     if (!batch.length) throw new Error('Check the rows first.');
                     const accepted = batch.map((b, n) => {
@@ -1654,31 +1584,17 @@ function action(a: string, f = new FormData()) {
                             throw new Error('Check the role and '+campWords.room+' on row ' + (n + 1) + '. Nothing added.');
                         return { name: b.name, role: roles[+r], group: +g };
                     });
-                    accepted.forEach((b) => add(b.name, b.role, b.group));
-                    message = batch.length + ' jobs added. No links created.';
+                    accepted.forEach(({group,...person}) => add(person,group));
                     pasted = '';
                     batch = [];
                     page = 'teachers';
-                    break;
+                    return finish(accepted.length + ' jobs added. No links created.','Teachers',name || undefined);
                 }
                 default:
-                    return;
+                    if(!['remove','split','leg','shift','need','relieve'].includes(op))return;
+                    return finish(saveDesk(parts,val));
             }
     }
-    if(message && ['staff','home','group','unit','setup','commit'].includes(op))
-        record(['group','unit'].includes(op)?'Rooms':'Teachers',message+(name?' · '+name:''));
-    show();
-    if(page==='rooms' && (lastHome || (op==='undo-home' && homeMove))) {
-        const move=lastHome ?? homeMove;
-        const board=el('content').querySelector('c-kvell-rooms')?.shadowRoot?.querySelector('c-kvell-usual-rooms') as (HTMLElement & {cardName(id:string):HTMLElement|null})|null;
-        if(move)queueMicrotask(()=>{
-            const button=board?.cardName(String(move.person+1));
-            button?.focus({preventScroll:true});
-            button?.scrollIntoView({block:'nearest',inline:'nearest'});
-        });
-    }else if(op==='review'){
-        el('content').querySelector<HTMLButtonElement>('[data-action="disable"]')?.focus();
-    }else if (!receipt && (message || op === 'go' || op === 'edit')) window.scrollTo(0, 0);
 }
 function run(a: string, f?: FormData) {
     try {
@@ -1703,12 +1619,11 @@ el('workspace').addEventListener('submit', (e) => {
     run(target.dataset['action']!, new FormData(target));
 });
 el('camp-app').addEventListener('click', (e) => {
-    if (!(e.target as HTMLElement).closest('#workspace, [data-open-places]')) return;
-    const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fitness]');
-    if(button && fitness && page==='setup')return editFitness(button,staff);
-    const edit=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-edit-shift]');
-    if(edit){
-        const key=edit.dataset['editShift'];
+    const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if(!button || !button.closest('#workspace, [data-open-places]'))return;
+    if(button.hasAttribute('data-fitness') && fitness && page==='setup')return editFitness(button,staff);
+    const key=button.dataset['editShift'];
+    if(key!==undefined){
         const label=[...el('workspace').querySelectorAll<HTMLElement>('[data-shift-label]')].find(node=>node.dataset['shiftLabel']===key);
         const summary=label?.closest('summary');
         if(!summary)return;
@@ -1718,21 +1633,17 @@ el('camp-app').addEventListener('click', (e) => {
             summary.focus();
             summary.scrollIntoView({block:'center'});
         };
-        const dialog=edit.closest('dialog');
+        const dialog=button.closest('dialog');
         if(dialog){
             dialog.addEventListener('close',open,{once:true});
             dialog.close();
         }else open();
         return;
     }
-    const chip=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-week-index]');
-    if(chip){
-        chip.setAttribute('aria-pressed',String(chip.getAttribute('aria-pressed')!=='true'));
-        staffFields(chip.form!);
-        return;
-    }
-    const target = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
-    if (target) run(target.dataset['action']!);
+    if(button.hasAttribute('data-week-index')){
+        button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'));
+        staffFields(button.form!);
+    }else if(button.dataset['action']!==undefined)run(button.dataset['action']);
 });
 el('workspace').addEventListener('input', (e) => {
     if (e.target instanceof HTMLSelectElement && e.target.form?.dataset['action']?.startsWith('relieve:')) {
@@ -1759,18 +1670,15 @@ let isRoute: (key: string) => boolean;
 let printPlan:(text:string)=>void;
 // The engine owns placements. The host owns the labels, queues and history.
 // Save them together, excluding UI state, import drafts and access controls.
-function staffingSnapshot():StaffingState {
-    return {
+let baseline:string|undefined;
+function checkpoint() {
+    if(!storage)return;
+    const state:StaffingState={
         version:1, department, fitness, first:seasonDates[0], commands, camp, start, end, breaks,
         units, groups, staff, log, requests, messages, absenceDetails:[...absenceDetails], dutyLog:[...dutyLog],
         approvals:[...approvals].map(([id,days])=>[id,[...days]]),
         conversations:[...conversations.values()].map(({notice,...thread})=>({...thread,notice:notice?.id})),
     };
-}
-let baseline:string|undefined;
-function checkpoint() {
-    if(!storage)return;
-    const state=staffingSnapshot();
     // A first visit must not compete with a director's actual first save.
     const next=JSON.stringify(state);
     if(baseline!==undefined && next!==baseline)storage.save(state);
@@ -1794,13 +1702,6 @@ if(storage){
         units.splice(0,units.length,...saved.units);
         groups.splice(0,groups.length,...saved.groups);
         staff.splice(0,staff.length,...saved.staff);
-        log.push(...saved.log);
-        requests.splice(0,requests.length,...saved.requests);
-        messages.splice(0,messages.length,...saved.messages);
-        for(const [key,m] of restoreThreads(saved))conversations.set(key,m);
-        for(const [key,d] of saved.dutyLog)dutyLog.set(key,d);
-        for(const [key,a] of saved.absenceDetails)absenceDetails.set(key,a);
-        for(const [id,days] of saved.approvals)approvals.set(id,new Map(days));
         remember(true);
     }
 }
@@ -1821,11 +1722,8 @@ export function directorWeek(){
     const summary=days.map((label,k)=>{
         const d=slot(week,k), date=seasonDates[d];
         if(closed)return {label,date,text:'Closed for review'};
-        let out=0,conflicts=0;
-        for(let i=0;i<staff.length;i++){
-            if(job(i,k)===off)out++;
-            else if(working(i,k)&&busy(i,d))conflicts++;
-        }
+        const out=absentNames(d).length;
+        const conflicts=staff.filter((_,i)=>job(i,k)!==off && working(i,k) && busy(i,d)).length;
         return {label,date,text:missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' to check'};
     });
     return {days:summary,monday,...(closed?{windows:[],shifts:[]}:poolWeek(profile.room,monday,weekDates(week),groups,start,end))};

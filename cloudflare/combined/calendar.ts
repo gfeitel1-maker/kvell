@@ -43,6 +43,13 @@ export function departmentCalendar(weekdays: Weekdays, local = new Date()) {
     const weekRange = (w: number) => short(slot(w)) + '–' + short(lastSlot(w));
     const weekdayName = (day: number) => dates[day].toLocaleDateString('en-US',
         { weekday: 'long', timeZone: 'UTC' });
-    return { seasonWeeks, offsets, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
+    function adjacent(index:number, view:string, direction:1|-1) {
+        if (view!=='month') return index + direction * (view==='week' ? width : 1);
+        const month = seasonDates[index].slice(0,7);
+        let next = index + direction;
+        while (seasonDates[next]?.startsWith(month)) next += direction;
+        return seasonDates[next] ? next : -1;
+    }
+    return { seasonWeeks, offsets, adjacent, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
         labelDay, weekDays, lastSlot, weekRange, weekdayName };
 }
