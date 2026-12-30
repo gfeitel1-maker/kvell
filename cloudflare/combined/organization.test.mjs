@@ -17,7 +17,7 @@ test('owner access changes are scoped, revisioned and independent of positions',
     const change={revision:0,person:'p1',entries:[assignment,{...assignment,department:'fitness',access:'view'}]};
     assert.equal((await call(change,null)).status,403);
     assert.equal((await call(change,owner,'https://else.invalid')).status,403);
-    for(const edit of [{access:'owner'},{person:'p2'},{department:'security'},{positions:['']},{extra:true}]){
+    for(const edit of [{access:'owner'},{person:'p2'},{department:'security'},{positions:['']},{positions:['A\nB']},{positions:[' Director']},{extra:true}]){
         assert.equal((await call({...change,entries:[{...assignment,...edit}]})).status,400);
     }
     assert.equal((await call({...change,entries:[assignment,assignment]})).status,400);
@@ -65,7 +65,7 @@ test('owner form keeps unsaved access on one person and stops stale saves',async
     globalThis.Option=window.Option;
     const writes=[];
     globalThis.fetch=async(url,options)=>{
-        if(!options.body)return Response.json({revision:3,people:[{id:'first',name:'Jo'},{id:'other',name:'Jo'}],departments:['camp'],entries:[]});
+        if(!options.body)return Response.json({revision:3,people:[{id:'first',name:'Jo'},{id:'other',name:'Jo'}],departments:['camp'],entries:[{department:'camp',person:'first',access:'none',positions:['Lead, Camp','Instructor']}]});
         writes.push(JSON.parse(options.body));
         return new Response(null,{status:409});
     };
@@ -78,7 +78,7 @@ test('owner form keeps unsaved access on one person and stops stale saves',async
     access.dispatchEvent(new window.Event('input',{bubbles:true}));
     assert.equal(person.disabled,true);
     await form.onsubmit({preventDefault(){}});
-    assert.deepEqual(writes,[{revision:3,person:'first',entries:[{person:'first',department:'camp',positions:[],access:'view'}]}]);
+    assert.deepEqual(writes,[{revision:3,person:'first',entries:[{person:'first',department:'camp',positions:['Lead, Camp','Instructor'],access:'view'}]}]);
     assert.match(document.body.textContent,/changed elsewhere/);
     assert.equal(form.inert,true);
 });

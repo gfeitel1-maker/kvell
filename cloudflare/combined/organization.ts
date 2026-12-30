@@ -30,7 +30,7 @@ export async function departmentAccess(directory:Directory,store:Store,person:st
 function validEntry(e:Entry){
     return e && Object.keys(e).length===4 && text(e.person) && text(e.department) &&
         ['none','view','assign','edit'].includes(e.access) && Array.isArray(e.positions) &&
-        e.positions.length<=20 && e.positions.every(text) && new Set(e.positions).size===e.positions.length;
+        e.positions.length<=20 && e.positions.every(p=>text(p)&&p===p.trim()&&!/[\r\n]/.test(p)) && new Set(e.positions).size===e.positions.length;
 }
 type Change=Snapshot & {person:string};
 function validChange(change:Change,admin:Administration){

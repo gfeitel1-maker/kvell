@@ -349,7 +349,7 @@ draining across all workers. The single-process queue cannot protect bypasses.
 ## Organization and permissions
 
 In an installed site, sign in as an owner and open **Organization and permissions**.
-Select one person, enter positions separated by commas and set access separately
+Select one person, enter one position per line and set access separately
 for each department. Save, then check from the affected person's session. Cancel
 discards the current form. If another owner saves first, reload and review the change.
 Revoking access affects the next request. It cannot recall information already displayed.
@@ -362,7 +362,7 @@ allows the existing constrained assignment API without opening a department docu
 editors. No option grants ownership, overrides qualification checks on delegated
 assignments, or permits editing the installation's enabled departments.
 
-Use [organization.ts](cloudflare/combined/organization.ts) in the authenticated
+The [editor](cloudflare/combined/organizationEditor.ts) opens through [installed access](cloudflare/combined/installedAccess.ts). Use [organization.ts](cloudflare/combined/organization.ts) in the authenticated
 host. Run after recovery, session, body size and installation checks. Deny requests
 during recovery. Keep ownership outside the editable directory. For example
 

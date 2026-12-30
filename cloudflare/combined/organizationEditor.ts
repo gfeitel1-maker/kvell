@@ -59,9 +59,10 @@ export async function editOrganization(){
         read=Array.from(departments,([department,name])=>{
             const current=data.entries.find(e=>e.person===person && e.department===department);
             const section=element('fieldset','kv-fieldset kv-box');
-            const jobs=element('input','kv-input');
-            jobs.value=current?.positions.join(', ')??'';
-            jobs.placeholder='Separate positions with commas';
+            const jobs=element('textarea','kv-input');
+            jobs.value=current?.positions.join('\n')??'';
+            jobs.rows=2;
+            jobs.placeholder='One position per line';
             const access=element('select','kv-select');
             for(const [value,label] of Object.entries(levels))access.add(new Option(label,value));
             access.value=current?.access??'none';
@@ -69,7 +70,7 @@ export async function editOrganization(){
             fields.append(field('Positions',jobs),field('Access',access));
             section.append(element('legend','kv-title',name),fields);
             form.append(section);
-            return ()=>({person,department,positions:jobs.value.split(',').map(s=>s.trim()).filter(Boolean),access:access.value as Access});
+            return ()=>({person,department,positions:jobs.value.split('\n').map(s=>s.trim()).filter(Boolean),access:access.value as Access});
         });
         form.append(actions);
     }
