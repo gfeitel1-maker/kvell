@@ -3820,3 +3820,24 @@ details[open] > summary.kv-staff-row::after {
     }
     .kv-daily-checks .kv-staff-summary + .kv-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
+
+@media screen {
+    .kv-board-date .date-button,
+    .setup .kv-check {
+        position: relative;
+        isolation: isolate;
+    }
+    .kv-board-date .date-button::after,
+    .setup .kv-check::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block: min(0px, calc((100% - var(--kv-target)) / 2));
+        z-index: -1;
+    }
+}
+@media screen and (max-width: 599.98px) {
+    .kv-board-date .date-button::after {
+        inset-block: min(0px, calc((100% - var(--kv-target-touch)) / 2));
+    }
+}

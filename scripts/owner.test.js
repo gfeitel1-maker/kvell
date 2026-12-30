@@ -25,7 +25,7 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
     try {
         const guide = fs.readFileSync(path.join(root, 'OWNER.md'), 'utf8');
         // Independent inventory. Do not use the checker's parser to build the fixture.
-        const actions = ['cloudflare/combined/action-grants.ts', 'cloudflare/combined/recovery.test.mjs', 'cloudflare/combined/recovery.ts',
+        const actions = ['cloudflare/combined/organization.ts', 'cloudflare/combined/organizationEditor.ts', 'cloudflare/combined/installedAccess.ts', 'cloudflare/combined/action-grants.ts', 'cloudflare/combined/recovery.test.mjs', 'cloudflare/combined/recovery.ts',
             'docs/engineering/inbound-staffing.md'];
         const links = [...actions, cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
             'cloudflare/skills/run-kvell-cloud-here/SKILL.md', 'windows/skills/build-windows-program/SKILL.md',
@@ -95,4 +95,19 @@ test('ACCESS-78 the installation probes each department without loading records 
         }
     `], {cwd:root,encoding:'utf8'});
     if (run.status !== 0) throw Error(run.stderr);
+});
+
+test('ACCESS-79 an owner grant is required even for a direct organization link', () => {
+    const run=spawnSync(process.execPath,['--input-type=module','-e',`
+        import assert from 'node:assert/strict';
+        import {organizationRequest} from './cloudflare/combined/organization.ts';
+        const origin='https://example.invalid';
+        for(const method of ['GET','PUT','HEAD']){
+            const response=await organizationRequest(new Request(origin+'/api/kvell/v1/organization',
+                {method,headers:{Origin:origin}}),async()=>null);
+            assert.equal(response.status,403);
+            assert.equal(response.headers.get('Cache-Control'),'no-store');
+        }
+    `],{cwd:root,encoding:'utf8'});
+    if(run.status!==0)throw Error(run.stderr);
 });

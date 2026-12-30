@@ -1,3 +1,4 @@
+import {editOrganization,offerAdministration} from './organizationEditor.ts';
 import { shortDateYear } from '../../core/screens/lwc/kvellDateTime/kvellDateTime.ts';
 import { staffSummary } from './staffSummary.ts';
 import { publicSchedule } from './scheduleView.ts';
@@ -13,6 +14,10 @@ async function access(id:string){
 }
 
 async function open(){
+    if(document.querySelector('[data-organization]')){
+        if(location.search==='?organization')return editOrganization();
+        await offerAdministration();
+    }
     const entry=document.querySelector<HTMLScriptElement>('script[data-editor]');
     if(!entry){
         const menu=document.querySelector('nav')!;
@@ -38,7 +43,11 @@ async function open(){
         entry.replaceWith(script);
         return;
     }
-    if(!mode)throw new Error();
+    const administration=document.querySelector<HTMLAnchorElement>('[data-organization]:not([hidden])');
+    if(!mode){
+        if(administration)return editOrganization();
+        throw new Error();
+    }
     const result=await fetch(endpoint(id),{...options,headers:{'X-Kvell-View':'schedule'},signal:AbortSignal.timeout(15000)});
     if(!result.ok)throw new Error();
     const {heading,date,rows}=publicSchedule(await result.json());
@@ -55,6 +64,7 @@ async function open(){
         back.className='kv-link kv-link_back';
         main.prepend(back);
     }
+    if(administration)main.prepend(administration);
     document.body.replaceChildren(main);
 }
 

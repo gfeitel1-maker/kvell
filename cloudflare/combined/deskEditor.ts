@@ -1,5 +1,5 @@
 import {expand,row,field,form,select,esc} from './controls.ts';
-import { clockSpan, wallTime } from './staffPlan.ts';
+import { clockSpan, shiftClock, wallTime } from './staffPlan.ts';
 type Person = { id: number; name: string };
 type Times = { start: string; end: string };
 type Post = {
@@ -56,7 +56,7 @@ export function deskEditor(model: Model, pending: Map<string, () => string>): st
             return `<div data-post-relief="${post.id}" data-from="${gap.start}" data-until="${gap.end}">${body}</div>`;
         }).join('');
         const needs = post.sessions ? post.sessions.map(item=>row(esc(item.label),item.need+' required · '+range(item))).join('') || row('No class scheduled','') :
-            expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(wallTime(post.at))}`,
+            expand('Daily staffing', `${post.base} at opening · ${post.peak} from ${esc(shiftClock(post.at))}`,
             form(`need:${post.id}`,
                 field('At opening', 'base', String(post.base), 'number') +
                 field('Change at', 'at', wallTime(post.at), 'time') +

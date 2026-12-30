@@ -5,8 +5,7 @@ import { applySchoolCover, assignmentFor, matchesDepartment, placePost, type Act
 export type { GroupGrant, PostGrant, SchoolGrant } from './action-grants.ts';
 import { campPlacement } from './department.ts';
 import { seasonFrom } from './calendar.ts';
-import { clock } from '../../core/screens/lwc/kvellDateTime/kvellDateTime.ts';
-import { wallTime } from './staffPlan.ts';
+import { clockSpan } from './staffPlan.ts';
 import { readState, restoreThreads, trackEngine } from './staffingState.ts';
 import { installedSelection } from './editions.ts';
 
@@ -87,14 +86,14 @@ async function placeAssignment(id:string,grant:ActionGrant,body:unknown) {
     } else if (previous===target || engine.change(3,person,target,slot)!==0) return response(409);
     if (!state.conversations.some(t=>t.i===person && t.d===slot)) {
         const before={place:state.groups[previous-1]?.name ?? 'Unassigned',
-            hours:clock(state.start)+'–'+clock(wallTime(state.end))+(state.end>='24:00'?' next day':'')};
+            hours:clockSpan(state.start,state.end)};
         state.conversations.push({i:person,d:slot,baseline:before,last:before});
     }
     const at=Date.now();
     state.log.unshift({id:'event-'+state.log.length,area:'Schedules',by:grant.actor,at,
         day:new Date(at).toISOString().slice(0,10),
         label:'Changed assignment, '+state.staff[person].name+' · '+date+' · '+state.groups[target-1].name+
-            (request.kind==='assign-post'?' · '+request.action.start+'–'+request.action.end:'')});
+            (request.kind==='assign-post'?' · '+clockSpan(request.action.start,request.action.end):'')});
     if (!compatible(id,state)) return response(500);
     if (bytes(JSON.stringify({revision,value:state}))>limit) return response(413);
     if (await request.commit(revision-1,state)!==true) return response(409);

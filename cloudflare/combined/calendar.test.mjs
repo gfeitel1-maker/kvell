@@ -66,11 +66,11 @@ test('Friday coverage continues into Saturday without leaking extended hours int
     ]);
     assert.equal(gridWindows('22:00','24:00').length,1);
     assert.equal(gridWindows('08:30','16:30').length,1);
-    assert.equal(clockSpan('22:00','30:00'),'22:00–06:00 next day');
-    assert.equal(clockSpan('24:30','25:30'),'00:30–01:30 next day');
-    const summary = staffPlan({center:'Campus',date:'Fri, Jan 1',hours:'22:00–06:00 next day',
+    assert.equal(clockSpan('22:00','30:00'),'10:00 PM–6:00 AM next day');
+    assert.equal(clockSpan('24:30','25:30'),'12:30 AM–1:30 AM next day');
+    const summary = staffPlan({center:'Campus',date:'Fri, Jan 1',hours:'10:00 PM–6:00 AM next day',
         groups:[{name:'Gate',people:[],gaps:staffing.under}], minimum:1, duties:[], uncovered:[],absent:[],unassigned:[]}).summary;
-    assert.match(summary,/01:30–06:00 next day/);
+    assert.match(summary,/1:30 AM–6:00 AM next day/);
     assert.doesNotMatch(summary,/25:30|30:00/);
 });
 
@@ -97,8 +97,8 @@ test('The shift editor shows the next day and submits ordinary wall times for ha
     const html=initial+pending.get('3:2:4:1')();
     const fields=Array.from(html.matchAll(/<input [^>]*name="([^"]+)" value="([^"]*)"/g), ([,key,value])=>[key,value]);
     assert.match(html,/class="kv-field"/);
-    assert.match(html,/00:30–06:00 next day/);
-    assert.match(html,/01:00–02:30 next day/);
+    assert.match(html,/12:30 AM–6:00 AM next day/);
+    assert.match(html,/1:00 AM–2:30 AM next day/);
     assert.ok(fields.some(([key,value])=>key==='at'&&value==='01:00'));
     assert.ok(fields.some(([key,value])=>key==='start'&&value==='00:30'));
     assert.ok(fields.some(([key,value])=>key==='end'&&value==='02:30'));

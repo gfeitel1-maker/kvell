@@ -4,7 +4,7 @@ import type { Absence, LeaveRequest, Message } from 'kvell/types';
 import type { Assignment } from './assignmentMessages.ts';
 import { validateFitness, type Fitness } from './fitness.ts';
 import { validClock } from './calendar.ts';
-import { breakPolicy } from './staffPlan.ts';
+import { breakPolicy, clockSpan } from './staffPlan.ts';
 
 export type Staff = { name:string; role:string; activity?:string; rotation?:number; headOf?:number };
 export type Entry = {day:string;id:string;area:string;label:string;at:number;by:string};
@@ -77,6 +77,13 @@ export function readState(value:unknown, department:string):StaffingState {
     return s;
 }
 
+function restoreAssignment(a:Assignment){
+    if(a.hours || a.away || !a.place.includes(' · '))return a;
+    const place=a.place.replace(/( · |(?: · |, )[A-Za-z]+ )(\d\d:\d\d)–(\d\d:\d\d)(?=(?: next day)?(?:$|, | · ))/g,
+        (span,prefix,start,end)=>validClock(start)&&validClock(end)?prefix+clockSpan(start,end):span);
+    return {...a,place};
+}
+
 export function restoreThreads(s:StaffingState) {
     const messages=new Map(s.messages.map(m=>[m.id,m]));
     const threads=new Map<string,Conversation>();
@@ -86,7 +93,7 @@ export function restoreThreads(s:StaffingState) {
         for(const a of [t.last,t.baseline])check(typeof a.hours==='string' && typeof a.place==='string');
         const notice=t.notice===undefined ? undefined : messages.get(t.notice);
         check(t.notice===undefined || notice?.teacherId===String(t.i+1));
-        threads.set(key,{...t,notice});
+        threads.set(key,{...t,last:restoreAssignment(t.last),baseline:restoreAssignment(t.baseline),notice});
     }
     return threads;
 }

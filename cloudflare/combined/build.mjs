@@ -235,6 +235,7 @@ async function independent(destination, ids, installed) {
 
     const copy = (from, to) => copyFileSync(from, join(root, to));
     const multi = selected.size > 1;
+    const admin = '<a data-organization hidden href="?organization">Organization and permissions</a>';
     if (multi) mkdirSync(root);
     const access = installed && await rollup({input:'cloudflare/combined/installedAccess.ts',plugins:[erase.eraseTypes()]});
     if(access && multi)await access.write({file:join(root,'access.js'),format:'es'});
@@ -255,7 +256,7 @@ async function independent(destination, ids, installed) {
             const html = source.replace('src="/camp.js"', 'src="./camp.js"')
                 .replace('href="/favicon.ico"', 'href="./favicon.ico"')
                 .replace('<h1>Kvell (preview)</h1>', '<h1><a href="../">Departments</a> · ' + label + '</h1>');
-            const content = multi ? html : source;
+            const content = multi ? html : installed ? source.replace('</header>',admin+'</header>') : source;
             write(page, installed ? installedPage(content,id) : content);
         }
     }
@@ -265,7 +266,7 @@ async function independent(destination, ids, installed) {
         if(!installed || ids[0]!=='eclc')appendFileSync(join(root, 'kvell-page.css'), shared);
         const links = [...selected].map(([id, label]) => '<a data-department="'+id+'" class="kv-button kv-button_secondary" href="./' + id + '/">' + label + '</a>').join('');
         const body = installed
-            ? '<nav class="kv-actions"></nav><template>'+links+'</template><script type="module" src="./access.js"></script>'
+            ? '<nav class="kv-actions"></nav>'+admin+'<template>'+links+'</template><script type="module" src="./access.js"></script>'
             : '<p>Fictional data only. Leaving a department resets its changes.</p><nav class="kv-actions">'+links+'</nav>';
         const html = read('cloudflare/trial/index.html', 'utf8')
             .replace(/<div id="app">[\s\S]*?<\/script>/, '<main class="kv-panel-card"><h2>Departments</h2>'+body+'</main>');

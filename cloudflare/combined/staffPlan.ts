@@ -1,3 +1,5 @@
+import { clock } from '../../core/screens/lwc/kvellDateTime/kvellDateTime.ts';
+
 // The shared Setup selector sends a quarter-hour index, not a time slot.
 export function breakPolicy(index:number,open:string,close:string){
     const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3));
@@ -6,13 +8,15 @@ export function breakPolicy(index:number,open:string,close:string){
 }
 
 type Span={start:string;end:string};
-// The scheduling engine anchors times to opening day. Only the editor and the
-// shared daily grid need wall clocks. Keep 24:00 as a grid closing boundary.
+// The scheduling engine anchors times to opening day. Keep 24:00 as a grid closing boundary.
 export function wallTime(time:string){
     return time<'24:00' ? time : String(Number(time.slice(0,2))-24).padStart(2,'0')+time.slice(2);
 }
+export function shiftClock(time:string){
+    return clock(wallTime(time))+(time>='24:00'?' next day':'');
+}
 export function clockSpan(start:string,end:string){
-    return wallTime(start)+'–'+wallTime(end)+(end>='24:00'?' next day':'');
+    return clock(wallTime(start))+'–'+shiftClock(end);
 }
 export function gridWindows(start:string,end:string){
     return end>'24:00' ? [{start,end:'24:00'},{start:'24:00',end}] : [{start,end}];
@@ -83,7 +87,7 @@ export function staffPlan(day:Day){
 }
 
 export function unbooked(start:string,end:string,bookings:readonly Span[]){
-    return coverageIntervals(start,end,0,1,bookings).under.map(s=>s.start+'–'+s.end);
+    return coverageIntervals(start,end,0,1,bookings).under.map(s=>clockSpan(s.start,s.end));
 }
 
 // An assignment stays visible while a timed duty removes only its overlap from post coverage.

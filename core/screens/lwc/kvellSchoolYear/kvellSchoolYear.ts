@@ -2207,7 +2207,16 @@ export default class KvellSchoolYear extends LightningElement {
 
     // ---------- shared ----------
 
+    private openedYear = false;
+
     renderedCallback() {
+        if (this.hasData && !this.season && !this.openedYear) {
+            this.openedYear = true;
+            const months = this.template?.querySelectorAll<HTMLElement>('.month');
+            if (months && months.length > 1 && months[1].offsetTop > months[0].offsetTop) {
+                this.template?.querySelector('.day[tabindex="0"]')?.closest('.month')?.scrollIntoView?.({ block: 'center' });
+            }
+        }
         if (this.hasData && !this.season) tellBar(this, this.bar);
         if (this.editorFocus) {
             // A screen with its own shadow root; the special-day editor, once drawn, takes focus where it is told.

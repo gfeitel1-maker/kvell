@@ -345,3 +345,46 @@ link storage, actual link repair and availability checks. Keep controls outside
 exports and history. For concurrent processes or other databases enforce the
 same release and role checks inside each storage transaction and coordinate
 draining across all workers. The single-process queue cannot protect bypasses.
+
+## Organization and permissions
+
+In an installed site, sign in as an owner and open **Organization and permissions**.
+Select one person, enter one position per line and set access separately
+for each department. Save, then check from the affected person's session. Cancel
+discards the current form. If another owner saves first, reload and review the change.
+Revoking access affects the next request. It cannot recall information already displayed.
+
+The host supplies sign-in, ownership and the active directory. Give each person a
+stable, nonsecret, never-reused ID. A position is a label only. Use **No access**
+by default. **View schedule** receives the host-filtered schedule. **Assign only**
+allows the existing constrained assignment API without opening a department document.
+**Full department editor** can replace all department data. Reserve this for trusted
+editors. No option grants ownership, overrides qualification checks on delegated
+assignments, or permits editing the installation's enabled departments.
+
+The [editor](cloudflare/combined/organizationEditor.ts) opens through [installed access](cloudflare/combined/installedAccess.ts). Use [organization.ts](cloudflare/combined/organization.ts) in the authenticated
+host. Run after recovery, session, body size and installation checks. Deny requests
+during recovery. Keep ownership outside the editable directory. For example
+
+```ts
+const store = sqliteOrganization(installation.privateDatabase);
+const directory = {departments: installation.enabledIds, people: installation.activePeople};
+if (new URL(request.url).pathname === '/api/kvell/v1/organization') {
+    return organizationRequest(request, async () => session.isOwner
+        ? {...directory, actor: session.id, store} : null);
+}
+return departmentRequest(request, organizationAuthorization(
+    directory, store, session.id, (id, level) => hostGrant(session, id, level)
+));
+```
+
+Serve HEAD, GET and PUT on the organization route. The editor is optional. Return
+403 when unavailable. Enforce a 64 KiB request limit before buffering. Use one
+private database per installation and include the access history in backups.
+Alternatively supply a store with atomic revision comparison and actor history.
+Provision department grants explicitly, including for owners needing editor access.
+The hostGrant function must return an existing grant for the authenticated person,
+department and level. Enforce narrower unit or group boundaries there. Recheck
+authorization and active membership in the same transaction as each write.
+Keep IDs stable across upgrades. Reconcile old permissions before re-enabling
+a person or department. No external directory or identity provider is bundled.

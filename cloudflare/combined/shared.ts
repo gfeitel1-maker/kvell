@@ -1,5 +1,5 @@
 import { seasonFrom } from './calendar.ts';
-import { unbooked } from './staffPlan.ts';
+import { clockSpan, unbooked } from './staffPlan.ts';
 import { openDay, schoolRooms, departments, locations, people, times } from './room.ts';
 import type { Command, VisibleSchedule } from './room.ts';
 
@@ -40,7 +40,7 @@ export function poolDay(department:number|undefined,date:string,start:string,end
             [{...teacher,group:r.place+1}]:[];
     });
     const partial=rows.flatMap(r=>'department' in r&&r.department===department&&(times[r.start]>start||times[r.end]<end)?
-        [{person:r.person,name:people[r.person],group:r.place,start:times[r.start],end:times[r.end],window:times[r.start]+'–'+times[r.end]}]:[]);
+        [{person:r.person,name:people[r.person],group:r.place,start:times[r.start],end:times[r.end],window:clockSpan(times[r.start],times[r.end])}]:[]);
     return {staff,partial};
 }
 export const campFloats=(date:string,start:string,end:string)=>poolDay(0,date,start,end).staff;
@@ -48,7 +48,7 @@ export function bookings(department:number|undefined){
     if(department===undefined||!allowed(department))return [];
     const calendar=dates();
     return shifts(department).map(r=>({date:calendar[r.day],name:people[r.person]+' (shared)',
-        group:r.place,hours:times[r.start]+'–'+times[r.end]}));
+        group:r.place,hours:clockSpan(times[r.start],times[r.end])}));
 }
 export function poolWeek(department:number|undefined,monday:string,week:string[],groups:{name:string}[],start:string,end:string){
     if(department===undefined||!ready(currentRoom)||currentRoom.department!==-1)return {windows:[],shifts:[]};
@@ -61,7 +61,7 @@ export function poolWeek(department:number|undefined,monday:string,week:string[]
     const next=new Date(Date.parse(monday)+7*86400000).toISOString().slice(0,10);
     const rows=all.filter(r=>calendar[r.day]>=monday&&calendar[r.day]<next)
         .sort((a,b)=>calendar[a.day].localeCompare(calendar[b.day])||a.person-b.person||times[a.start].localeCompare(times[b.start]))
-        .map(r=>({date:calendar[r.day],name:people[r.person],hours:times[r.start]+'–'+times[r.end],
+        .map(r=>({date:calendar[r.day],name:people[r.person],hours:clockSpan(times[r.start],times[r.end]),
             department:departments[r.department],place:r.department===department?groups[r.place].name:locations[r.department][r.place]}));
     return {windows,shifts:rows};
 }
@@ -188,11 +188,11 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
             const line=document.createElement('div');
             line.className='kv-row row';
             if(!('department' in row)){
-                line.textContent=[people[row.person],labels[row.day],'Not available '+times[row.start]+'–'+times[row.end]].join(' · ');
+                line.textContent=[people[row.person],labels[row.day],'Not available '+clockSpan(times[row.start],times[row.end])].join(' · ');
                 list.append(line);
                 continue;
             }
-            line.textContent=[people[row.person],labels[row.day],times[row.start]+'–'+times[row.end],
+            line.textContent=[people[row.person],labels[row.day],clockSpan(times[row.start],times[row.end]),
                 departments[row.department],locations[row.department][row.place]].join(' · ');
             const release=document.createElement('button');
             release.className='kv-button kv-button_secondary';
