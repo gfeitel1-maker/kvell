@@ -137,6 +137,28 @@ afterEach(() => {
 });
 
 describe('SETUP-40 the school year', () => {
+    test('SHOW-640 a single column opens at the next open month once, keeping the whole year available', async () => {
+        const top = jest.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function () {
+            return this.dataset.month === '2026-09-01' ? 0 : 240;
+        });
+        const previous = HTMLElement.prototype.scrollIntoView;
+        const seen = [];
+        HTMLElement.prototype.scrollIntoView = function () { seen.push(this.dataset.month); };
+        try {
+            const el = render(center(), '2027-01-31');
+            await flush();
+            expect(seen).toEqual(['2027-02-01']);
+            expect($$(el, '.month')).toHaveLength(12);
+            el.data = center();
+            await flush();
+            expect(seen).toHaveLength(1);
+        } finally {
+            top.mockRestore();
+            if (previous) HTMLElement.prototype.scrollIntoView = previous;
+            else delete HTMLElement.prototype.scrollIntoView;
+        }
+    });
+
     test('SETUP-40 twelve months, September to August of the school year today is in', () => {
         const el = render();
         expect(text(el, '.year-title')).toBe('School year 2026 to 2027');
