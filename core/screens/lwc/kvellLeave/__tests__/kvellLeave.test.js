@@ -373,7 +373,10 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
 
     test('long names and long messages wrap instead of spilling', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
-        for (const sel of ['.list', '.message', '.name']) {
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect($(render(center()), '.list').classList.contains('kv-records')).toBe(true);
+        expect(shared).toMatch(/\.kv-records \{[^}]*overflow-wrap: anywhere/);
+        for (const sel of ['.message', '.name']) {
             expect([sel, new RegExp(`\\${sel} \\{[^}]*overflow-wrap: anywhere`).test(css)]).toEqual([sel, true]);
         }
     });

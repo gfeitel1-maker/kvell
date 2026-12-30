@@ -147,3 +147,26 @@ export function actionGrantTests(module) {
             Start_Time__c:'09:00:00.000Z',End_Time__c:'10:00:00.000Z',Id:'new-1'});
     });
 }
+
+test('reject mixed host permissions before reading or applying an action', async()=>{
+    const origin='https://example.invalid';
+    let calls=0;
+    const touched=()=>{ calls++; return null; };
+    const actor='Director';
+    const delegate={actor,allows:touched};
+    const group={...delegate,kind:'assign-group',load:touched,seed:touched,commitIfAvailable:touched};
+    const school={...delegate,kind:'assign-school-cover',location:'one',transact:touched};
+    const owner={load:touched,commit:touched};
+    for(const [id,grant] of [
+        ['camp',{...group,department:'security'}],
+        ['camp',{...group,transact:touched}],
+        ['security',{...group,kind:'assign-post',department:'security',location:'one'}],
+        ...['load','seed','commitIfAvailable','department'].map(key=>['eclc',{...school,[key]:touched}]),
+        ...['actor','seed','location','department'].map(key=>['camp',{...owner,[key]:touched}]),
+    ]){
+        const init=grant.kind ? {method:'PUT',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({revision:2,assignment:{}})} : {};
+        const result=await departmentRequest(new Request(origin+'/api/kvell/v1/departments/'+id,init),async()=>grant);
+        assert.equal(result.status,403,Object.keys(grant).join(','));
+    }
+    assert.equal(calls,0);
+});

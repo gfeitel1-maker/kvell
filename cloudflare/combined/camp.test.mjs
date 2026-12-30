@@ -889,7 +889,9 @@ test('old and new documents load their own startup files across one rollout', t 
     try {
         const old = build(undefined,undefined,false,slug);
         const next = build('camp.js',old.out,false,slug);
-        assert.match(old.src,/^\/arts-lab\/v-[a-f0-9]{64}\/camp\.js$/);
+        const [,directory,version,asset,...rest]=old.src.split('/');
+        assert.deepEqual([directory,asset,rest],[slug,'camp.js',[]]);
+        assert.match(version,/^v-[a-f0-9]{64}$/);
         assert.notEqual(next.src,old.src);
         for (const name of files) {
             assert.equal(readFileSync(join(next.out,old.src.split('/')[2],name),'utf8'),name);
@@ -1234,7 +1236,7 @@ test('Every department has an architecture review and a regression check', async
         for(const id of names){
             const [shared,exception,proof,scenario]=records[id];
             assert(shared?.trim() && exception?.trim() && shared!==exception,id);
-            assert.match(proof,/^(?:scripts|core|cloudflare)\/[a-zA-Z0-9_/-]+(?:\.test|\/verify)\.m?js$/);
+            assert.match(proof,/^(?:scripts|core|cloudflare)\/[a-zA-Z0-9_/-]+(?:\.test|\/verify)\.m?[jt]s$/);
             assert(scenario?.trim() && readFileSync(proof,'utf8').includes(scenario),'Missing regression scenario for '+id);
         }
     };

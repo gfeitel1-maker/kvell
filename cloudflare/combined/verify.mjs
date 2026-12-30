@@ -1815,6 +1815,7 @@ async function checkRecordCards(chrome, waitFor, route, width) {
             const title = head?.querySelector('.kv-title');
             if (!title || !title.getClientRects().length || document.documentElement.scrollWidth>innerWidth) return null;
             const box = getComputedStyle(card), text = getComputedStyle(title);
+            if (box.overflowWrap !== 'anywhere') return null;
             return [box.display,box.border,box.borderRadius,box.backgroundColor,getComputedStyle(head).padding,
                 text.fontFamily,text.fontWeight,text.fontSize,text.lineHeight];
         `);

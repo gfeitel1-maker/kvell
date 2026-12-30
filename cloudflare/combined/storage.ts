@@ -13,6 +13,13 @@ declare global { interface ImportMeta { readonly kvellInstalled: boolean } }
 type Document = { revision: number; value: unknown };
 export type DepartmentStore = {
     kind?:never;
+    actor?:never;
+    department?:never;
+    location?:never;
+    allows?:never;
+    seed?:never;
+    transact?:never;
+    commitIfAvailable?:never;
     load(): Promise<Document | null>;
     // Compare and increment in ONE durable transaction. False means stale.
     commit(expected: number, value: unknown): Promise<boolean>;
@@ -105,6 +112,7 @@ export async function departmentRequest(request:Request,
         const store = await authorize(id, write);
         if (!store) return response(403);
         if (store.kind===undefined && ('kind' in store || 'allows' in store || 'transact' in store ||
+            'seed' in store || 'actor' in store || 'location' in store || 'department' in store ||
             'commitIfAvailable' in store || typeof store.commit!=='function')) return response(403);
         if (store.kind!==undefined) {
             if (!write || !matchesDepartment(store,id)) return response(403);

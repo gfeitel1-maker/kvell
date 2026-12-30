@@ -16,6 +16,8 @@ type Delegate<Action> = {
     allows(action:Action):Promise<boolean>;
 };
 type Grant<Action> = Delegate<Action> & {
+    transact?:never;
+    location?:never;
     load:DepartmentStore['load'];
     // Fresh Rust instance seeded with this installation's jobs, hours and clearances.
     seed():Engine;
@@ -25,13 +27,17 @@ type Grant<Action> = Delegate<Action> & {
 };
 
 const postDepartments=['front-desk','security','fitness','facilities'] as const;
-export type GroupGrant = Grant<GroupPlacement> & {kind:'assign-group'};
+export type GroupGrant = Grant<GroupPlacement> & {kind:'assign-group';department?:never};
 export type PostGrant = Grant<PostPlacement> & {kind:'assign-post'; department:typeof postDepartments[number]};
 export type AssignmentGrant = GroupGrant | PostGrant;
 
 type Cover = Readonly<SchoolCover>;
 export type SchoolGrant = Delegate<Cover> & {
     kind:'assign-school-cover';
+    department?:never;
+    load?:never;
+    seed?:never;
+    commitIfAvailable?:never;
     location:string;
     // In one transaction verify actor, scope, availability and expected revision.
     // Apply once on an isolated Door with the read timestamp for that revision.
@@ -42,10 +48,13 @@ export type ActionGrant = AssignmentGrant | SchoolGrant;
 
 export function matchesDepartment(grant:ActionGrant,id:string) {
     if ('commit' in grant || typeof grant.allows!=='function' || typeof grant.actor!=='string' || !grant.actor.trim()) return false;
-    if (grant.kind==='assign-school-cover') return id==='eclc' && typeof grant.transact==='function' &&
+    if (grant.kind==='assign-school-cover') return id==='eclc' &&
+        !('department' in grant || 'load' in grant || 'seed' in grant || 'commitIfAvailable' in grant) &&
+        typeof grant.transact==='function' &&
         typeof grant.location==='string' && Boolean(grant.location.trim());
+    if ('transact' in grant || 'location' in grant) return false;
     if (typeof grant.load!=='function' || typeof grant.seed!=='function' || typeof grant.commitIfAvailable!=='function') return false;
-    return grant.kind==='assign-group' ? id==='camp' :
+    return grant.kind==='assign-group' ? id==='camp' && !('department' in grant) :
         grant.kind==='assign-post' && grant.department===id && postDepartments.includes(grant.department);
 }
 
