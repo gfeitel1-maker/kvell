@@ -1,9 +1,11 @@
 // Installation-only port. The host authenticates the caller and selects a store
 // scoped to that installation. No provider tokens or tenant selectors in the UI.
+import { assignmentFor, matchesDepartment, placePost, type AssignmentGrant } from './action-grants.ts';
+export type { GroupGrant, PostGrant } from './action-grants.ts';
 import { seasonFrom } from './calendar.ts';
 import { clock } from '../../core/screens/lwc/kvellDateTime/kvellDateTime.ts';
 import { wallTime } from './staffPlan.ts';
-import { readState, restoreThreads, trackEngine, type StaffingState } from './staffingState.ts';
+import { readState, restoreThreads, trackEngine } from './staffingState.ts';
 import { installedSelection } from './editions.ts';
 
 declare global { interface ImportMeta { readonly kvellInstalled: boolean } }
@@ -45,46 +47,30 @@ function compatible(id:string, value:unknown) {
 const response = (status:number, data:unknown = null) =>
     Response.json(data, {status, headers:{'Cache-Control':'no-store'}});
 
-type GroupPlacement = Readonly<{person:number; target:number; date:string}>;
-// Opt in only from an authenticated host. Never return a full DepartmentStore
-// for a delegate. This grant cannot read through HTTP or replace a document.
-export type GroupGrant = {
-    kind:'assign-group';
-    actor:string;
-    allows(action:GroupPlacement):Promise<boolean>;
-    load:DepartmentStore['load'];
-    // Fresh Rust instance seeded exactly as this installation, before replay.
-    seed():Parameters<typeof trackEngine>[0] & {camp_read(key:number,i:number,d:number):number};
-    // Recheck authorization and cross-department availability in the same
-    // transaction as the revision comparison. Refuse stale or unavailable data.
-    commitIfAvailable(action:GroupPlacement,expected:number,value:StaffingState):Promise<boolean>;
-};
-
-async function placeGroup(grant:GroupGrant, body:unknown) {
+async function placeAssignment(id:string,grant:AssignmentGrant,body:unknown) {
     if (!body || typeof body!=='object' || !('assignment' in body)) return response(403);
     if (!('revision' in body) || Object.keys(body).length!==2) return response(400);
     const {revision,assignment}=body;
+    const request=assignmentFor(grant,assignment);
     if (typeof revision!=='number' || !Number.isSafeInteger(revision) || revision<2 || revision>=Number.MAX_SAFE_INTEGER ||
-        !assignment || typeof assignment!=='object' || Object.keys(assignment).length!==3 ||
-        !('person' in assignment) || !('target' in assignment) || !('date' in assignment)) return response(400);
-    const {person,target,date}=assignment;
-    if (typeof person!=='number' || !Number.isSafeInteger(person) || person<0 ||
-        typeof target!=='number' || !Number.isSafeInteger(target) || target<1 ||
-        typeof date!=='string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return response(400);
-    const action=Object.freeze({person,target,date});
-    if (!grant.actor.trim() || await grant.allows(action)!==true) return response(403);
+        !request) return response(400);
+    const {person,target,date}=request.action;
+    if (!grant.actor.trim() || await request.allows()!==true) return response(403);
     const current=await grant.load();
     if (!current || current.revision!==revision-1) return response(409);
     if (!valid(current)) return response(500);
     // Replay in isolation. Even a failed commit must leave a live store untouched.
-    const state=readState(structuredClone(current.value),'camp');
+    const state=readState(structuredClone(current.value),id);
     const slot=seasonFrom(Date.parse(state.first)).findIndex(day=>day.toISOString().slice(0,10)===date);
     if (slot<0 || !state.staff[person] || !state.groups[target-1]) return response(400);
     const staff=state.staff[person];
-    if (staff.role!=='Counselor' || staff.activity || staff.headOf!==undefined) return response(403);
+    if ((id==='camp' && staff.role!=='Counselor') || staff.activity || staff.headOf!==undefined) return response(403);
     const engine=trackEngine(grant.seed(),state.commands);
     const previous=engine.camp_read(9,person,slot)>>>0;
-    if (previous===target || engine.change(3,person,target,slot)!==0) return response(409);
+    if (request.kind==='assign-post') {
+        const refusal=placePost(engine,state,slot,request.action);
+        if (refusal) return response(refusal);
+    } else if (previous===target || engine.change(3,person,target,slot)!==0) return response(409);
     if (!state.conversations.some(t=>t.i===person && t.d===slot)) {
         const before={place:state.groups[previous-1]?.name ?? 'Unassigned',
             hours:clock(state.start)+'–'+clock(wallTime(state.end))+(state.end>='24:00'?' next day':'')};
@@ -93,15 +79,16 @@ async function placeGroup(grant:GroupGrant, body:unknown) {
     const at=Date.now();
     state.log.unshift({id:'event-'+state.log.length,area:'Schedules',by:grant.actor,at,
         day:new Date(at).toISOString().slice(0,10),
-        label:'Changed assignment, '+state.staff[person].name+' · '+date+' · '+state.groups[target-1].name});
-    if (!compatible('camp',state)) return response(500);
+        label:'Changed assignment, '+state.staff[person].name+' · '+date+' · '+state.groups[target-1].name+
+            (request.kind==='assign-post'?' · '+request.action.start+'–'+request.action.end:'')});
+    if (!compatible(id,state)) return response(500);
     if (bytes(JSON.stringify({revision,value:state}))>limit) return response(413);
-    if (await grant.commitIfAvailable(action,revision-1,state)!==true) return response(409);
+    if (await request.commit(revision-1,state)!==true) return response(409);
     return response(200,{revision});
 }
 
 export async function departmentRequest(request:Request,
-    authorize:(id:string, write:boolean)=>Promise<DepartmentStore | GroupGrant | null>) {
+    authorize:(id:string, write:boolean)=>Promise<DepartmentStore | AssignmentGrant | null>) {
     const url = new URL(request.url);
     const id = url.pathname.slice(root.length);
     if (!url.pathname.startsWith(root) || url.search) return response(404);
@@ -113,7 +100,7 @@ export async function departmentRequest(request:Request,
         const store = await authorize(id, write);
         if (!store) return response(403);
         if ('kind' in store) {
-            if (store.kind!=='assign-group' || id!=='camp' || !write) return response(403);
+            if (!write || !matchesDepartment(store,id)) return response(403);
         } else if (!write) {
             const doc = await store.load();
             if (doc === null) return response(200, {revision:0, value:null});
@@ -126,7 +113,7 @@ export async function departmentRequest(request:Request,
         if (bytes(raw) > limit) return response(413);
         let doc:unknown;
         try { doc = JSON.parse(raw); } catch { return response(400); }
-        if ('kind' in store) return await placeGroup(store,doc);
+        if ('kind' in store) return await placeAssignment(id,store,doc);
         if (!doc || typeof doc!=='object' || !('revision' in doc) || typeof doc.revision!=='number' ||
             !('value' in doc) || !valid({revision:doc.revision,value:doc.value}) || !compatible(id,doc.value)) return response(400);
         if (!await store.commit(doc.revision - 1, doc.value)) return response(409);
