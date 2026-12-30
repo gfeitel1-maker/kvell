@@ -25,7 +25,7 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
     try {
         const guide = fs.readFileSync(path.join(root, 'OWNER.md'), 'utf8');
         // Independent inventory. Do not use the checker's parser to build the fixture.
-        const actions = ['cloudflare/combined/organization.ts', 'cloudflare/combined/organizationEditor.ts', 'cloudflare/combined/installedAccess.ts', 'cloudflare/combined/action-grants.ts', 'cloudflare/combined/recovery.test.mjs', 'cloudflare/combined/recovery.ts',
+        const actions = ['cloudflare/combined/supervision.ts', 'cloudflare/combined/organization.ts', 'cloudflare/combined/organizationEditor.ts', 'cloudflare/combined/installedAccess.ts', 'cloudflare/combined/action-grants.ts', 'cloudflare/combined/recovery.test.mjs', 'cloudflare/combined/recovery.ts',
             'docs/engineering/inbound-staffing.md'];
         const links = [...actions, cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
             'cloudflare/skills/run-kvell-cloud-here/SKILL.md', 'windows/skills/build-windows-program/SKILL.md',

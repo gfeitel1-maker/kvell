@@ -1,3 +1,4 @@
+import { previewSchedule } from '../../cloudflare/combined/previewSchedule.ts';
 import { editOrganization } from '../../cloudflare/combined/organizationEditor.ts';
 import { previewDirectory } from '../../cloudflare/combined/previewDirectory.ts';
 // Only the preview host creates custom elements. Both departments mount the same screens.
@@ -553,7 +554,7 @@ function attachDirectory(app, active, localVisit) {
 let openRoom;
 if (!edition && location.search === '?organization') {
     document.title = 'Organization and permissions · Kvell';
-    void editOrganization(previewDirectory());
+    void editOrganization(previewDirectory(),previewSchedule);
 } else if (edition) {
     if (profile.shared) openRoom = sharedStaffing(() => roomMonday(0), () => profile.room, refreshCamp);
     document.title = campWords.center + ' · Kvell';

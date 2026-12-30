@@ -1,7 +1,9 @@
+import type {Access} from './organization.ts';
+import {canReadSchedule,canAssign} from './supervision.ts';
 import { departments, reserve } from './room.ts';
 import type { Command, Schedule } from './room.ts';
 
-type Stored=Schedule & {keys:string[]};
+type Stored=Schedule & {keys:string[];delegate?:{key:string;scope:Access[]}};
 type Store = {
     get<T>(key:string):Promise<T|undefined>;
     put(key:string,value:Stored):Promise<void>;
@@ -12,7 +14,12 @@ type Context = { storage:Store; blockConcurrencyWhile<T>(run:()=>Promise<T>):Pro
 type Env = { ROOMS:{idFromName(key:string):unknown;get(id:unknown):{fetch(r:Request):Promise<Response>}} };
 const reply=(status:number,data:unknown=null)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 function present(state:Stored,role:number,room:string,status=200){
-    const {keys,rows,...base}=state;
+    const {keys,rows,revision,expires,monday}=state;
+    const base={revision,expires,monday};
+    if(role<0){
+        const scope=state.delegate!.scope;
+        return reply(status,{...base,scope,department:-2,rows:rows.filter(r=>canReadSchedule(scope[r.department]))});
+    }
     const visible=rows.map(row=>{
         if(!role||row.department===role-1)return row;
         const {person,day,start,end}=row;
@@ -26,7 +33,7 @@ export class StaffingRoom {
     constructor(context:Context){ this.context=context; }
     async alarm(){ await this.context.storage.deleteAll(); }
     async fetch(req:Request) {
-        const input=await req.json() as {create?:string;command?:Command;access?:string;room:string};
+        const input=await req.json() as {create?:string;command?:Command|{revision:number;scope:Access[]};access?:string;room:string};
         return this.context.blockConcurrencyWhile(async()=>{
             const db=this.context.storage;
             const current=await db.get<Stored>('schedule');
@@ -39,7 +46,7 @@ export class StaffingRoom {
             }
             if(!current||current.expires<=now)return reply(410);
             const role=current.keys.indexOf(input.access??'');
-            if(role<0)return reply(403);
+            if(role<0 && (!current.delegate || current.delegate.key!==input.access))return reply(403);
             if(!input.command){
                 // An owner refresh can extend an unexpired room without rotating
                 // existing invitations, changing the schedule or extending its life.
@@ -51,13 +58,28 @@ export class StaffingRoom {
             }
             const command=input.command;
             const fields=Object.keys(command).sort().join();
+            if('scope' in command){
+                if(role!==0)return reply(403);
+                const {scope,revision}=command;
+                if(fields!=='revision,scope'||!Array.isArray(scope)||scope.length!==departments.length||
+                    !scope.every(level=>['none','view','assign','edit'].includes(level)))return reply(400);
+                if(revision!==current.revision)return reply(409);
+                const key=crypto.randomUUID();
+                await db.put('schedule',{...current,revision:revision+1,delegate:{key,scope}});
+                return reply(200,{invite:input.room+'.'+key});
+            }
             if(fields!=='book,revision' && fields!=='release,revision')return reply(400);
-            if(role>0){
+            if(role!==0){
                 const destination='book' in command ? command.book?.department :
                     current.rows.find(row=>row.id===command.release)?.department;
-                if(destination!==role-1)return reply(403);
+                if(role>0 && destination!==role-1)return reply(403);
+                if(role<0){
+                    if(destination===undefined || !Number.isInteger(destination))return reply(403);
+                    const level=current.delegate!.scope[destination];
+                    if(!canAssign(level)||('release' in command && level!=='edit'))return reply(403);
+                }
             }
-            const next=reserve(current,input.command,now);
+            const next=reserve(current,command,now);
             if(typeof next==='number')return reply(next);
             const saved={...next,keys:current.keys};
             await db.put('schedule',saved);

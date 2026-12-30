@@ -26,7 +26,7 @@ export async function offerAdministration(){
     }catch{return;}
 }
 
-export async function editOrganization(preview?:(body?:string)=>Promise<Response>){
+export async function editOrganization(preview?:(body?:string)=>Promise<Response>,schedule?:typeof import('./previewSchedule.ts').previewSchedule){
     const main=element('main','kv-panel-card');
     const back=element('a','kv-link kv-link_back','Back to Kvell');
     back.href=preview?location.pathname:'./';
@@ -43,7 +43,8 @@ export async function editOrganization(preview?:(body?:string)=>Promise<Response
     if(!people.length){status.textContent='No people in the directory.';return;}
     const form=element('form','kv-form');
     main.append(field('Person',people),form);
-    if(preview)main.append(element('footer','kv-small-muted','Fictional people only · Changes stay in this editor until reload.'));
+    if(preview)main.append(element('footer','kv-small-muted','Fictional people only · Permission changes reset on reload.'));
+    const shared=schedule?.(data,people,form);
     const save=element('button','kv-button','Save changes');
     const cancel=element('button','kv-button kv-button_secondary','Cancel');
     cancel.type='button';
@@ -74,10 +75,12 @@ export async function editOrganization(preview?:(body?:string)=>Promise<Response
             return ()=>({person,department,positions:jobs.value.split('\n').map(s=>s.trim()).filter(Boolean),access:access.value as Access});
         });
         form.append(actions);
+        shared?.reset();
+        if(shared)form.before(shared.panel);
     }
     people.onchange=render;
     cancel.onclick=render;
-    form.oninput=()=>{people.disabled=true;save.disabled=false;status.textContent='Unsaved changes';};
+    form.oninput=event=>{if(shared?.panel.contains(event.target as Node))return;if(shared)shared.panel.hidden=true;people.disabled=true;save.disabled=false;status.textContent='Unsaved changes';};
     form.onsubmit=async event=>{
         event.preventDefault();
         if(save.disabled)return;
@@ -88,6 +91,13 @@ export async function editOrganization(preview?:(body?:string)=>Promise<Response
         form.inert=true;
         status.textContent='Saving…';
         try{
+            try{await shared?.revoke();}
+            catch{
+                form.inert=save.disabled=cancel.disabled=false;
+                status.textContent='Could not refresh shared access. Check the connection and save again.';
+                status.scrollIntoView({block:'nearest'});
+                return;
+            }
             const result=await (preview?preview(body):fetch(url,{...options,method:'PUT',body,headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000)}));
             if(result.status===400){
                 form.inert=false;

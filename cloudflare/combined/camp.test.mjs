@@ -1417,3 +1417,4 @@ test('Restoring an overnight post does not draft a change for a clock format alo
     assert.equal(thread.baseline.place,now.place);
     assert.match(old.place,/22:00–06:00/);
 });
+import './supervision.test.mjs';
