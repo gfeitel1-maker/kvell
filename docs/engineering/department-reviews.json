@@ -1,0 +1,9 @@
+{
+  "eclc": ["School Door checks room access", "Room qualification and ratio rules", "scripts/accessDoor.test.js"],
+  "camp": ["Placement commands and scoped host grants", "Group assignment without classroom ratios", "cloudflare/combined/recovery.test.mjs"],
+  "front-desk": ["Shared post scheduling", "Tuesday through Saturday slots", "cloudflare/combined/calendar.test.mjs"],
+  "security": ["Shared post grants", "Clearance remains mandatory", "cloudflare/combined/action-grants.test.mjs"],
+  "fitness": ["Shared post calendar", "Recurring trainer availability blocks", "cloudflare/combined/calendar.test.mjs"],
+  "facilities": ["Shared post editor and asset retention", "Split overnight work at midnight and retain the exact opening", "cloudflare/combined/verify.mjs"],
+  "maintenance-lab": ["Local profile builder", "No installed or shared access", "cloudflare/combined/camp.test.mjs"]
+}

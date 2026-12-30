@@ -1,3 +1,5 @@
+import { actionGrantTests } from './action-grants.test.mjs';
+import './inboundStaffing.test.mjs';
 import { publish } from './build.mjs';
 import { selection } from './editions.ts';
 import { recoveryTests } from './recovery.test.mjs';
@@ -40,6 +42,7 @@ function compile() {
     }
 }
 const module = compile();
+actionGrantTests(module);
 recoveryTests(module);
 function camp() {
     const { change, camp_read: read } = new WebAssembly.Instance(module).exports;
@@ -1193,4 +1196,23 @@ test('a delegated Camp placement grants neither department reads nor other write
     assert.equal(recovered.value.log.length,2);
     assert.equal((await call(owner,{revision:4,value:{...recovered.value,camp:'Renamed'}})).status,200);
     assert.equal((await read()).value.camp,'Renamed');
+});
+
+test('Every department has an architecture review and a regression check', async () => {
+    const {editions,localExamples}=await import('./editions.ts');
+    const reviews=JSON.parse(readFileSync('docs/engineering/department-reviews.json','utf8'));
+    const ids=['eclc',...editions.keys(),...localExamples.map(profile=>profile.id)];
+    const check=(names,records)=>{
+        assert.deepEqual(Object.keys(records).sort(),[...names].sort(),
+            'Run Improve Codebase Architecture and the bug regression loop in docs/engineering/department-template.md');
+        for(const id of names){
+            const [shared,exception,proof]=records[id];
+            assert(shared?.trim() && exception?.trim() && shared!==exception,id);
+            assert.match(proof,/^(?:scripts|core|cloudflare)\/[a-zA-Z0-9_/-]+(?:\.test|\/verify)\.m?js$/);
+            assert(readFileSync(proof,'utf8').trim(),id);
+        }
+    };
+    check(ids,reviews);
+    assert.throws(()=>check([...ids,'unreviewed'],reviews),/Improve Codebase Architecture/);
+    assert.throws(()=>check(ids,{...reviews,camp:['shared','',reviews.camp[2]]}));
 });

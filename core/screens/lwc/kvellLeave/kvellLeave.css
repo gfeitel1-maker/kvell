@@ -37,12 +37,6 @@
  */
 
 /* A list's rows are the shared list row (kv-row); a long name or address wraps rather than spills. */
-.list {
-    display: grid;
-    overflow: hidden;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
 
 /* What the list is showing, just above it ("2 new requests"). */
 .list-count {

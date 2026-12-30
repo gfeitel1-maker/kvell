@@ -1799,6 +1799,28 @@ async function openShifts(chrome,id) {
 
 // D356: Staff and daily Coverage must open the same record surface as placement.
 async function checkPeople(chrome, waitFor, route, width) {
+    let reference;
+    for (const [control, host] of [
+        ['data-screen="leave"', 'c-kvell-leave'],
+        ['data-screen="calendar"', 'c-kvell-school-year'],
+        ['data-tool="history"', 'c-kvell-history']
+    ]) {
+        await chrome.js(`deep(document,'[${control}]')[0].click()`);
+        await waitFor(host);
+        const observed = await chrome.js(`
+            const root = deep(document,'${host}')[0].shadowRoot;
+            const card = root.querySelector('.kv-records');
+            const head = card?.querySelector('.kv-list-head');
+            const title = head?.querySelector('.kv-title');
+            if (!title || !title.getClientRects().length || document.documentElement.scrollWidth>innerWidth) return null;
+            const box = getComputedStyle(card), text = getComputedStyle(title);
+            return [box.display,box.border,box.borderRadius,box.backgroundColor,getComputedStyle(head).padding,
+                text.fontFamily,text.fontWeight,text.fontSize,text.lineHeight];
+        `);
+        assert(observed, route+' '+width+' missing visible shared records on '+host);
+        reference ??= observed;
+        assert.deepEqual(observed,reference,route+' '+width+' record styles on '+host);
+    }
     for (const [screen, selector] of [['teachers', 'button.teacher[data-id]'], ['day', 'button.person[data-id]']]) {
         await chrome.js(`deep(document,'[data-screen="${screen}"]')[0].click()`);
         await waitFor(selector);

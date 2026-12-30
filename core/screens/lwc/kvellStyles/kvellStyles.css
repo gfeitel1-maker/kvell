@@ -1449,6 +1449,14 @@ button.day-mark[aria-pressed='true']:hover {
     order: -1;
 }
 /* A list card's head: its name and count on the left, its outlined "Add …" at the right, wrapping when narrow. */
+.kv-records {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.kv-records.list {
+    overflow: hidden;
+}
 .kv-list-head {
     display: flex;
     flex-wrap: wrap;
