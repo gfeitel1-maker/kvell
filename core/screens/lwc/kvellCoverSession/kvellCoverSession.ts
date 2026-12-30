@@ -4,7 +4,7 @@ import { NO_NAME, spoken, coverRemovedText, takenOutText, alsoCoverTimes } from 
 import { placesById, placeName, nextPlaceUnder, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { longDate } from 'c/kvellDateTime';
 import { notSavedWords } from 'c/kvellSaveTracker';
-import type { SchoolCover, Records, Cover, DayPlan, Frozen, Id, DateText, TimeText, Stretch, Override } from 'kvell/types';
+import type { PlaceStretch, SchoolCover, Records, Cover, DayPlan, Frozen, Id, DateText, TimeText, Stretch, Override } from 'kvell/types';
 
 /** a cover sent */
 export type Adding = { home: boolean, removing?: undefined, takeOut?: undefined, teacher: string, teacherId: Id, roomId: Id, room: string, date: DateText, start: TimeText, end: TimeText };
@@ -16,7 +16,7 @@ export type Pending = Adding | Removing | TakingOut;
 export type Next = { roomId: Id, message: boolean };
 export type Also = { teacherId: Id, teacher: string, roomId: Id, date: DateText, sent: Stretch[] };
 export type Session = { pending: Readonly<Record<string, Pending>>, status: string, board: string, next: Next | null, also: Also | null };
-export type CoverRequest = { roomId: Id, start: TimeText, end: TimeText, assign?: boolean };
+export type CoverRequest = PlaceStretch & { assign?: boolean };
 /** an answer to a change */
 export type Saved = { token: string, ok?: boolean, error?: unknown };
 

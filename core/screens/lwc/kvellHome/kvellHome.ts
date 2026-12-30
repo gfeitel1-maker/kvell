@@ -9,7 +9,7 @@ import { closedDayText } from 'c/kvellGrid';
 import { addDays, weekdayOf, shortDate, weekdayName, clock, clockSpan, toMinutes } from 'c/kvellDateTime';
 import { tellBar } from 'c/kvellBar';
 import { keepTabInside, keepFocusIn } from 'c/kvellKeepFocus';
-import type { Records, Id, DateText } from 'kvell/types';
+import type { CoverageOpening, PlaceStretch, Records, Id, DateText } from 'kvell/types';
 
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
@@ -34,7 +34,7 @@ export type Start = ReturnType<typeof startPlace>;
 
 export type Week = ReturnType<typeof weekPlace>;
 
-type Opening = { roomId: Id, start: string, end: string, short: number, detail?: string };
+type Opening = CoverageOpening & { detail?: string };
 
 export type AssignmentWeek = {
     data: Records, today: DateText, blocked: boolean,
@@ -72,7 +72,7 @@ export default class KvellHome extends LightningElement {
     view: ReturnType<typeof roundUp> = emptyView();
     start: Start = emptyStart();
     week: Week = emptyWeek();
-    lastOpening?: { roomId: Id, start: string, end: string };
+    lastOpening?: PlaceStretch;
     counts: Counts = emptyCounts();
     picked: DateText | null = null; // SHOW-641: the day the admin chose; null is the start day (today, or the next open day)
     weekFrom: DateText | null = null; // SHOW-641: the Monday of the week moved to with the arrows; null is the start day's
@@ -552,7 +552,7 @@ export default class KvellHome extends LightningElement {
      * SHOW-631, SHOW-70 (D236): a room short opens its pop-up over This week on the chosen day, at its selected gap; the frame draws the pop-up.
      * @param event a room short
      */
-    openRoom(event: { currentTarget: { dataset: { roomId: Id, start: string, end: string } } }) {
+    openRoom(event: { currentTarget: { dataset: PlaceStretch } }) {
         const { roomId, start, end } = event.currentTarget.dataset;
         this.lastOpening = { roomId, start, end };
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.shown ?? this.input.today, roomId, start, end } }));

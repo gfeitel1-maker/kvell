@@ -3,7 +3,7 @@ import { createElement } from 'lwc';
 import DailyView from 'c/kvellDailyView';
 import Calendar from 'c/kvellCalendar';
 import SchoolYear from 'c/kvellSchoolYear';
-import Setup from 'c/kvellSetup';
+import Setup, { assignmentSetup } from 'c/kvellSetup';
 import DayLine from 'c/kvellDayLine';
 import ShiftSwitch from 'c/kvellShiftSwitch';
 import TimeOffForm from 'c/kvellTimeOffForm';
@@ -28,7 +28,7 @@ const frame = createElement('c-kvell-app', { is: App });
 const pages = Object.fromEntries(SCREENS.filter(route => route.group).map(route => [
     route.key, route.key === PEOPLE ? 'Owner review' : labelOf(route, campWords)
 ]));
-const sectionsOfSetup = { setup: 'Your ' + campWords.center, ...(profile.canImport ? { import: 'Import' } : {}), history: 'History' };
+const setup = assignmentSetup(campWords.center, profile.canImport);
 let navigate;
 let rooms;
 frame.addEventListener('departmentquery', ({ detail }) => {
@@ -53,15 +53,15 @@ function openInterval(daily, { roomId, start, end }, offset) {
     const group = [...document.querySelectorAll('[data-group-relief]')].find(n => n.dataset.groupRelief === roomId);
     const item = editor || group;
     if (!item) return false;
-    start = wallTime(start);
-    end = wallTime(end);
+    const displayStart = wallTime(start);
+    const displayEnd = wallTime(end);
     const form = item.querySelector('form');
     const body = form || item;
     const marker = document.createComment('relief');
     const dialog = document.createElement('dialog');
     dialog.className = 'kv-card kv-dialog';
-    dialog.dataset.start = start;
-    dialog.dataset.end = end;
+    dialog.dataset.start = displayStart;
+    dialog.dataset.end = displayEnd;
     dialog.dataset.roomId = roomId;
     const header = document.createElement('div');
     header.className = 'kv-dialog-head';
@@ -71,7 +71,7 @@ function openInterval(daily, { roomId, start, end }, offset) {
     const title = document.createElement('div');
     const time = document.createElement('p');
     time.className = 'kv-dialog-sub';
-    time.textContent = clock(start) + '–' + clock(end);
+    time.textContent = clock(displayStart) + '–' + clock(displayEnd);
     title.append(heading, time);
     dialog.setAttribute('aria-label', room.name + ' ' + time.textContent);
     const close = document.createElement('button');
@@ -98,8 +98,8 @@ function openInterval(daily, { roomId, start, end }, offset) {
         form.className = 'kv-form';
         form.lastElementChild.before(fields);
         fields.append(form.elements.namedItem('start').closest('label'), form.elements.namedItem('end').closest('label'));
-        form.elements.namedItem('start').value = start;
-        form.elements.namedItem('end').value = end;
+        form.elements.namedItem('start').value = displayStart;
+        form.elements.namedItem('end').value = displayEnd;
     }
     const error = document.createElement('span');
     error.setAttribute('role', 'alert');
@@ -191,7 +191,7 @@ const dailyPriority = new Map();
 // Department editors remount on each card. Keep refused settings in this deck only.
 let setupDraft;
 startWorkspace(
-    key => Object.hasOwn(pages, key) || Object.hasOwn(sectionsOfSetup, key),
+    key => Object.hasOwn(pages, key) || setup.label(key) !== undefined,
     ({ target, owner, submitRequest, grid, receipt, revert, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
         if (screen !== 'rooms' || !target) filters.clear();
         let toolbar;
@@ -218,7 +218,8 @@ startWorkspace(
             else onNavigate(key, id);
         };
         rooms = null;
-        const key = Object.hasOwn(sectionsOfSetup, screen) ? 'setup' : screen;
+        const setupLabel = setup.label(screen);
+        const key = setupLabel !== undefined ? 'setup' : screen;
         if (!Object.hasOwn(pages, key)) throw new Error('Unknown department screen');
         blockedCoverage = key === 'day' && blocked;
         daySummary = key === 'day' && target && !blocked ? plan.summary : undefined;
@@ -226,15 +227,13 @@ startWorkspace(
             ? 'Use Print day to verify shared staffing before printing.' : daySummary;
         const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, timelineAvailable: Boolean(grid?.length), summary } : undefined;
         if (key !== 'setup' || !target) setupDraft = undefined;
-        const sections = key === 'setup' && target ? Object.keys(sectionsOfSetup).map(section => ({
-            key: section, label: sectionsOfSetup[section], current: screen === section ? 'true' : null, unsaved: section === 'setup' && setupDraft ? 'Not saved yet' : ''
-        })) : undefined;
+        const sections = key === 'setup' && target ? setup.sections(screen, Boolean(setupDraft)) : undefined;
         document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
         frame.querySelector(':scope > [data-open-places]')?.remove();
         frame.department = {
             coverage, sections, owner,
             name,
-            title: sectionsOfSetup[screen] && screen !== key ? sectionsOfSetup[screen] : pages[key],
+            title: setupLabel && screen !== key ? setupLabel : pages[key],
             key,
             records: data,
             bar: null,
@@ -314,10 +313,9 @@ startWorkspace(
                 const accepted = await onSettings(detail);
                 if (setupDraft !== detail) return;
                 if (accepted) setupDraft = undefined;
-                if (frame.department.sections) {
-                    frame.department = { ...frame.department, sections: frame.department.sections.map(section =>
-                        section.key === 'setup' ? { ...section, unsaved: accepted ? '' : 'Not saved yet' } : section) };
-                }
+                // The director may have changed tabs while the save was pending.
+                const current = frame.department.sections?.find(section => section.current);
+                if (current) frame.department = { ...frame.department, sections: setup.sections(current.key, !accepted) };
             });
             view.today = currentDate;
             view.data = data;

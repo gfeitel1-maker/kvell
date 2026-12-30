@@ -15,7 +15,7 @@ export type DateText = string;
 export type TimeText = string;
 
 // ACT-7. Targets are exclusive. Access and revision are supplied separately by the host.
-type CoverInterval = { date: DateText, start: TimeText, end: TimeText };
+type CoverInterval = Stretch & { date: DateText };
 export type SchoolCover = CoverInterval & { teacherId: Id } &
     ({ roomId: Id, programId?: never } | { programId: Id, roomId?: never });
 export type StaffingCover = CoverInterval & { kind: 'group' | 'post', person: number, target: number };
@@ -672,12 +672,16 @@ export interface Override extends Stretch {
     note: string;
 }
 
+export type PlaceStretch = Stretch & { roomId: Id };
+export type CoverageOpening = PlaceStretch & ShortAt;
+
 // D360. Hours belong to gaps and shifts. A card carries identity only.
 export type CoveragePerson = Readonly<{
     id?: Id;
     name: string;
     note?: never;
     duty?: never;
+    status?: never;
     start?: never;
     end?: never;
 }>;

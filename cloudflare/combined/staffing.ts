@@ -14,7 +14,7 @@ import { addDays, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
-import type { CoveragePerson, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
+import type { CoverageOpening, CoveragePerson, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
 // Only reserved fixture IDs can enter a shared room.
 type Engine = {
@@ -382,7 +382,10 @@ function relief() {
         const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
             staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
         return card('Post coverage',clearances+notes+
-            deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible},pendingShifts));
+            deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible,
+                canExtend:(id,gap)=>covering(id,d)<0 &&
+                    !segments(id,d).some(s=>s.start<gap.end && s.end>gap.start) &&
+                    !postPresence(id,gap,...training(d)).note},pendingShifts));
     }
     const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
     const shortages=missingGroups(day).map(Number).map(g=>{
@@ -508,7 +511,7 @@ function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
-            staffing,under,staffNames:[...local.values(),...pool(d).staff.filter(t=>t.group===g).map(t=>({name:t.personName})),...partial.values()],
+            staffing,under,staffNames:[...local.values(),...pool(d).staff.filter(t=>t.group===g).map((t): CoveragePerson=>({name:t.personName})),...partial.values()],
             overrides:[],noLead:[]};
     })};
 }
@@ -923,7 +926,7 @@ type SharedScreen = {
     screen: string;
     data: Records;
     today: string;
-    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[]; reviewDuties?: boolean; openings?: { roomId:string; start:string; end:string; short:number }[] }[];
+    days: { date: string; line: string; chosen: boolean; missing: string[]; absent: string[]; reviewDuties?: boolean; openings?: CoverageOpening[] }[];
     blocked: boolean;
     plan: { all: string; summary: string };
     onDay(date: string): void;
@@ -1688,6 +1691,25 @@ el('camp-app').addEventListener('click', (e) => {
     if (!(e.target as HTMLElement).closest('#workspace, [data-open-places]')) return;
     const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fitness]');
     if(button && fitness && page==='setup')return editFitness(button,staff);
+    const edit=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-edit-shift]');
+    if(edit){
+        const key=edit.dataset['editShift'];
+        const label=[...el('workspace').querySelectorAll<HTMLElement>('[data-shift-label]')].find(node=>node.dataset['shiftLabel']===key);
+        const summary=label?.closest('summary');
+        if(!summary)return;
+        const open=()=>{
+            if(!summary.isConnected)return;
+            for(let fold=summary.closest('details');fold;fold=fold.parentElement?.closest('details') ?? null)fold.open=true;
+            summary.focus();
+            summary.scrollIntoView({block:'center'});
+        };
+        const dialog=edit.closest('dialog');
+        if(dialog){
+            dialog.addEventListener('close',open,{once:true});
+            dialog.close();
+        }else open();
+        return;
+    }
     const chip=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-week-index]');
     if(chip){
         chip.setAttribute('aria-pressed',String(chip.getAttribute('aria-pressed')!=='true'));

@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import App from 'c/kvellApp';
-import Setup from 'c/kvellSetup';
+import Setup, { assignmentSetup } from 'c/kvellSetup';
 import Calendar from 'c/kvellCalendar';
 import Year from 'c/kvellSchoolYear';
 import { MONDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
@@ -73,6 +73,34 @@ test('Assignment coverage uses the frame tabs, date navigation, picker and selec
     await flush();
     expect(q(nav,'[data-tool="print"]')).toBeNull();
     expect(q(el,'[data-view="week"]').getAttribute('aria-selected')).toBe('true');
+});
+
+test('SHOW-760 assignment decks expose only enabled routes and keep the draft on its own tab', async () => {
+    const posts = assignmentSetup('Workshop', false);
+    expect(posts.sections('setup', false).map(s => s.key)).toEqual(['setup', 'history']);
+    for (const route of ['import', 'center', 'constructor', 'missing']) {
+        expect(() => posts.sections(route, false)).toThrow(RangeError);
+    }
+    const camp = assignmentSetup('Camp', true);
+    const el = createElement('c-kvell-app', { is: App });
+    el.department = { ...department, key: 'setup', sections: camp.sections('import', true) };
+    await mount(el);
+    const tabs = () => all(el, '[data-section]').map(tab => [
+        tab.dataset.section, tab.getAttribute('aria-label'), tab.tabIndex
+    ]);
+    expect(tabs()).toEqual([
+        ['setup', 'Your Camp, Not saved yet', -1], ['import', 'Import', 0], ['history', 'History', -1]
+    ]);
+    el.department = { ...department, key: 'setup', sections: camp.sections('import', false) };
+    await flush();
+    expect(tabs()).toEqual([
+        ['setup', 'Your Camp', -1], ['import', 'Import', 0], ['history', 'History', -1]
+    ]);
+    el.department = { ...department, key: 'setup', sections: camp.sections('setup', false) };
+    await flush();
+    expect(tabs()).toEqual([
+        ['setup', 'Your Camp', 0], ['import', 'Import', -1], ['history', 'History', -1]
+    ]);
 });
 
 test('Assignment Setup tab clicks and arrow keys route through the frame', async () => {

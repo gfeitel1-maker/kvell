@@ -81,7 +81,7 @@ with the new names and a permitted and refused placement.
 ### Persist an independent installation
 
 Use `node cloudflare/combined/build.mjs ../my-site --install camp front-desk` with
-any of `eclc`, `camp`, `front-desk`, `security` and `fitness`. Keep the pinned Node runtime. Serve the fresh directory
+any of `eclc`, `camp`, `front-desk`, `security`, `fitness` and `facilities`. Keep the pinned Node runtime. Serve the fresh directory
 at its own HTTPS origin and route the paths below to your authenticated backend.
 A static host alone cannot save. The combined site and `--only` examples stay ephemeral.
 
@@ -146,7 +146,7 @@ not establish that a department can save or that a host supports it.
 
 With the pinned toolchain and dependencies installed, run
 `node cloudflare/combined/build.mjs ../my-preview camp` from the repository root.
-Use an unused output directory. Replace `camp` with `front-desk`, `fitness` or `security`
+Use an unused output directory. Replace `camp` with `front-desk`, `fitness`, `security` or `facilities`
 for a post-based example. Omitting the department builds the combined preview.
 Serve only the selected output on a separate static origin. No room worker,
 API bindings or other department pages are needed. Never overlay an older output.
