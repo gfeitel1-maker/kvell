@@ -1,6 +1,6 @@
 import { seasonFrom } from './calendar.ts';
 import { clockSpan, unbooked } from './staffPlan.ts';
-import { openDay, schoolRooms, departments, locations, people, times } from './room.ts';
+import { qualified, openDay, schoolRooms, departments, locations, people, times } from './room.ts';
 import type { Command, VisibleSchedule } from './room.ts';
 
 import type { Records } from 'kvell/types';
@@ -34,6 +34,7 @@ export function poolDay(department:number|undefined,date:string,start:string,end
     if(department===undefined||!allowed(department)||!openDay(department,day))return {staff:[],partial:[]};
     const rows=currentRoom!.rows.filter(r=>r.day===day&&times[r.start]<end&&start<times[r.end]);
     const staff=floats.flatMap((teacher,person)=>{
+        if(!qualified(department,person))return [];
         const r=rows.find(row=>row.person===person);
         if(!r)return [{...teacher,group:0}];
         return 'department' in r&&r.department===department&&times[r.start]<=start&&times[r.end]>=end?
@@ -53,10 +54,10 @@ export function bookings(department:number|undefined){
 export function poolWeek(department:number|undefined,monday:string,week:string[],groups:{name:string}[],start:string,end:string){
     if(department===undefined||!ready(currentRoom)||currentRoom.department!==-1)return {windows:[],shifts:[]};
     const calendar=dates(),all=shifts();
-    const windows=week.filter(date=>calendar.includes(date)).map(date=>({date,staff:people.map((name,person)=>({
+    const windows=week.filter(date=>calendar.includes(date)).map(date=>({date,staff:people.flatMap((name,person)=>qualified(department,person)?[{
         name,windows:unbooked(start,end,all.filter(b=>calendar[b.day]===date&&b.person===person)
             .map(b=>({start:times[b.start],end:times[b.end]}))),
-    }))}));
+    }]:[])}));
     // Include the other departments' Monday and Saturday in the owner view.
     const next=new Date(Date.parse(monday)+7*86400000).toISOString().slice(0,10);
     const rows=all.filter(r=>calendar[r.day]>=monday&&calendar[r.day]<next)
@@ -158,6 +159,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
         const id=+team.value;
         if(listed!==id){
             picker('place',locations[id]);
+            person.replaceChildren(...people.flatMap((name,i)=>qualified(id,i)?[new Option(name,String(i))]:[]));
             listed=id;
         }
         const day=form.elements.namedItem('day') as HTMLSelectElement;

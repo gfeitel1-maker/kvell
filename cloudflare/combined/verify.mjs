@@ -137,7 +137,7 @@ export async function verify(out) {
         await verifyFacilities(chrome,waitFor);
         await chrome.send('Page.navigate', { url: security });
         await waitFor('.day-slot button');
-        assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
+        assert(await chrome.js(`return document.title.includes('Security') && document.querySelector('#staffing #invite-5') && !document.querySelector('.picker, #school, #loading')`));
         await checkCampPhoneMove(chrome, waitFor, url);
         await chrome.send('Emulation.setDeviceMetricsOverride', {width:320,height:850,deviceScaleFactor:1,mobile:false});
         await checkPlacementBoards(chrome, waitFor, url, 320);
