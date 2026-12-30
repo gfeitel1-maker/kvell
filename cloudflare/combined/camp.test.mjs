@@ -115,6 +115,33 @@ test('new work invalidates review and disabling keeps assignments and history', 
     assert.equal(read(9, 0, 4), 1);
 });
 
+test('every day invalidates an old shutdown review and survives a restart while closed',async()=>{
+    const {trackEngine}=await import('./staffingState.ts');
+    const seed=()=>{
+        const engine=new WebAssembly.Instance(module).exports;
+        for(const op of [1,2])assert.equal(engine.change(op,0,0,0),0);
+        return engine;
+    };
+    for(let day=0;day<40;day++){
+        const journal=[];
+        const {change}=trackEngine(seed(),journal);
+        assert.equal(change(13,0,1,0),0);
+        assert.equal(change(10,0,0,0),0);
+        assert.equal(change(3,0,1,day),0);
+        assert.equal(change(11,0,0,0),6);
+        assert.equal(change(10,0,0,0),0);
+        assert.equal(change(11,0,0,0),0);
+        const closed=trackEngine(seed(),structuredClone(journal));
+        assert.equal(closed.change(12,0,0,0),5);
+        assert.equal(closed.change(3,0,0,day),2);
+        assert.equal(closed.camp_read(10,0,0),1);
+        assert.deepEqual([0,1,2].map(key=>closed.camp_read(11,0,key)),[0,day,1]);
+        assert.equal(closed.change(13,0,1,0),0);
+        assert.equal(closed.change(12,0,0,0),0);
+        assert.equal(closed.camp_read(9,0,day),1);
+    }
+});
+
 test('whole weeks are atomic and a late summer change invalidates a prior review', () => {
     const { change, read } = camp();
     change(13, 0, 1);

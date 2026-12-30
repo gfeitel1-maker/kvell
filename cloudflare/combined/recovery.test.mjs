@@ -323,3 +323,28 @@ test('even a verified empty inventory requires restricted review before release'
     assert.ok(host.verifyEmpty({run:'empty',reviewer:true}));
     assert.ok(host.reopen(owner));
 });
+
+test('every interrupted subset of link confirmations stays closed until the last review', async t=>{
+    const {recoveryHost}=await import('./recovery.ts');
+    const inventory=['job-A','job-B','job-C','job-D'];
+    for(let mask=0;mask<16;mask++){
+        const db=new DatabaseSync(':memory:');
+        t.after(()=>db.close());
+        const run='restore-'+mask, owner={run,owner:true}, reviewer={run,reviewer:true};
+        const host=recoveryHost(db,run);
+        assert.ok(host.start(owner,inventory));
+        const pending=inventory.filter((_,i)=>!(mask & (1<<i)));
+        for(const id of inventory)if(!pending.includes(id))assert.ok(host.confirm(reviewer,id));
+        const resumed=recoveryHost(db,run);
+        assert.deepEqual(resumed.pending(reviewer),pending);
+        assert.equal(resumed.verifyEmpty(reviewer),false);
+        for(const id of pending){
+            assert.equal(resumed.confirm({...reviewer,run:'previous'},id),false);
+            assert.equal(resumed.reopen(owner),null);
+            assert.ok(resumed.confirm(reviewer,id));
+            assert.equal(resumed.confirm(reviewer,id),false);
+        }
+        assert.ok(resumed.reopen(owner));
+        assert.equal(host.reopen(owner),null);
+    }
+});
