@@ -3,6 +3,7 @@
 import type { Absence, LeaveRequest, Message } from 'kvell/types';
 import type { Assignment } from './assignmentMessages.ts';
 import { validateFitness, type Fitness } from './fitness.ts';
+import { validClock } from './calendar.ts';
 import { breakPolicy } from './staffPlan.ts';
 
 export type Staff = { name:string; role:string; activity?:string; rotation?:number; headOf?:number };
@@ -39,7 +40,7 @@ function pairs(items:[string,unknown][]) {
 export function readState(value:unknown, department:string):StaffingState {
     const s=value as StaffingState;
     check(s?.version===1 && s.department===department && date(s.first) && Array.isArray(s.commands));
-    check(text(s.camp) && text(s.start) && text(s.end) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.start) && /^[0-4]\d:[0-5]\d$/.test(s.end) &&
+    check(text(s.camp) && validClock(s.start) && text(s.end) && /^[0-4]\d:[0-5]\d$/.test(s.end) &&
         breakPolicy(s.breaks,s.start,s.end));
     check(Array.isArray(s.units) && s.units.length && s.units.every(text));
     const unit=(n:number)=>index(n,s.units.length);

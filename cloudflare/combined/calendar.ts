@@ -31,18 +31,17 @@ export function departmentCalendar(weekdays: Weekdays, local = new Date()) {
     const dates = seasonFrom(Date.UTC(local.getFullYear(), local.getMonth(), start));
     const seasonDates = dates.map(date => date.toISOString().slice(0, 10));
     const weekDates = (w: number) => seasonDates.slice(slot(w), slot(w + 1));
-    const labelDay = (index: number) => dates[index].toLocaleDateString('en-US',
-        { month: 'short', day: 'numeric', weekday: 'short', timeZone: 'UTC' });
-    const weekDays = (w: number) => offsets.map(day => {
-        const date = dates[slot(w, day)];
-        return date.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + ' ' + date.getUTCDate();
+    const format = (index:number, options:Intl.DateTimeFormatOptions) =>
+        dates[index].toLocaleDateString('en-US', { ...options, timeZone:'UTC' });
+    const shortDate = { month:'short', day:'numeric' } as const;
+    const labelDay = (index:number) => format(index, {...shortDate, weekday:'short'});
+    const weekDays = (w:number) => offsets.map(day => {
+        const index = slot(w, day);
+        return format(index, {weekday:'short'}) + ' ' + dates[index].getUTCDate();
     });
-    const short = (index: number) => dates[index].toLocaleDateString('en-US',
-        { month: 'short', day: 'numeric', timeZone: 'UTC' });
     const lastSlot = (w: number) => slot(w + 1) - 1;
-    const weekRange = (w: number) => short(slot(w)) + '–' + short(lastSlot(w));
-    const weekdayName = (day: number) => dates[day].toLocaleDateString('en-US',
-        { weekday: 'long', timeZone: 'UTC' });
+    const weekRange = (w:number) => format(slot(w), shortDate) + '–' + format(lastSlot(w), shortDate);
+    const weekdayName = (day:number) => format(day, {weekday:'long'});
     function adjacent(index:number, view:string, direction:1|-1) {
         if (view!=='month') return index + direction * (view==='week' ? width : 1);
         const month = seasonDates[index].slice(0,7);
@@ -53,3 +52,5 @@ export function departmentCalendar(weekdays: Weekdays, local = new Date()) {
     return { seasonWeeks, offsets, adjacent, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
         labelDay, weekDays, lastSlot, weekRange, weekdayName };
 }
+
+export const validClock = (value:unknown) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);

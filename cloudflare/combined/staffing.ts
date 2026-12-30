@@ -3,7 +3,7 @@ import {expand,row,field,form,select,esc} from './controls.ts';
 import { editFitness, fitnessForm, validateFitness, readFitness, type Fitness } from './fitness.ts';
 import { openStorage } from './storage.ts';
 import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Conversation, type Command, type StaffingState } from './staffingState.ts';
-import { departmentCalendar } from './calendar.ts';
+import { departmentCalendar, validClock } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
 import { clockSpan, gridPeople, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
@@ -46,8 +46,8 @@ const department = document.documentElement.dataset['edition']!;
 const storage = import.meta.kvellInstalled ? await openStorage(department) : null;
 const saved = storage && storage.value!==null ? readState(storage.value,department) : null;
 const commands:Command[] = saved?.commands ?? [];
-const {posts}=profile;
-const { minimum, ideal, canImport } = profile;
+const { posts, minimum, ideal, canImport } = profile;
+export const campWords = profile.words;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
 let paint:{get:typeof read;pool:typeof readPool;coverage:typeof calculateCoverage;segments:typeof readSegments;post:typeof readPost} | undefined;
 const read=(key:number,i=0,d=0)=>engine.camp_read(key,i,d) >>> 0;
@@ -59,7 +59,7 @@ const el = (id: string) => document.getElementById(id)!;
 const err = [
     '',
     'Check this selection.',
-    profile.words.center+' is closed.',
+    campWords.center+' is closed.',
     'Refresh availability before assigning this person.',
     'Unavailable on Wednesday.',
     'Only the owner can do this.',
@@ -79,14 +79,14 @@ const { seasonWeeks, offsets, adjacent, slot, weekOf, dayOf, firstDay, seasonDat
     labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays,saved ? new Date(saved.first+'T12:00:00') : undefined);
 // Stored assignments use fixed slots. Never move them onto another week on reload.
 const initial = saved ? currentOpenDay() : firstDay;
-let week = weekOf(initial<0 ? seasonDates.length-1 : initial);
+const activeSlot = initial < 0 ? seasonDates.length - 1 : initial;
+let week = weekOf(activeSlot);
 let days = weekDays(week);
 const { roles, units, groups, jobs: seedJobs } = profile.example;
 let camp = profile.name,
     start = '08:30',
     end = '16:30',
     breaks = 0;
-export const campWords = profile.words;
 const staff: Staff[] = [];
 const log:Entry[]=saved?.log ?? [];
 function record(area:string,label:string,by=get(3)?'Owner':'Director'){
@@ -95,7 +95,7 @@ function record(area:string,label:string,by=get(3)?'Owner':'Director'){
 const absenceDetails=new Map(saved?.absenceDetails);
 const requests: LeaveRequest[] = saved?.requests ?? [{ id: 'request1', teacherId: '4', startDate: seasonDates[3], endDate: seasonDates[3], status: 'new', checked: true, source: 'manual', text: 'Please may I take '+weekdayName(3)+' off?' }];
 const messages: Message[] = saved?.messages ?? (posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
-    subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }]);
+    subject: campWords.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }]);
 let recorded=0;
 const describePlacement=placementHistory();
 function remember(seed=false) {
@@ -107,7 +107,7 @@ function remember(seed=false) {
         if(!seed)record(entry.area,entry.label);
     }
 }
-let day = initial<0 ? offsets.length-1 : dayOf(initial),
+let day = dayOf(activeSlot),
     page = 'home',
     message = '',
     pasted = '',
@@ -117,7 +117,6 @@ function add(person: Staff, home: number) {
     act(2, 0, home);
     staff.push(person);
 }
-const validClock=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const serviceTime=(time:string)=>end>='24:00' ? toTime(serviceMinute(toMinutes(time),toMinutes(start))) : time;
 const minutes=(time:string)=>serviceMinute(toMinutes(wallTime(time)),toMinutes(start));
 if(profile.overnight)act(28,toMinutes(start),toMinutes(end));
@@ -194,9 +193,10 @@ function dutyLabel(i:number,d:number){
 }
 function assignment(i:number,d:number,inactive='Not working this week'){
     if(!availableOn(i,d))return inactive;
-    if(placed(i,d)===off)return 'Time off';
+    const g=placed(i,d);
+    if(g===off)return 'Time off';
     if(busy(i,d))return 'Check availability';
-    return placed(i,d) ? itinerary(i,d) : dutyLabel(i,d)||'Unassigned';
+    return g ? itinerary(i,d) : dutyLabel(i,d)||'Unassigned';
 }
 const sharedPanel = (body = '') => '<div id="shared">' + body + '</div>';
 const renderList = <T>(items: readonly T[], render: (item:T, index:number)=>string) => items.map(render).join('');
@@ -213,37 +213,30 @@ const tab = (s: string, a: string, current: boolean) =>
 
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
 const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
+function activeResponsibility(p:Staff,i:number,d:number){
+    return duty(p) && availableOn(i,d) && (placed(i,d) || busy(i,d));
+}
 function pendingAssignments(k:number) {
-    return staff.flatMap((p,i)=>duty(p) && coveredBy(i,slot(week, k))<0 && working(i,k) && (job(i,k) || busy(i,slot(week, k))) ? [p] : []);
+    const d=slot(week,k);
+    return staff.filter((p,i)=>activeResponsibility(p,i,d) && coveredBy(i,d)<0);
 }
-function uncovered(k:number) {
-    return pendingAssignments(k).map(p=>roleName(p)+' · Needs review');
-}
-function onDuty(d: number) {
-    return staff.flatMap((p,i)=>{
-        const label=dutyLabel(i,slot(week, d));
-        return label && working(i,d) && !job(i,d) && !busy(i,slot(week, d)) ? [{label,name:p.name}] : [];
-    });
-}
-function planBlocked(){
-    return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,currentSlot()));
-}
-function currentBreak(){
-    return breakPolicy(breaks,start,end) ?? 'Check break length';
-}
+const uncovered = (k:number) => pendingAssignments(k).map(p=>roleName(p)+' · Needs review');
+const planBlocked = () => staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,currentSlot()));
+const currentBreak = () => breakPolicy(breaks,start,end) ?? 'Check break length';
 const plans=()=>staffPlan(dailyPlan());
 const absentNames=(d:number)=>staff.filter((_,i)=>placed(i,d)===off).map(p=>p.name);
 function dailyPlan(){
     const d=currentSlot();
+    const free=staff.flatMap(({name},i)=>working(i)&&!job(i)&&!busy(i,d) ? [{name,label:dutyLabel(i,d)}] : []);
     return {
         center:camp,date:labelDay(d),hours:clockSpan(start,end),breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
         groups:groups.map((g,k)=>{
             const {lowest,under,relief}=intervals(k+1,d);
             return {name:g.name,count:lowest,gaps:under,people:rosterNames(k+1,d,relief)};
         }),
-        duties:onDuty(day),uncovered:uncovered(day),
+        duties:free.filter(p=>p.label),uncovered:uncovered(day),
         absent:absentNames(d),
-        unassigned:staff.filter((_,i)=>working(i)&&!job(i)&&!dutyLabel(i,d)&&!busy(i,d)).map(p=>p.name),
+        unassigned:free.filter(p=>!p.label).map(p=>p.name),
     };
 }
 function roster() {
@@ -270,15 +263,14 @@ function matrix() {
     }));
 }
 let wholeWeek = false;
-function missingGroups(d: number) {
-    return groups.flatMap((_, k) => intervals(k+1,slot(week, d)).under.length ? [String(k + 1)] : []);
+function missingGroups(d=currentSlot()) {
+    return groups.flatMap((_, k) => intervals(k+1,d).under.length ? [k+1] : []);
 }
 const busy = (i:number,d:number) => get(7,i) || (get(6,i) && dayOf(d)===2);
 function readPool(d:number){return poolDay(profile.room,seasonDates[d],start,end);}
 function pool(d:number){return (paint?.pool??readPool)(d);}
 const reliefNames=(g:number,d:number)=>pool(d).staff.filter(t=>t.group===g).map(t=>t.name);
 const partialFor=(g:number,d:number)=>pool(d).partial.filter(s=>s.group===g-1);
-const rosterRelief=(g:number,d:number)=>intervals(g,d).relief;
 function readSegments(id:number,d:number){
     const primary=placed(id,d);
     if(primary===off)return [];
@@ -301,15 +293,13 @@ function readSegments(id:number,d:number){
 function itinerary(i:number,d:number){
     return segments(i,d).map(s=>groups[s.group-1].name+s.label).join(', ');
 }
-function rosterNames(g:number,d:number,relief=rosterRelief(g,d)){
+function rosterNames(g:number,d:number,relief=intervals(g,d).relief){
     return staff.flatMap((p,i)=>segments(i,d).filter(s=>s.group===g).map(s=>p.name+s.label)).concat(relief);
 }
 function weeklyCount(g:number){
-    const local=staff.filter((_,i)=>offsets.some(j=>segments(i,slot(week,j)).some(s=>s.group===g)));
-    const shared=offsets.flatMap(j=>{
-        const d=slot(week,j);
-        return reliefNames(g,d).concat(partialFor(g,d).map(s=>s.name+' (shared)'));
-    });
+    const dates=offsets.map(j=>slot(week,j));
+    const local=staff.filter((_,i)=>dates.some(d=>segments(i,d).some(s=>s.group===g)));
+    const shared=dates.flatMap(d=>reliefNames(g,d).concat(partialFor(g,d).map(s=>s.name+' (shared)')));
     return local.length+new Set(shared).size;
 }
 function requirement(g:number){
@@ -317,8 +307,8 @@ function requirement(g:number){
         {base:minimum,at:serviceTime(posts!.peak.start),peak:posts!.peak.need};
 }
 function readPost(g:number,d:number){
-    return staff.flatMap((p,i)=>availableOn(i,d) && !busy(i,d) ?
-        segments(i,d).filter(s=>s.group===g).map(s=>({...s,name:p.name})):[]);
+    return staff.flatMap(({name},i)=>availableOn(i,d) && !busy(i,d) ?
+        segments(i,d).filter(s=>s.group===g).map(s=>({...s,name})):[]);
 }
 function postStaff(g:number,d:number){return (paint?.post ?? readPost)(g,d);}
 function calculateCoverage(g:number,d:number){
@@ -396,16 +386,16 @@ function relief() {
             return note?row(person(i),note):'';
         }).join('');
         const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),sessions:session?.post===k+1 ? sessions(d) : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
-        const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
-            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
+        const clearances=renderList(profile.restrictions,({post})=>row(esc(groups[post-1].name)+' · Clearance required',
+            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff'));
         return card('Post coverage',clearances+notes+
             deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible,
                 canExtend:(id,gap)=>covering(id,d)<0 &&
                     !segments(id,d).some(s=>s.start<gap.end && s.end>gap.start) &&
                     !postPresence(id,gap,...training(d)).note},pendingShifts));
     }
-    const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
-    const shortages=missingGroups(day).map(Number).map(g=>{
+    const duties=renderList(staff,(p,i)=>activeResponsibility(p,i,d) ? dutyRow(i,d) : '');
+    const shortages=renderList(missingGroups(),g=>{
         const candidates=staff.flatMap((p,i)=>{
             const source=job(i);
             if(!campPlacement(p.role).relief||covering(i,d)>=0||!working(i)||busy(i,d)||source===off||source===g)return [];
@@ -415,13 +405,13 @@ function relief() {
             return [{i,rank,source,decision}];
         }).sort((a,b)=>Number(a.decision==='review')-Number(b.decision==='review') || a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
         const options=candidates.map(({i,source,decision})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
-            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(rosterRelief(source,d)).join(', ')+')':'')+
+            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(intervals(source,d).relief).join(', ')+')':'')+
             (decision==='review' ? 'Refresh shared staffing before moving. '+btn('Review in Coverage','edit:'+day) : btn('Assign '+person(i),'relief:'+i+':'+g))));
         return '<div data-group-relief="'+g+'">'+card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
             (!options.length?'<p>No free counselor or '+campWords.room+' with a spare. Check assignments in Coverage.</p>':''))+'</div>';
     });
-    return shortages.join('')+(duties.length?records('Coverage · '+labelDay(d),duties.join('')):'');
+    return shortages+(duties?records('Coverage · '+labelDay(d),duties):'');
 }
 // Only successful local coverage moves start a thread. One person, one calendar day.
 const conversations=saved ? restoreThreads(saved) : new Map<string,Conversation>();
@@ -492,7 +482,7 @@ function reconcile(){
 function impact(i:number,target:number,span:boolean) {
     const warnings:string[]=[];
     for(const k of span?offsets:[day]){
-        const source=job(i,k), d=slot(week, k);
+        const d=slot(week,k), source=placed(i,d);
         if(target && (busy(i,d)||source===off)) return ''; // engine refuses the entire move
         if(source===target || source===off)continue;
         if(source && !busy(i,d)) {
@@ -516,14 +506,15 @@ function impact(i:number,target:number,span:boolean) {
 }
 // The common Coverage grid consumes the Camp engine's headcount, never a child ratio.
 function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
+    const d=currentSlot();
     const hours={open:wallTime(window.start),close:window.end==='24:00'?window.end:wallTime(window.end)};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
-        const d=currentSlot(),g=k+1;
+        const g=k+1;
         const shifts=intervals(g,d);
         const staffNames=gridPeople(window,postStaff(g,d),pool(d).staff.filter(t=>t.group===g),partialFor(g,d));
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
-        return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
+        return {kind:'room',roomId:String(g),name,hours,needUnknown:null,required,
             staffing,under,staffNames,
             overrides:[],noLead:[]};
     })};
@@ -536,12 +527,12 @@ function board() {
     if(coverageView!=='rooms')return sharedPanel();
     const {partial}=pool(currentSlot());
     const gaps = renderList(days, (label,d) => {
-        const missing = missingGroups(d);
-        return missing.length ? row(missing.map(id => group(Number(id))).join(', '), btn('View '+label,'edit:'+d)) : '';
+        const missing = missingGroups(slot(week,d));
+        return missing.length ? row(missing.map(group).join(', '), btn('View '+label,'edit:'+d)) : '';
     });
     const link = 'kv-link kv-focus';
     const switchView = viewDay ? btn('Placements','layout:0',link) : btn('Back to day','layout:1');
-    const tools = '<div class="kv-actions" data-open-places="'+missingGroups(day).length+'">'+
+    const tools = '<div class="kv-actions" data-open-places="'+missingGroups().length+'">'+
         switchView+(profile.shared ? btn('Shared staffing','room',link) : '')+'</div>';
     const scope = '<div class="kv-actions">'+tab('This day','scope:0',!wholeWeek)+tab('Whole week','scope:1',wholeWeek)+'</div>';
     const shifts = renderList(partial, t => row(t.name,esc(groups[t.group].name)+' · '+t.window));
@@ -554,28 +545,28 @@ function placementDays(i:number,w:number){
     const today=localToday();
     const first=seasonDates.findIndex((date,d)=>weekOf(d)===w && date>=today);
     const mask=first<0?0:get(20,i,first);
-    const dates=weekDates(w).flatMap((_,k)=>mask&(1<<k)?[slot(w, k)]:[]);
+    const dates=offsets.flatMap(k=>mask&(1<<k)?[slot(w,k)]:[]);
     return {first,mask,dates};
 }
 function placementChoices(i:number){
     const home=get(8,i);
     if(!home)return '';
-    const options=seasonWeeks.map(w=>{
+    const options=renderList(seasonWeeks,w=>{
         const {first,mask,dates}=placementDays(i,w);
         if(!mask)return '';
         const range=dates.length===offsets.length ? labelDay(first)+' – '+labelDay(lastSlot(w)) : dates.map(labelDay).join(', ');
         return row('Week '+(w+1)+' · '+range,
             btn('Assign '+dates.length+(dates.length===1?' day':' days'),'placeOpen:'+i+':'+w+':'+home+':'+mask));
-    }).join('');
+    });
     return options?'<div data-fill>'+expand('Assign open days',group(home),options)+'</div>':'';
 }
 function edit(i: number) {
     const p = staff[i];
-    const weeks = seasonWeeks.map(w => {
+    const weeks = renderList(seasonWeeks,w => {
         const current = !p || availableOn(i,slot(w));
         const date = labelDay(slot(w));
         return `<button class="kv-button kv-chip" type="button" data-week-index="${w}" aria-pressed="${current}" aria-label="Week ${w+1}, ${date}">${w+1} · ${date.slice(5)}</button>`;
-    }).join('');
+    });
     return form(
         'staff:' + i,
         field('Name', 'name', p?.name) +
@@ -825,6 +816,10 @@ function absences():Absence[]{
         return [{teacherId:String(i+1),date,...absenceDetail(absenceDetails,key)}];
     }));
 }
+function cancelAbsence(i:number,d:number){
+    act(busy(i,d) ? 16 : 18, i, 0, d);
+    absenceDetails.delete(i+'-'+d);
+}
 function saveLeave(edits:LeaveEdit[],by?:string){
     const before=absences();
     const plan=planLeave(edits,{dates:seasonDates,requests,absences:before,
@@ -836,8 +831,7 @@ function saveLeave(edits:LeaveEdit[],by?:string){
     for(const a of before){
         if(next.has(key(a)))continue;
         const i=Number(a.teacherId)-1,d=seasonDates.indexOf(a.date);
-        act(busy(i,d)?16:18,i,0,d);
-        absenceDetails.delete(key(a));
+        cancelAbsence(i,d);
         focus??=d;
     }
     for(const a of plan.absences){
@@ -979,16 +973,16 @@ function screenModel(target: HTMLElement | null) {
     };
     const closed = isClosed();
     const summaries = days.map((_, d) => {
-        const missing = missingGroups(d);
+        const missing = missingGroups(slot(week,d));
         const absent = staff.flatMap((_, i) => job(i, d) === off ? [String(i + 1)] : []);
         const away = absent.length;
         const checks = pendingAssignments(d).map(p=>p.name+' · '+duty(p));
         return {
             date: date(d),
-            missing, absent, checks,
+            missing:missing.map(String), absent, checks,
             openings: page === 'home' && !closed ? missing.flatMap(roomId =>
-                intervals(Number(roomId), slot(week,d)).under.map(({start,end,short}) =>
-                    ({roomId,start,end,short}))) : undefined,
+                intervals(roomId, slot(week,d)).under.map(({start,end,short}) =>
+                    ({roomId:String(roomId),start,end,short}))) : undefined,
             line: (missing.length ? missing.length + ' below '+(posts?'target':minimum) : posts?'All posts covered':minimum+'+ per '+campWords.room) + ' · ' + away + ' absent'+(checks.length?' · '+checks.length+' to check':''),
             chosen: d === day,
         };
@@ -1013,25 +1007,23 @@ function screenModel(target: HTMLElement | null) {
             const edit=++settingsEdit;
             const name=values.name.trim();
             const notice=el('notice');
-            if(!name||!validClock(values.start)||!validClock(values.end)||values.start===values.end||
-                (!profile.overnight && values.start>values.end)){
-                notice.textContent=profile.overnight?'Enter a name and different opening and closing times.':'Enter a name and valid hours with a later closing time. Changes were not saved.';
+            function refuse(reason:string){
+                notice.textContent=reason;
                 return false;
             }
+            if(!name||!validClock(values.start)||!validClock(values.end)||values.start===values.end||
+                (!profile.overnight && values.start>values.end))
+                return refuse(profile.overnight?'Enter a name and different opening and closing times.':'Enter a name and valid hours with a later closing time. Changes were not saved.');
             const open=toMinutes(values.start),close=serviceMinute(toMinutes(values.end),open);
             const closing=toTime(close);
-            if(!breakPolicy(values.breaks,values.start,closing)){
-                notice.textContent='Choose a break shorter than the working day. Changes were not saved.';
-                return false;
-            }
+            if(!breakPolicy(values.breaks,values.start,closing))
+                return refuse('Choose a break shorter than the working day. Changes were not saved.');
             if (fitness) {
                 try { validateFitness(fitness,values.start,closing,staff); }
-                catch (error) { notice.textContent=(error as Error).message; return false; }
+                catch (error) { return refuse((error as Error).message); }
             }
-            if(posts && engine.desk_hours(open,close)){
-                notice.textContent='These hours would cut off a saved shift. Edit the shift first.';
-                return false;
-            }
+            if(posts && engine.desk_hours(open,close))
+                return refuse('These hours would cut off a saved shift. Edit the shift first.');
             if(name!==camp||start!==values.start||end!==closing||breaks!==values.breaks){
                 camp=name;
                 start=values.start;
@@ -1051,7 +1043,7 @@ function screenModel(target: HTMLElement | null) {
         history:log, coverageView, initialDay:seasonDates[currentOpenDay()]??localToday(),currentDate:localToday(),
         season:{dates:seasonDates,title:labelDay(0)+' – '+labelDay(seasonDates.length-1)},
         assignmentDays:page==='day' && !closed && coverageView!=='rooms' ? Object.fromEntries(seasonDates.map((dt,d)=>[dt,{
-            missing:groups.filter((_,k)=>intervals(k+1,d).under.length).map(g=>g.name),
+            missing:missingGroups(d).map(g=>groups[g-1].name),
             out:absentNames(d)
         }])):undefined,
         receipt:receipt && {roomId:String(receipt.group),label:receipt.label,undo:!!receipt.restore,date:receipt.date},
@@ -1214,6 +1206,9 @@ async function copySummary(summary:string){
     }
     if(button?.isConnected)el('notice').textContent=notice;
 }
+function scheduleNotice(text:string,...dates:number[]){
+    return text+(dates.some(d=>seasonDates[d]>=localToday())?'. Check To send.':'.');
+}
 function saveDesk(parts:string[],val:(key:string)=>string){
     const [op,x,y,z,key='0']=parts;
     const g=Number(op==='need'||op==='relieve'?x:y),d=currentSlot();
@@ -1284,7 +1279,7 @@ function saveDesk(parts:string[],val:(key:string)=>string){
     },from);
     const text=staff[i].name+' · '+labelDay(d)+' · '+itinerary(i,d);
     if(!relief && before.place!==destination(i,d).place)record('Schedules',text);
-    return text+(seasonDates[d]>=localToday()?'. Check To send.':'.');
+    return scheduleNotice(text,d);
 }
 // Validate the whole series before touching a dated shift. Preserve callouts,
 // split shifts and director changes.
@@ -1334,10 +1329,10 @@ function action(a: string, f = new FormData()) {
         message=text;
         if(area)record(area,text+(detail!==undefined?' · '+detail:''));
         show();
-        if(page==='rooms' && (lastHome || (op==='undo-home' && homeMove))) {
-            const move=lastHome ?? homeMove;
+        const move=op==='undo-home'?homeMove:lastHome;
+        if(page==='rooms' && move){
             const board=el('content').querySelector('c-kvell-rooms')?.shadowRoot?.querySelector('c-kvell-usual-rooms') as (HTMLElement & {cardName(id:string):HTMLElement|null})|null;
-            if(move)queueMicrotask(()=>{
+            queueMicrotask(()=>{
                 const button=board?.cardName(String(move.person+1));
                 button?.focus({preventScroll:true});
                 button?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -1346,254 +1341,245 @@ function action(a: string, f = new FormData()) {
             el('content').querySelector<HTMLButtonElement>('[data-action="disable"]')?.focus();
         }else if (!receipt && (message || op === 'go' || op === 'edit')) window.scrollTo(0, 0);
     }
-    switch (op) {
-        case 'revert':
-            if(!last?.restore || page!=='day')return;
-            last.restore();
-            receipt={group:last.group,date:last.date,label:'Assignment undone'};
-            return finish();
-        case 'editgroup':
-        case 'editunit':
-            editingGroup = { kind: op === 'editgroup' ? 'group' : 'unit', index: i, unit: Number(y ?? 1) - 1 };
-            page = 'rooms';
-            return finish();
-        case 'closegroup': editingGroup = null; return finish();
-        case 'go':
-            if (!isRoute(x) || (x === 'people' && !get(3))) return;
-            coverageView='rooms';
-            viewDay=true;
-            editingGroup = null;
-            selected = -1;
-            wholeWeek = false;
-            page = x;
-            pending = -1;
-            batch = [];
-            return finish();
-        case 'week': {
-            const today = currentOpenDay();
-            focusDay(i===weekOf(today) ? today : slot(i));
-            return finish();
-        }
-        case 'layout':
-            viewDay=i===1;
+    if(op==='print'||op==='copy'){
+        if(page==='tosend')void outputPlan(plans().summary,op);
+        return;
+    }
+    if(op==='disable'){
+        const button=el('content').querySelector<HTMLButtonElement>('[data-action="disable"]');
+        if(button)void disableDepartment(button);
+        return;
+    }
+    if(op==='revert'){
+        if(!last?.restore || page!=='day')return;
+        last.restore();
+        receipt={group:last.group,date:last.date,label:'Assignment undone'};
+    }else if(op==='editgroup'||op==='editunit'){
+        editingGroup={kind:op==='editgroup'?'group':'unit',index:i,unit:Number(y??1)-1};
+        page='rooms';
+    }else if(op==='closegroup')editingGroup=null;
+    else if(op==='go'||op==='edit'){
+        if(op==='go'){
+            if(!isRoute(x)||(x==='people'&&!get(3)))return;
+            editingGroup=null;
+            selected=-1;
+            pending=-1;
             wholeWeek=false;
-            return finish();
-        case 'scope': wholeWeek = i === 1; return finish();
-        case 'editstaff':
-            selected = i;
-            page = 'teachers';
-            return finish();
-        case 'day':
-        case 'edit':
-            if (op==='edit') {
-                coverageView='rooms';
-                viewDay=true;
-                page='day';
-            }
-            day = i;
-            return finish();
-        case 'access':
-            act(13, 0, 1 - get(3));
-            if (!get(3) && page === 'people') page = 'home';
-            pending = -1;
-            return finish();
-        case 'print':
-        case 'copy': {
-            if(page==='tosend')void outputPlan(plans().summary,op);
-            return;
+            batch=[];
+            page=x;
+        }else{
+            day=i;
+            page='day';
         }
-        case 'match':
-            if(page!=='people' || !get(3) || isClosed() || !exampleJobs[i] || get(6,i))throw new Error(err[8]);
-            pending = i;
-            return finish();
-        case 'decline': pending = -1; return finish();
-        case 'link':
-            if (page!=='people' || !exampleJobs[i] || pending !== i) throw new Error(err[8]);
-            act(4, i, 1);
-            pending = -1;
+        coverageView='rooms';
+        viewDay=true;
+    }else if(op==='week'){
+        const today=currentOpenDay();
+        focusDay(i===weekOf(today)?today:slot(i));
+    }else if(op==='layout'){
+        viewDay=i===1;
+        wholeWeek=false;
+    }else if(op==='scope')wholeWeek=i===1;
+    else if(op==='editstaff'){
+        selected=i;
+        page='teachers';
+    }else if(op==='day')day=i;
+    else return manageStaffing();
+    finish();
+
+    function manageStaffing(){
+        if(op==='match'){
+            if(page!=='people'||!get(3)||isClosed()||!exampleJobs[i]||get(6,i))throw new Error(err[8]);
+            pending=i;
+        }else if(op==='access'){
+            act(13,0,1-get(3));
+            if(!get(3)&&page==='people')page='home';
+            pending=-1;
+        }else if(op==='decline')pending=-1;
+        else if(op==='link'){
+            if(page!=='people'||!exampleJobs[i]||pending!==i)throw new Error(err[8]);
+            act(4,i,1);
+            pending=-1;
             return finish('Linked. Refresh availability before assigning.');
-        case 'refresh':
-            act(6, i);
-            return finish('Availability refreshed. Wednesday is unavailable.' +
-                (job(i, 2) > 0 && job(i, 2) !== off ? ' Reassign Wednesday coverage.' : ''));
-        case 'stale':
-            act(5, i);
+        }else if(op==='refresh'){
+            act(6,i);
+            const wednesday=job(i,2);
+            return finish('Availability refreshed. Wednesday is unavailable.'+
+                (wednesday>0 && wednesday!==off?' Reassign Wednesday coverage.':''));
+        }else if(op==='stale'){
+            act(5,i);
             return finish('Assignments blocked until refreshed.');
-        case 'recover':
+        }else if(op==='recover'){
             act(7);
-            pending = -1;
-            return finish();
-        case 'restore':
-            act(8, i, 1);
-            return finish();
-        case 'reopen':
+            pending=-1;
+        }else if(op==='restore')act(8,i,1);
+        else if(op==='reopen'){
             act(9);
             return finish('Reopened. Refresh linked staff before assigning.');
-        case 'review':
+        }else if(op==='review'){
             act(10);
             reviewedWork=workKey(upcoming());
             return finish('Review complete. Disable below or continue scheduling.');
-        case 'disable': {
-            const button=el('content').querySelector<HTMLButtonElement>('[data-action="disable"]');
-            if(button)void disableDepartment(button);
-            return;
-        }
-        case 'enable':
+        }else if(op==='enable'){
             act(12);
             record('Setup',profile.words.center+' enabled');
-            return finish();
-        default:
-            if (isClosed()) throw new Error(err[2]);
-            if (['group', 'unit', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
-            switch (op) {
-                case 'clearance': {
-                    const post=Number(y), grant=Number(z);
-                    if(page!=='people'||!get(3)||!staff[i]||!profile.restrictions.some(r=>r.post===post))throw new Error(err[5]);
-                    if(grant!==Number(!eligible(i,post)))throw new Error('Review the current clearance first.');
-                    const code=engine.change(29,i,post,grant);
-                    if(code)throw new Error(code===11?'Remove the home post and all shifts here, including those held during time off, before revoking clearance.':err[code]);
-                    return finish(staff[i].name+' · '+groups[post-1].name+' clearance '+(grant?'granted.':'revoked.'),'Setup');
-                }
-                case 'placeOpen': {
-                    const w=Number(y), home=Number(z), expected=Number(expectedMask);
-                    const {first,mask,dates}=placementDays(i,w);
-                    if(page!=='teachers'||selected!==i||!seasonWeeks.includes(w)||!mask||mask!==expected||
-                        home!==get(8,i)||!el('content').querySelector('[data-fill]:not([hidden])'))
-                        throw new Error('Review the saved job and open days again.');
-                    trackChanges(i,dates,()=>act(26,i,mask,first));
-                    return finish(staff[i].name+' · '+groups[home-1].name+' · Week '+(w+1)+' · '+dates.length+
-                        (dates.length===1?' day':' days')+'. Check To send.');
-                }
-                case 'home': {
-                    const before=get(8,i), after=+val('group');
-                    act(14,i,after);
-                    if(page==='rooms' && before!==after)lastHome={person:i,before,after};
-                    return finish('Home '+campWords.room+' updated. Daily coverage is unchanged.','Teachers',name || undefined);
-                }
-                case 'undo-home': {
-                    if(page!=='rooms'||!homeMove||get(8,homeMove.person)!==homeMove.after)return;
-                    act(14,homeMove.person,homeMove.before);
-                    return finish('Placement undone. Daily coverage is unchanged.');
-                }
-                case 'release-duty':
-                    act(25,i,0,currentSlot());
-                    return finish('Cover released. Review this duty.');
-                case 'duty': {
-                    const d=currentSlot(),sub=Number(val('sub'));
-                    if(!val('sub') || !dutyChoices(d).some(o=>o.i===sub))throw new Error(err[10]);
-                    trackChanges(sub,[d],()=>act(24,i,sub,d));
-                    const label=labelDay(d)+' · '+staff[sub].name+' covering '+duty(staff[i])+' for '+staff[i].name;
-                    record('Schedules',label);
-                    dutyLog.set(i+':'+d,{holder:i,sub,d,label});
-                    return finish(label+'.'+(seasonDates[d]>=localToday()?' Check To send.':''));
-                }
-                case 'relief': {
-                    const g=Number(y), d=currentSlot();
-                    if(!groups[g-1] || !campPlacement(staff[i]?.role).relief)throw new Error(err[1]);
-                    const previous=job(i);
-                    const cover=staffingCover({kind:'group',person:i,target:g,date:seasonDates[d],start,end});
-                    trackChanges(i,[d],()=>act(19,cover.person,cover.target,d));
-                    assigned(i,d,g,()=>act(3,i,previous,d));
-                    return finish(staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day]+'.'+(seasonDates[d]>=localToday()?' Check To send.':''));
-                }
-                case 'proceed':
-                case 'assign': {
-                    const g=Number(y??val('group')), span=(z??val('span'))==='1';
-                    const warning=impact(i,g,span);
-                    if(op==='assign' && warning){
-                        review=card('Review '+person(i)+' → '+group(g),'<p>'+warning+'</p><div class="kv-actions">'+
-                            btn('Move anyway','proceed:'+i+':'+g+':'+Number(span))+btn('Keep placement','day:'+day)+'</div>');
-                        return finish('Review the effect on coverage before moving.');
-                    }
-                    const moved=(span?offsets:[day]).filter(k=>job(i,k)!==g).map(k=>slot(week,k));
-                    trackChanges(i,moved,()=>span ? act(15,i,g,slot(week)) : act(3,i,g,currentSlot()));
-                    return finish('Assignment updated.'+(moved.some(d=>seasonDates[d]>=localToday())?' Check To send.':''));
-                }
-                case 'away':
-                    act(3, i, off, currentSlot());
-                    return finish(staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,currentSlot())-1]?.name ?? roleName(staff[i])));
-                case 'clear':
-                    act(busy(i,currentSlot()) ? 16 : 18, i, 0, currentSlot());
-                    absenceDetails.delete(i+'-'+(currentSlot()));
-                    return finish('Time off canceled. '+assignment(i,currentSlot())+'.');
-                case 'fitness': {
-                    if (!fitness || page!=='setup') throw new Error(err[1]);
-                    const next=validateFitness(readFitness(f),start,end,staff);
-                    updateClasses(next);
-                    return finish('Fitness schedule updated. Review Coverage.','Setup',next.sessions.map(t=>t.label).join(', '));
-                }
-                case 'staff': {
-                    const role=roles[Number(val('role'))], g=Number(val('group')), mask=Number(val('mask'));
-                    if(!role || !Number.isInteger(g) || g<0 || g>groups.length) throw new Error(err[1]);
-                    if(!mask)throw new Error('Choose at least one working week.');
-                    if (fitness?.training.some(t=>t.person===i && t.days.length) && role!=='Trainer') throw new Error('Choose another trainer in Setup before changing this role.');
-                    const next:Staff={name,role};
-                    if(role==='Specialist' && val('activity')) next.activity=val('activity');
-                    if(role==='Unit head' && Number(val('head'))){
-                        const index=Number(val('head'))-1;
-                        if(!units[index]) throw new Error(err[1]);
-                        next.headOf=index;
-                    }
-                    const prior=staff[i];
-                    if(prior?.role===role && prior.rotation!==undefined)next.rotation=prior.rotation;
-                    if(prior && prior.name===name && prior.role===role && next.activity===prior.activity &&
-                        next.headOf===prior.headOf && g===get(8,i) &&
-                        seasonWeeks.every(w=>availableOn(i,slot(w))===Boolean(mask&(1<<w)))){
-                        el('content').querySelectorAll<HTMLElement>('[data-fill],[data-personal]').forEach(node=>node.hidden=false);
-                        el('notice').textContent='No changes to save.';
-                        return;
-                    }
-                    const changedDuty=(prior?duty(prior):'')!==duty(next) || prior?.headOf!==next.headOf;
-                    if(prior && (changedDuty || prior.role!==role) &&
-                        seasonDates.some((_,d)=>coveredBy(i,d)>=0 || covering(i,d)>=0)) throw new Error(err[10]);
-                    act(val('confirmed')==='yes'?22:21,i,g,mask);
-                    if(changedDuty)act(23,i,Number(Boolean(duty(next))));
-                    staff[i]=next;
-                    return finish(cap(campWords.teachers)+' saved. '+roleName(next)+' · Weeks '+seasonWeeks.filter(w=>mask&(1<<w)).map(w=>w+1).join(', '),'Teachers',name || undefined);
-                }
-                case 'unit':
-                    if (units.some((u, k) => k !== i && u.toLowerCase() === name.toLowerCase()))
-                        throw new Error('That '+campWords.ageGroup+' already exists.');
-                    if(staff.some((p,n)=>p.headOf===i && seasonDates.some((_,d)=>coveredBy(n,d)>=0)))throw new Error(err[10]);
-                    units[i] = name;
-                    editingGroup = null;
-                    return finish(cap(campWords.ageGroup)+' saved.','Rooms',name || undefined);
-                case 'group':
-                    if (
-                        ['unassigned', 'time off'].includes(name.toLowerCase()) ||
-                        groups.some((g, k) => k !== i && g.name.toLowerCase() === name.toLowerCase())
-                    )
-                        throw new Error('Choose a unique '+campWords.room+' name.');
-                    if (!Number.isInteger(+val('unit')) || !units[+val('unit')]) throw new Error(err[1]);
-                    if (i === groups.length) act(1);
-                    groups[i] = { name, unit: +val('unit') };
-                    editingGroup = null;
-                    return finish(cap(campWords.room)+' saved.','Rooms',name || undefined);
-                case 'example':
-                case 'paste':
-                    pasted = op==='example' ? 'Alex Reed\tUnit head\t'+groups[0].name+'\nSam Lee\tCounselor' : String(f.get('rows') ?? '');
-                    batch = [];
-                    batch = staffRows(pasted,{room:campWords.room,roles,groups:picks()});
-                    return finish();
-                case 'commit': {
-                    if (!batch.length) throw new Error('Check the rows first.');
-                    const accepted = batch.map((b, n) => {
-                        const r = val('role' + n),
-                            g = val('group' + n);
-                        if (!r || !g || !roles[+r] || !picks()[+g])
-                            throw new Error('Check the role and '+campWords.room+' on row ' + (n + 1) + '. Nothing added.');
-                        return { name: b.name, role: roles[+r], group: +g };
-                    });
-                    accepted.forEach(({group,...person}) => add(person,group));
-                    pasted = '';
-                    batch = [];
-                    page = 'teachers';
-                    return finish(accepted.length + ' jobs added. No links created.','Teachers',name || undefined);
-                }
-                default:
-                    if(!['remove','split','leg','shift','need','relieve'].includes(op))return;
-                    return finish(saveDesk(parts,val));
+        }else return save();
+        finish();
+    }
+    function save(){
+        if (isClosed()) throw new Error(err[2]);
+        if (['group', 'unit', 'staff'].includes(op) && !name) throw new Error('Enter a name.');
+        const d=currentSlot();
+        switch (op) {
+            case 'clearance': {
+                const post=Number(y), grant=Number(z);
+                if(page!=='people'||!get(3)||!staff[i]||!profile.restrictions.some(r=>r.post===post))throw new Error(err[5]);
+                if(grant!==Number(!eligible(i,post)))throw new Error('Review the current clearance first.');
+                const code=engine.change(29,i,post,grant);
+                if(code)throw new Error(code===11?'Remove the home post and all shifts here, including those held during time off, before revoking clearance.':err[code]);
+                return finish(staff[i].name+' · '+groups[post-1].name+' clearance '+(grant?'granted.':'revoked.'),'Setup');
             }
+            case 'placeOpen': {
+                const w=Number(y), home=Number(z), expected=Number(expectedMask);
+                const {first,mask,dates}=placementDays(i,w);
+                if(page!=='teachers'||selected!==i||!seasonWeeks.includes(w)||!mask||mask!==expected||
+                    home!==get(8,i)||!el('content').querySelector('[data-fill]:not([hidden])'))
+                    throw new Error('Review the saved job and open days again.');
+                trackChanges(i,dates,()=>act(26,i,mask,first));
+                return finish(staff[i].name+' · '+groups[home-1].name+' · Week '+(w+1)+' · '+dates.length+
+                    (dates.length===1?' day':' days')+'. Check To send.');
+            }
+            case 'home': {
+                const before=get(8,i), after=+val('group');
+                act(14,i,after);
+                if(page==='rooms' && before!==after)lastHome={person:i,before,after};
+                return finish('Home '+campWords.room+' updated. Daily coverage is unchanged.','Teachers',name || undefined);
+            }
+            case 'undo-home': {
+                if(page!=='rooms'||!homeMove||get(8,homeMove.person)!==homeMove.after)return;
+                act(14,homeMove.person,homeMove.before);
+                return finish('Placement undone. Daily coverage is unchanged.');
+            }
+            case 'release-duty':
+                act(25,i,0,d);
+                return finish('Cover released. Review this duty.');
+            case 'duty': {
+                const sub=Number(val('sub'));
+                if(!val('sub') || !dutyChoices(d).some(o=>o.i===sub))throw new Error(err[10]);
+                trackChanges(sub,[d],()=>act(24,i,sub,d));
+                const label=labelDay(d)+' · '+staff[sub].name+' covering '+duty(staff[i])+' for '+staff[i].name;
+                record('Schedules',label);
+                dutyLog.set(i+':'+d,{holder:i,sub,d,label});
+                return finish(scheduleNotice(label,d));
+            }
+            case 'relief': {
+                const g=Number(y);
+                if(!groups[g-1] || !campPlacement(staff[i]?.role).relief)throw new Error(err[1]);
+                const previous=job(i);
+                const cover=staffingCover({kind:'group',person:i,target:g,date:seasonDates[d],start,end});
+                trackChanges(i,[d],()=>act(19,cover.person,cover.target,d));
+                assigned(i,d,g,()=>act(3,i,previous,d));
+                return finish(scheduleNotice(staff[i].name+' assigned to '+groups[g-1].name+' · '+days[day],d));
+            }
+            case 'proceed':
+            case 'assign': {
+                const g=Number(y??val('group')), span=(z??val('span'))==='1';
+                const warning=impact(i,g,span);
+                if(op==='assign' && warning){
+                    review=card('Review '+person(i)+' → '+group(g),'<p>'+warning+'</p><div class="kv-actions">'+
+                        btn('Move anyway','proceed:'+i+':'+g+':'+Number(span))+btn('Keep placement','day:'+day)+'</div>');
+                    return finish('Review the effect on coverage before moving.');
+                }
+                const moved=(span?offsets:[day]).filter(k=>job(i,k)!==g).map(k=>slot(week,k));
+                trackChanges(i,moved,()=>span ? act(15,i,g,slot(week)) : act(3,i,g,d));
+                return finish(scheduleNotice('Assignment updated',...moved));
+            }
+            case 'away':
+                act(3, i, off, d);
+                return finish(staff[i].name+' off · '+days[day]+' · '+(groups[get(16,i,d)-1]?.name ?? roleName(staff[i])));
+            case 'clear':
+                cancelAbsence(i,d);
+                return finish('Time off canceled. '+assignment(i,d)+'.');
+            case 'fitness': {
+                if (!fitness || page!=='setup') throw new Error(err[1]);
+                const next=validateFitness(readFitness(f),start,end,staff);
+                updateClasses(next);
+                return finish('Fitness schedule updated. Review Coverage.','Setup',next.sessions.map(t=>t.label).join(', '));
+            }
+            case 'staff': {
+                const role=roles[Number(val('role'))], g=Number(val('group')), mask=Number(val('mask'));
+                if(!role || !Number.isInteger(g) || g<0 || g>groups.length) throw new Error(err[1]);
+                if(!mask)throw new Error('Choose at least one working week.');
+                if (fitness?.training.some(t=>t.person===i && t.days.length) && role!=='Trainer') throw new Error('Choose another trainer in Setup before changing this role.');
+                const next:Staff={name,role};
+                if(role==='Specialist' && val('activity')) next.activity=val('activity');
+                if(role==='Unit head' && Number(val('head'))){
+                    const index=Number(val('head'))-1;
+                    if(!units[index]) throw new Error(err[1]);
+                    next.headOf=index;
+                }
+                const prior=staff[i];
+                if(prior?.role===role && prior.rotation!==undefined)next.rotation=prior.rotation;
+                if(prior && prior.name===name && prior.role===role && next.activity===prior.activity &&
+                    next.headOf===prior.headOf && g===get(8,i) &&
+                    seasonWeeks.every(w=>availableOn(i,slot(w))===Boolean(mask&(1<<w)))){
+                    el('content').querySelectorAll<HTMLElement>('[data-fill],[data-personal]').forEach(node=>node.hidden=false);
+                    el('notice').textContent='No changes to save.';
+                    return;
+                }
+                const changedDuty=(prior?duty(prior):'')!==duty(next) || prior?.headOf!==next.headOf;
+                if(prior && (changedDuty || prior.role!==role) &&
+                    seasonDates.some((_,d)=>coveredBy(i,d)>=0 || covering(i,d)>=0)) throw new Error(err[10]);
+                act(val('confirmed')==='yes'?22:21,i,g,mask);
+                if(changedDuty)act(23,i,Number(Boolean(duty(next))));
+                staff[i]=next;
+                return finish(cap(campWords.teachers)+' saved. '+roleName(next)+' · Weeks '+seasonWeeks.filter(w=>mask&(1<<w)).map(w=>w+1).join(', '),'Teachers',name || undefined);
+            }
+            case 'unit':
+            case 'group': {
+                const lower=name.toLowerCase(), unit=op==='unit';
+                const noun=unit?campWords.ageGroup:campWords.room;
+                if(unit){
+                    if(units.some((u,k)=>k!==i && u.toLowerCase()===lower))throw new Error('That '+noun+' already exists.');
+                    if(staff.some((p,n)=>p.headOf===i && seasonDates.some((_,d)=>coveredBy(n,d)>=0)))throw new Error(err[10]);
+                    units[i]=name;
+                }else{
+                    if(['unassigned','time off'].includes(lower)||groups.some((g,k)=>k!==i && g.name.toLowerCase()===lower))
+                        throw new Error('Choose a unique '+noun+' name.');
+                    const index=Number(val('unit'));
+                    if(!Number.isInteger(index)||!units[index])throw new Error(err[1]);
+                    if(i===groups.length)act(1);
+                    groups[i]={name,unit:index};
+                }
+                editingGroup=null;
+                return finish(cap(noun)+' saved.','Rooms',name);
+            }
+            case 'example':
+            case 'paste':
+                pasted = op==='example' ? 'Alex Reed\tUnit head\t'+groups[0].name+'\nSam Lee\tCounselor' : String(f.get('rows') ?? '');
+                batch = [];
+                batch = staffRows(pasted,{room:campWords.room,roles,groups:picks()});
+                return finish();
+            case 'commit': {
+                if (!batch.length) throw new Error('Check the rows first.');
+                const homes=picks();
+                const accepted = batch.map(({name}, n) => {
+                    const r = val('role' + n),
+                        g = val('group' + n);
+                    if (!r || !g || !roles[+r] || !homes[+g])
+                        throw new Error('Check the role and '+campWords.room+' on row ' + (n + 1) + '. Nothing added.');
+                    return { name, role: roles[+r], group: +g };
+                });
+                accepted.forEach(({group,...person}) => add(person,group));
+                pasted = '';
+                batch = [];
+                page = 'teachers';
+                return finish(accepted.length + ' jobs added. No links created.','Teachers',name || undefined);
+            }
+            default:
+                if(!['remove','split','leg','shift','need','relieve'].includes(op))return;
+                return finish(saveDesk(parts,val));
+        }
     }
 }
 function run(a: string, f?: FormData) {
@@ -1601,22 +1587,19 @@ function run(a: string, f?: FormData) {
         action(a, f);
     } catch (e) {
         if (/^(assign|proceed|home|relief|placeOpen):/.test(a)) show();
-        const failure=e instanceof Error ? e.message : 'Check this action.';
-        const error=el('content').querySelector<HTMLElement>('dialog[open] [role="alert"]');
-        if(error){
-            error.hidden=false;
-            error.textContent=failure;
-            return;
-        }
-        el('notice').textContent = failure;
-        el('notice').scrollIntoView({ block: 'nearest' });
+        const alert=el('content').querySelector<HTMLElement>('dialog[open] [role="alert"]');
+        const target=alert ?? el('notice');
+        target.textContent=e instanceof Error ? e.message : 'Check this action.';
+        if(alert)alert.hidden=false;
+        else target.scrollIntoView({block:'nearest'});
     }
 }
 el('workspace').addEventListener('submit', (e) => {
     e.preventDefault();
-    const target = e.target as HTMLFormElement;
-    if(target.dataset['action']?.startsWith('staff:')) return submitStaff(target,new FormData(target));
-    run(target.dataset['action']!, new FormData(target));
+    const target=e.target as HTMLFormElement;
+    const key=target.dataset['action']!, data=new FormData(target);
+    if(key?.startsWith('staff:'))submitStaff(target,data);
+    else run(key,data);
 });
 el('camp-app').addEventListener('click', (e) => {
     const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
@@ -1714,7 +1697,7 @@ export function startWorkspace(accept: typeof isRoute, render: typeof mount, pri
 
 // Room day IDs are anchored to Monday even for a Tuesday opening.
 export function roomMonday(w:number){
-    return new Date(Date.parse(seasonDates[slot(w)])-(profile.weekdays[0]-1)*86400000).toISOString().slice(0,10);
+    return addDays(seasonDates[slot(w)],1-profile.weekdays[0]);
 }
 export function directorWeek(){
     const monday=roomMonday(week);
@@ -1724,7 +1707,7 @@ export function directorWeek(){
         if(closed)return {label,date,text:'Closed for review'};
         const out=absentNames(d).length;
         const conflicts=staff.filter((_,i)=>job(i,k)!==off && working(i,k) && busy(i,d)).length;
-        return {label,date,text:missingGroups(k).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' to check'};
+        return {label,date,text:missingGroups(d).length+' below '+minimumLabel+' · '+out+' off · '+conflicts+' availability checks · '+uncovered(k).length+' to check'};
     });
     return {days:summary,monday,...(closed?{windows:[],shifts:[]}:poolWeek(profile.room,monday,weekDates(week),groups,start,end))};
 }
