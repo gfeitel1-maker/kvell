@@ -289,3 +289,106 @@ test('two requests see one serialized schedule, a fresh instance reads it, alarm
     await room.alarm();
     assert.equal((await call(access)).status,410);
 });
+
+import { release } from '../../scripts/combined-release.mjs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+function preview(t) {
+    const root = mkdtempSync(join(tmpdir(), 'combined-'));
+    t.after(() => rmSync(root, {recursive:true, force:true}));
+    writeFileSync(join(root,'index.html'),'previous');
+    const target = {
+        revision:'a'.repeat(40), previous:root, destination:join(root,'candidate'),
+        origin:'https://kvell-combined.example.workers.dev', account:'b'.repeat(32),
+        current:'01234567-89ab-cdef-0123-456789abcdef',
+    };
+    const next = 'fedcba98-7654-3210-fedc-ba9876543210';
+    const events = [], calls = [], reads = [];
+    const responses = new Map([['/', 'home'], ['/camp','camp'], ['/front-desk','desk'],
+        ['/security/','security'], ['/security/test.wasm','binary']]);
+    let active = target.current;
+    const io = {
+        git: command => command === 'rev-parse' ? target.revision : '',
+        build(out) {
+            mkdirSync(join(out,'security'), {recursive:true});
+            for (const [file, body] of Object.entries({
+                '_headers':'rules','security/_headers':'rules','index.html':'home','camp.html':'camp',
+                'front-desk.html':'desk','security/index.html':'security','security/test.wasm':'binary',
+            })) writeFileSync(join(out,file),body);
+        },
+        wrangler(...args) {
+            calls.push(args);
+            if (args[0] === 'deploy') {
+                active = next;
+                return target.origin + '\nCurrent Version ID: ' + next;
+            }
+            return JSON.stringify({versions:[{version_id:active, percentage:100}]});
+        },
+        request(url, options) {
+            if (active === target.current) return new Response('previous');
+            reads.push([url,options]);
+            return new Response(responses.get(new URL(url).pathname));
+        },
+        pause: () => {}, record: event => events.push(event),
+    };
+    return {target, io, events, calls, reads, next};
+}
+
+test('one deploy waits for two fresh complete sweeps after a stale binary', async t => {
+    const {target, io, events, calls, reads, next} = preview(t);
+    const request = io.request;
+    io.request = (...args) => {
+        const response = request(...args);
+        return reads.length > 5 && reads.length <= 10 && args[0].endsWith('.wasm') ? new Response('stale') : response;
+    };
+    await release(target,io);
+    assert.deepEqual(calls.filter(([action]) => action === 'deploy'), [['deploy','--assets',target.destination]]);
+    assert.deepEqual(events.filter(e => e.total).map(e => e.matches), [5,4,5,5]);
+    assert.deepEqual(events.at(-1), {verified:next, revision:target.revision, sweeps:[3,4], files:5});
+    assert.equal(reads.length,20);
+    for (const [url,options] of reads) {
+        assert.equal(new URL(url).origin,target.origin);
+        assert.equal(options.redirect,'error');
+        assert.equal(options.cache,'no-store');
+        assert(options.signal instanceof AbortSignal);
+    }
+});
+
+test('errors and non-200 bodies cannot open the gate or repeat deployment', async t => {
+    const {target,io,calls,events} = preview(t);
+    const request = io.request;
+    io.request = (...args) => {
+        if (args[0].endsWith('/camp')) return new Response('camp',{status:403});
+        if (args[0].endsWith('/security/')) throw new Error('timeout');
+        return request(...args);
+    };
+    await assert.rejects(release(target,io), /did not match twice/);
+    assert.deepEqual(events.filter(e => e.total).map(e => e.matches), Array(6).fill(3));
+    assert.equal(calls.filter(([action]) => action === 'deploy').length,1);
+    assert(!events.some(e => e.verified));
+});
+
+test('wrong target or stale active release stops before deployment', async t => {
+    const {target,io,calls} = preview(t);
+    await assert.rejects(release({...target,origin:target.origin + '/other'},io), /origin/);
+    await assert.rejects(release({...target,revision:'b'.repeat(40)},io), /revision/);
+    await assert.rejects(release({...target,current:'11111111-1111-1111-1111-111111111111'},io), /active/);
+    assert.deepEqual(calls,[['deployments','status','--json']]);
+});
+
+test('previous site mismatch prevents the write even with valid deployment status', async t => {
+    const {target,io,calls} = preview(t);
+    io.request = () => new Response('different site');
+    await assert.rejects(release(target,io), /Previous build/);
+    assert.deepEqual(calls,[['deployments','status','--json']]);
+});
+
+test('unexpected Wrangler receipt blocks all post-deploy reads', async t => {
+    const {target,io,reads} = preview(t);
+    const command = io.wrangler;
+    io.wrangler = (...args) => command(...args).replace(target.origin, 'https://other.example.workers.dev');
+    await assert.rejects(release(target,io), /Unconfirmed deployment/);
+    assert.equal(reads.length,0);
+});
