@@ -25,7 +25,9 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
     try {
         const guide = fs.readFileSync(path.join(root, 'OWNER.md'), 'utf8');
         // Independent inventory. Do not use the checker's parser to build the fixture.
-        const links = [cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
+        const actions = ['cloudflare/combined/action-grants.ts', 'cloudflare/combined/recovery.test.mjs',
+            'docs/engineering/inbound-staffing.md'];
+        const links = [...actions, cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
             'cloudflare/skills/run-kvell-cloud-here/SKILL.md', 'windows/skills/build-windows-program/SKILL.md',
             'salesforce/skills/deploy-to-org/SKILL.md', 'skills/test/screen-check/SKILL.md', 'docs/SECURITY.md',
             'docs/engineering/department-template.md'];
@@ -36,7 +38,7 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
             copy(name);
         }
         expect(check()).toMatchObject({ status: 0, stderr: '' });
-        for (const file of [cloud, change, recovery, storage, editions, 'core/door/kvellDoor.wasm', 'OWNER.md']) {
+        for (const file of [...actions, cloud, change, recovery, storage, editions, 'core/door/kvellDoor.wasm', 'OWNER.md']) {
             fs.writeFileSync(path.join(dir, file), file.endsWith('.wasm') ? 'broken' : '');
             expect(check()).toMatchObject({ status: 1, stderr: expect.stringContaining(file) });
             copy(file);
