@@ -1232,13 +1232,14 @@ test('Every department has an architecture review and a regression check', async
         assert.deepEqual(Object.keys(records).sort(),[...names].sort(),
             'Run Improve Codebase Architecture and the bug regression loop in docs/engineering/department-template.md');
         for(const id of names){
-            const [shared,exception,proof]=records[id];
+            const [shared,exception,proof,scenario]=records[id];
             assert(shared?.trim() && exception?.trim() && shared!==exception,id);
             assert.match(proof,/^(?:scripts|core|cloudflare)\/[a-zA-Z0-9_/-]+(?:\.test|\/verify)\.m?js$/);
-            assert(readFileSync(proof,'utf8').trim(),id);
+            assert(scenario?.trim() && readFileSync(proof,'utf8').includes(scenario),'Missing regression scenario for '+id);
         }
     };
     check(ids,reviews);
+    assert.throws(()=>check(ids,{...reviews,camp:[...reviews.camp.slice(0,3),'deleted scenario']}),/Missing regression scenario/);
     assert.throws(()=>check([...ids,'unreviewed'],reviews),/Improve Codebase Architecture/);
     assert.throws(()=>check(ids,{...reviews,camp:['shared','',reviews.camp[2]]}));
 });

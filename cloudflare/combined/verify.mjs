@@ -1,5 +1,6 @@
 // Compare the two actual routes in one throwaway Chromium session.
 // No component names, font values or measurements are read from the candidate's source.
+import { editions } from './editions.ts';
 import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1798,7 +1799,7 @@ async function openShifts(chrome,id) {
 }
 
 // D356: Staff and daily Coverage must open the same record surface as placement.
-async function checkPeople(chrome, waitFor, route, width) {
+async function checkRecordCards(chrome, waitFor, route, width) {
     let reference;
     for (const [control, host] of [
         ['data-screen="leave"', 'c-kvell-leave'],
@@ -1821,6 +1822,9 @@ async function checkPeople(chrome, waitFor, route, width) {
         reference ??= observed;
         assert.deepEqual(observed,reference,route+' '+width+' record styles on '+host);
     }
+}
+
+async function checkPeople(chrome, waitFor, route, width) {
     for (const [screen, selector] of [['teachers', 'button.teacher[data-id]'], ['day', 'button.person[data-id]']]) {
         await chrome.js(`deep(document,'[data-screen="${screen}"]')[0].click()`);
         await waitFor(selector);
@@ -1856,7 +1860,9 @@ async function checkPeople(chrome, waitFor, route, width) {
 async function checkPlacementBoards(chrome, waitFor, url, width) {
     let reference;
     let cardHeight;
-    for (const route of ['index.html', 'camp.html', 'front-desk.html', 'security/', 'fitness/', 'facilities/']) {
+    const routes = ['index.html', ...Array.from(editions.keys(), id =>
+        id === 'camp' || id === 'front-desk' ? id + '.html' : id + '/')];
+    for (const route of routes) {
         await chrome.send('Page.navigate', { url: url + route });
         for (let n = 0; n < 80; n++) {
             if (await chrome.js('return location.pathname === ' + JSON.stringify('/' + route) + ' && document.readyState === "complete"')) break;
@@ -1887,8 +1893,11 @@ async function checkPlacementBoards(chrome, waitFor, url, width) {
             };
             for (const el of closed) el.click();
             return counts;
-        `), {departments:6, expanded:6, weeks:1, nestedDaily:0, destinations:10}, 'One shared week across all expanded departments: ' + route + ' at ' + width);
-        if (width === 320 || width === 1280) await checkPeople(chrome, waitFor, route, width);
+        `), {departments:routes.length, expanded:routes.length, weeks:1, nestedDaily:0, destinations:2*editions.size}, 'One shared week across all expanded departments: ' + route + ' at ' + width);
+        if (width === 320 || width === 1280) {
+            await checkRecordCards(chrome, waitFor, route, width);
+            await checkPeople(chrome, waitFor, route, width);
+        }
         await chrome.js(`deep(document,'[data-screen="rooms"]')[0].click()`);
         await waitFor('.kv-placement .card-name');
         const label = route + ' at ' + width;

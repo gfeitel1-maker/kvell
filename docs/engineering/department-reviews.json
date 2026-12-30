@@ -1,9 +1,44 @@
 {
-  "eclc": ["School Door checks room access", "Room qualification and ratio rules", "scripts/accessDoor.test.js"],
-  "camp": ["Placement commands and scoped host grants", "Group assignment without classroom ratios", "cloudflare/combined/recovery.test.mjs"],
-  "front-desk": ["Shared post scheduling", "Tuesday through Saturday slots", "cloudflare/combined/calendar.test.mjs"],
-  "security": ["Shared post grants", "Clearance remains mandatory", "cloudflare/combined/action-grants.test.mjs"],
-  "fitness": ["Shared post calendar", "Recurring trainer availability blocks", "cloudflare/combined/calendar.test.mjs"],
-  "facilities": ["Shared post editor and asset retention", "Split overnight work at midnight and retain the exact opening", "cloudflare/combined/verify.mjs"],
-  "maintenance-lab": ["Local profile builder", "No installed or shared access", "cloudflare/combined/camp.test.mjs"]
+  "eclc": [
+    "School Door checks room access",
+    "Room qualification and ratio rules",
+    "scripts/accessDoor.test.js",
+    "ACCESS-57 ACCESS-71"
+  ],
+  "camp": [
+    "Placement commands and scoped host grants",
+    "Group assignment without classroom ratios",
+    "cloudflare/combined/recovery.test.mjs",
+    "authenticated directors compete"
+  ],
+  "front-desk": [
+    "Shared post scheduling",
+    "Tuesday through Saturday slots",
+    "cloudflare/combined/calendar.test.mjs",
+    "Saturday belongs to the current shifted week"
+  ],
+  "security": [
+    "Shared post grants",
+    "Clearance remains mandatory",
+    "cloudflare/combined/action-grants.test.mjs",
+    "ACT-7 delegated post assignment"
+  ],
+  "fitness": [
+    "Shared post calendar",
+    "Recurring trainer availability blocks",
+    "cloudflare/combined/calendar.test.mjs",
+    "Fitness keeps class days independent"
+  ],
+  "facilities": [
+    "Shared post editor and asset retention",
+    "Split overnight work at midnight and retain the exact opening",
+    "cloudflare/combined/verify.mjs",
+    "Facilities midnight focus"
+  ],
+  "maintenance-lab": [
+    "Local profile builder",
+    "No installed or shared access",
+    "cloudflare/combined/camp.test.mjs",
+    "local examples cannot open installed storage"
+  ]
 }
