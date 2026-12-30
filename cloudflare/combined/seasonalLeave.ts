@@ -66,7 +66,8 @@ export function planLeave(edits:LeaveEdit[],season:Season){
             const r=e.record;
             if(!r.id && r.status==='new' && r.text?.trim()){
                 if(edits.length!==1)invalid();
-                const used=new Set(requests.map(item=>item.id));
+                const used=new Set(requests.flatMap(item=>[item.id,item.replacesId]));
+                for(const absence of absences)used.add(absence.requestId);
                 let next=requests.length+1;
                 while(used.has('request'+next))next++;
                 requests.push({...r,id:'request'+next});
