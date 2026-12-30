@@ -139,7 +139,7 @@ export async function departmentRequest(request:Request,
 
 // A concrete reference adapter for synchronous SQLite connections. Supply a
 // private database per installation, outside the web root.
-type Database = {
+export type Database = {
     exec(sql:string):unknown;
     prepare(sql:string):{
         get(...args:(string|number)[]):unknown;

@@ -17,7 +17,7 @@ const initial = {revision:1, value:{
 }};
 const move = (revision,target) => ({revision,assignment:{person:0,target,date:first}});
 
-async function installation(path,module) {
+async function installation(path,module,serve=departmentRequest) {
     const sessions = new Map();
     const owner = randomUUID();
     const directors = [randomUUID(),randomUUID()];
@@ -35,7 +35,7 @@ async function installation(path,module) {
                 method:req.method, headers:req.headers, body:body.length ? Buffer.concat(body) : undefined
             });
             const key = req.headers.cookie;
-            const result = await departmentRequest(request,async id => {
+            const result = await serve(request,async id => {
                 if (id !== 'camp') return null;
                 const store = sqliteDepartment(db,id);
                 if (key === 'session='+owner) return store;
@@ -112,6 +112,33 @@ async function installation(path,module) {
 }
 
 export function recoveryTests(module) {
+    test('a restored host gates delegated assignments without upgrading director access', async t=>{
+        const { recoveryHost } = await import('./recovery.ts');
+        const dir = mkdtempSync(join(tmpdir(),'kvell-grants-'));
+        const control = new DatabaseSync(':memory:');
+        const gate = recoveryHost(control,'restore');
+        let session = 'previous';
+        const server = await installation(join(dir,'camp.db'),module,
+            (req,authorize)=>gate.serve(req,session,authorize));
+        t.after(async()=>{
+            await server.close();
+            control.close();
+            rmSync(dir,{recursive:true,force:true});
+        });
+        const {call,owner,directors:[director]} = server;
+        const actor = {run:'restore',owner:true};
+        assert.ok(gate.start(actor,[]));
+        assert.equal((await call(director,move(2,1))).status,403);
+        assert.ok(gate.verifyEmpty({run:'restore',reviewer:true}));
+        session = gate.reopen(actor);
+        assert.equal((await call(owner,initial)).status,200);
+        assert.equal((await call(director)).status,403);
+        assert.equal((await call(director,move(2,1))).status,200);
+        assert.equal((await server.read()).revision,2);
+        assert.ok(await gate.retire(actor));
+        assert.equal((await call(director,move(3,2))).status,403);
+    });
+
     test('authenticated directors compete, recover a dropped reply and restore Camp on a separate host', async t => {
         const dir = mkdtempSync(join(tmpdir(),'kvell-recovery-'));
         const path = join(dir,'camp.db');
@@ -187,3 +214,112 @@ export function recoveryTests(module) {
         }
     });
 }
+
+const origin = 'https://example.test';
+function request(id, body) {
+    return new Request(origin+'/api/kvell/v1/departments/'+id, body && {
+        method:'PUT', headers:{Origin:origin,'Content-Type':'application/json'}, body:JSON.stringify(body)
+    });
+}
+
+test('restored installation starts closed even to a valid owner', async t=>{
+    const db = new DatabaseSync(':memory:');
+    t.after(()=>db.close());
+    const authorize = async id=>sqliteDepartment(db,id);
+    const { recoveryHost } = await import('./recovery.ts');
+    const host = recoveryHost(db,'restore-1');
+    for (const id of ['camp','eclc','front-desk','security','fitness','facilities']) {
+        assert.equal((await host.serve(request(id),'restore-1',authorize)).status,403);
+        assert.equal((await host.serve(request(id,initial),'restore-1',authorize)).status,403);
+    }
+});
+
+test('restricted link review resumes after interruption and needs a separate owner release', async t=>{
+    const { recoveryHost } = await import('./recovery.ts');
+    const dir = mkdtempSync(join(tmpdir(),'kvell-links-'));
+    const path = join(dir,'control.sqlite');
+    const data = new DatabaseSync(':memory:');
+    let control = new DatabaseSync(path);
+    t.after(()=>{ control.close(); data.close(); rmSync(dir,{recursive:true,force:true}); });
+    const authorize = async id=>sqliteDepartment(data,id);
+    const owner = {run:'copy',owner:true};
+    const reviewer = {run:'copy',reviewer:true};
+    let host = recoveryHost(control,'copy');
+    const read = session=>host.serve(request('camp'),session,authorize);
+    assert.equal(await host.start(reviewer,['job-A','job-B']),false);
+    assert.equal(await host.start(owner,['job-A','job-B']),true);
+    assert.equal(await host.start(owner,[]),false);
+    assert.equal(await host.pending(owner),null);
+    assert.equal(await host.confirm(owner,'job-A'),false);
+    assert.equal(await host.confirm(reviewer,'Lee'),false);
+    assert.equal(await host.confirm(reviewer,'job-A'),true);
+    control.close();
+    control = new DatabaseSync(path);
+    host = recoveryHost(control,'copy');
+    assert.deepEqual(await host.pending(reviewer),['job-B']);
+    assert.equal(await host.reopen(owner),null);
+    assert.equal(await host.confirm({...reviewer,run:'old'},'job-B'),false);
+    assert.equal(await host.confirm(reviewer,'job-B'),true);
+    assert.equal(await host.reopen(reviewer),null);
+    assert.equal((await read('copy')).status,403);
+    const session = await host.reopen(owner);
+    assert.ok(session);
+    assert.equal(await host.reopen(owner),null);
+    assert.equal((await read('old')).status,403);
+    assert.equal((await host.serve(request('camp',initial),session,authorize)).status,200);
+    assert.deepEqual(await (await read(session)).json(),initial);
+    assert.equal((await host.serve(request('camp'),session,async()=>null)).status,403);
+    assert.equal((await recoveryHost(control,'new-copy').serve(request('camp'),session,authorize)).status,403);
+});
+
+test('retirement blocks paused authorization and fences queued requests before a new restore', async t=>{
+    const { recoveryHost } = await import('./recovery.ts');
+    const db = new DatabaseSync(':memory:');
+    t.after(()=>db.close());
+    const host = recoveryHost(db,'one');
+    const owner = {run:'one',owner:true};
+    const authorize = async id=>sqliteDepartment(db,id);
+    assert.ok(host.start(owner,['inventory']));
+    assert.ok(host.confirm({run:'one',reviewer:true},'inventory'));
+    const session = host.reopen(owner);
+    assert.equal(host.active(owner),session);
+    assert.equal((await host.serve(request('camp',initial),session,authorize)).status,200);
+    const entered = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const save = host.serve(request('camp',{...initial,revision:2}),session,async id=>{
+        entered.resolve();
+        await finish.promise;
+        return authorize(id);
+    });
+    await entered.promise;
+    const stop = host.retire(owner);
+    const late = host.serve(request('camp',{...initial,revision:2}),session,authorize);
+    finish.resolve();
+    assert.equal((await save).status,403);
+    assert.ok(await stop);
+    assert.equal((await late).status,403);
+    assert.equal(host.active(owner),null);
+    assert.equal((await host.serve(request('camp'),session,authorize)).status,403);
+    const copy = new DatabaseSync(':memory:');
+    t.after(()=>copy.close());
+    const next = recoveryHost(copy,'two');
+    const second = {...owner,run:'two'};
+    assert.ok(next.start(second,['inventory']));
+    assert.ok(next.confirm({run:'two',reviewer:true},'inventory'));
+    const fresh = next.reopen(second);
+    assert.equal((await next.serve(request('camp',{...initial,revision:2}),session,authorize)).status,403);
+    assert.deepEqual(await (await next.serve(request('camp'),fresh,authorize)).json(),initial);
+});
+
+test('even a verified empty inventory requires restricted review before release', async t=>{
+    const { recoveryHost } = await import('./recovery.ts');
+    const db = new DatabaseSync(':memory:');
+    t.after(()=>db.close());
+    const host = recoveryHost(db,'empty');
+    const owner = {run:'empty',owner:true};
+    assert.ok(host.start(owner,[]));
+    assert.equal(host.reopen(owner),null);
+    assert.equal(host.verifyEmpty(owner),false);
+    assert.ok(host.verifyEmpty({run:'empty',reviewer:true}));
+    assert.ok(host.reopen(owner));
+});
