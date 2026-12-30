@@ -126,8 +126,6 @@ function installation(enabled) {
 }
 
 function installedPage(page,id) {
-    const marker = '<script type="module"';
-    assert(page.includes(marker));
     page = page.replace(/<script type="module"([^>]*) src="([^"]+)"><\/script>/,
         '<script type="application/json"$1 data-department="'+id+'" data-editor="$2"></script><script type="module" src="./access.js"></script>');
     assert(page.includes('data-editor='));
@@ -243,6 +241,11 @@ async function independent(destination, ids, installed) {
     for (const [id, label] of selected) {
         const dir = multi ? join(root, id) : root;
         await build(dir, id, undefined, installed);
+        if(installed && id==='eclc')appendFileSync(join(dir,'kvell-page.css'),shared);
+        if(installed){
+            const styles=read(join(dir,'index.html'),'utf8')+read(join(dir,'kvell-page.css'),'utf8');
+            assert(styles.includes('.kv-staff-row') && styles.includes('.kv-panel-card'), 'Missing schedule styles for '+id);
+        }
         if(access)await access.write({file:join(dir,'access.js'),format:'es'});
         const js = read(join(dir, id === 'eclc' ? 'app.js' : 'camp.js'), 'utf8');
         assert.equal(js.includes('/api/kvell/v1/departments/'), installed, 'Wrong storage mode for ' + id);
@@ -259,7 +262,7 @@ async function independent(destination, ids, installed) {
     if (multi) {
         const first = ids[0] + '/';
         for (const file of ['_headers', 'kvell-page.css', 'favicon.ico', 'kvell-mark.svg']) copy(join(root, first, file), file);
-        appendFileSync(join(root, 'kvell-page.css'), shared);
+        if(!installed || ids[0]!=='eclc')appendFileSync(join(root, 'kvell-page.css'), shared);
         const links = [...selected].map(([id, label]) => '<a data-department="'+id+'" class="kv-button kv-button_secondary" href="./' + id + '/">' + label + '</a>').join('');
         const body = installed
             ? '<nav class="kv-actions"></nav><template>'+links+'</template><script type="module" src="./access.js"></script>'
