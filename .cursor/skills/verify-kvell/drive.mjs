@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import process from 'node:process';
+import console from 'node:console';
+import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
