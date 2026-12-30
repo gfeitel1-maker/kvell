@@ -678,7 +678,7 @@ async function verifyQueues(chrome, waitFor) {
     assert.deepEqual(await badges(),['1','1']);
     await click('[data-count="requests"]');
     await click('c-kvell-leave');
-    await click('.kv-row');
+    await click('button[data-id="request1"]');
     await click('[data-action="accept"]:enabled');
     await waitFor('[data-count="timeOff"]');
     assert.deepEqual(await counts(),['1','2','1','0']);
@@ -1648,7 +1648,7 @@ async function verifySeasonalLeave(chrome, waitFor, url) {
             leave.dispatchEvent(new CustomEvent('save',{detail:{change}}));
         `);
     }
-    await click('.kv-row');
+    await click('button[data-id="request1"]');
     const field='c-kvell-date-field[data-field="endDate"]';
     for(const offset of [60,4]){
         await waitFor(field);
