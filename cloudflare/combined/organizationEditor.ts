@@ -43,7 +43,7 @@ export async function editOrganization(preview?:(body?:string)=>Promise<Response
     if(!people.length){status.textContent='No people in the directory.';return;}
     const form=element('form','kv-form');
     main.append(field('Person',people),form);
-    if(preview)main.append(element('footer','kv-small-muted','Fictional people only · Changes stay in this editor until reload.'));
+    if(preview)main.append(element('footer','kv-small-muted','Fictional people only · Permission changes reset on reload.'));
     const shared=schedule?.(data,people,form);
     const save=element('button','kv-button','Save changes');
     const cancel=element('button','kv-button kv-button_secondary','Cancel');
@@ -91,7 +91,13 @@ export async function editOrganization(preview?:(body?:string)=>Promise<Response
         form.inert=true;
         status.textContent='Saving…';
         try{
-            await shared?.revoke();
+            try{await shared?.revoke();}
+            catch{
+                form.inert=save.disabled=cancel.disabled=false;
+                status.textContent='Could not refresh shared access. Check the connection and save again.';
+                status.scrollIntoView({block:'nearest'});
+                return;
+            }
             const result=await (preview?preview(body):fetch(url,{...options,method:'PUT',body,headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000)}));
             if(result.status===400){
                 form.inert=false;

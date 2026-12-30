@@ -10,8 +10,8 @@ const ids:Record<typeof departments[number],string>={
 async function request<T>(body:object):Promise<T>{
     const result=await fetch('/api/staffing',{method:'POST',body:JSON.stringify(body),credentials:'omit',
         headers:{'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
-    if(!result.ok)throw new Error(result.status===409?'Schedule changed or person unavailable. Refresh before assigning.':
-        result.status===403?'Access changed. Open the schedule again.':'Room unavailable. Check the owner code or start a new room.');
+    if(!result.ok)throw Object.assign(new Error(result.status===409?'Schedule changed or person unavailable. Refresh before assigning.':
+        result.status===403?'Access changed. Open the schedule again.':'Room unavailable. Check the owner code or start a new room.'),{status:result.status});
     return result.json();
 }
 
@@ -48,7 +48,7 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
     }
     async function rotate(scope:Access[]){
         const current=await request<Schedule>({room});
-        if(!('codes' in current))throw new Error('Use a room owner code.');
+        if(!('codes' in current))throw Object.assign(new Error('Use a room owner code.'),{status:403});
         const result=await request<{invite:string}>({room,command:{revision:current.revision,scope}});
         invite=result.invite;
     }
@@ -60,11 +60,21 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
         }
         try{
             await rotate(departments.map(name=>data.entries.find(e=>e.person===person.value&&e.department===ids[name])?.access??'none'));
-        }catch(error){room='';code.hidden=false;throw error;}
+        }catch(error){
+            if(error instanceof Error && 'status' in error && (error.status===410 ||
+                (!invite && (error.status===403||error.status===400)))){
+                room=invite=code.value='';
+                code.hidden=false;
+            }
+            throw error;
+        }
         code.hidden=true;
         await refresh();
     });
-    panel.append(heading,code,open,status,content);
+    const note=document.createElement('p');
+    note.className='kv-small-muted';
+    note.textContent='Bookings are shared until the room expires (30 minutes from creation). Leave the code blank for a new room.';
+    panel.append(heading,note,code,open,status,content);
     async function refresh(command?:Command){
         const view=await request<View>({room:invite,command});
         const {revision,scope}=view;
@@ -137,5 +147,15 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
         status.textContent='';
         panel.hidden=false;
     }
-    return {panel,reset,async revoke(){if(invite){await rotate(departments.map(()=>'none'));invite='';}}};
+    async function revoke(){
+        if(!invite)return;
+        try{await rotate(departments.map(()=>'none'));}
+        catch(error){
+            if(!(error instanceof Error && 'status' in error && error.status===410))throw error;
+            room=code.value='';
+            code.hidden=false;
+        }
+        invite='';
+    }
+    return {panel,reset,revoke};
 }

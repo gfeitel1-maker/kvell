@@ -96,3 +96,34 @@ test('preview access is isolated, rejects invalid jobs and stale saves, and rese
     assert.deepEqual((await (await tab()).json()).entries,original.entries.filter(e=>e.person!==person));
     assert.deepEqual(await (await previewDirectory()()).json(),original);
 });
+
+test('a concurrent booking during access rotation preserves the same room for retry and revocation',async t=>{
+    const {JSDOM}=await import('jsdom');
+    const {previewSchedule}=await import('./previewSchedule.ts');
+    const {window}=new JSDOM('<select><option value="p">Robin</option></select><form></form>');
+    const original=globalThis.fetch;
+    t.after(()=>{globalThis.fetch=original;delete globalThis.document;delete globalThis.Option;window.close();});
+    globalThis.document=window.document;
+    globalThis.Option=window.Option;
+    let creates=0,rotations=0;
+    const rooms=[];
+    globalThis.fetch=async(_,options)=>{
+        const {room,command,create}=JSON.parse(options.body);
+        if(create)return Response.json({codes:['owner'+ ++creates]});
+        if(command){
+            rooms.push(room);
+            if(++rotations===2)return Response.json(null,{status:409});
+            return Response.json({invite:'invite'});
+        }
+        return Response.json({codes:['owner1'],revision:rotations,monday:'2026-12-28',scope:['none'],rows:[]});
+    };
+    const shared=previewSchedule({entries:[]},document.querySelector('select'),document.querySelector('form'));
+    const open=shared.panel.querySelector('button');
+    await open.onclick();
+    await open.onclick();
+    assert.match(shared.panel.textContent,/Schedule changed/);
+    await open.onclick();
+    await shared.revoke();
+    assert.deepEqual(rooms,['owner1','owner1','owner1','owner1']);
+    assert.equal(creates,1);
+});
