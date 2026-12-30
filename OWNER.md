@@ -70,11 +70,17 @@ To try another, copy the Maintenance Lab entry in `localExamples` in
 [editions.ts](cloudflare/combined/editions.ts). Choose a unique lowercase ID
 using letters, digits and hyphens, starting with a letter. Change the name and
 words, set minimum and ideal staffing from 1 to 99, and keep imports disabled.
-Each inner list under `posts` names the posts in one area. The example creates
-one job per post in list order, then relief jobs. Both post and job numbers
-start at 1 across all areas. Include the home job in each restricted post's
-`jobs` list and review the numbers after reordering. Omit a restriction to
-allow any job. Set `overnight` to true to allow an earlier closing time.
+Each inner list under `posts` is an area. Give each post a unique lowercase
+`id` and a display `name`. The home job uses the post ID. Keep that ID when
+renaming or moving the post. Reserve the prefix `relief-` for relief jobs.
+
+For a restricted post, list the permitted job IDs, including its own.
+For example, `{id:'plant',name:'Plant room',jobs:['plant','relief-1']}`
+allows the home job and the first relief job. Omit `jobs` for an unrestricted
+post. There is one relief job or enough to bring the total to four, whichever
+is greater. Unknown references and duplicate IDs stop the build. Replace old
+numeric example restrictions with IDs before rebuilding. Set `overnight` to
+true to allow an earlier closing time.
 Use `--only` with the new ID in a fresh directory. Repeat the checks above
 with the new names and a permitted and refused placement.
 

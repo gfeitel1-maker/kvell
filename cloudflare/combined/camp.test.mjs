@@ -1323,3 +1323,42 @@ test('weekly groups disclose daily assignments behind staff counts', () => {
     assert.deepEqual([...view.querySelectorAll('details div.kv-staff-row')].map(row =>
         [...row.children].map(cell=>cell.textContent)), [['Mon 28','Joe, Pat'],['Mon 28','No assignment']]);
 });
+
+test('post and job identities survive every order and area boundary', async()=>{
+    const { localExamples } = await import('./editions.ts');
+    const { localAssignment } = await import('./department.ts');
+    const base = localExamples[0];
+    const workshop = {id:'shop',name:'Workshop'};
+    const plant = {id:'plant',name:'Plant room',jobs:['plant','grounds','relief-1']};
+    const grounds = {id:'grounds',name:'Grounds'};
+    const all = [workshop,plant,grounds];
+    const compile = (posts)=>localAssignment({...base,posts});
+    for(const first of all){
+        const rest=all.filter(p=>p!==first);
+        for(const pair of [rest,rest.toReversed()]){
+            const order=[first,...pair];
+            const result=compile([[first],pair]);
+            const [rule]=result.restrictions;
+            assert.equal(result.example.groups[rule.post-1].name,'Plant room');
+            assert.deepEqual(rule.jobs.map(i=>order[i-1]?.id ?? 'relief-'+(i-order.length)),plant.jobs);
+            assert.equal(result.shared,false);
+        }
+    }
+    for(const change of [{id:'shop'},{id:'relief-1'},{jobs:['plant','unknown']},{jobs:['plant','plant']},
+        {jobs:['plant','relief-2']},{jobs:['shop']},{jobs:[2]},{id:''}]){
+        assert.throws(()=>compile([[workshop,{...plant,...change},grounds]]));
+    }
+    assert.throws(()=>localAssignment({...base,restrictions:[{post:2,jobs:[2]}]}));
+    assert.throws(()=>compile([['Plant room']]));
+});
+
+test('coverage counts each job once per window and keeps namesakes and shared staff distinct', async()=>{
+    const {gridPeople,gridWindows}=await import('./staffPlan.ts');
+    const [evening,morning]=gridWindows('22:00','30:00');
+    const person={name:'Sam',start:'22:00',end:'24:00'};
+    const local=[{...person,id:0},{...person,id:1},{...person,id:1,start:'24:00',end:'25:00'}];
+    const shared=[{...person,person:0},{...person,person:0,start:'23:00'}];
+    const roster=window=>gridPeople(window,local,[{personName:'Lee'}],shared);
+    assert.deepEqual(roster(evening),[{id:'1',name:'Sam'},{id:'2',name:'Sam'},{name:'Lee'},{name:'Sam'}]);
+    assert.deepEqual(roster(morning),[{id:'2',name:'Sam'},{name:'Lee'}]);
+});

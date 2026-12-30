@@ -17,9 +17,24 @@ export function clockSpan(start:string,end:string){
 export function gridWindows(start:string,end:string){
     return end>'24:00' ? [{start,end:'24:00'},{start:'24:00',end}] : [{start,end}];
 }
+function overlaps(s:Span,window:Span) { return s.start<window.end && window.start<s.end; }
+
+export function gridPeople(window:Span, local:readonly (Span & {id:number;name:string})[],
+    full:readonly {personName:string}[], partial:readonly (Span & {person:number;name:string})[]) {
+    const people = new Map<number,string>();
+    for (const s of local) if (overlaps(s,window)) people.set(s.id,s.name);
+    const shared = new Map<number,string>();
+    for (const s of partial) if (overlaps(s,window)) shared.set(s.person,s.name);
+    return [
+        ...Array.from(people,([id,name])=>({id:String(id+1),name})),
+        ...full.map(({personName:name})=>({name})),
+        ...Array.from(shared.values(),name=>({name})),
+    ];
+}
+
 export function gridSpans<T extends Span>(spans:readonly T[],window:Span){
     const display=window.start==='24:00'?wallTime:(v:string)=>v;
-    return spans.filter(s=>s.start<window.end&&window.start<s.end).map(s=>({...s,
+    return spans.filter(s=>overlaps(s,window)).map(s=>({...s,
         start:display(s.start<window.start?window.start:s.start),
         end:display(s.end>window.end?window.end:s.end),
     }));

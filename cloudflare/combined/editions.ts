@@ -1,14 +1,23 @@
 import type { AssignmentProfile } from './department.ts';
 
 // Only these host-maintained destinations have installed storage and combined navigation.
-export const editions = new Map([['camp', 'Camp'], ['front-desk', 'Front Desk'], ['security', 'Security'], ['fitness', 'Fitness'], ['facilities', 'Facilities']]);
+const destinations = [['camp', 'Camp'], ['front-desk', 'Front Desk'], ['security', 'Security'], ['fitness', 'Fitness'], ['facilities', 'Facilities']] as const;
+export type Destination = typeof destinations[number][0];
+export const editions = new Map<string,string>(destinations);
+
+type Post = Readonly<{id:string; name:string; jobs?:readonly string[]}>;
+export type LocalDepartment = Omit<AssignmentProfile,'posts'|'restrictions'|'imports'> & {
+    id:string;
+    imports:'disabled';
+    posts:readonly (readonly Post[])[];
+};
 
 // Owner-editable synthetic examples for --only. IDs are directory names.
-export const localExamples: readonly (AssignmentProfile & {id:string})[] = [
+export const localExamples: readonly LocalDepartment[] = [
     {
         id:'maintenance-lab', name:'Maintenance Lab', minimum:1, ideal:2, imports:'disabled',
         words:{center:'Maintenance', teacher:'technician', teachers:'technicians', room:'post', rooms:'posts', ageGroup:'area', ageGroups:'areas'},
-        posts:[['Workshop','Plant room']], overnight:true, restrictions:[{post:2,jobs:[2]}],
+        posts:[[{id:'workshop',name:'Workshop'},{id:'plant',name:'Plant room',jobs:['plant']}]], overnight:true,
     },
 ];
 

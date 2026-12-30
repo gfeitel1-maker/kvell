@@ -6,7 +6,7 @@ import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Co
 import { departmentCalendar } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
-import { clockSpan, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
+import { clockSpan, gridPeople, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
 import { placementHistory, requestHistory } from './staffHistory.ts';
 import { staffSummary } from './staffSummary.ts';
 import { staffRows } from './staffRows.ts';
@@ -15,7 +15,7 @@ import { addDays, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
 import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision, campPlacement } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
-import type { CoverageOpening, CoveragePerson, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
+import type { CoverageOpening, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
 // Only reserved fixture IDs can enter a shared room.
 type Engine = {
@@ -234,8 +234,7 @@ function plans(){
         center:camp,date:labelDay(d),hours:clockSpan(start,end),breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
         groups:groups.map((g,k)=>{
             const {lowest,under,relief}=intervals(k+1,d);
-            const people=namesAt(k+1,d);
-            return {name:g.name,count:lowest,gaps:under,people:people.concat(relief)};
+            return {name:g.name,count:lowest,gaps:under,people:rosterNames(k+1,d,relief)};
         }),
         duties:onDuty(day),uncovered:uncovered(day),
         absent:staff.filter((_,i)=>job(i)===off).map(p=>p.name),
@@ -297,11 +296,8 @@ function readSegments(id:number,d:number){
 function itinerary(i:number,d:number){
     return segments(i,d).map(s=>groups[s.group-1].name+s.label).join(', ');
 }
-function namesAt(g:number,d:number){
-    return staff.flatMap((p,i)=>segments(i,d).filter(s=>s.group===g).map(s=>p.name+s.label));
-}
-function rosterNames(g:number,d:number){
-    return namesAt(g,d).concat(rosterRelief(g,d));
+function rosterNames(g:number,d:number,relief=rosterRelief(g,d)){
+    return staff.flatMap((p,i)=>segments(i,d).filter(s=>s.group===g).map(s=>p.name+s.label)).concat(relief);
 }
 function weeklyCount(g:number){
     const local=staff.filter((_,i)=>offsets.some(j=>segments(i,slot(week,j)).some(s=>s.group===g)));
@@ -515,19 +511,11 @@ function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
         const d=currentSlot(),g=k+1;
         const shifts=intervals(g,d);
-        // One card per job in this window, even for split shifts. Names are not identifiers.
-        const local = new Map<number,CoveragePerson>();
-        for (const s of postStaff(g,d)) {
-            if (s.start<window.end && s.end>window.start) local.set(s.id,{id:String(s.id+1),name:s.name});
-        }
-        const partial = new Map<number,CoveragePerson>();
-        for (const s of partialFor(g,d)) {
-            if (s.start<window.end && s.end>window.start) partial.set(s.person,{name:s.name});
-        }
+        const staffNames=gridPeople(window,postStaff(g,d),pool(d).staff.filter(t=>t.group===g),partialFor(g,d));
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
         return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
-            staffing,under,staffNames:[...local.values(),...pool(d).staff.filter(t=>t.group===g).map((t): CoveragePerson=>({name:t.personName})),...partial.values()],
+            staffing,under,staffNames,
             overrides:[],noLead:[]};
     })};
 }
