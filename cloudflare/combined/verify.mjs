@@ -420,6 +420,8 @@ export async function verify(out) {
             const el=deep(document,'[data-coverage-place="1"]')[0], r=el.getBoundingClientRect();
             return [Math.round(r.x),Math.round(r.y)];
         `);
+        const reliefAction=await chrome.js("return document.querySelector('dialog[open] form').dataset.action");
+        assert.match(reliefAction,/^relieve:1:[0-4]:0$/);
         const origin=await anchor();
         await chrome.js(`
             const form=document.querySelector('dialog[open] form');
@@ -434,7 +436,7 @@ export async function verify(out) {
         await waitFor('[data-gap]');
         await sleep(200);
         assert.deepEqual(await anchor(),origin,'Undo must keep the post in place');
-        await waitFor('[data-action="relieve:1:0:0"]');
+        await waitFor('[data-action="'+reliefAction+'"]');
         await deskClick('[data-action="layout:0"]');
         await deskClick('[data-action="day:4"]');
         await waitFor('[data-column="2"]');
