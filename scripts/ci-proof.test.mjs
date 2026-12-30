@@ -70,3 +70,26 @@ test('the standalone preview produces evidence without accepting changes or pass
     assert.match(preview,/if-no-files-found: error/);
     assert.doesNotMatch(preview,/--accept|: write|name: Screen check|pull_request|git push/);
 });
+
+test('an empty run association requires independent confirmation from the tested head', async () => {
+    const runKey='actions/workflows/ci.yml/runs?event=pull_request&head_sha='+head;
+    const association={...pr,created_at:'2026-12-29T15:55:00Z',head:{...pr.head,ref:'review'},base:{...pr.base,sha:before}};
+    const attempt=async (matches,original=association)=>reusableRun(request,async key=>{
+        if(key==='commits/'+sha+'/pulls')return [original];
+        if(key===runKey)return {workflow_runs:[{...run,pull_requests:[],head_branch:'review'}]};
+        if(key==='commits/'+head+'/pulls')return matches;
+        return proof[key];
+    });
+    assert.equal(await attempt([association]),21);
+    const late={...association,created_at:'2026-12-29T17:00:00Z'};
+    assert.equal(await attempt([late],late),null);
+    assert.equal(await attempt([association],{...association,base:{...association.base,sha:tree}}),null);
+    assert.equal(await attempt([association],{...association,head:{...association.head,ref:'other'}}),null);
+    for(const matches of [[],[association,association],...[
+        {number:10},{merge_commit_sha:head},{merged_at:null},
+        {head:{...association.head,ref:'another'}},{head:{...association.head,sha:sha}},
+        {head:{...association.head,repo:{full_name:'other/repo'}}},
+        {base:{...association.base,sha:head}},{base:{...association.base,ref:'other'}},
+        {base:{...association.base,repo:{full_name:'other/repo'}}}
+    ].map(change=>[{...association,...change}])])assert.equal(await attempt(matches),null);
+});

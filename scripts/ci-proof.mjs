@@ -14,10 +14,22 @@ export async function reusableRun({repo, sha, tree, before, now}, read) {
         if (pr.merge_commit_sha !== sha || !commit.test(head) || pr.head.repo.full_name !== repo ||
             pr.base.repo.full_name !== repo || pr.base.ref !== 'main') return null;
         const {workflow_runs:[run]} = await read('actions/workflows/ci.yml/runs?event=pull_request&head_sha=' + head);
-        const source = run.pull_requests[0];
         if (run.path !== '.github/workflows/ci.yml' || run.event !== 'pull_request' || run.status !== 'completed' ||
             run.conclusion !== 'success' || run.head_sha !== head || run.head_repository.full_name !== repo ||
-            run.pull_requests.length !== 1 || source.number !== pr.number || source.head.sha !== head ||
+            !Array.isArray(run.pull_requests)) return null;
+        let sources = run.pull_requests;
+        if (sources.length === 0) {
+            sources = await read('commits/' + head + '/pulls');
+            if (!Array.isArray(sources) || sources.length !== 1) return null;
+            const [linked] = sources;
+            if (!(Date.parse(pr.created_at) <= Date.parse(run.created_at)) || linked.created_at !== pr.created_at ||
+                pr.head.ref !== run.head_branch || pr.base.sha !== before ||
+                !run.head_branch || linked.head.ref !== run.head_branch || linked.merge_commit_sha !== sha ||
+                linked.merged_at !== pr.merged_at || linked.head.repo.full_name !== repo ||
+                linked.base.repo.full_name !== repo) return null;
+        }
+        const [source] = sources;
+        if (sources.length !== 1 || source.number !== pr.number || source.head.sha !== head ||
             source.base.sha !== before || source.base.ref !== 'main') return null;
         const [start,end,merged] = [run.created_at, run.updated_at, pr.merged_at].map(Date.parse);
         if (!(now - 86400000 <= start && start <= end && end <= merged && merged <= now)) return null;
