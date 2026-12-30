@@ -7,6 +7,7 @@
 # with the differences marked) are kept as the artifacts "screen-check-1" and "screen-check-2" for a week, for a builder to look
 # at and, when every change is meant, take as the new approved ones (skills/test/screen-check).
 name: CI
+run-name: CI ${{ github.sha }}
 on:
   pull_request:
   push:
@@ -17,7 +18,32 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  proof:
+    name: Verify merged tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      reuse: ${{ steps.match.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/ci-proof.test.mjs
+      - id: match
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.forced && github.event.repository.visibility == 'public'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-proof.mjs
+      - if: steps.match.outputs.reuse == 'true'
+        run: node scripts/audit.mjs && (cd cloudflare && node ../scripts/audit.mjs)
+
   checks:
+    needs: proof
+    if: always() && !cancelled() && (github.event_name != 'push' || needs.proof.result != 'success' || needs.proof.outputs.reuse != 'true')
     name: Lint, tests and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -47,7 +73,7 @@ jobs:
       # call grows many times slower than planning the same days, timed in the same run (T6).
       - run: npm run -s bench
       # The Windows server's tests open its page and screens, which are the built ones (windows/dist); unbuilt, it says to build.
-      - run: npm run -s windows:build
+      - run: npm run -s build:all
       - run: node --no-warnings --test windows/server.test.mjs
       - run: node --no-warnings --test cloudflare/cloud.test.mjs
       # Moving a center over (docs/engineering/access-move.md). One test puts Kvell as it was before a center could be moved over
@@ -67,9 +93,10 @@ jobs:
       - run: node --no-warnings --test salesforce/skills/deploy-to-org/deploy-copy.test.mjs
       # The erasure's seeded check (core/door/compare/eraseFuzz.mjs) on memoryDoor and the keeper in Rust as built, a few fixed seeds (KVELL_FUZZ_RUST=0 leaves Rust out).
       - run: node --no-warnings --test core/door/eraseFuzz.test.mjs
-      - run: npm run -s build:all
 
   rust:
+    needs: proof
+    if: always() && !cancelled() && (github.event_name != 'push' || needs.proof.result != 'success' || needs.proof.outputs.reuse != 'true')
     # Kvell's engine in Rust (core/engine; the Rust plan, D166, D167): its formatter, its checker with
     # every warning an error (for this computer and for WebAssembly), its tests (every case in
     # core/engine/rules/cases), the WebAssembly build, and the rules in Rust against the rules in
@@ -161,6 +188,8 @@ jobs:
         run: node --no-warnings core/door/compare/twin.mjs --seeds 1,2,3 --wasm
 
   words:
+    needs: proof
+    if: always() && !cancelled() && (github.event_name != 'push' || needs.proof.result != 'success' || needs.proof.outputs.reuse != 'true')
     # The words check (skills/test/screen-check, section 5; KIND-15): the preview over a made-up department whose
     # every word is nonsense, opened screen by screen and read, never pictured, so no approved picture and no Chrome
     # version to match. The job of the screen check's required name needs it too.
@@ -177,20 +206,14 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install the pinned Chrome for Testing
-        run: |
-          version="$(sed 's#^.*/##' skills/test/screen-check/approved/chrome-version.txt)"
-          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then echo "Not a Chrome version: $version"; exit 1; fi
-          out="$(node_modules/.bin/browsers install "chrome@$version" --path "$RUNNER_TEMP/chrome")"
-          echo "$out"
-          chrome="$(printf '%s\n' "$out" | tail -n 1 | cut -d' ' -f2-)"
-          test -x "$chrome"
-          echo "KVELL_CHROME=$chrome" >> "$GITHUB_ENV"
-      # Ubuntu (since 24.04) stops programs making the private spaces Chrome's sandbox runs in.
+        run: bash scripts/ci-chrome.sh
       - name: Let Chrome use its sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run -s words
 
   screens:
+    needs: proof
+    if: always() && !cancelled() && (github.event_name != 'push' || needs.proof.result != 'success' || needs.proof.outputs.reuse != 'true')
     # The screen check (D164) on GitHub's Linux machine (its Mac was often not given, so the check never
     # ran), with Chrome held at the version the approved pictures were taken with
     # (approved/chrome-version.txt), so the same screens give the same pictures. Chrome there hides its
@@ -217,14 +240,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install the pinned Chrome for Testing
-        run: |
-          version="$(sed 's#^.*/##' skills/test/screen-check/approved/chrome-version.txt)"
-          if ! printf '%s' "$version" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then echo "Not a Chrome version: $version"; exit 1; fi
-          out="$(node_modules/.bin/browsers install "chrome@$version" --path "$RUNNER_TEMP/chrome")"
-          echo "$out"
-          chrome="$(printf '%s\n' "$out" | tail -n 1 | cut -d' ' -f2-)"
-          test -x "$chrome"
-          echo "KVELL_CHROME=$chrome" >> "$GITHUB_ENV"
+        run: bash scripts/ci-chrome.sh
       - name: Let Chrome use its sandbox
         # Ubuntu (since 24.04) stops programs making the private spaces Chrome's sandbox runs in, so Chrome for
         # Testing won't start. This lets it, so the sandbox stays on (rather than starting Chrome without it).
@@ -232,6 +248,7 @@ jobs:
       # The layout tests that lay screens out in Chrome (SHOW-174, SHOW-175, TEACH-4), with this job's pinned
       # Chrome on its pinned machine; the Jest job skips them.
       - name: Words and the side panel fit, laid out by the pinned Chrome
+        if: matrix.part == 2
         run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts/wordsFit.test.js scripts/panelFit.test.js
       - name: Install the pinned WebAssembly target for the combined board
         if: matrix.part == 1
@@ -257,16 +274,22 @@ jobs:
     # The one check branch protection requires, by this name: it passes only when both halves and the words check did. It always
     # runs, since GitHub counts a required check that was skipped as passed.
     name: Screen check
-    needs: [screens, words]
+    needs: [screens, words, proof]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Both halves and the words check passed
         env:
+          REUSE: ${{ github.event_name == 'push' && needs.proof.result == 'success' && needs.proof.outputs.reuse == 'true' }}
           HALVES: ${{ needs.screens.result }}
           WORDS: ${{ needs.words.result }}
         run: |
+          if [ "$REUSE" = true ]; then
+            test "$HALVES" = skipped
+            test "$WORDS" = skipped
+            exit 0
+          fi
           echo "The halves: $HALVES; the words: $WORDS"
           test "$HALVES" = success
           test "$WORDS" = success

@@ -79,6 +79,14 @@ drawn in that machine's own fonts, so a picture taken on a Mac or Windows never 
 
 ## 1. Run it
 
+**Before a visual PR.** Once `screen-preview.yml` is on the default branch, push the candidate branch.
+From a clean checkout of its tip, launch `gh workflow run screen-preview.yml --ref "$(git branch --show-current)"`.
+Find that run under Actions → Preview Linux screens by branch and commit. Download its
+`screen-preview-<commit>` artifact to a new directory outside the checkout. Compare `commit.txt`
+with `git rev-parse HEAD`. Stop on any mismatch. Read `report.txt`, inspect `current/` and `diff/`
+as in section 2, and apply section 3 only to changes you intend. The preview allows a completed
+comparison to show differences. It cannot approve, commit, or satisfy a required PR check.
+
 **On GitHub, the run that counts.** Every pull request's two "Screens" jobs (`.github/workflows/ci.yml`)
 install that Chrome on GitHub's Linux machine and run `npm run screens -- --part 1/2` and `--part 2/2` side by
 side, about five minutes each: every picture belongs to exactly one half (`parts.mjs`). The check named
@@ -176,7 +184,7 @@ own, then steps 3 below. To tell:
 
 ## 3. Accept new pictures
 
-The new approved pictures come from GitHub's failed run, never from your own computer, so they match what
+The new approved pictures come from GitHub's matching preview or failed screen run, never from your own computer, so they match what
 GitHub's Linux machine draws. Only when every listed change is meant:
 
 1. For each picture the report lists, done once you have handled every line of it:
@@ -184,7 +192,7 @@ GitHub's Linux machine draws. Only when every listed change is meant:
      `skills/test/screen-check/approved/<name>.png`, then look at the copied picture whole.
    - **no longer taken**: delete `skills/test/screen-check/approved/<name>.png`.
 2. Check with `git status` that the changed pictures are exactly the ones the report listed.
-3. Commit them in the same pull request as the change, so the reviewer sees the before and after in it.
+3. Commit them on the same branch as the change, so the reviewer sees the before and after in it.
    Say in the pull request which pictures changed and why. GitHub runs the check again on the new commit;
    it must pass.
 
