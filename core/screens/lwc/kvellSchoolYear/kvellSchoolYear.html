@@ -7,7 +7,7 @@
                 <c-kvell-calendar-file-drop lwc:if={fileListed} data={data} from={from} to={to} year={year} saved={saved} carried={fileCarried}
                     onsave={passSave} onstatus={showStatus} onfocusyear={focusYear} onlisted={fileMoved}></c-kvell-calendar-file-drop>
 
-                <section class="kv-card kv-surface year" aria-labelledby="year-title">
+                <section class="kv-card kv-surface year kv-records" aria-labelledby="year-title">
                     <div class="kv-list-head">
                         <!-- D218: the year moves by the arrows in the top bar, as Coverage's date does. -->
                         <h2 id="year-title" class="kv-title year-title" tabindex="-1">{yearTitle}</h2>

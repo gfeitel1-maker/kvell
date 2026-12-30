@@ -1828,5 +1828,23 @@
         "to": "position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal",
         "decision": "D358",
         "why": "Preserve printed Setup headings and full paper width"
+    },
+    {
+        "what": "order",
+        "to": "0cf5df5457fd930f",
+        "decision": "D302",
+        "why": "Share the existing record card layout for Time off Calendar and History"
+    },
+    {
+        "what": "rule .kv-records",
+        "to": "display: grid; min-width: 0; overflow-wrap: anywhere",
+        "decision": "D302",
+        "why": "Share the existing record card layout for Time off Calendar and History"
+    },
+    {
+        "what": "rule .kv-records.list",
+        "to": "overflow: hidden",
+        "decision": "D302",
+        "why": "Share the existing record card layout for Time off Calendar and History"
     }
 ]

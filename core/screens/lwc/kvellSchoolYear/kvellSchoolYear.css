@@ -13,11 +13,6 @@
     min-width: 0;
 }
 
-.year {
-    display: grid;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
 
 /* ---------- the year ---------- */
 

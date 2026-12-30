@@ -1,5 +1,8 @@
+import { actionGrantTests } from './action-grants.test.mjs';
+import './inboundStaffing.test.mjs';
 import { publish } from './build.mjs';
-import { selection } from './editions.ts';
+import { editions, selection } from './editions.ts';
+import { recoveryTests } from './recovery.test.mjs';
 import './calendar.test.mjs';
 import './readiness.test.mjs';
 // Run with node --test cloudflare/combined/camp.test.mjs from the repository root.
@@ -39,6 +42,8 @@ function compile() {
     }
 }
 const module = compile();
+actionGrantTests(module);
+recoveryTests(module);
 function camp() {
     const { change, camp_read: read } = new WebAssembly.Instance(module).exports;
     assert.equal(change(1), 0);
@@ -847,12 +852,13 @@ test('only owners can change clearance and every restorable assignment protects 
 
 test('old and new documents load their own startup files across one rollout', t => {
     const files = ['camp.js', 'camp.wasm', 'kvellRules.wasm'];
-    function build(changed, previous, standalone = false) {
+    function build(changed, previous, standalone = false, edition = '') {
         const out = mkdtempSync(join(tmpdir(), 'kvell-release-'));
         t.after(() => rmSync(out, {recursive:true, force:true}));
         for (const name of files) writeFileSync(join(out, name), name === changed ? 'new' : name);
         const template = readFileSync('cloudflare/combined/camp.html', 'utf8');
-        const page = publish(out, template, standalone, previous);
+        const page = publish(out, edition ? template.replace('<html lang="en">', '<html lang="en" data-edition="'+edition+'">') : template,
+            standalone, previous, edition);
         writeFileSync(join(out, 'index.html'), page);
         return {out, src: page.match(/src="(\/[^"]*camp\.js)"/)[1]};
     }
@@ -876,6 +882,33 @@ test('old and new documents load their own startup files across one rollout', t 
         }
         const third = build(changed, next.out);
         assert.deepEqual(readdirSync(third.out).sort(), ['index.html', next.src.split('/')[1]]);
+    }
+    const slug = 'arts-lab';
+    assert.equal(editions.has(slug),false);
+    editions.set(slug,'Arts Lab');
+    try {
+        const old = build(undefined,undefined,false,slug);
+        const next = build('camp.js',old.out,false,slug);
+        const [,directory,version,asset,...rest]=old.src.split('/');
+        assert.deepEqual([directory,asset,rest],[slug,'camp.js',[]]);
+        assert.match(version,/^v-[a-f0-9]{64}$/);
+        assert.notEqual(next.src,old.src);
+        for (const name of files) {
+            assert.equal(readFileSync(join(next.out,old.src.split('/')[2],name),'utf8'),name);
+        }
+        const entry = join(old.out,'index.html');
+        const wrong = readFileSync(entry,'utf8').replace('src="/arts-lab/','src="/security/');
+        writeFileSync(entry,wrong+'<img src="/arts-lab/icon.svg">');
+        assert.throws(()=>build('camp.js',old.out,false,slug),/previous/i);
+    } finally {
+        editions.delete(slug);
+    }
+    assert.throws(()=>build(undefined,undefined,false,slug),/edition/i);
+    editions.set('../camp','Unsafe');
+    try {
+        assert.throws(()=>build(undefined,undefined,false,'../camp'),/edition/i);
+    } finally {
+        editions.delete('../camp');
     }
     const legacy = build(undefined, undefined, true);
     assert.equal(legacy.src, '/camp.js');
@@ -1191,4 +1224,24 @@ test('a delegated Camp placement grants neither department reads nor other write
     assert.equal(recovered.value.log.length,2);
     assert.equal((await call(owner,{revision:4,value:{...recovered.value,camp:'Renamed'}})).status,200);
     assert.equal((await read()).value.camp,'Renamed');
+});
+
+test('Every department has an architecture review and a regression check', async () => {
+    const {editions,localExamples}=await import('./editions.ts');
+    const reviews=JSON.parse(readFileSync('docs/engineering/department-reviews.json','utf8'));
+    const ids=['eclc',...editions.keys(),...localExamples.map(profile=>profile.id)];
+    const check=(names,records)=>{
+        assert.deepEqual(Object.keys(records).sort(),[...names].sort(),
+            'Run Improve Codebase Architecture and the bug regression loop in docs/engineering/department-template.md');
+        for(const id of names){
+            const [shared,exception,proof,scenario]=records[id];
+            assert(shared?.trim() && exception?.trim() && shared!==exception,id);
+            assert.match(proof,/^(?:scripts|core|cloudflare)\/[a-zA-Z0-9_/-]+(?:\.test|\/verify)\.m?[jt]s$/);
+            assert(scenario?.trim() && readFileSync(proof,'utf8').includes(scenario),'Missing regression scenario for '+id);
+        }
+    };
+    check(ids,reviews);
+    assert.throws(()=>check(ids,{...reviews,camp:[...reviews.camp.slice(0,3),'deleted scenario']}),/Missing regression scenario/);
+    assert.throws(()=>check([...ids,'unreviewed'],reviews),/Improve Codebase Architecture/);
+    assert.throws(()=>check(ids,{...reviews,camp:['shared','',reviews.camp[2]]}));
 });

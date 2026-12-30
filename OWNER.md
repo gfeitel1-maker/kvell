@@ -127,6 +127,32 @@ the existing record history. Back up the exact software revision with the data.
 Test restore in isolation before upgrades. Never silently shift expired dates.
 There is no automatic season rollover or command-history compaction.
 
+**Optional delegated actions.** The owner example above grants no delegated access.
+A private host can return one [action grant](cloudflare/combined/action-grants.ts)
+instead of a whole department store. Authenticate the actor and installation on
+the server. Check the enabled department and current role there. Never combine
+store and grant methods. A grant permits one PUT with a revision and assignment.
+It cannot download the department or submit a replacement document.
+
+- Camp accepts a counselor group placement for one date.
+- Front Desk, Security, Fitness and Facilities accept a shift for one unassigned
+  person at one post. Use hours relative to the opening date across midnight.
+- Early childhood accepts a single cover through its existing Door, with the
+  actor, location and read timestamp supplied by the host.
+
+Check the exact action again with current availability and permission inside
+the same transaction that compares and increments the revision. Reject stale
+data and roll back on failure. Use an isolated matching engine for each replay.
+For synchronous SQLite, serialize transactions on a database when work can
+yield between begin and commit. Never hold a competing blocking writer across
+that wait. See the [two-session recovery test](cloudflare/combined/recovery.test.mjs).
+After a lost reply, reload via an authorized read before retrying. Restore
+backups separately with fresh sessions and compare revisions and history.
+The bundled editor remains owner-only. No provider binding is enabled.
+
+For staff imports, see [incoming staff review](docs/engineering/inbound-staffing.md).
+Row validation and identity confirmation are separate from scheduling permissions.
+
 **Acceptance check.** Start two sessions, edit Setup in the first and wait for
 Saved. A conflicting save in the other must prompt a reload. Restart the backend
 and reopen both sessions. Confirm the first change, history and unchanged other

@@ -12,12 +12,6 @@
     padding: 0;
 }
 
-.list {
-    display: grid;
-    overflow: hidden;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
 
 /* The head (kv-list-head): the day's name and count (kv-title-count) on the left, Coverage's day control at the right (U10). */
 
