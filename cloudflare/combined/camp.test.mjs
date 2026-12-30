@@ -1389,3 +1389,14 @@ test('coverage counts each job once per window and keeps namesakes and shared st
     assert.deepEqual(roster(evening),[{id:'1',name:'Sam'},{id:'2',name:'Sam'},{name:'Lee'},{name:'Sam'}]);
     assert.deepEqual(roster(morning),[{id:'2',name:'Sam'},{name:'Lee'}]);
 });
+
+test('Coverage crosses months at the nearest open date without wrapping the season', async () => {
+    const { departmentCalendar } = await import('./calendar.ts');
+    const { adjacent, seasonDates } = departmentCalendar([2,3,4,5,6], new Date(2026,11,29));
+    assert.equal(adjacent(0,'month',-1),-1);
+    assert.equal(seasonDates[adjacent(0,'month',1)],'2027-01-01');
+    assert.equal(seasonDates[adjacent(4,'month',-1)],'2026-12-31');
+    assert.equal(seasonDates[adjacent(4,'week',1)],'2027-01-09');
+    assert.equal(seasonDates[adjacent(4,'rooms',1)],'2027-01-05');
+    assert.equal(adjacent(39,'month',1),-1);
+});

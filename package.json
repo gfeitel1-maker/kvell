@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Kvell: teacher coverage for early childhood admin teams",
   "scripts": {
-    "prelint": "node scripts/look/department.mjs && node --test cloudflare/combined/camp.test.mjs",
+    "prelint": "node scripts/look/department.mjs && node scripts/engineering/department-check.mjs",
     "lint": "eslint . && oxlint --type-aware --disable-nested-config",
     "types": "node node_modules/typescript/bin/tsc -p tsconfig.json && node node_modules/typescript/bin/tsc -p tsconfig.node.json",
     "bench": "sfdx-lwc-jest -- --maxWorkers=1 --testMatch '**/scripts/engineering/bench.js'",

@@ -164,9 +164,24 @@ try {
             await new Promise(done=>server.close(done));
         }
         rmSync(scratch,{recursive:true,force:true,maxRetries:5});
-        record({clean:!existsSync(scratch)});
+        assert(!existsSync(scratch));
+        record({clean:true});
     }
 }
 assert(existsSync(join(proof,'ready.png')));
+if (journey==='all') {
+    const folder='.cursor/skills/verify-kvell/features';
+    const read=file=>readFileSync(join(folder,file),'utf8');
+    const files=Array.from(read('README.md').matchAll(/^- \[.*?\]\(([a-z-]+\.md)\)/gm),m=>m[1]);
+    assert.deepEqual([...files].sort(),readdirSync(folder).filter(f=>f.endsWith('.md')&&f!=='README.md').sort());
+    const steps=files.flatMap(file=>{
+        const names=Array.from(read(file).matchAll(/^- `([a-z-]+)`/gm),m=>m[1]);
+        assert(names.length,file);
+        return names;
+    });
+    assert.equal(new Set(steps).size,steps.length);
+    const trace=readFileSync(join(proof,'trace.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line));
+    assert.deepEqual(trace.flatMap(e=>e.observed?[e.observed]:[]),['ready',...steps]);
+}
 record({passed:journey});
 console.log('PASS',journey);
