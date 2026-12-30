@@ -12,7 +12,7 @@ import { staffRows } from './staffRows.ts';
 import { FIELDS, standardValues, wordingFor, fillLine, fill, oneLine } from 'c/kvellMessages';
 import { addDays, clock, toMinutes, toTime } from 'c/kvellDateTime';
 import { nextNotice, type Assignment } from './assignmentMessages.ts';
-import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision } from './department.ts';
+import { assignmentProfile, campProfile, deskProfile, serviceMinute, reliefDecision, campPlacement } from './department.ts';
 import { absenceDetail, approvedDays, decisionRanges, planLeave, staffRequest, type StaffRequest, type LeaveEdit } from './seasonalLeave.ts';
 import type { CoverageOpening, CoveragePerson, Absence, DayPlan, Records, Message, LeaveRequest } from 'kvell/types';
 import { poolWeek, bookings as poolBookings, checkCampPlan, poolDay, floatIndex, placeFloat } from './shared.ts';
@@ -391,7 +391,7 @@ function relief() {
     const shortages=missingGroups(day).map(Number).map(g=>{
         const candidates=staff.flatMap((p,i)=>{
             const source=job(i);
-            if(p.role!=='Counselor'||covering(i,d)>=0||!working(i)||busy(i,d)||source===off||source===g)return [];
+            if(!campPlacement(p.role).relief||covering(i,d)>=0||!working(i)||busy(i,d)||source===off||source===g)return [];
             const decision=source ? reliefDecision(minimum,get(13,source,d),reliefNames(source,d).length) : 'assign';
             if(decision==='blocked')return [];
             const rank=!source?0:groups[source-1].unit===groups[g-1].unit?1:2;
@@ -952,7 +952,7 @@ function present(target: HTMLElement | null) {
         page === 'day' && (!working(i) || job(i) === off)
             ? []
             : [{ id: String(i + 1), name: p.name, role: page==='day' && covering(i,currentSlot())>=0 ? dutyLabel(i,currentSlot()) : roleName(p), active: true, email: exampleEmail(i),
-                placementFacts: { otherRole: !posts && p.role !== 'Counselor' && p.role !== 'Counselor in training', workingWeeks: seasonWeeks.filter(w => availableOn(i, slot(w))).map(w => w + 1) } }],
+                placementFacts: { otherRole: !posts && campPlacement(p.role).otherRole, workingWeeks: seasonWeeks.filter(w => availableOn(i, slot(w))).map(w => w + 1) } }],
     );
     const selectStaff = (id: string, field?: string) => {
         if (isClosed() || !target?.isConnected || !teachers.some(t => t.id === id)) return;
@@ -1525,7 +1525,7 @@ function action(a: string, f = new FormData()) {
                 }
                 case 'relief': {
                     const g=Number(a.split(':')[2]), d=currentSlot();
-                    if(!groups[g-1] || staff[i]?.role!=='Counselor')throw new Error(err[1]);
+                    if(!groups[g-1] || !campPlacement(staff[i]?.role).relief)throw new Error(err[1]);
                     const before=destination(i,d);
                     const previous=job(i);
                     const cover=staffingCover({kind:'group',person:i,target:g,date:seasonDates[d],start,end});

@@ -126,6 +126,7 @@ export async function verify(out) {
         await chrome.send('Page.navigate', { url: security });
         await waitFor('.day-slot button');
         assert(await chrome.js(`return document.title.includes('Security') && !document.querySelector('.picker, #school, #staffing, #loading')`));
+        await checkCampPhoneMove(chrome, waitFor, url);
         await chrome.send('Emulation.setDeviceMetricsOverride', {width:320,height:850,deviceScaleFactor:1,mobile:false});
         await checkPlacementBoards(chrome, waitFor, url, 320);
         for (const width of [1280, 768, 375, 320]) {
@@ -1874,6 +1875,54 @@ async function checkPeople(chrome, waitFor, route, width) {
             return row.getRootNode().activeElement === row && !box.isConnected ? 'ok' : 'lost focus ' + [row.isConnected, box.isConnected, row.getRootNode().activeElement?.className];
         `);
         assert.equal(result, 'ok', route + ' ' + screen + ' at ' + width + ': ' + result);
+    }
+}
+
+// A DOM click reaches a counselor even when the sticky Not placed tray covers the card.
+async function checkCampPhoneMove(chrome, waitFor, url) {
+    await chrome.send('Emulation.setDeviceMetricsOverride', {width:390, height:850, deviceScaleFactor:1, mobile:false});
+    await chrome.send('Emulation.setTouchEmulationEnabled', {enabled:true});
+    try {
+        await chrome.send('Page.navigate', {url:url + 'camp.html'});
+        await waitFor('#summer:not([hidden]) c-kvell-home');
+        const click = async selector => {
+            await waitFor(selector);
+            await chrome.js('deep(document,' + JSON.stringify(selector) + ')[0].click()');
+        };
+        await click('[data-screen="day"]');
+        await click('[data-action="layout:0"]');
+        await waitFor('[data-column="14"]');
+        const point = await chrome.js(`
+            const robin=deep(document,'[data-column="1"] .card-name').find(el=>el.textContent.trim()==='Robin West');
+            await document.fonts.ready;
+            robin.scrollIntoView({block:'center', behavior:'instant'});
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+            const r=robin.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
+            return {x,y,reachable:robin.contains(robin.getRootNode().elementFromPoint(x,y))};
+        `);
+        assert(point.reachable, 'Robin West must be reachable without collapsing a tray on Camp Coverage at 390px');
+        await chrome.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x:point.x, y:point.y}]});
+        await chrome.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+        await waitFor('[role="dialog"][aria-label="Robin West"]');
+        await click('[data-action="move-to"]');
+        await waitFor('select[data-field="to"]');
+        await chrome.js(`
+            const field=deep(document,'select[data-field="to"]')[0];
+            field.value=[...field.options].find(o=>o.textContent.includes('Maples')).value;
+            field.dispatchEvent(new Event('change'));
+        `);
+        await click('[data-action="confirm-move"]:enabled');
+        const moved = '[data-column="2"] .card-name[aria-label*="Robin West"]';
+        await waitFor('[data-action^="proceed:"], ' + moved);
+        await chrome.js(`deep(document,'[data-action^="proceed:"]')[0]?.click()`);
+        await waitFor(moved);
+        assert.deepEqual(await chrome.js(`
+            return deep(document,'.card-name').filter(el=>el.textContent.trim()==='Robin West')
+                .map(el=>el.closest('[data-column]').dataset.column);
+        `), ['2'], 'Robin West should appear once, in Maples');
+        console.log('Camp Coverage phone tap and move to Maples passed at 390px');
+    } finally {
+        await chrome.send('Emulation.setTouchEmulationEnabled', {enabled:false});
     }
 }
 

@@ -1176,6 +1176,23 @@ test('a delegated Camp placement grants neither department reads nor other write
             return saved;
         },
     });
+    const { campPlacement } = await import('./department.ts');
+    for (const [role, otherRole, relief] of [
+        ['Counselor', false, true],
+        ['Counselor in training', false, false],
+        ['Unit head', true, false],
+        ['Specialist', true, false],
+        ['Director', true, false],
+        ['Unknown', true, false],
+    ]) {
+        assert.deepEqual(campPlacement(role), { otherRole, relief }, role);
+        const grant = await delegate();
+        const value = { ...seed.value, staff: [{ name: 'Lee', role }] };
+        const response = await call(async () => ({
+            ...grant, load: async () => ({ revision: 1, value }), commitIfAvailable: async () => true,
+        }), move);
+        assert.equal(response.status, relief ? 200 : 403, role);
+    }
     assert.equal((await call(owner,seed)).status,200);
     assert.equal((await call(delegate)).status,403);
     assert.equal((await call(delegate,move,'security')).status,403);

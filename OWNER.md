@@ -276,3 +276,45 @@ departments (FILE-1 and DATA-74). Matching record counts alone cannot confirm a 
    should see unavailable time without the other job's details. Check a denied user as well.
 4. Record an owner decision to switch only after these checks pass. If they fail, keep the
    original in service and repeat recovery separately. Never add job links to a location file.
+
+### Enforce restricted recovery on a single SQLite host
+
+For an installed edition, use [recoveryHost](cloudflare/combined/recovery.ts)
+around **every** department request, including delegated actions. The earlier
+bare handler illustrates storage only. A static build cannot enforce closure.
+The host authenticates each call and derives the run, owner and reviewer
+permissions from trusted server records. Never accept these fields or a release
+identifier from a client. Keep administrative commands on a restricted channel.
+
+1. Before replacing a target, stop ingress and await a successful
+   `gate.retire(owner)` to drain admitted operations. Transactions already
+   admitted may finish. Do not swap storage until they finish. For a legacy
+   host stop it completely. Preserve the original and take a consistent copy.
+2. Give each new copy a fresh unique run ID and a separate fresh private SQLite
+   control database outside the restored data. Never restore an earlier control
+   database or reuse sessions. Create one `gate = recoveryHost(control, run)`
+   per installation in a single process. Use that same control file and run
+   after restart. On any error or unexpected state keep the target offline.
+3. Call `gate.start({run, owner:true}, linkIds)` once with the complete independent
+   inventory of unique opaque link IDs. A reviewer with `{run, reviewer:true}`
+   uses `gate.pending(reviewer)` to resume and `gate.confirm(reviewer, id)` only
+   after personally verifying each restored relationship against the protected
+   source. For an empty list the reviewer must call `gate.verifyEmpty(reviewer)`
+   after confirming no links should exist. Leave disputed items pending. If the
+   inventory was wrong, retire this run and repeat with a fresh copy.
+4. After all checks above, the owner calls `gate.reopen(owner)`. Store the returned
+   release ID in fresh authenticated server sessions only. After restart an owner
+   can retrieve it with `gate.active(owner)`. A null result grants no access.
+   Never refresh an old session in place. Route requests through
+   `gate.serve(request, session.release, authorize)` with the same authorization
+   callback as above. Keep all role, availability and transaction checks.
+5. Run `node --test cloudflare/combined/camp.test.mjs` with fictional records.
+   Repeat on the chosen host with separate identities. Verify denied reads and
+   saves during review, interruption, resumption, stale sessions and a successful
+   authorized save after explicit reopening.
+
+The gate tracks human confirmations. The owner provides identity, protected
+link storage, actual link repair and availability checks. Keep controls outside
+exports and history. For concurrent processes or other databases enforce the
+same release and role checks inside each storage transaction and coordinate
+draining across all workers. The single-process queue cannot protect bypasses.
