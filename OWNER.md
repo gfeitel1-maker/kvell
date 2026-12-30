@@ -386,5 +386,17 @@ Provision department grants explicitly, including for owners needing editor acce
 The hostGrant function must return an existing grant for the authenticated person,
 department and level. Enforce narrower unit or group boundaries there. Recheck
 authorization and active membership in the same transaction as each write.
+For a supervisor, create `supervision(directory, store, session.id)` from
+[supervision.ts](cloudflare/combined/supervision.ts) per authenticated request.
+Call `schedules(date, read)` with a reader scoped to the authenticated person's
+units for that date. Only view and edit grants can read. Discard previous results
+on denial, missing data, a null result or a revoked session. Never cache across
+people. For shared bookings call `assign(department, revision, commit)` with the
+organization revision and an atomic host transaction. Check active membership,
+revision, location, qualifications, links, schedule freshness and overlapping
+assignments across all departments inside that transaction before writing.
+Only assign and edit grants can book. On conflict refresh before retrying.
+Return no hidden location or roster details to the caller.
+
 Keep IDs stable across upgrades. Reconcile old permissions before re-enabling
 a person or department. No external directory or identity provider is bundled.

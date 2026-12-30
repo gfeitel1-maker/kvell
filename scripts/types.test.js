@@ -320,6 +320,7 @@ const STAYS_JAVASCRIPT = {
     'cloudflare/combined/inboundStaffing.test.mjs': 'a test',
     'cloudflare/combined/action-grants.test.mjs': 'a test',
     'cloudflare/combined/organization.test.mjs': 'a test',
+    'cloudflare/combined/supervision.test.mjs': 'a test',
     'cloudflare/combined/calendar.test.mjs': 'a test',
     'cloudflare/combined/readiness.test.mjs': 'a test',
     'cloudflare/cloud.test.mjs': 'a test',
