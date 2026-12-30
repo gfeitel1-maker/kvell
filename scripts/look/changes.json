@@ -2740,5 +2740,35 @@
         "to": "flex-basis: 100%; justify-content: center",
         "decision": "D364",
         "why": "Allow long section titles to wrap and reserve a full date row for individual records"
+    },
+    {
+        "what": "order",
+        "to": "05fb4182020e6c2d",
+        "decision": "D364",
+        "why": "Use the shared minimum target for board dates and checkbox labels and the phone target for both"
+    },
+    {
+        "what": "rule .kv-check",
+        "to": "min-height: var(--kv-target); display: inline-flex; align-items: center; gap: var(--kv-space-2); font-size: var(--kv-text-sm)",
+        "decision": "D364",
+        "why": "Use the shared minimum target for board dates and checkbox labels and the phone target for both"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .kv-button, .kv-link, .kv-fold-head, .kv-tab, .kv-row, .kv-check, .kv-input, .kv-select",
+        "to": null,
+        "decision": "D364",
+        "why": "Use the shared minimum target for board dates and checkbox labels and the phone target for both"
+    },
+    {
+        "what": "rule .date-button",
+        "to": "min-height: var(--kv-target)",
+        "decision": "D364",
+        "why": "Use the shared minimum target for board dates and checkbox labels and the phone target for both"
+    },
+    {
+        "what": "rule @media (max-width: 599.98px) { .kv-button, .kv-link, .kv-fold-head, .kv-tab, .kv-row, .date-button, .kv-check, .kv-input, .kv-select",
+        "to": "min-height: var(--kv-target-touch)",
+        "decision": "D364",
+        "why": "Use the shared minimum target for board dates and checkbox labels and the phone target for both"
     }
 ]

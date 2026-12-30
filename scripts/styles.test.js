@@ -946,6 +946,16 @@ describe('SHOW-764 SHOW-765 one size for a day mark, one gap between fields side
     });
 });
 
+test.each(['.date-button', '.kv-check'])('%s has a 24px target and a 44px phone target', (selector) => {
+    const shared = fs.readFileSync(SHARED, 'utf8');
+    expect(shared).toContain('--kv-target: 24px;');
+    expect(shared).toContain('--kv-target-touch: 44px;');
+    const desktop = shared.split(selector + ' {')[1].split('}')[0];
+    expect(desktop).toContain('min-height: var(--kv-target);');
+    const phone = shared.matchAll(/@media \(max-width: 599\.98px\) \{\s*([^{}]+)\{\s*min-height: var\(--kv-target-touch\);/g);
+    expect([...phone].flatMap((match) => match[1].trim().split(/,\s*/))).toContain(selector);
+});
+
 describe('SHOW-71 a day mark is a thumb\'s size on a phone', () => {
     test('SHOW-71 SHOW-762 ROOMS-717 a day mark that is a button is at least 44px tall below 600px, and only there', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');

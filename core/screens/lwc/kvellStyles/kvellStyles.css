@@ -648,7 +648,11 @@ input[type='checkbox'],
 input[type='radio'] {
     accent-color: var(--kv-blue);
 }
+.date-button {
+    min-height: var(--kv-target);
+}
 .kv-check {
+    min-height: var(--kv-target);
     display: inline-flex;
     align-items: center;
     gap: var(--kv-space-2);
@@ -2018,6 +2022,7 @@ button.day-mark[aria-pressed='true']:hover {
     .kv-fold-head,
     .kv-tab,
     .kv-row,
+    .date-button,
     .kv-check,
     .kv-input,
     .kv-select {
