@@ -54,3 +54,31 @@ test('organization access cannot upgrade a delegated command or a view into full
     access='none';
     assert.equal(await check('camp',true),null);
 });
+
+test('owner form keeps unsaved access on one person and stops stale saves',async t=>{
+    const {JSDOM}=await import('jsdom');
+    const {editOrganization}=await import('./organizationEditor.ts');
+    const {window}=new JSDOM('<body></body>');
+    const original=globalThis.fetch;
+    t.after(()=>{globalThis.fetch=original;delete globalThis.document;delete globalThis.Option;window.close();});
+    globalThis.document=window.document;
+    globalThis.Option=window.Option;
+    const writes=[];
+    globalThis.fetch=async(url,options)=>{
+        if(!options.body)return Response.json({revision:3,people:[{id:'first',name:'Jo'},{id:'other',name:'Jo'}],departments:['camp'],entries:[]});
+        writes.push(JSON.parse(options.body));
+        return new Response(null,{status:409});
+    };
+    await editOrganization();
+    const form=document.querySelector('form');
+    const access=form.querySelector('select');
+    const person=document.querySelector('select');
+    document.querySelector('[role=status]').scrollIntoView=()=>{};
+    access.value='view';
+    access.dispatchEvent(new window.Event('input',{bubbles:true}));
+    assert.equal(person.disabled,true);
+    await form.onsubmit({preventDefault(){}});
+    assert.deepEqual(writes,[{revision:3,person:'first',entries:[{person:'first',department:'camp',positions:[],access:'view'}]}]);
+    assert.match(document.body.textContent,/changed elsewhere/);
+    assert.equal(form.inert,true);
+});

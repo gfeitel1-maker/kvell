@@ -96,3 +96,18 @@ test('ACCESS-78 the installation probes each department without loading records 
     `], {cwd:root,encoding:'utf8'});
     if (run.status !== 0) throw Error(run.stderr);
 });
+
+test('ACCESS-79 an owner grant is required even for a direct organization link', () => {
+    const run=spawnSync(process.execPath,['--input-type=module','-e',`
+        import assert from 'node:assert/strict';
+        import {organizationRequest} from './cloudflare/combined/organization.ts';
+        const origin='https://example.invalid';
+        for(const method of ['GET','PUT','HEAD']){
+            const response=await organizationRequest(new Request(origin+'/api/kvell/v1/organization',
+                {method,headers:{Origin:origin}}),async()=>null);
+            assert.equal(response.status,403);
+            assert.equal(response.headers.get('Cache-Control'),'no-store');
+        }
+    `],{cwd:root,encoding:'utf8'});
+    if(run.status!==0)throw Error(run.stderr);
+});

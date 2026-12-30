@@ -58,14 +58,16 @@ export async function editOrganization(){
         const person=people.value;
         read=Array.from(departments,([department,name])=>{
             const current=data.entries.find(e=>e.person===person && e.department===department);
-            const section=element('fieldset','kv-fieldset');
+            const section=element('fieldset','kv-fieldset kv-box');
             const jobs=element('input','kv-input');
             jobs.value=current?.positions.join(', ')??'';
             jobs.placeholder='Separate positions with commas';
             const access=element('select','kv-select');
             for(const [value,label] of Object.entries(levels))access.add(new Option(label,value));
             access.value=current?.access??'none';
-            section.append(element('legend','kv-title',name),field('Positions',jobs),field('Access',access));
+            const fields=element('div','kv-form');
+            fields.append(field('Positions',jobs),field('Access',access));
+            section.append(element('legend','kv-title',name),fields);
             form.append(section);
             return ()=>({person,department,positions:jobs.value.split(',').map(s=>s.trim()).filter(Boolean),access:access.value as Access});
         });
@@ -89,9 +91,14 @@ export async function editOrganization(){
                 form.inert=false;
                 cancel.disabled=false;
                 status.textContent='Check for duplicate or overly long positions.';
+                status.scrollIntoView({block:'nearest'});
                 return;
             }
-            if(result.status===409){status.textContent='Access changed elsewhere. Reload before editing.';return;}
+            if(result.status===409){
+                status.textContent='Access changed elsewhere. Reload before editing.';
+                status.scrollIntoView({block:'nearest'});
+                return;
+            }
             if(!result.ok || (await result.json()).revision!==data.revision+1)throw new Error();
             data.revision++;
             data.entries=data.entries.filter(e=>e.person!==person).concat(entries);

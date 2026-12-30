@@ -92,7 +92,7 @@ export function organizationAuthorization(directory:Directory,store:Store,person
     grant:(department:string,level:Exclude<Access,'none'>)=>Promise<Grant|null>):Authorization {
     return async(id,write)=>{
         const level=await departmentAccess(directory,store,person,id);
-        if(level==='none'||(level==='assign'?!write:level==='view'&&write))return null;
+        if(level==='none'||(level==='assign'&&!write)||(level==='view'&&write))return null;
         const result=await grant(id,level);
         if(!result)return null;
         if(level==='edit')return result.kind===undefined?result:null;
