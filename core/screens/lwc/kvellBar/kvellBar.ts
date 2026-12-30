@@ -80,9 +80,10 @@ export function fitBar(section: HTMLElement): string {
     return fit;
 }
 
-export type PageTitle = 'daily' | 'section' | 'directory';
+export type PageTitle = 'daily' | 'section' | 'directory' | 'record';
 
 export function pageTitle(key: string): PageTitle {
+    if (key === 'teacher' || key === 'room') return 'record';
     if (key === 'teachers') return 'directory';
     return ['home', 'leave', 'tosend'].includes(key) ? 'daily' : 'section';
 }

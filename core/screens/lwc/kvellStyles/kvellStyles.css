@@ -3308,7 +3308,7 @@ button.day-mark[aria-pressed='true']:hover {
     gap: var(--kv-space-2);
     margin-bottom: var(--kv-space-5);
 }
-.kv-deck-head h2, .toolbar:is([data-title="daily"],[data-title="section"]) .title, :host(:is([data-title="daily"],[data-title="section"])) .heading_bar h1 {
+.kv-deck-head h2, .toolbar:is([data-title="daily"],[data-title="section"],[data-title="record"]) .title, :host(:is([data-title="daily"],[data-title="section"],[data-title="record"])) .heading_bar h1 {
     color: var(--kv-blue);
     font-size: calc(2 * var(--kv-text-display));
     letter-spacing: -0.04em;
@@ -3335,7 +3335,7 @@ button.day-mark[aria-pressed='true']:hover {
 }
 @media (max-width: 900px) {
     .kv-deck-page { padding: var(--kv-space-4); }
-    .kv-deck-head h2, .toolbar:is([data-title="daily"],[data-title="section"]) .title, :host(:is([data-title="daily"],[data-title="section"])) .heading_bar h1 { font-size: calc(1.4 * var(--kv-text-display)); }
+    .kv-deck-head h2, .toolbar:is([data-title="daily"],[data-title="section"],[data-title="record"]) .title, :host(:is([data-title="daily"],[data-title="section"],[data-title="record"])) .heading_bar h1 { font-size: calc(1.4 * var(--kv-text-display)); }
     .kv-deck > .kv-tabs > .kv-tab { font-size: var(--kv-text-sm); }
 }
 
@@ -3546,12 +3546,22 @@ details[open] > summary.kv-staff-row::after {
         align-items: center;
         column-gap: var(--kv-space-2);
     }
-    .toolbar:is([data-title="daily"],[data-title="section"]) .title {
+    .toolbar:is([data-title="daily"],[data-title="section"],[data-title="record"]) .title {
         font-size: var(--kv-text-display);
         white-space: nowrap;
     }
     @media (max-width: 374px) {
-        .toolbar:is([data-title="daily"],[data-title="section"]) .title { font-size: var(--kv-text-lg); }
+        .toolbar:is([data-title="daily"],[data-title="section"],[data-title="record"]) .title { font-size: var(--kv-text-lg); }
+    }
+    .toolbar:is([data-title="record"],[data-frame="plain"]) .title {
+        flex: 1 1 0;
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .toolbar[data-title="record"] .kv-frame-date {
+        flex-basis: 100%;
+        justify-content: center;
     }
     .kv-page-actions .kv-queue-actions {
         display: grid;
