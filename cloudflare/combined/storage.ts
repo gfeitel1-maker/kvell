@@ -1,7 +1,7 @@
 // Installation-only port. The host authenticates the caller and selects a store
 // scoped to that installation. No provider tokens or tenant selectors in the UI.
-import { assignmentFor, matchesDepartment, placePost, type AssignmentGrant } from './action-grants.ts';
-export type { GroupGrant, PostGrant } from './action-grants.ts';
+import { applySchoolCover, assignmentFor, matchesDepartment, placePost, type ActionGrant } from './action-grants.ts';
+export type { GroupGrant, PostGrant, SchoolGrant } from './action-grants.ts';
 import { seasonFrom } from './calendar.ts';
 import { clock } from '../../core/screens/lwc/kvellDateTime/kvellDateTime.ts';
 import { wallTime } from './staffPlan.ts';
@@ -12,6 +12,7 @@ declare global { interface ImportMeta { readonly kvellInstalled: boolean } }
 
 type Document = { revision: number; value: unknown };
 export type DepartmentStore = {
+    kind?:never;
     load(): Promise<Document | null>;
     // Compare and increment in ONE durable transaction. False means stale.
     commit(expected: number, value: unknown): Promise<boolean>;
@@ -47,15 +48,19 @@ function compatible(id:string, value:unknown) {
 const response = (status:number, data:unknown = null) =>
     Response.json(data, {status, headers:{'Cache-Control':'no-store'}});
 
-async function placeAssignment(id:string,grant:AssignmentGrant,body:unknown) {
+async function placeAssignment(id:string,grant:ActionGrant,body:unknown) {
     if (!body || typeof body!=='object' || !('assignment' in body)) return response(403);
     if (!('revision' in body) || Object.keys(body).length!==2) return response(400);
     const {revision,assignment}=body;
+    if (typeof revision!=='number' || !Number.isSafeInteger(revision) || revision<2 || revision>=Number.MAX_SAFE_INTEGER) return response(400);
+    if (grant.kind==='assign-school-cover') {
+        const status=await applySchoolCover(grant,assignment,revision-1);
+        return response(status,status===200 ? {revision} : null);
+    }
     const request=assignmentFor(grant,assignment);
-    if (typeof revision!=='number' || !Number.isSafeInteger(revision) || revision<2 || revision>=Number.MAX_SAFE_INTEGER ||
-        !request) return response(400);
+    if (!request) return response(400);
     const {person,target,date}=request.action;
-    if (!grant.actor.trim() || await request.allows()!==true) return response(403);
+    if (await request.allows()!==true) return response(403);
     const current=await grant.load();
     if (!current || current.revision!==revision-1) return response(409);
     if (!valid(current)) return response(500);
@@ -88,7 +93,7 @@ async function placeAssignment(id:string,grant:AssignmentGrant,body:unknown) {
 }
 
 export async function departmentRequest(request:Request,
-    authorize:(id:string, write:boolean)=>Promise<DepartmentStore | AssignmentGrant | null>) {
+    authorize:(id:string, write:boolean)=>Promise<DepartmentStore | ActionGrant | null>) {
     const url = new URL(request.url);
     const id = url.pathname.slice(root.length);
     if (!url.pathname.startsWith(root) || url.search) return response(404);
@@ -99,7 +104,9 @@ export async function departmentRequest(request:Request,
     try {
         const store = await authorize(id, write);
         if (!store) return response(403);
-        if ('kind' in store) {
+        if (store.kind===undefined && ('kind' in store || 'allows' in store || 'transact' in store ||
+            'commitIfAvailable' in store || typeof store.commit!=='function')) return response(403);
+        if (store.kind!==undefined) {
             if (!write || !matchesDepartment(store,id)) return response(403);
         } else if (!write) {
             const doc = await store.load();
@@ -113,7 +120,7 @@ export async function departmentRequest(request:Request,
         if (bytes(raw) > limit) return response(413);
         let doc:unknown;
         try { doc = JSON.parse(raw); } catch { return response(400); }
-        if ('kind' in store) return await placeAssignment(id,store,doc);
+        if (store.kind!==undefined) return await placeAssignment(id,store,doc);
         if (!doc || typeof doc!=='object' || !('revision' in doc) || typeof doc.revision!=='number' ||
             !('value' in doc) || !valid({revision:doc.revision,value:doc.value}) || !compatible(id,doc.value)) return response(400);
         if (!await store.commit(doc.revision - 1, doc.value)) return response(409);

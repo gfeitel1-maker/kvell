@@ -1,3 +1,5 @@
+import { memoryDoor } from '../../core/door/memoryDoor.js';
+import table from '../../core/door/cases/staticresources/KvellAccessDoorCases.json' with {type:'json'};
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { departmentRequest } from './storage.ts';
@@ -43,6 +45,7 @@ export function actionGrantTests(module) {
                 data?{method:'PUT',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)}:{}),async()=>auth);
             const move=patch=>call({...body,assignment:{...assignment,...patch}});
             assert.equal((await call()).status,403);
+            assert.equal((await call(body,department,{...grant,commit:async()=>true})).status,403);
             for(const id of ['camp','eclc',department==='security'?'fitness':'security'])assert.equal((await call(body,id)).status,403);
             assert.equal((await call(body,'eclc',{...grant,department:'eclc'})).status,403);
             assert.equal((await call({revision:2,value})).status,403);
@@ -75,7 +78,7 @@ export function actionGrantTests(module) {
             assert.equal((await call(body)).status,409);
             assert.equal((await call({...body,revision:3})).status,409);
             assert.equal(commits,2);
-            const reloaded=await (await call(undefined,department,{load:grant.load})).json();
+            const reloaded=await (await call(undefined,department,{load:grant.load,commit:async()=>false})).json();
             assert.equal(reloaded.value.log[0].by,'Director');
             assert.equal(reloaded.value.conversations[0].baseline.place,'Unassigned');
             const engine=trackEngine(grant.seed(),reloaded.value.commands);
@@ -85,4 +88,62 @@ export function actionGrantTests(module) {
             assert.equal(engine.camp_read(9,1,1),0);
         });
     }
+
+    for (const program of [false,true]) test('ACT-7 ACCESS-54 ECLC delegates cover one '+(program?'program':'room')+' through the authorized Door', async () => {
+        const base=table.bases['Holly, Ana at both'];
+        const assignment={teacherId:'t1',...(program?{programId:'p1'}:{roomId:'r1'}),date:'2026-12-28',start:'09:00',end:'10:00'};
+        const body={revision:2,assignment};
+        let revision=1,available=true,saved,attempts=0;
+        const grant={
+            kind:'assign-school-cover',actor:'lee',location:'kids',
+            allows:async action=>action.teacherId==='t1',
+            async transact(action,expected,apply){
+                attempts++;
+                if(revision!==expected)return false;
+                const {records,users,state}=structuredClone(base);
+                records.programs=[{Id:'p1',Name:'Music',Center__c:'kids'}];
+                const door=memoryDoor(records,{me:null,users,saved:state});
+                if(!apply(door,door.now()) || !available)return false;
+                saved=structuredClone({records:door.records,history:door.history,state:door.state()});
+                revision++;
+                return true;
+            },
+        };
+        const origin='https://example.invalid';
+        const call=(data,auth=grant,id='eclc')=>departmentRequest(new Request(origin+'/api/kvell/v1/departments/'+id,
+            data?{method:'PUT',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)}:{}),async()=>auth);
+        const move=patch=>call({...body,assignment:{...assignment,...patch}});
+        assert.equal((await call()).status,403);
+        assert.equal((await call(body,grant,'camp')).status,403);
+        assert.equal((await call(body,{...grant,transact:undefined})).status,403);
+        assert.equal((await call(body,{...grant,load:async()=>null,commit:async()=>true})).status,403);
+        const owner={load:async()=>null,commit:async()=>true};
+        assert.equal((await call(undefined,{...owner,allows:grant.allows})).status,403);
+        assert.equal((await call(undefined,{...owner,kind:undefined})).status,403);
+        assert.equal((await call({revision:2,value:base.records})).status,403);
+        assert.equal((await move({teacherId:'t4'})).status,403);
+        for(const patch of [{roomId:'r1',programId:'p1'},{roomId:undefined,programId:undefined},{roomId:''},{teacherId:null},{date:'2026-02-30'},
+            {start:'09:03'},{end:'24:00'},{end:'09:00'},{steps:[]},{location:'camp'},{by:'lee'},{seen:'2026-12-28'}]){
+            assert.equal((await move(patch)).status,400);
+        }
+        assert.equal(attempts,0);
+        assert.equal((await call(body,{...grant,actor:'dana'})).status,409);
+        assert.equal((await move({roomId:'r2',programId:undefined})).status,409);
+        assert.equal((await move({roomId:undefined,programId:'missing'})).status,409);
+        assert.equal((await call(body,{...grant,transact:async()=>true})).status,409);
+        available=false;
+        assert.equal((await call(body)).status,409);
+        assert.equal(saved,undefined);
+        available=true;
+        const result=await call(body);
+        assert.equal(result.status,200);
+        assert.deepEqual(await result.json(),{revision:2});
+        assert.equal((await call(body)).status,409);
+        assert.equal(revision,2);
+        const reopened=memoryDoor(saved.records,{me:null,users:base.users,saved:{...saved.state,history:saved.history}});
+        assert.equal(reopened.history[0].byId,'lee');
+        assert.equal(reopened.records.covers.length,1);
+        assert.deepEqual(reopened.records.covers[0],{Teacher__c:'t1',...(program?{Program__c:'p1'}:{Room__c:'r1'}),Date__c:'2026-12-28',
+            Start_Time__c:'09:00:00.000Z',End_Time__c:'10:00:00.000Z',Id:'new-1'});
+    });
 }
