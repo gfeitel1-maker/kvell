@@ -1328,10 +1328,11 @@ test('daily rows pair assignments with names and keep imported text literal', ()
             {label:'Pines', names:[]}
         ]
     }));
-    assert.equal(view.querySelector('p').textContent, 'Camp & Club · Wed 30');
+    assert.equal(view.querySelector('p:not(.sr)').textContent, 'Camp & Club · Wed 30');
+    assert.equal(view.querySelectorAll('.kv-staff-value br').length,1);
     assert.deepEqual([...view.querySelectorAll('.kv-staff-row')].map(row =>
         [...row.children].map(cell=>cell.textContent)), [
-        ['A <B>', 'Sam <Lee>, Jo (shared) 09:00–12:00'],
+        ['A <B>', 'Sam <Lee>\nJo (shared) 09:00–12:00'],
         ['Pines', 'No assignment']
     ]);
     assert.equal(view.querySelector('details'), null);
@@ -1350,7 +1351,7 @@ test('weekly groups disclose daily assignments behind staff counts', () => {
     assert.deepEqual([...view.querySelectorAll('details > summary')].map(row =>
         [...row.children].map(cell=>cell.textContent)), [['Oaks','2 staff'],['Pines','0 staff']]);
     assert.deepEqual([...view.querySelectorAll('details div.kv-staff-row')].map(row =>
-        [...row.children].map(cell=>cell.textContent)), [['Mon 28','Joe, Pat'],['Mon 28','No assignment']]);
+        [...row.children].map(cell=>cell.textContent)), [['Mon 28','Joe\nPat'],['Mon 28','No assignment']]);
 });
 
 test('post and job identities survive every order and area boundary', async()=>{

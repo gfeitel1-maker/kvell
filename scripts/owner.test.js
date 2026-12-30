@@ -77,3 +77,22 @@ test('The owner guide lists Facilities for both installation and standalone buil
     expect(paragraph('Persist an independent installation')).toContain('`facilities`');
     expect(paragraph('Build a single department')).toContain('`facilities`');
 });
+
+test('ACCESS-78 the installation probes each department without loading records or exposing delegated actions', () => {
+    const run = spawnSync(process.execPath, ['--input-type=module','-e',`
+        import assert from 'node:assert/strict';
+        import {departmentRequest} from './cloudflare/combined/storage.ts';
+        for(const department of ['eclc','camp','front-desk','security','fitness','facilities']){
+            const probe = grant => departmentRequest(new Request('https://example.invalid/api/kvell/v1/departments/'+department,{method:'HEAD'}),
+                async(id,write)=>id===department && !write ? grant : null);
+            const deny = () => { throw Error('Unexpected read'); };
+            const schedule = {kind:'view-schedule',department,schedule:deny};
+            assert.equal((await probe(schedule)).headers.get('X-Kvell-Access'),'schedule');
+            assert.equal((await probe({load:deny,commit:deny})).headers.get('X-Kvell-Access'),'editor');
+            assert.equal((await probe(null)).status,403);
+            assert.equal((await probe({...schedule,department:'elsewhere'})).status,403);
+            assert.equal((await probe({kind:'assign-group',actor:'Director',load:deny,allows:deny,seed:deny,commitIfAvailable:deny})).status,403);
+        }
+    `], {cwd:root,encoding:'utf8'});
+    if (run.status !== 0) throw Error(run.stderr);
+});
