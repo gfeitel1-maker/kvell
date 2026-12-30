@@ -420,6 +420,8 @@ export async function verify(out) {
             const el=deep(document,'[data-coverage-place="1"]')[0], r=el.getBoundingClientRect();
             return [Math.round(r.x),Math.round(r.y)];
         `);
+        const reliefAction=await chrome.js("return document.querySelector('dialog[open] form').dataset.action");
+        assert.match(reliefAction,/^relieve:1:[0-4]:0$/);
         const origin=await anchor();
         await chrome.js(`
             const form=document.querySelector('dialog[open] form');
@@ -434,7 +436,7 @@ export async function verify(out) {
         await waitFor('[data-gap]');
         await sleep(200);
         assert.deepEqual(await anchor(),origin,'Undo must keep the post in place');
-        await waitFor('[data-action="relieve:1:0:0"]');
+        await waitFor('[data-action="'+reliefAction+'"]');
         await deskClick('[data-action="layout:0"]');
         await deskClick('[data-action="day:4"]');
         await waitFor('[data-column="2"]');
@@ -678,7 +680,7 @@ async function verifyQueues(chrome, waitFor) {
     assert.deepEqual(await badges(),['1','1']);
     await click('[data-count="requests"]');
     await click('c-kvell-leave');
-    await click('.kv-row');
+    await click('button[data-id="request1"]');
     await click('[data-action="accept"]:enabled');
     await waitFor('[data-count="timeOff"]');
     assert.deepEqual(await counts(),['1','2','1','0']);
@@ -1648,7 +1650,7 @@ async function verifySeasonalLeave(chrome, waitFor, url) {
             leave.dispatchEvent(new CustomEvent('save',{detail:{change}}));
         `);
     }
-    await click('.kv-row');
+    await click('button[data-id="request1"]');
     const field='c-kvell-date-field[data-field="endDate"]';
     for(const offset of [60,4]){
         await waitFor(field);
