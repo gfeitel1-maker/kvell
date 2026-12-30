@@ -40,10 +40,22 @@ function validChange(change:Change,admin:Administration){
         new Set(change.entries.map(e=>e.department)).size===change.entries.length;
 }
 
+const reply=(status:number,value?:unknown)=>new Response(value===undefined?null:JSON.stringify(value),
+        {status,headers:{'Cache-Control':'no-store','Content-Type':'application/json'}});
+
+export async function savePositions(admin:Administration,{revision,entries}:Snapshot,body:string){
+    const {store,departments}=admin;
+    let change:Change;
+    try{change=JSON.parse(body);}catch{return reply(400);}
+    if(!validChange(change,admin))return reply(400);
+    if(change.revision!==revision)return reply(409);
+    const next=entries.filter(e=>e.person!==change.person || !departments.includes(e.department)).concat(change.entries);
+    if(await store.commit(revision,next,admin.actor)!==true)return reply(409);
+    return reply(200,{revision:revision+1});
+}
+
 export async function organizationRequest(request:Request,authorize:()=>Promise<Administration|null>){
     const url=new URL(request.url);
-    const reply=(status:number,value?:unknown)=>new Response(value===undefined?null:JSON.stringify(value),
-        {status,headers:{'Cache-Control':'no-store','Content-Type':'application/json'}});
     if(url.pathname!=='/api/kvell/v1/organization'||url.search)return reply(404);
     if(!['GET','HEAD','PUT'].includes(request.method))return reply(405);
     const write=request.method==='PUT';
@@ -61,13 +73,7 @@ export async function organizationRequest(request:Request,authorize:()=>Promise<
         if(Number(request.headers.get('Content-Length'))>65536)return reply(413);
         const body=await request.text();
         if(new TextEncoder().encode(body).length>65536)return reply(413);
-        let change:Change;
-        try{change=JSON.parse(body);}catch{return reply(400);}
-        if(!validChange(change,admin))return reply(400);
-        if(change.revision!==revision)return reply(409);
-        const next=entries.filter(e=>e.person!==change.person || !departments.includes(e.department)).concat(change.entries);
-        if(await store.commit(revision,next,admin.actor)!==true)return reply(409);
-        return reply(200,{revision:revision+1});
+        return await savePositions(admin,{revision,entries},body);
     }catch{return reply(503);}
 }
 
