@@ -648,11 +648,7 @@ input[type='checkbox'],
 input[type='radio'] {
     accent-color: var(--kv-blue);
 }
-.date-button {
-    min-height: var(--kv-target);
-}
 .kv-check {
-    min-height: var(--kv-target);
     display: inline-flex;
     align-items: center;
     gap: var(--kv-space-2);
@@ -2022,7 +2018,6 @@ button.day-mark[aria-pressed='true']:hover {
     .kv-fold-head,
     .kv-tab,
     .kv-row,
-    .date-button,
     .kv-check,
     .kv-input,
     .kv-select {
@@ -3824,4 +3819,25 @@ details[open] > summary.kv-staff-row::after {
         font-size: var(--kv-text-md);
     }
     .kv-daily-checks .kv-staff-summary + .kv-actions { display: grid; grid-template-columns: 1fr 1fr; }
+}
+
+@media screen {
+    .kv-board-date .date-button,
+    .setup .kv-check {
+        position: relative;
+        isolation: isolate;
+    }
+    .kv-board-date .date-button::after,
+    .setup .kv-check::after {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        inset-block: min(0px, calc((100% - var(--kv-target)) / 2));
+        z-index: -1;
+    }
+}
+@media screen and (max-width: 599.98px) {
+    .kv-board-date .date-button::after {
+        inset-block: min(0px, calc((100% - var(--kv-target-touch)) / 2));
+    }
 }

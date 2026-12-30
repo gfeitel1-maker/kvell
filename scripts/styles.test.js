@@ -946,14 +946,20 @@ describe('SHOW-764 SHOW-765 one size for a day mark, one gap between fields side
     });
 });
 
-test.each(['.date-button', '.kv-check'])('%s has a 24px target and a 44px phone target', (selector) => {
+test('Board dates and Setup labels extend their hit areas without resizing the controls or print layout', () => {
     const shared = fs.readFileSync(SHARED, 'utf8');
     expect(shared).toContain('--kv-target: 24px;');
     expect(shared).toContain('--kv-target-touch: 44px;');
-    const desktop = shared.split(selector + ' {')[1].split('}')[0];
-    expect(desktop).toContain('min-height: var(--kv-target);');
-    const phone = shared.matchAll(/@media \(max-width: 599\.98px\) \{\s*([^{}]+)\{\s*min-height: var\(--kv-target-touch\);/g);
-    expect([...phone].flatMap((match) => match[1].trim().split(/,\s*/))).toContain(selector);
+    const screen = shared.match(/@media screen \{\s*\.kv-board-date \.date-button,\s*\.setup \.kv-check \{([^}]*)\}\s*\.kv-board-date \.date-button::after,\s*\.setup \.kv-check::after \{([^}]*)\}/);
+    expect(screen).not.toBeNull();
+    expect(screen[1]).toContain('position: relative;');
+    expect(screen[1]).not.toContain('height:');
+    expect(screen[2]).toContain("content: '';");
+    expect(screen[2]).toContain('position: absolute;');
+    expect(screen[2]).toContain('inset-inline: 0;');
+    expect(screen[2]).toContain('inset-block: min(0px, calc((100% - var(--kv-target)) / 2));');
+    expect(shared).toMatch(/@media screen and \(max-width: 599\.98px\) \{\s*\.kv-board-date \.date-button::after \{\s*inset-block: min\(0px, calc\(\(100% - var\(--kv-target-touch\)\) \/ 2\)\);/);
+    expect(shared).not.toMatch(/\n\.(?:date-button|kv-check) \{[^}]*min-height:/);
 });
 
 describe('SHOW-71 a day mark is a thumb\'s size on a phone', () => {
