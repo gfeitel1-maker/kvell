@@ -1,7 +1,7 @@
 import { actionGrantTests } from './action-grants.test.mjs';
 import './inboundStaffing.test.mjs';
 import { publish } from './build.mjs';
-import { selection } from './editions.ts';
+import { editions, selection } from './editions.ts';
 import { recoveryTests } from './recovery.test.mjs';
 import './calendar.test.mjs';
 import './readiness.test.mjs';
@@ -852,12 +852,13 @@ test('only owners can change clearance and every restorable assignment protects 
 
 test('old and new documents load their own startup files across one rollout', t => {
     const files = ['camp.js', 'camp.wasm', 'kvellRules.wasm'];
-    function build(changed, previous, standalone = false) {
+    function build(changed, previous, standalone = false, edition = '') {
         const out = mkdtempSync(join(tmpdir(), 'kvell-release-'));
         t.after(() => rmSync(out, {recursive:true, force:true}));
         for (const name of files) writeFileSync(join(out, name), name === changed ? 'new' : name);
         const template = readFileSync('cloudflare/combined/camp.html', 'utf8');
-        const page = publish(out, template, standalone, previous);
+        const page = publish(out, edition ? template.replace('<html lang="en">', '<html lang="en" data-edition="'+edition+'">') : template,
+            standalone, previous, edition);
         writeFileSync(join(out, 'index.html'), page);
         return {out, src: page.match(/src="(\/[^"]*camp\.js)"/)[1]};
     }
@@ -881,6 +882,31 @@ test('old and new documents load their own startup files across one rollout', t 
         }
         const third = build(changed, next.out);
         assert.deepEqual(readdirSync(third.out).sort(), ['index.html', next.src.split('/')[1]]);
+    }
+    const slug = 'arts-lab';
+    assert.equal(editions.has(slug),false);
+    editions.set(slug,'Arts Lab');
+    try {
+        const old = build(undefined,undefined,false,slug);
+        const next = build('camp.js',old.out,false,slug);
+        assert.match(old.src,/^\/arts-lab\/v-[a-f0-9]{64}\/camp\.js$/);
+        assert.notEqual(next.src,old.src);
+        for (const name of files) {
+            assert.equal(readFileSync(join(next.out,old.src.split('/')[2],name),'utf8'),name);
+        }
+        const entry = join(old.out,'index.html');
+        const wrong = readFileSync(entry,'utf8').replace('src="/arts-lab/','src="/security/');
+        writeFileSync(entry,wrong+'<img src="/arts-lab/icon.svg">');
+        assert.throws(()=>build('camp.js',old.out,false,slug),/previous/i);
+    } finally {
+        editions.delete(slug);
+    }
+    assert.throws(()=>build(undefined,undefined,false,slug),/edition/i);
+    editions.set('../camp','Unsafe');
+    try {
+        assert.throws(()=>build(undefined,undefined,false,'../camp'),/edition/i);
+    } finally {
+        editions.delete('../camp');
     }
     const legacy = build(undefined, undefined, true);
     assert.equal(legacy.src, '/camp.js');

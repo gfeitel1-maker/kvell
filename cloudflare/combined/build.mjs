@@ -69,12 +69,16 @@ const digest = bytes => createHash('sha256').update(bytes).digest();
 const integrity = hash => 'sha256-' + hash.toString('base64');
 const folder = hashes => 'v-' + digest(Buffer.concat(hashes)).toString('hex') + '/';
 
+function checkEdition(id) {
+    assert(typeof id === 'string' && /^[a-z][a-z0-9-]{0,60}$/.test(id) && editions.has(id), 'Invalid combined edition');
+}
+
 // Keep exactly the last document's files, never a recursive copy of the last build.
 function retain(out, previous, current, edition) {
     const html = read(join(previous, 'index.html'), 'utf8');
-    const match = html.match(/<script type="module" integrity="([^"]+)" data-engine="([^"]+)" src="\/(?:(?:security|fitness|facilities)\/)?(v-[a-f0-9]{64}\/)?camp\.js">/);
-    assert(match && (edition ? html.includes('data-edition="'+edition+'"') && html.includes('src="/'+edition+'/') : html.includes('id="staffing"')), 'Expected a previous combined preview');
-    const [, script, engine, dir = ''] = match;
+    const match = html.match(/<script type="module" integrity="([^"]+)" data-engine="([^"]+)" src="\/(?:([a-z][a-z0-9-]{0,60})\/)?(v-[a-f0-9]{64}\/)?camp\.js">/);
+    assert(match && (match[3] ?? '') === edition && (edition ? html.includes('data-edition="'+edition+'"') : html.includes('id="staffing"')), 'Expected a previous combined preview');
+    const [, script, engine, , dir = ''] = match;
     assert(lstatSync(join(previous, dir.slice(0, -1))).isDirectory(), 'Expected a previous release directory');
     const assets = files.map(name => {
         const path = join(previous, dir, name);
@@ -91,6 +95,7 @@ function retain(out, previous, current, edition) {
 
 // Both engines load beside the script. Any byte change gives all three a new URL.
 export function publish(out, template, standalone, previous, edition = '') {
+    if (edition !== '') checkEdition(edition);
     const hashes = files.map(name => digest(read(join(out, name))));
     const dir = standalone ? '' : folder(hashes);
     if (dir) {
@@ -209,6 +214,7 @@ async function build(destination, edition, previous, installed = false, rooms = 
         // The independent post host contains neither the school mount nor room services.
         for (const id of editions.keys()) {
             if (id==='camp' || id==='front-desk') continue;
+            checkEdition(id);
             const dir = file(id);
             await build(dir, id, undefined, false, departments.includes(editions.get(id)));
             const prior = previous && join(previous, id);
