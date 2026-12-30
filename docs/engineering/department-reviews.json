@@ -3,42 +3,57 @@
     "School Door checks room access",
     "Room qualification and ratio rules",
     "cloudflare/combined/action-grants.test.mjs",
-    "ACT-7 ACCESS-54 ECLC delegates cover one"
+    [
+      "ACT-7 ACCESS-54 ECLC delegates cover one room through the authorized Door",
+      "ACT-7 ACCESS-54 ECLC delegates cover one program through the authorized Door"
+    ]
   ],
   "camp": [
     "Placement commands and scoped host grants",
     "Group assignment without classroom ratios",
     "cloudflare/combined/recovery.test.mjs",
-    "authenticated directors compete"
+    [
+      "authenticated directors compete, recover a dropped reply and restore Camp on a separate host"
+    ]
   ],
   "front-desk": [
     "Shared post scheduling",
     "Tuesday through Saturday slots",
     "cloudflare/combined/calendar.test.mjs",
-    "Saturday belongs to the current shifted week"
+    [
+      "Saturday belongs to the current shifted week, Sunday and Monday roll forward"
+    ]
   ],
   "security": [
     "Shared post grants",
     "Clearance remains mandatory",
     "cloudflare/combined/camp.test.mjs",
-    "Security clearance is independent"
+    [
+      "Security clearance is independent of display labels, headcount edits and absence recovery"
+    ]
   ],
   "fitness": [
     "Shared post calendar",
     "Recurring trainer availability blocks",
     "cloudflare/combined/calendar.test.mjs",
-    "Fitness keeps class days independent"
+    [
+      "Fitness keeps class days independent of training days and can turn training off"
+    ]
   ],
   "facilities": [
     "Shared post editor and asset retention",
     "Split overnight work at midnight and retain the exact opening",
     "cloudflare/combined/camp.test.mjs",
-    "Facilities permits a qualified overnight shift"
+    [
+      "Facilities permits a qualified overnight shift and refuses an uncleared replacement"
+    ]
   ],
   "maintenance-lab": [
     "Local profile builder",
     "No installed or shared access",
     "cloudflare/combined/camp.test.mjs",
-    "local examples cannot open installed storage"
+    [
+      "local examples cannot open installed storage or reserve a shared shift"
+    ]
   ]
 }
