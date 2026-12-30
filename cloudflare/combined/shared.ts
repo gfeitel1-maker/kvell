@@ -121,6 +121,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
     const refresh=document.querySelector<HTMLButtonElement>('#refresh-room')!;
     const roomControls=[refresh,key,...dialog.querySelectorAll<HTMLButtonElement>('#room-create,#room-join,#room-leave')];
     let room='',pending:object|undefined;
+    let bookingBlocked=false;
     let timer:number|undefined;
     function controls(){
         for(const control of roomControls)control.disabled=Boolean(pending);
@@ -211,7 +212,8 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
             expire();
             return false;
         }
-        if(input.command&&input.command.revision!==currentRoom?.revision)return false;
+        if(input.command && (input.command.revision!==currentRoom?.revision ||
+            (bookingBlocked && 'book' in input.command)))return false;
         // Expiry invalidates this request even if the response is already decoding.
         pending=input;
         currentRoom=undefined;
@@ -243,8 +245,9 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
                 return false;
             }
             if(input.create)room=current.codes![0];
-            currentRoom=current;
             draw(current);
+            currentRoom=current;
+            bookingBlocked=false;
             status.textContent=input.command?('book' in input.command?'Assignment saved.':'Assignment released.'):'Shared schedule refreshed.';
             return true;
         } catch {
@@ -271,7 +274,10 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
                 return currentRoom===snapshot && ready(snapshot) &&
                     latest.expires===snapshot.expires && latest.monday===snapshot.monday &&
                     latest.department===snapshot.department && latest.revision===snapshot.revision;
-            }).catch(()=>false);
+            }).catch(()=>false).then(verified=>{
+                if(!verified && currentRoom===snapshot)bookingBlocked=true;
+                return verified;
+            });
     };
     send=command=>request({command});
     form.onsubmit=e=>{

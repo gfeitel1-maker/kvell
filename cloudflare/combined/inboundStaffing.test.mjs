@@ -37,7 +37,10 @@ for (const [source, input] of [['file', file], ['api', batch]]) {
         assert.deepEqual(result, { ...expected, pendingHumanConfirmation: [2] });
         result.batch.staff[0].name = 'Changed draft';
         assert.deepEqual(previewStaff(verified, input), { ...expected, pendingHumanConfirmation: [2] });
-        assert.deepEqual(previewStaff({ ...verified, verifiedMatches: [3] }, input), { status: 'invalid' });
+        for (const verifiedMatches of [[3], [1,0], [2,1.5], null, {}])
+            assert.deepEqual(previewStaff({ ...verified, verifiedMatches }, input), { status: 'invalid' });
+        assert.deepEqual(previewStaff({ ...verified, verifiedMatches: [2,1,2] }, input),
+            { ...expected, pendingHumanConfirmation: [2,1] });
         assert.deepEqual(previewStaff(target, input), expected);
     });
 

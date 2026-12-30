@@ -82,7 +82,9 @@ export function previewStaff(host: IntakeHost, input: unknown): IntakeResult {
         else if (unique(host.groups, group)) staff.push({ name, role, group });
         else return { status: 'check', row, field: 'group' };
     }
-    const pendingHumanConfirmation = [...new Set(host.verifiedMatches)];
+    const { verifiedMatches = [] } = host;
+    if (!Array.isArray(verifiedMatches)) return { status: 'invalid' };
+    const pendingHumanConfirmation = [...new Set(verifiedMatches)];
     if (pendingHumanConfirmation.some(row => !Number.isInteger(row) || row < 1 || row > staff.length))
         return { status: 'invalid' };
     return { status: 'review', batch: { version: 1, staff }, pendingHumanConfirmation };

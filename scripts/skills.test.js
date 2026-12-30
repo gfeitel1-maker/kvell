@@ -130,7 +130,7 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     const [halves, whole] = job.split('\n  screen-check:\n');
     expect(halves).not.toMatch(/^ {4}name: Screen check$/m);
     expect(whole).toMatch(/^ {4}name: Screen check$/m);
-    expect(whole).toMatch(/^ {4}needs: \[screens, words\]$/m);
+    expect(whole).toMatch(/^ {4}needs: \[screens, words, proof\]$/m);
     expect(whole).toMatch(/^ {4}if: always\(\)$/m);
     expect(whole).toContain('HALVES: ${{ needs.screens.result }}');
     expect(whole).toMatch(/^ {10}test "\$HALVES" = success$/m);
@@ -140,9 +140,11 @@ test('the screen check runs on GitHub\'s Linux machine, with the pinned Chrome, 
     expect(whole).toMatch(/^ {10}test "\$WORDS" = success$/m);
     // Pinned, not ubuntu-latest: when GitHub moves "latest", every open pull request's required check would fail at once.
     expect(job).toMatch(/^ {4}runs-on: ubuntu-26\.04$/m);
-    expect(job).toContain('approved/chrome-version.txt');
-    expect(job).toMatch(/browsers install "chrome@\$version"/);
-    expect(job).toContain('KVELL_CHROME=');
+    expect(job).toContain('run: bash scripts/ci-chrome.sh');
+    const chrome = read('scripts', 'ci-chrome.sh');
+    expect(chrome).toContain('approved/chrome-version.txt');
+    expect(chrome).toMatch(/browsers install "chrome@\$version"/);
+    expect(chrome).toContain('KVELL_CHROME=');
     // The layout tests that lay screens out in Chrome run here, with that Chrome (SHOW-174, SHOW-175, TEACH-4);
     // the other jobs leave them to it (jest.config.js), and none starts Chrome without its sandbox.
     expect(job).toMatch(/^\s*run: npx sfdx-lwc-jest -- --maxWorkers=2 scripts\/wordsFit\.test\.js scripts\/panelFit\.test\.js$/m);

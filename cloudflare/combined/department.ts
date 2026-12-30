@@ -1,5 +1,5 @@
 import type { Staff } from './staffingState.ts';
-import { localExamples } from './editions.ts';
+import { localExamples, type Destination, type LocalDepartment } from './editions.ts';
 import { locations } from './room.ts';
 import { openWeekdays, type Weekdays } from './calendar.ts';
 
@@ -143,11 +143,45 @@ const facilitiesExample: PostExample = {
     jobRoles:['Technician','Plant operator','Groundskeeper','Groundskeeper','On call','Plant operator'],
     peak:{start:'16:00',need:2}, away:{person:0,start:'15:45',end:'16:15',label:'Inspection'},
 };
+const catalog = {
+    camp: {profile:campProfile},
+    'front-desk': {profile:deskProfile, example:deskExample},
+    security: {profile:securityProfile, example:securityExample},
+    fitness: {profile:fitnessProfile, example:fitnessExample},
+    facilities: {profile:facilitiesProfile, example:facilitiesExample},
+} satisfies Record<Destination,{profile:AssignmentProfile; example?:PostExample}>;
+
 export function localProfile(id:string) {
-    const profiles = new Map([['facilities',facilitiesProfile],['fitness',fitnessProfile],['security',securityProfile],['camp',campProfile],['front-desk',deskProfile]]);
-    const selected = profiles.get(id) ?? localExamples.find(p => p.id === id);
-    if (!selected) throw new Error('Unknown department');
-    return {...assignmentProfile(selected), room:undefined, shared:false};
+    if (Object.hasOwn(catalog,id)) {
+        const selected = catalog[id as Destination].profile;
+        return {...assignmentProfile(selected), room:undefined, shared:false};
+    }
+    const local = localExamples.find(p=>p.id===id);
+    if (!local) throw new Error('Unknown department');
+    return localAssignment(local);
+}
+
+function reliefCount(count:number) { return Math.max(1,4-count); }
+
+export function localAssignment(source:LocalDepartment) {
+    if ('restrictions' in source) throw new Error('Use job IDs on each restricted post');
+    const posts = source.posts.flat();
+    const ids = new Map<string,number>();
+    for (const {id} of posts) {
+        if (typeof id!=='string' || !/^[a-z][a-z0-9-]{0,60}$/.test(id) || id.startsWith('relief-') || ids.has(id))
+            throw new Error('Invalid or duplicate post ID');
+        ids.set(id,ids.size+1);
+    }
+    for(let i=1;i<=reliefCount(posts.length);i++) ids.set('relief-'+i,ids.size+1);
+    const restrictions = posts.flatMap(({jobs},index)=>{
+        if (jobs===undefined) return [];
+        return [{post:index+1,jobs:jobs.map(id=>{
+            const job=ids.get(id);
+            if (!job) throw new Error('Unknown job ID');
+            return job;
+        })}];
+    });
+    return assignmentProfile({...source,posts:source.posts.map(area=>area.map(p=>p.name)),restrictions});
 }
 
 // One fictional job per post in area order. Keep enough relief for the sample leave request.
@@ -163,7 +197,7 @@ function localPosts({posts,words,ideal,imports}:AssignmentProfile):PostExample |
     return {
         roles:[role,'On call'], units:posts.map((_,i)=>words.ageGroup+' '+(i+1)), posts,
         teams:names.map((_,i)=>[role+' '+(i+1)]),
-        relief:Array.from({length:Math.max(1,4-names.length)},(_,i)=>'Relief '+(i+1)),
+        relief:Array.from({length:reliefCount(names.length)},(_,i)=>'Relief '+(i+1)),
         peak:{start:'16:00',need:ideal},
         away:{person:0,start:'15:45',end:'16:15',label:'Break'},
     };
@@ -178,9 +212,8 @@ export function assignmentProfile(profile: AssignmentProfile) {
         )) throw new Error('Invalid assignment profile');
     // Only explicit fixtures have a shared pool. Job links remain a separate capability.
     const room=profile===campProfile ? 0 : profile===deskProfile ? 2 : undefined;
-    const posts = new Map<AssignmentProfile,PostExample>([
-        [deskProfile,deskExample],[securityProfile,securityExample],[fitnessProfile,fitnessExample],[facilitiesProfile,facilitiesExample],
-    ]).get(profile) ?? localPosts(profile);
+    const entry = Object.values(catalog).find(item=>item.profile===profile);
+    const posts: PostExample | undefined = entry && 'example' in entry ? entry.example : localPosts(profile);
     const seed = example(posts);
     const { overnight = false, restrictions = [] } = profile;
     if (typeof overnight !== 'boolean' || !Array.isArray(restrictions) || (!posts && (overnight || restrictions.length)))

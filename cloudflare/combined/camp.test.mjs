@@ -115,6 +115,33 @@ test('new work invalidates review and disabling keeps assignments and history', 
     assert.equal(read(9, 0, 4), 1);
 });
 
+test('every day invalidates an old shutdown review and survives a restart while closed',async()=>{
+    const {trackEngine}=await import('./staffingState.ts');
+    const seed=()=>{
+        const engine=new WebAssembly.Instance(module).exports;
+        for(const op of [1,2])assert.equal(engine.change(op,0,0,0),0);
+        return engine;
+    };
+    for(let day=0;day<40;day++){
+        const journal=[];
+        const {change}=trackEngine(seed(),journal);
+        assert.equal(change(13,0,1,0),0);
+        assert.equal(change(10,0,0,0),0);
+        assert.equal(change(3,0,1,day),0);
+        assert.equal(change(11,0,0,0),6);
+        assert.equal(change(10,0,0,0),0);
+        assert.equal(change(11,0,0,0),0);
+        const closed=trackEngine(seed(),structuredClone(journal));
+        assert.equal(closed.change(12,0,0,0),5);
+        assert.equal(closed.change(3,0,0,day),2);
+        assert.equal(closed.camp_read(10,0,0),1);
+        assert.deepEqual([0,1,2].map(key=>closed.camp_read(11,0,key)),[0,day,1]);
+        assert.equal(closed.change(13,0,1,0),0);
+        assert.equal(closed.change(12,0,0,0),0);
+        assert.equal(closed.camp_read(9,0,day),1);
+    }
+});
+
 test('whole weeks are atomic and a late summer change invalidates a prior review', () => {
     const { change, read } = camp();
     change(13, 0, 1);
@@ -1322,4 +1349,43 @@ test('weekly groups disclose daily assignments behind staff counts', () => {
         [...row.children].map(cell=>cell.textContent)), [['Oaks','2 staff'],['Pines','0 staff']]);
     assert.deepEqual([...view.querySelectorAll('details div.kv-staff-row')].map(row =>
         [...row.children].map(cell=>cell.textContent)), [['Mon 28','Joe, Pat'],['Mon 28','No assignment']]);
+});
+
+test('post and job identities survive every order and area boundary', async()=>{
+    const { localExamples } = await import('./editions.ts');
+    const { localAssignment } = await import('./department.ts');
+    const base = localExamples[0];
+    const workshop = {id:'shop',name:'Workshop'};
+    const plant = {id:'plant',name:'Plant room',jobs:['plant','grounds','relief-1']};
+    const grounds = {id:'grounds',name:'Grounds'};
+    const all = [workshop,plant,grounds];
+    const compile = (posts)=>localAssignment({...base,posts});
+    for(const first of all){
+        const rest=all.filter(p=>p!==first);
+        for(const pair of [rest,rest.toReversed()]){
+            const order=[first,...pair];
+            const result=compile([[first],pair]);
+            const [rule]=result.restrictions;
+            assert.equal(result.example.groups[rule.post-1].name,'Plant room');
+            assert.deepEqual(rule.jobs.map(i=>order[i-1]?.id ?? 'relief-'+(i-order.length)),plant.jobs);
+            assert.equal(result.shared,false);
+        }
+    }
+    for(const change of [{id:'shop'},{id:'relief-1'},{jobs:['plant','unknown']},{jobs:['plant','plant']},
+        {jobs:['plant','relief-2']},{jobs:['shop']},{jobs:[2]},{id:''}]){
+        assert.throws(()=>compile([[workshop,{...plant,...change},grounds]]));
+    }
+    assert.throws(()=>localAssignment({...base,restrictions:[{post:2,jobs:[2]}]}));
+    assert.throws(()=>compile([['Plant room']]));
+});
+
+test('coverage counts each job once per window and keeps namesakes and shared staff distinct', async()=>{
+    const {gridPeople,gridWindows}=await import('./staffPlan.ts');
+    const [evening,morning]=gridWindows('22:00','30:00');
+    const person={name:'Sam',start:'22:00',end:'24:00'};
+    const local=[{...person,id:0},{...person,id:1},{...person,id:1,start:'24:00',end:'25:00'}];
+    const shared=[{...person,person:0},{...person,person:0,start:'23:00'}];
+    const roster=window=>gridPeople(window,local,[{personName:'Lee'}],shared);
+    assert.deepEqual(roster(evening),[{id:'1',name:'Sam'},{id:'2',name:'Sam'},{name:'Lee'},{name:'Sam'}]);
+    assert.deepEqual(roster(morning),[{id:'2',name:'Sam'},{name:'Lee'}]);
 });

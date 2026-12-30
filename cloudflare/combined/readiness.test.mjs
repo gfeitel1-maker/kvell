@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sharedStaffing, checkCampPlan, campFloats} from './shared.ts';
+import {sharedStaffing, checkCampPlan, campFloats, placeFloat, saveSchool} from './shared.ts';
 
+import { reserve, times } from './room.ts';
 import worker, { StaffingRoom } from './worker.ts';
 const shift={day:0,person:0,start:0,end:4,department:0,place:1};
 
@@ -29,12 +30,13 @@ function dialog(t){
     Object.assign(globalThis,globals);
     t.after(()=>{for(const name of Object.keys(globals))delete globalThis[name];});
     t.mock.method(globalThis,'fetch',(_,init)=>new Promise(resolve=>requests.push({resolve,body:JSON.parse(init.body)})));
-    sharedStaffing(()=>monday,()=>0,()=>{})();
+    const open=sharedStaffing(()=>monday,()=>0,()=>{});
+    open();
     const schedule={monday,expires:Date.now()+60000,revision:0,department:-1,codes:['owner','camp','school','desk','fitness','facilities'],rows:[]};
     function reply(data=schedule,status=200){
         requests.shift().resolve({ok:status===200,status,json:async()=>data});
     }
-    return {field,requests,schedule,reply,expire:()=>expire()};
+    return {field,requests,schedule,reply,open,expire:()=>expire()};
 }
 
 test('expiry during refresh clears the form and ignores the late reply',async t=>{
@@ -105,6 +107,71 @@ test('failed refresh blocks output until recovery and checks the current revisio
     field('room-leave').onclick();
     assert.equal(field('booking').hidden,true);
     assert.equal(checkCampPlan(),undefined);
+});
+
+test('unverified plans block bookings from both boards until the room refreshes',async t=>{
+    const {field,reply,schedule,requests,open}=dialog(t);
+    const create=field('room-create').onclick();
+    reply();
+    await create;
+    const cover={type:'addCover',cover:{teacherId:'shared-float-0',roomId:'room-05',date:monday,start:'08:00',end:'12:00'}};
+    const place=()=>placeFloat(0,0,monday,'08:00','12:00',1);
+    for(const status of [503,200]){
+        const check=checkCampPlan();
+        reply({...schedule,revision:1},status);
+        assert.equal(await check,false);
+        const camp=place();
+        const school=saveSchool(cover);
+        assert.equal(requests.length,0);
+        assert.equal(await camp,false);
+        assert.equal((await school).ok,false);
+        const refresh=field('refresh-room').onclick();
+        reply();
+        await refresh;
+    }
+    const afterRefresh=saveSchool(cover);
+    assert.equal(requests[0].body.command.book.department,1);
+    reply({},409);
+    assert.equal((await afterRefresh).ok,false);
+    field('room-close').onclick();
+    open();
+    assert.deepEqual(requests[0].body,{room:'owner'});
+    reply({},503);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(await place(),false);
+    assert.equal(requests.length,0);
+    const fresh=field('refresh-room').onclick();
+    reply();
+    await fresh;
+    const before=checkCampPlan();
+    const update=field('refresh-room').onclick();
+    requests.reverse();
+    reply({...schedule,revision:2});
+    await update;
+    reply({},503);
+    assert.equal(await before,false);
+    const booking=place();
+    assert.equal(requests[0].body.command.revision,2);
+    reply({},409);
+    assert.equal(await booking,false);
+    assert.equal(available(),0);
+    field('room-leave').onclick();
+});
+
+test('every shared boundary allows adjacency and refuses overlap or a stale retry',()=>{
+    const state={monday,revision:1,expires:100,rows:[{...shift,day:1,start:1,end:3,id:1}]};
+    assert.equal(times.length,133);
+    for(const department of [0,1,2,3,4]){
+        for(const [start,from] of times.entries())for(const [end,to] of times.entries()){
+            if(from>=to)continue;
+            const book={...shift,department,day:1,place:0,start,end};
+            assert.equal(reserve(state,{revision:0,book},1),409);
+            const next=reserve(state,{revision:1,book},1);
+            if(from<'11:00' && to>'09:00')assert.equal(next,409);
+            else assert.equal(next.rows.length,2);
+        }
+    }
+    assert.equal(state.rows.length,1);
 });
 
 test('late refresh cannot unlock controls while a replacement room is opening',async t=>{
