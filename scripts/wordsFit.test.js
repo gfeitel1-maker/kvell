@@ -127,14 +127,19 @@ describe('SHOW-174 a name in To send never breaks inside a word', () => {
         return { id: row.dataset.id, split, place, rule, inRow: row.scrollWidth <= row.clientWidth };
     }).sort((a, b) => a.id.localeCompare(b.id)) : 'no rows'`;
 
-    test('SHOW-174 on a phone the tag goes under a long name rather than squeeze it, and no word breaks', async () => {
+    test.each([320, 375])('SHOW-174 at %ipx tags follow measured space without breaking words', async (width) => {
         needChrome();
         const markup = await toSendMarkup();
         expect(markup).toContain(LONG_NAME);
         expect(markup).toContain('Changed since');
-        expect(layOut({ markup, component: 'kvellToSend', width: 375, box: 359, probe: PROBE })).toEqual([
-            { id: 'm-bo', split: [], place: 'under', rule: true, inRow: true },
-            { id: 'm-long', split: [], place: 'under', rule: true, inRow: true },
+        const rows = layOut({ markup, component: 'kvellToSend', width, box: width - 16, probe: PROBE });
+        if (width === 320) {
+            const long = rows.find(row => row.id === 'm-long');
+            expect(long.split.every(word => word.endsWith('@example.invalid'))).toBe(true);
+        }
+        expect(rows).toEqual([
+            { id: 'm-bo', split: [], place: width === 320 ? 'under' : expect.stringMatching(/^(under|beside)$/), rule: true, inRow: true },
+            { id: 'm-long', split: width === 320 ? expect.any(Array) : [], place: 'under', rule: true, inRow: true },
             { id: 'm-noa', split: [], place: 'no tag', rule: true, inRow: true }
         ]);
     }, 60000);

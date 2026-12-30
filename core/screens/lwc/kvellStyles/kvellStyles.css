@@ -3234,6 +3234,14 @@ button.day-mark[aria-pressed='true']:hover {
     width: auto;
     max-width: 100%;
 }
+.toolbar[data-frame] .kv-frame-date:has(.today) {
+    display: grid;
+    grid-template-columns: var(--kv-target-touch) minmax(0, 1fr) var(--kv-target-touch);
+}
+.toolbar[data-frame] .kv-frame-date .today {
+    grid-column: 1 / -1;
+    justify-self: center;
+}
 .kv-frame-date .date-shown {
     padding-inline: 0;
     white-space: normal;

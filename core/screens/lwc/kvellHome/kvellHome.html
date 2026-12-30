@@ -1,7 +1,7 @@
 <template>
     <div class={homeClass} lwc:if={hasData} onfocusin={noteFocus} onfocusout={noteFocusOut}>
         <div class="week-and-rooms" data-panel="pair">
-        <nav if:false={queueWeek} data-surface="PageSurface" class="kv-page-actions" data-panel="plan" aria-label="Actions">
+        <nav if:false={queueWeek} data-surface="PageSurface" class="kv-page-actions kv-screen-only" data-panel="plan" aria-label="Actions">
             <div class="kv-actions kv-queue-actions" lwc:if={planOffered}>
                 <button class="kv-button kv-focus" aria-expanded={showPlanOptions} onclick={togglePlanOptions}>Share plan</button>
                 <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={plan.disabled} data-action="print" onclick={printPlan}>Print plan</button>

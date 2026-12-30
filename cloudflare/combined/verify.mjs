@@ -330,6 +330,7 @@ export async function verify(out) {
                     toggle.click();
                     await new Promise(requestAnimationFrame);
                     state(true);
+                    if(!plan.classList.contains('kv-screen-only'))throw Error('Plan must stay off ordinary print');
                     const actions=[...root.querySelectorAll('[data-count], [data-panel="rooms"], [data-panel="plan"] [data-action]')]
                         .map(el=>el.dataset.count||el.dataset.action||el.dataset.panel);
                     toggle.click();

@@ -2656,5 +2656,23 @@
         "to": "display: grid; grid-template-columns: 1fr 1fr",
         "decision": "D364",
         "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "order",
+        "to": "f1a8c1491712bc4a",
+        "decision": "D364",
+        "why": "Keep Today below the shared date arrows when navigating away from this week"
+    },
+    {
+        "what": "rule .toolbar[data-frame] .kv-frame-date:has(.today)",
+        "to": "display: grid; grid-template-columns: var(--kv-target-touch) minmax(0, 1fr) var(--kv-target-touch)",
+        "decision": "D364",
+        "why": "Keep Today below the shared date arrows when navigating away from this week"
+    },
+    {
+        "what": "rule .toolbar[data-frame] .kv-frame-date .today",
+        "to": "grid-column: 1 / -1; justify-self: center",
+        "decision": "D364",
+        "why": "Keep Today below the shared date arrows when navigating away from this week"
     }
 ]

@@ -583,6 +583,12 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
     });
 });
 
+test('The request source is available when the director opens the request', async () => {
+    const el = render();
+    await choose(el, 'rq-1');
+    expect(text(panel(el, 'request'))).toContain('Pasted');
+});
+
 test('Only the requested person and full day can supply the placement beside a request', async () => {
     const el = render();
     const date = '2026-12-09';

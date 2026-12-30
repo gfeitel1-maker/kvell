@@ -9,6 +9,16 @@ afterEach(() => {
     resetPage();
 });
 
+test('Ordinary browser print excludes the expanded plan controls and copy area', async () => {
+    const el = mount('c-kvell-home', KvellHome, { data: smallCenter(), today: '2026-12-07' });
+    await flush();
+    const plan = el.shadowRoot.querySelector('[data-panel="plan"]');
+    plan.querySelector('[aria-expanded]').click();
+    await flush();
+    expect(plan.querySelector('fieldset')).not.toBeNull();
+    expect(plan.classList.contains('kv-screen-only')).toBe(true);
+});
+
 describe('PRINT-9 This week on paper', () => {
     test('PRINT-9 only while the plan is drawn for Print is the rest of This week left off paper, and the frame is told both ways', async () => {
         window.print = jest.fn();
