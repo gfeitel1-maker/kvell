@@ -3,7 +3,7 @@ import {expand,row,field,form,select,esc} from './controls.ts';
 import { editFitness, fitnessForm, validateFitness, readFitness, type Fitness } from './fitness.ts';
 import { openStorage } from './storage.ts';
 import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Conversation, type Command, type StaffingState } from './staffingState.ts';
-import { departmentCalendar } from './calendar.ts';
+import { departmentCalendar, validClock } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
 import { clockSpan, gridPeople, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
@@ -46,8 +46,8 @@ const department = document.documentElement.dataset['edition']!;
 const storage = import.meta.kvellInstalled ? await openStorage(department) : null;
 const saved = storage && storage.value!==null ? readState(storage.value,department) : null;
 const commands:Command[] = saved?.commands ?? [];
-const {posts}=profile;
-const { minimum, ideal, canImport } = profile;
+const { posts, minimum, ideal, canImport } = profile;
+export const campWords = profile.words;
 if (engine.change(20, minimum, ideal, 0)) throw new Error('Invalid staffing policy');
 let paint:{get:typeof read;pool:typeof readPool;coverage:typeof calculateCoverage;segments:typeof readSegments;post:typeof readPost} | undefined;
 const read=(key:number,i=0,d=0)=>engine.camp_read(key,i,d) >>> 0;
@@ -59,7 +59,7 @@ const el = (id: string) => document.getElementById(id)!;
 const err = [
     '',
     'Check this selection.',
-    profile.words.center+' is closed.',
+    campWords.center+' is closed.',
     'Refresh availability before assigning this person.',
     'Unavailable on Wednesday.',
     'Only the owner can do this.',
@@ -79,14 +79,14 @@ const { seasonWeeks, offsets, adjacent, slot, weekOf, dayOf, firstDay, seasonDat
     labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays,saved ? new Date(saved.first+'T12:00:00') : undefined);
 // Stored assignments use fixed slots. Never move them onto another week on reload.
 const initial = saved ? currentOpenDay() : firstDay;
-let week = weekOf(initial<0 ? seasonDates.length-1 : initial);
+const activeSlot = initial < 0 ? seasonDates.length - 1 : initial;
+let week = weekOf(activeSlot);
 let days = weekDays(week);
 const { roles, units, groups, jobs: seedJobs } = profile.example;
 let camp = profile.name,
     start = '08:30',
     end = '16:30',
     breaks = 0;
-export const campWords = profile.words;
 const staff: Staff[] = [];
 const log:Entry[]=saved?.log ?? [];
 function record(area:string,label:string,by=get(3)?'Owner':'Director'){
@@ -95,7 +95,7 @@ function record(area:string,label:string,by=get(3)?'Owner':'Director'){
 const absenceDetails=new Map(saved?.absenceDetails);
 const requests: LeaveRequest[] = saved?.requests ?? [{ id: 'request1', teacherId: '4', startDate: seasonDates[3], endDate: seasonDates[3], status: 'new', checked: true, source: 'manual', text: 'Please may I take '+weekdayName(3)+' off?' }];
 const messages: Message[] = saved?.messages ?? (posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
-    subject: profile.words.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }]);
+    subject: campWords.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }]);
 let recorded=0;
 const describePlacement=placementHistory();
 function remember(seed=false) {
@@ -107,7 +107,7 @@ function remember(seed=false) {
         if(!seed)record(entry.area,entry.label);
     }
 }
-let day = initial<0 ? offsets.length-1 : dayOf(initial),
+let day = dayOf(activeSlot),
     page = 'home',
     message = '',
     pasted = '',
@@ -117,7 +117,6 @@ function add(person: Staff, home: number) {
     act(2, 0, home);
     staff.push(person);
 }
-const validClock=(value:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const serviceTime=(time:string)=>end>='24:00' ? toTime(serviceMinute(toMinutes(time),toMinutes(start))) : time;
 const minutes=(time:string)=>serviceMinute(toMinutes(wallTime(time)),toMinutes(start));
 if(profile.overnight)act(28,toMinutes(start),toMinutes(end));
@@ -194,9 +193,10 @@ function dutyLabel(i:number,d:number){
 }
 function assignment(i:number,d:number,inactive='Not working this week'){
     if(!availableOn(i,d))return inactive;
-    if(placed(i,d)===off)return 'Time off';
+    const g=placed(i,d);
+    if(g===off)return 'Time off';
     if(busy(i,d))return 'Check availability';
-    return placed(i,d) ? itinerary(i,d) : dutyLabel(i,d)||'Unassigned';
+    return g ? itinerary(i,d) : dutyLabel(i,d)||'Unassigned';
 }
 const sharedPanel = (body = '') => '<div id="shared">' + body + '</div>';
 const renderList = <T>(items: readonly T[], render: (item:T, index:number)=>string) => items.map(render).join('');
@@ -214,36 +214,26 @@ const tab = (s: string, a: string, current: boolean) =>
 const picks = () => ['Unassigned', ...groups.map((g) => g.name)];
 const dates = () => '<div class="kv-actions tabs">' + days.map((d, i) => tab(d, 'day:' + i, day === i)).join('') + '</div>';
 function pendingAssignments(k:number) {
-    return staff.flatMap((p,i)=>duty(p) && coveredBy(i,slot(week, k))<0 && working(i,k) && (job(i,k) || busy(i,slot(week, k))) ? [p] : []);
+    const d=slot(week,k);
+    return staff.filter((p,i)=>duty(p) && coveredBy(i,d)<0 && availableOn(i,d) && (placed(i,d) || busy(i,d)));
 }
-function uncovered(k:number) {
-    return pendingAssignments(k).map(p=>roleName(p)+' · Needs review');
-}
-function onDuty(d: number) {
-    return staff.flatMap((p,i)=>{
-        const label=dutyLabel(i,slot(week, d));
-        return label && working(i,d) && !job(i,d) && !busy(i,slot(week, d)) ? [{label,name:p.name}] : [];
-    });
-}
-function planBlocked(){
-    return staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,currentSlot()));
-}
-function currentBreak(){
-    return breakPolicy(breaks,start,end) ?? 'Check break length';
-}
+const uncovered = (k:number) => pendingAssignments(k).map(p=>roleName(p)+' · Needs review');
+const planBlocked = () => staff.some((_,i)=>job(i)>0 && job(i)!==off && busy(i,currentSlot()));
+const currentBreak = () => breakPolicy(breaks,start,end) ?? 'Check break length';
 const plans=()=>staffPlan(dailyPlan());
 const absentNames=(d:number)=>staff.filter((_,i)=>placed(i,d)===off).map(p=>p.name);
 function dailyPlan(){
     const d=currentSlot();
+    const free=staff.flatMap(({name},i)=>working(i)&&!job(i)&&!busy(i,d) ? [{name,label:dutyLabel(i,d)}] : []);
     return {
         center:camp,date:labelDay(d),hours:clockSpan(start,end),breakLabel:currentBreak(),minimum,rooms:campWords.rooms,variable:Boolean(posts),
         groups:groups.map((g,k)=>{
             const {lowest,under,relief}=intervals(k+1,d);
             return {name:g.name,count:lowest,gaps:under,people:rosterNames(k+1,d,relief)};
         }),
-        duties:onDuty(day),uncovered:uncovered(day),
+        duties:free.filter(p=>p.label),uncovered:uncovered(day),
         absent:absentNames(d),
-        unassigned:staff.filter((_,i)=>working(i)&&!job(i)&&!dutyLabel(i,d)&&!busy(i,d)).map(p=>p.name),
+        unassigned:free.filter(p=>!p.label).map(p=>p.name),
     };
 }
 function roster() {
@@ -278,7 +268,6 @@ function readPool(d:number){return poolDay(profile.room,seasonDates[d],start,end
 function pool(d:number){return (paint?.pool??readPool)(d);}
 const reliefNames=(g:number,d:number)=>pool(d).staff.filter(t=>t.group===g).map(t=>t.name);
 const partialFor=(g:number,d:number)=>pool(d).partial.filter(s=>s.group===g-1);
-const rosterRelief=(g:number,d:number)=>intervals(g,d).relief;
 function readSegments(id:number,d:number){
     const primary=placed(id,d);
     if(primary===off)return [];
@@ -301,15 +290,13 @@ function readSegments(id:number,d:number){
 function itinerary(i:number,d:number){
     return segments(i,d).map(s=>groups[s.group-1].name+s.label).join(', ');
 }
-function rosterNames(g:number,d:number,relief=rosterRelief(g,d)){
+function rosterNames(g:number,d:number,relief=intervals(g,d).relief){
     return staff.flatMap((p,i)=>segments(i,d).filter(s=>s.group===g).map(s=>p.name+s.label)).concat(relief);
 }
 function weeklyCount(g:number){
-    const local=staff.filter((_,i)=>offsets.some(j=>segments(i,slot(week,j)).some(s=>s.group===g)));
-    const shared=offsets.flatMap(j=>{
-        const d=slot(week,j);
-        return reliefNames(g,d).concat(partialFor(g,d).map(s=>s.name+' (shared)'));
-    });
+    const dates=offsets.map(j=>slot(week,j));
+    const local=staff.filter((_,i)=>dates.some(d=>segments(i,d).some(s=>s.group===g)));
+    const shared=dates.flatMap(d=>reliefNames(g,d).concat(partialFor(g,d).map(s=>s.name+' (shared)')));
     return local.length+new Set(shared).size;
 }
 function requirement(g:number){
@@ -317,8 +304,8 @@ function requirement(g:number){
         {base:minimum,at:serviceTime(posts!.peak.start),peak:posts!.peak.need};
 }
 function readPost(g:number,d:number){
-    return staff.flatMap((p,i)=>availableOn(i,d) && !busy(i,d) ?
-        segments(i,d).filter(s=>s.group===g).map(s=>({...s,name:p.name})):[]);
+    return staff.flatMap(({name},i)=>availableOn(i,d) && !busy(i,d) ?
+        segments(i,d).filter(s=>s.group===g).map(s=>({...s,name})):[]);
 }
 function postStaff(g:number,d:number){return (paint?.post ?? readPost)(g,d);}
 function calculateCoverage(g:number,d:number){
@@ -396,16 +383,16 @@ function relief() {
             return note?row(person(i),note):'';
         }).join('');
         const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),sessions:session?.post===k+1 ? sessions(d) : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
-        const clearances=profile.restrictions.map(({post})=>row(esc(groups[post-1].name)+' · Clearance required',
-            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff')).join('');
+        const clearances=renderList(profile.restrictions,({post})=>row(esc(groups[post-1].name)+' · Clearance required',
+            staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff'));
         return card('Post coverage',clearances+notes+
             deskEditor({day:d,open:start,close:end,posts:model,spares:g=>deskSpares(d,g),eligible,
                 canExtend:(id,gap)=>covering(id,d)<0 &&
                     !segments(id,d).some(s=>s.start<gap.end && s.end>gap.start) &&
                     !postPresence(id,gap,...training(d)).note},pendingShifts));
     }
-    const duties=staff.flatMap((p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? [dutyRow(i,d)] : []);
-    const shortages=missingGroups(day).map(Number).map(g=>{
+    const duties=renderList(staff,(p,i)=>working(i) && duty(p) && (job(i) || busy(i,d)) ? dutyRow(i,d) : '');
+    const shortages=renderList(missingGroups(day).map(Number),g=>{
         const candidates=staff.flatMap((p,i)=>{
             const source=job(i);
             if(!campPlacement(p.role).relief||covering(i,d)>=0||!working(i)||busy(i,d)||source===off||source===g)return [];
@@ -415,13 +402,13 @@ function relief() {
             return [{i,rank,source,decision}];
         }).sort((a,b)=>Number(a.decision==='review')-Number(b.decision==='review') || a.rank-b.rank || (staff[a.i].rotation??0)-(staff[b.i].rotation??0));
         const options=candidates.map(({i,source,decision})=>row(person(i),group(source)+(source?' → '+(count(source,d)-1)+' left ('+
-            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(rosterRelief(source,d)).join(', ')+')':'')+
+            staff.flatMap((_,n)=>n!==i&&job(n)===source&&!busy(n,d)?[person(n)]:[]).concat(intervals(source,d).relief).join(', ')+')':'')+
             (decision==='review' ? 'Refresh shared staffing before moving. '+btn('Review in Coverage','edit:'+day) : btn('Assign '+person(i),'relief:'+i+':'+g))));
         return '<div data-group-relief="'+g+'">'+card(group(g)+' · '+count(g,d)+' of '+minimum+' · '+days[day],
             options.slice(0,2).join('')+(options.length>2?expand('More counselors',String(options.length-2),options.slice(2).join('')):'')+
             (!options.length?'<p>No free counselor or '+campWords.room+' with a spare. Check assignments in Coverage.</p>':''))+'</div>';
     });
-    return shortages.join('')+(duties.length?records('Coverage · '+labelDay(d),duties.join('')):'');
+    return shortages+(duties?records('Coverage · '+labelDay(d),duties):'');
 }
 // Only successful local coverage moves start a thread. One person, one calendar day.
 const conversations=saved ? restoreThreads(saved) : new Map<string,Conversation>();
@@ -492,7 +479,7 @@ function reconcile(){
 function impact(i:number,target:number,span:boolean) {
     const warnings:string[]=[];
     for(const k of span?offsets:[day]){
-        const source=job(i,k), d=slot(week, k);
+        const d=slot(week,k), source=placed(i,d);
         if(target && (busy(i,d)||source===off)) return ''; // engine refuses the entire move
         if(source===target || source===off)continue;
         if(source && !busy(i,d)) {
@@ -516,14 +503,15 @@ function impact(i:number,target:number,span:boolean) {
 }
 // The common Coverage grid consumes the Camp engine's headcount, never a child ratio.
 function coveragePlan(date:string,window:{start:string;end:string}): DayPlan {
+    const d=currentSlot();
     const hours={open:wallTime(window.start),close:window.end==='24:00'?window.end:wallTime(window.end)};
     return {date,hours,closed:false,teachers:[],problems:[],rooms:groups.map(({name},k)=>{
-        const d=currentSlot(),g=k+1;
+        const g=k+1;
         const shifts=intervals(g,d);
         const staffNames=gridPeople(window,postStaff(g,d),pool(d).staff.filter(t=>t.group===g),partialFor(g,d));
         const staffing=gridSpans(shifts.staffing,window),under=gridSpans(shifts.under,window);
         const required=staffing.map(({start,end,need})=>({start,end,need}));
-        return {kind:'room',roomId:String(k+1),name,hours,needUnknown:null,required,
+        return {kind:'room',roomId:String(g),name,hours,needUnknown:null,required,
             staffing,under,staffNames,
             overrides:[],noLead:[]};
     })};
@@ -554,28 +542,28 @@ function placementDays(i:number,w:number){
     const today=localToday();
     const first=seasonDates.findIndex((date,d)=>weekOf(d)===w && date>=today);
     const mask=first<0?0:get(20,i,first);
-    const dates=weekDates(w).flatMap((_,k)=>mask&(1<<k)?[slot(w, k)]:[]);
+    const dates=offsets.flatMap(k=>mask&(1<<k)?[slot(w,k)]:[]);
     return {first,mask,dates};
 }
 function placementChoices(i:number){
     const home=get(8,i);
     if(!home)return '';
-    const options=seasonWeeks.map(w=>{
+    const options=renderList(seasonWeeks,w=>{
         const {first,mask,dates}=placementDays(i,w);
         if(!mask)return '';
         const range=dates.length===offsets.length ? labelDay(first)+' – '+labelDay(lastSlot(w)) : dates.map(labelDay).join(', ');
         return row('Week '+(w+1)+' · '+range,
             btn('Assign '+dates.length+(dates.length===1?' day':' days'),'placeOpen:'+i+':'+w+':'+home+':'+mask));
-    }).join('');
+    });
     return options?'<div data-fill>'+expand('Assign open days',group(home),options)+'</div>':'';
 }
 function edit(i: number) {
     const p = staff[i];
-    const weeks = seasonWeeks.map(w => {
+    const weeks = renderList(seasonWeeks,w => {
         const current = !p || availableOn(i,slot(w));
         const date = labelDay(slot(w));
         return `<button class="kv-button kv-chip" type="button" data-week-index="${w}" aria-pressed="${current}" aria-label="Week ${w+1}, ${date}">${w+1} · ${date.slice(5)}</button>`;
-    }).join('');
+    });
     return form(
         'staff:' + i,
         field('Name', 'name', p?.name) +

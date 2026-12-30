@@ -1,3 +1,4 @@
+import { validClock } from './calendar.ts';
 import { field, form, select } from './controls.ts';
 
 type Block = { start:string; end:string; days:number[] };
@@ -17,10 +18,9 @@ export function validateFitness(value:unknown, open:string, close:string, staff:
         throw new Error('Check the Fitness schedule.');
     if (sessions.length > limit || training.length > limit)
         throw new Error('Keep up to 32 classes and 32 training blocks.');
-    const time = (s:string) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
     const busy = new Map<string,Block[]>();
     function block({start,end,days}:Block, title:string, resource:string):Block {
-        if (!time(start) || !time(end) || start >= end)
+        if (!validClock(start) || !validClock(end) || start >= end)
             throw new Error(title + ' must start before it ends.');
         if (!Array.isArray(days) || new Set(days).size !== days.length ||
             !Array.from(days).every(day => Number.isInteger(day) && day >= 0 && day < weekdays.length))
@@ -89,16 +89,13 @@ export function readFitness(data:FormData):Fitness {
         start:String(data.get(key + 'Start' + id) ?? ''), end:String(data.get(key + 'End' + id) ?? ''),
         days:data.getAll(key + 'Day' + id).map(number),
     });
-    const sessions:Session[] = [], training:Training[] = [];
-    for (let i=0; data.has('sessionStart' + suffix(i)); i++) {
-        const id = suffix(i);
-        sessions.push({ label:String(data.get('classLabel' + id) ?? ''), ...block('session',id) });
+    function* ids(prefix:string) {
+        for(let i=0; data.has(prefix + 'Start' + suffix(i)); i++) yield suffix(i);
     }
-    for (let i=0; data.has('awayStart' + suffix(i)); i++) {
-        const id = suffix(i);
-        training.push({ person:number(data.get('trainer' + id)), ...block('away',id) });
-    }
-    return {sessions,training};
+    return {
+        sessions:Array.from(ids('session'), id=>({label:String(data.get('classLabel'+id) ?? ''), ...block('session',id)})),
+        training:Array.from(ids('away'), id=>({person:number(data.get('trainer'+id)), ...block('away',id)})),
+    };
 }
 
 export function editFitness(button:HTMLButtonElement, staff:Team):void {
