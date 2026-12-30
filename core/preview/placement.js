@@ -1,3 +1,5 @@
+import { editOrganization } from '../../cloudflare/combined/organizationEditor.ts';
+import { previewDirectory } from '../../cloudflare/combined/previewDirectory.ts';
 // Only the preview host creates custom elements. Both departments mount the same screens.
 import { createElement } from 'lwc';
 import DailyView from 'c/kvellDailyView';
@@ -549,7 +551,10 @@ function attachDirectory(app, active, localVisit) {
 }
 
 let openRoom;
-if (edition) {
+if (!edition && location.search === '?organization') {
+    document.title = 'Organization and permissions · Kvell';
+    void editOrganization(previewDirectory());
+} else if (edition) {
     if (profile.shared) openRoom = sharedStaffing(() => roomMonday(0), () => profile.room, refreshCamp);
     document.title = campWords.center + ' · Kvell';
     document.getElementById('summer').hidden = false;
@@ -641,7 +646,11 @@ for (const root of [school, summer]) {
     both.textContent = 'Both departments';
     both.dataset.overview = '';
     both.onclick = openSummary;
-    root.querySelector('footer').append(both);
+    const organization = document.createElement('a');
+    organization.href = '?organization';
+    organization.className = 'kv-link';
+    organization.textContent = 'Organization and permissions';
+    root.querySelector('footer').append(both, organization);
 }
 document.getElementById('close').onclick = () => overview.close();
 openRoom = !profile.shared ? () => {} : sharedStaffing(() => roomMonday(0), () => summer.isConnected ? profile.room : 1, () => {

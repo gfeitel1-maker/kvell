@@ -90,6 +90,18 @@ export async function verify(out) {
             release();
         }
         await waitFor('#summer:not([hidden]) [data-overview]');
+        await chrome.js(`document.querySelector('#summer footer a[href="?organization"]').click();`);
+        await waitFor('main form fieldset textarea');
+        assert.equal(await chrome.js(`
+            const form=document.querySelector('main form');
+            const jobs=form.querySelector('textarea');
+            jobs.value='Instructor';
+            jobs.dispatchEvent(new Event('input',{bubbles:true}));
+            form.requestSubmit();
+            return form.querySelectorAll('fieldset').length;
+        `), editions.size+1);
+        await waitFor('main form:not([inert]) fieldset');
+        assert(await chrome.js(`return document.querySelector('main [role=status]').textContent.startsWith('Saved changes');`));
         const rejected = new Set();
         chrome.on('Log.entryAdded', ({ entry }) => {
             if (/integrity/i.test(entry.text)) {

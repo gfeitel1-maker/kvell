@@ -26,15 +26,15 @@ export async function offerAdministration(){
     }catch{return;}
 }
 
-export async function editOrganization(){
+export async function editOrganization(preview?:(body?:string)=>Promise<Response>){
     const main=element('main','kv-panel-card');
     const back=element('a','kv-link kv-link_back','Back to Kvell');
-    back.href='./';
+    back.href=preview?location.pathname:'./';
     const status=element('p','kv-small-muted','Checking access…');
     status.setAttribute('role','status');
     main.append(back,element('h1','kv-title','Organization and permissions'),status);
     document.body.replaceChildren(main);
-    const response=await fetch(url,{...options,signal:AbortSignal.timeout(15000)});
+    const response=await (preview?preview():fetch(url,{...options,signal:AbortSignal.timeout(15000)}));
     if(!response.ok)throw new Error();
     const data:Organization=await response.json();
     const departments=installedSelection(data.departments);
@@ -43,6 +43,7 @@ export async function editOrganization(){
     if(!people.length){status.textContent='No people in the directory.';return;}
     const form=element('form','kv-form');
     main.append(field('Person',people),form);
+    if(preview)main.append(element('footer','kv-small-muted','Fictional people only · Changes stay in this editor until reload.'));
     const save=element('button','kv-button','Save changes');
     const cancel=element('button','kv-button kv-button_secondary','Cancel');
     cancel.type='button';
@@ -87,7 +88,7 @@ export async function editOrganization(){
         form.inert=true;
         status.textContent='Saving…';
         try{
-            const result=await fetch(url,{...options,method:'PUT',body,headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000)});
+            const result=await (preview?preview(body):fetch(url,{...options,method:'PUT',body,headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000)}));
             if(result.status===400){
                 form.inert=false;
                 cancel.disabled=false;

@@ -82,3 +82,17 @@ test('owner form keeps unsaved access on one person and stops stale saves',async
     assert.match(document.body.textContent,/changed elsewhere/);
     assert.equal(form.inert,true);
 });
+
+test('preview access is isolated, rejects invalid jobs and stale saves, and resets on reload',async()=>{
+    const {previewDirectory}=await import('./previewDirectory.ts');
+    const tab=previewDirectory();
+    const original=await (await tab()).json();
+    const person=original.people[0].id;
+    const put=(entries,revision=0)=>tab(JSON.stringify({person,entries,revision}));
+    const entry={person,department:'camp',access:'edit',positions:['Coach','Coach']};
+    assert.equal((await put([entry])).status,400);
+    assert.equal((await put([])).status,200);
+    assert.equal((await put([])).status,409);
+    assert.deepEqual((await (await tab()).json()).entries,original.entries.filter(e=>e.person!==person));
+    assert.deepEqual(await (await previewDirectory()()).json(),original);
+});
