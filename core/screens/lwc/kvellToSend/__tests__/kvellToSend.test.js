@@ -73,14 +73,25 @@ async function typeText(value, leave = true) {
 }
 
 describe('MSG-10 To send lists the drafts by date, and opens one in the panel', () => {
+    test('a single undated group uses the tab total and keeps the list date accessible', async () => {
+        const el = render(centerWith([msg('one','t-ana',{date:null})]));
+        expect(el.barSaid.actions.find(a => a.key === 'send-all')).toMatchObject({label:'Email', name:'Email 1 message'});
+        expect(text($('[data-queue="tabs"] [aria-selected="true"]'))).toBe('Waiting · 1');
+        expect($('[data-queue="list"] [data-group]').getAttribute('aria-label')).toBe('No date');
+        expect(text($('[data-list="drafts"]'))).not.toMatch(/No date|Waiting|· 1/);
+        await click(el, '[data-section="history"]');
+        expect(text($('[data-list="history"]'))).toContain('The last 30 days');
+        expect(text($('[data-list="history"]'))).not.toContain('Sent and failed');
+    });
+
     test('drafts grouped by date, each with its teacher, how it goes and its tag; sent, failed and discarded aren\'t here', async () => {
         const el = render();
         await flush();
         expect($$(el, '[data-group]').map((g) => g.dataset.group)).toEqual([MONDAY, TUESDAY]);
         expect($$(el, '[data-list="drafts"] .kv-row').map((r) => [r.dataset.id, text(r.querySelector('b')), text(r.querySelector('.kv-row-what span'))])).toEqual([
-            ['m1', 'Ana Example', 'By email to t-ana@example.invalid'],
+            ['m1', 'Ana Example', 't-ana@example.invalid'],
             ['m2', 'Ben Sample', 'Can\'t go by email'],
-            ['m4', 'Dov Test', 'By email to t-dov@example.invalid'],
+            ['m4', 'Dov Test', 't-dov@example.invalid'],
             ['m3', 'Cara Float', 'Copy it and send it yourself']
         ]);
         expect(text($('[data-id="m4"] .kv-tag'))).toBe('Changed since you edited it');
@@ -90,8 +101,9 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
             ['Waiting · 4', 'kv-tab', null], ['Sent and failed · 1 failed', 'kv-tab', null]
         ]);
         expect($('[role="tablist"]').className).toBe('kv-tabs');
-        expect(text($('h2.kv-title'))).toBe('Waiting · 4');
-        expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-title-count'))])).toEqual([
+        expect(text($('[data-list="drafts"]'))).not.toContain('Waiting');
+        expect($('[role="tabpanel"]').getAttribute('aria-labelledby')).toBe($('[role="tab"][aria-selected="true"]').id);
+        expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h2')), h.querySelector('h2').getAttribute('aria-label'), text(h.querySelector('.kv-title-count'))])).toEqual([
             ['Mon, Dec 7 · 3', 'Mon, Dec 7, 3 messages', '· 3'], ['Tue, Dec 8 · 1', 'Tue, Dec 8, 1 message', '· 1']
         ]);
         // MSG-53: no summary in the right column (D155): the tabs and the list's own line say what waits.

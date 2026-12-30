@@ -29,7 +29,7 @@
             <div class="hub">
                 <div class="cards" role="group" aria-label="Setting up">
                     <template for:each={cards} for:item="card">
-                        <button key={card.key} class={card.className} data-card={card.key} disabled={card.disabled} aria-current={card.current} aria-label={card.name} onclick={openCardPressed}>
+                        <button key={card.key} data-surface="ObjectCard" class={card.className} data-card={card.key} disabled={card.disabled} aria-current={card.current} aria-label={card.name} onclick={openCardPressed}>
                             <span class="card-head">
                                 <span class="card-icon" aria-hidden="true">
                                     <svg lwc:if={card.isCenter} viewBox="0 0 24 24" focusable="false"><path d="M3 11 12 4l9 7M5 10v10h14V10"></path><circle cx="12" cy="14" r="2.6"></circle></svg>
@@ -55,7 +55,7 @@
                 </div>
 
                 <!-- SETUP-173: the open card's list, under the cards. -->
-                <section lwc:if={panelShown} class="kv-card kv-surface card-panel" aria-labelledby="panel-title" onkeydown={panelKey}>
+                <section lwc:if={panelShown} class="kv-card kv-surface card-panel" data-surface="ObjectCard" aria-labelledby="panel-title" onkeydown={panelKey}>
                     <div class="kv-panel-head">
                         <h2 id="panel-title" class="kv-panel-title" tabindex="-1" data-panel-title>{panelTitle}</h2>
                         <button lwc:if={centerName} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close" aria-label={closeName} onclick={closeCard}>Close</button>
@@ -207,7 +207,7 @@
                 </section>
 
                 <!-- SETUP-178: the file chosen in the box, reviewed by the import itself. -->
-                <section lwc:if={importShown} class="kv-card kv-surface card-panel" aria-labelledby="import-title" onkeydown={importKey}>
+                <section lwc:if={importShown} class="kv-card kv-surface card-panel" data-surface="ObjectCard" aria-labelledby="import-title" onkeydown={importKey}>
                     <div class="kv-panel-head">
                         <h2 id="import-title" class="kv-panel-title" tabindex="-1" data-import-title>{importTitle}</h2>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close-import" aria-label={closeImportName} onclick={closeImport}>Close</button>
@@ -217,7 +217,7 @@
                 </section>
 
                 <!-- SETUP-179: once all four are done, who is where, then Coverage. -->
-                <section lwc:if={allDone} class="kv-card kv-surface card-panel" aria-labelledby="preview-title">
+                <section lwc:if={allDone} class="kv-card kv-surface card-panel" data-surface="ObjectCard" aria-labelledby="preview-title">
                     <h2 id="preview-title" class="kv-panel-title">{previewTitle}</h2>
                     <p lwc:if={shortLine} class="kv-warning" data-short>{shortLine}</p>
                     <ul class="preview kv-plain-list" aria-label={previewTitle}>
@@ -233,7 +233,7 @@
                         </template>
                     </ul>
                 </section>
-                <button class="kv-card coverage-card kv-focus" data-action="open-coverage" disabled={coverageDisabled} aria-label={coverageName} onclick={finish}>
+                <button class="kv-card coverage-card kv-focus" data-surface="ObjectCard" data-action="open-coverage" disabled={coverageDisabled} aria-label={coverageName} onclick={finish}>
                     <span class="coverage-pic" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
                     <span class="card-label">Coverage</span>
                     <span class="top-grow"></span>

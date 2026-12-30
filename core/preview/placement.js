@@ -3,6 +3,7 @@ import { createElement } from 'lwc';
 import DailyView from 'c/kvellDailyView';
 import Calendar from 'c/kvellCalendar';
 import SchoolYear from 'c/kvellSchoolYear';
+import { historyDates } from 'c/kvellHistory';
 import Setup, { assignmentSetup } from 'c/kvellSetup';
 import DayLine from 'c/kvellDayLine';
 import ShiftSwitch from 'c/kvellShiftSwitch';
@@ -194,6 +195,8 @@ startWorkspace(
     key => Object.hasOwn(pages, key) || setup.label(key) !== undefined,
     ({ target, owner, submitRequest, grid, receipt, revert, breaks, onSettings, season, coverageView, assignmentDays, initialDay, currentDate, history: entries, screen, data, today, days, blocked, plan, onSelect, onMove, onDay, onQueue, week, name, onNavigate }) => {
         if (screen !== 'rooms' || !target) filters.clear();
+        let historyView;
+        let seasonView;
         let toolbar;
         const bind = view => {
             toolbar = view;
@@ -202,6 +205,14 @@ startWorkspace(
             });
         };
         navigate = (key, id) => {
+            if (seasonView && ['previous', 'next'].includes(key)) return seasonView.stepMonth(key);
+            if (key === 'queue-day') return onDay(id);
+            if (historyView && ['previous', 'next', 'today'].includes(key)) {
+                const dates = historyDates(historyView.historyDay, currentDate, key);
+                historyView.historyDay = dates.day;
+                frame.department = { ...frame.department, dates };
+                return;
+            }
             if (key === 'timeline') {
                 for (const daily of frame.querySelectorAll('c-kvell-daily-view')) daily.timeline = id === 'on';
                 return;
@@ -228,10 +239,13 @@ startWorkspace(
         const coverage = key === 'day' && target ? { date: today, today: currentDate, start: initialDay, view: coverageView, timelineAvailable: Boolean(grid?.length), summary } : undefined;
         if (key !== 'setup' || !target) setupDraft = undefined;
         const sections = key === 'setup' && target ? setup.sections(screen, Boolean(setupDraft)) : undefined;
-        document.getElementById('workspace').slot = coverage ? 'coverage' : sections ? 'setup' : '';
+        const deck = screen === 'history' && !setupDraft ? undefined : sections;
+        document.getElementById('workspace').slot = coverage ? 'coverage' : deck ? 'setup' : '';
         frame.querySelector(':scope > [data-open-places]')?.remove();
+        const weekStrip = () => ({ today: currentDate, days: days.map(d => ({ ...d, name: shortDate(d.date, currentDate) })) });
         frame.department = {
-            coverage, sections, owner,
+            coverage, sections: deck, owner,
+            queueWeek: data.center && (key === 'leave' || key === 'tosend') ? weekStrip() : undefined,
             name,
             title: setupLabel && screen !== key ? setupLabel : pages[key],
             key,
@@ -242,7 +256,7 @@ startWorkspace(
                 leave: data.requests?.filter(r => r.status === 'new').length,
                 tosend: data.messages?.filter(m => m.status === 'draft').length,
             },
-            dates: ['home', 'calendar', 'leave', 'tosend'].includes(key)
+            dates: screen === 'history' ? historyDates(currentDate, currentDate) : ['home', 'calendar', 'leave', 'tosend'].includes(key)
                 ? {
                       label: week,
                       previous: 'Previous week',
@@ -296,6 +310,11 @@ startWorkspace(
             year.today = currentDate;
             year.words = data.words;
             year.data = data;
+            seasonView = year;
+            year.addEventListener('monthchange', ({ detail }) => {
+                if (year.isConnected) frame.department = { ...frame.department, dates: detail };
+            });
+            frame.department = { ...frame.department, dates: year.monthBar };
             connect(year);
             target.lastElementChild.slot = 'season';
             year.append(...target.childNodes);
@@ -305,6 +324,10 @@ startWorkspace(
         if (sections) {
             const view = createElement('c-kvell-setup', { is: Setup });
             view.assignmentSection = screen;
+            if (screen === 'history') {
+                historyView = view;
+                view.historyDay = currentDate;
+            }
             view.assignmentPeriod = season.title + (profile.weekdays[0] === 2 ? ' · Tuesday through Saturday' : ' · Monday through Friday') +
                 (profile.overnight ? ' · An earlier closing time ends the next day. Shifts and time off follow the opening date.' : '');
             view.breakIndex = breaks;
@@ -360,8 +383,7 @@ startWorkspace(
         }
         if (screen === 'home') {
             const home = createElement('c-kvell-home', { is: Home });
-            const calendar = days.map(d => ({ ...d, name: shortDate(d.date, currentDate) }));
-            home.assignmentWeek = { data, today: currentDate, days: calendar, blocked, plan };
+            home.assignmentWeek = { data, ...weekStrip(), blocked, plan };
             connect(home);
             home.addEventListener('printassignment', ({ detail }) => outputPlan(detail.text, 'print'));
             home.addEventListener('daychange', (e) => onDay(e.detail.date));

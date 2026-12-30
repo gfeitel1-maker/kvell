@@ -4,8 +4,8 @@
              panel, only while something in it is chosen, holds that thing (SHOW-761). History is the last section (HIST-12). -->
         <!-- D262: History holds the day's changes, then Back up or move in a card of its own (FILE-9). -->
         <div lwc:if={isHistory} class="history-page kv-main">
-            <c-kvell-history class="history" data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
-            <section lwc:if={showBackup} class="kv-card kv-surface backup" aria-labelledby="backup-title">
+            <c-kvell-history class="history" data={data} today={today} history-day={historyDay} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
+            <section lwc:if={showBackup} class="kv-card kv-surface backup" data-surface="ObjectCard" aria-labelledby="backup-title">
                 <div class="kv-list-head"><h2 id="backup-title" class="kv-title">Back up or move</h2></div>
                 <c-kvell-file-panel data={data} open-only={openOnly} work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
             </section>
@@ -65,7 +65,7 @@
         </c-kvell-message-wording>
 
         <!-- The import stays on the page while another section shows (it may still be saving, SHOW-35), so the form is only put out of sight for History and Messages. -->
-        <section data-deck-form class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
+        <section data-deck-form data-surface="ObjectCard" class={formClass} aria-label={sectionTitle} onkeydown={sectionKey}>
             <!-- D227, SHOW-762: every section headed the same way, then its one error summary, then its status line (SHOW-190). -->
             <div lwc:if={sharedHead} class="kv-list-head sr">
                 <h2 class="kv-title" tabindex="-1" data-heading>{sectionHeading}</h2>
@@ -325,7 +325,7 @@
         <!-- D226, SHOW-761: the side panel, only while a thing in the section is chosen: the reason. -->
         <div lwc:if={hasPanel} class="kv-side">
             <aside class="side kv-panel kv-panel-open" aria-label={panelLabel}>
-                <section lwc:if={chosenReasonRow} class="kv-card kv-surface kv-panel-card" data-panel="reason" aria-label={chosenReasonRow.name} onkeydown={reasonPanelKey}>
+                <section lwc:if={chosenReasonRow} class="kv-card kv-surface kv-panel-card" data-surface="ObjectCard" data-panel="reason" aria-label={chosenReasonRow.name} onkeydown={reasonPanelKey}>
                     <div class="kv-panel-head">
                         <div class="kv-panel-heading">
                             <h2 class="kv-panel-title kv-focus" tabindex="-1" data-panel-title>{chosenReasonRow.name}</h2>

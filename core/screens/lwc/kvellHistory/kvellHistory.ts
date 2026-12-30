@@ -17,6 +17,36 @@ const AREAS: [string, (w: CenterWords) => string][] = [
     ['Messages', (w) => Plural('message', w)]
 ];
 
+type HistoryDateBar = {
+    day: DateText;
+    label: string;
+    group: 'Choose a day';
+    previous: 'Previous day';
+    next: 'Next day';
+    nextDisabled: boolean;
+    today: 'Today';
+    away: boolean;
+};
+
+export function historyDates(shown: DateText, today: DateText, action?: 'previous' | 'next' | 'today'): HistoryDateBar {
+    let day = shown;
+    if (action === 'previous') day = addDays(shown, -1);
+    if (action === 'next' && shown < today) day = addDays(shown, 1);
+    if (action === 'today') day = today;
+    return {
+        day, label: longDate(day, today), group: 'Choose a day',
+        previous: 'Previous day', next: 'Next day', nextDisabled: day >= today,
+        today: 'Today', away: day !== today
+    };
+}
+
+type HistoryBody = {
+    kind: 'department' | 'standalone';
+    className: string;
+    labelledBy?: string;
+    label?: string;
+};
+
 /** a change in the history */
 export type Entry = { id: Id, label?: string, at?: string | number, byId?: Id, by?: string, from?: string, undone?: boolean };
 
@@ -61,8 +91,31 @@ export default class KvellHistory extends LightningElement {
         this.connected = false;
     }
 
+    private frameDay?: DateText;
+
+    /** Department screens choose the day in the frame and keep the area selected here. */
+    @api
+    get historyDay() {
+        return this.frameDay;
+    }
+    set historyDay(value: DateText | undefined) {
+        const asked = this.day;
+        this.frameDay = value;
+        if (this.connected && this.day !== asked) this.ask();
+    }
+
+    get body(): HistoryBody {
+        return this.frameDay
+            ? { kind: 'department', className: 'history-body', label: this.dayLabel }
+            : { kind: 'standalone', className: 'kv-card kv-surface list kv-records', labelledBy: 'history-title' };
+    }
+
+    get inFrame() {
+        return this.body.kind === 'department';
+    }
+
     get day() {
-        return this.chosenDay ?? this._today;
+        return this.frameDay ?? this.chosenDay ?? this._today;
     }
 
     get words() {
@@ -122,6 +175,11 @@ export default class KvellHistory extends LightningElement {
         this.ask();
     }
 
+    selectArea(event: { currentTarget: HTMLSelectElement }) {
+        this.area = event.currentTarget.value;
+        this.ask();
+    }
+
     showAll() {
         this.area = 'all';
         this.ask();
@@ -136,7 +194,7 @@ export default class KvellHistory extends LightningElement {
         // The cast says the literal is a pair, as each of AREAS is, not an array of either.
         return [['all', () => 'All'] as [string, (w: CenterWords) => string], ...AREAS].map(([key, label]) => {
             const on = this.area === key;
-            return { key, label: label(this.words), checked: String(on), tabIndex: on ? '0' : '-1', className: 'kv-chip kv-focus' };
+            return { key, selected: on, label: this.inFrame && key === 'all' ? 'All changes' : label(this.words), checked: String(on), tabIndex: on ? '0' : '-1', className: 'kv-chip kv-focus' };
         });
     }
 

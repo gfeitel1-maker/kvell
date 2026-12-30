@@ -446,7 +446,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         go(el, 'home');
         await flush();
-        const dates = el.shadowRoot.querySelector('.toolbar[data-week] .date-shown');
+        const dates = el.shadowRoot.querySelector('.toolbar[data-frame] .date-shown');
         expect([dates.textContent, dates.title]).toEqual(['Dec 7 – 13', 'Dec 7 to 13, 2026']);
         expect(needed.mock.calls.map((c) => c[0].detail)).toEqual([{ date: TUESDAY }]);
         expect(el.shadowRoot.querySelector('c-kvell-home').today).toBe(MONDAY);
@@ -964,7 +964,7 @@ describe('Kvell app shell, home', () => {
         for (let i = 0; i < 6; i++) await flush();
         expect([shown(), nav(el, 'today'), el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('button.day[aria-current="true"]').dataset.date]).toEqual([['Dec 14 – 20', 'Dec 14 to 20, 2026'], null, NEXT_MONDAY]);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
-        expect(shared).toMatch(/\.toolbar\[data-week\] \.date-nav \{[^}]*max-width: 100%;/);
+        expect(shared).toMatch(/\.toolbar\[data-frame\] \.date-nav \{[^}]*max-width: 100%;/);
     });
 
     test('SHOW-640 on a closed today the search\'s Record absence, Time off\'s own Record absence and Coverage open on the next open day; the arrows still go back', async () => {

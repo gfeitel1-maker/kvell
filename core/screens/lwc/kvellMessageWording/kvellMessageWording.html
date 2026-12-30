@@ -2,7 +2,7 @@
     <!-- D226: Setup's Messages section: its card (Setup's settings put in first, then the two lists of rows), and the one
          wording chosen opened in the side panel beside it, as a chosen thing is on every screen (SHOW-761). -->
     <div lwc:if={hasData} class={rootClass}>
-        <section class="kv-main kv-card kv-surface lists" aria-label={label}>
+        <section class="kv-main kv-card kv-surface lists" data-surface="ObjectCard" aria-label={label}>
         <slot></slot>
         <p class="kv-status kv-label" role="status">{statusShown}</p>
 
@@ -36,7 +36,7 @@
 
         <div lwc:if={hasEditor} class="kv-side">
         <aside class="side kv-panel kv-panel-open" aria-label={editorTitle}>
-        <section class="kv-card kv-surface kv-panel-card editor" role="group" aria-label={editorTitle} onkeydown={editorKey}>
+        <section class="kv-card kv-surface kv-panel-card editor" data-surface="ObjectCard" role="group" aria-label={editorTitle} onkeydown={editorKey}>
             <div class="kv-panel-head">
                 <div class="kv-panel-heading">
                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>

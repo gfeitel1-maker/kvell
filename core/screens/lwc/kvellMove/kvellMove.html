@@ -12,9 +12,9 @@
             <p class="kv-status kv-warning kv-focus" role="alert" tabindex="-1" data-error>{error}</p>
             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="read" aria-disabled={reading} onclick={read}>Try again</button>
         </div>
-        <p lwc:elseif={isLoading} class="kv-card kv-surface kv-empty" role="status">Loading…</p>
+        <p lwc:elseif={isLoading} class="kv-card kv-surface kv-empty" data-surface="PageSurface" role="status">Loading…</p>
 
-        <section lwc:if={waiting} class="kv-card kv-surface kv-panel-card card" aria-labelledby="waiting-title">
+        <section lwc:if={waiting} class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="waiting-title">
             <h2 id="waiting-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>{waiting.title}</h2>
             <template for:each={waiting.lines} for:item="line">
                 <p key={line} class="kv-status">{line}</p>
@@ -23,7 +23,7 @@
 
         <template lwc:if={before}>
             <!-- That nothing has changed, how many this is about, and that it goes one way. -->
-            <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="opening-title">
+            <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="opening-title">
                 <h2 id="opening-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>{openingTitle}</h2>
                 <template for:each={before.notices} for:item="line">
                     <p key={line} class="kv-status kv-warning" data-notice>{line}</p>
@@ -47,14 +47,14 @@
             </section>
 
             <template lwc:if={before.hasLooked}>
-                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="words-title">
+                <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="words-title">
                     <h2 id="words-title" class="kv-title">Three words on this page</h2>
                     <template for:each={threeWords} for:item="w">
                         <p key={w.word} class="kv-status"><strong>{w.word}</strong> {w.says}</p>
                     </template>
                 </section>
 
-                <section class="kv-card kv-surface card" aria-labelledby="questions-title">
+                <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="questions-title">
                     <div class="kv-list-head">
                         <h2 id="questions-title" class="kv-title kv-focus" tabindex="-1" data-questions>{questionsTitle}</h2>
                         <span class="kv-tag" role="status">{questionsCount}</span>
@@ -138,7 +138,7 @@
                     </div>
                 </section>
 
-                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="titles-title">
+                <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="titles-title">
                     <h2 id="titles-title" class="kv-title">Position names: can't be changed later yet</h2>
                     <p lwc:if={before.typedGone} class="kv-status kv-warning" data-typed-gone>{before.typedGone}</p>
                     <div class="kv-pair">
@@ -154,7 +154,7 @@
                     <p class="kv-status kv-small-muted">Filled in for you. Type over any of them before you say yes. Don't put anyone's name in one.</p>
                 </section>
 
-                <section class="kv-card kv-surface card" aria-labelledby="different-title">
+                <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="different-title">
                     <div class="kv-list-head">
                         <h2 id="different-title" class="kv-title">What will be different</h2>
                     </div>
@@ -189,7 +189,7 @@
                     </template>
                 </section>
 
-                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="everyone-title">
+                <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="everyone-title">
                     <h2 id="everyone-title" class="kv-title">What changes for everyone</h2>
                     <ul class="steps">
                         <template for:each={before.everyone} for:item="line">
@@ -198,7 +198,7 @@
                     </ul>
                 </section>
 
-                <section lwc:if={places.length} class="kv-card kv-surface card" aria-labelledby="places-title">
+                <section lwc:if={places.length} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="places-title">
                     <div class="kv-list-head">
                         <h2 id="places-title" class="kv-title">Each location</h2>
                     </div>
@@ -229,7 +229,7 @@
                     </ul>
                 </section>
 
-                <section class="kv-card kv-surface card" aria-labelledby="supers-title">
+                <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="supers-title">
                     <div class="kv-list-head">
                         <h2 id="supers-title" class="kv-title">Super admins</h2>
                     </div>
@@ -244,7 +244,7 @@
                     <p lwc:if={before.cameIn} class="kv-panel-card kv-label">{before.cameIn}</p>
                 </section>
 
-                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="yes-title">
+                <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="yes-title">
                     <h2 id="yes-title" class="kv-title">Move this center</h2>
                     <p class="kv-status kv-warning">{oneWay}</p>
                     <div class="kv-actions">
@@ -257,12 +257,12 @@
         </template>
 
         <template lwc:if={after}>
-            <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="moved-title">
+            <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="moved-title">
                 <h2 id="moved-title" class="kv-panel-title kv-focus" tabindex="-1" data-title>This center is moved over.</h2>
                 <p class="kv-status" data-line>{after.line}</p>
             </section>
 
-            <section lwc:if={hasLeft} class="kv-card kv-surface card" aria-labelledby="left-title">
+            <section lwc:if={hasLeft} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="left-title">
                 <div class="kv-list-head">
                     <h2 id="left-title" class="kv-title">Left to do</h2>
                 </div>
@@ -290,7 +290,7 @@
                 </div>
             </section>
 
-            <section lwc:if={after.locations.length} class="kv-card kv-surface card" aria-labelledby="checked-title">
+            <section lwc:if={after.locations.length} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="checked-title">
                 <div class="kv-list-head">
                     <h2 id="checked-title" class="kv-title">Each location</h2>
                 </div>
@@ -306,7 +306,7 @@
                 </ul>
             </section>
 
-            <section class="kv-card kv-surface card" aria-labelledby="named-title">
+            <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="named-title">
                 <div class="kv-list-head">
                     <h2 id="named-title" class="kv-title">Super admins</h2>
                 </div>
@@ -319,7 +319,7 @@
                 </ul>
             </section>
 
-            <section lwc:if={after.leftOut.length} class="kv-card kv-surface card" aria-labelledby="out-title">
+            <section lwc:if={after.leftOut.length} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="out-title">
                 <div class="kv-list-head">
                     <h2 id="out-title" class="kv-title">Left out, and may still sign in</h2>
                 </div>
@@ -331,7 +331,7 @@
                 <p class="kv-panel-card kv-label">{after.leftOutNote}</p>
             </section>
 
-            <section lwc:if={after.seen.length} class="kv-card kv-surface kv-panel-card card" aria-labelledby="seen-title">
+            <section lwc:if={after.seen.length} class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="seen-title">
                 <h2 id="seen-title" class="kv-title">Outside Kvell's walls</h2>
                 <template for:each={after.seen} for:item="line">
                     <p key={line} class="kv-status">{line}</p>
@@ -339,7 +339,7 @@
             </section>
 
             <template for:each={after.byHand} for:item="h">
-                <section key={h.key} class="kv-card kv-surface kv-panel-card card" aria-label={h.title} data-by-hand={h.key}>
+                <section key={h.key} class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-label={h.title} data-by-hand={h.key}>
                     <h2 class="kv-title">{h.title}</h2>
                     <template for:each={h.lines} for:item="line">
                         <p key={line} class="kv-status">{line}</p>
@@ -351,7 +351,7 @@
                 </section>
             </template>
 
-            <section class="kv-card kv-surface kv-panel-card card" aria-label="If something is wrong">
+            <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-label="If something is wrong">
                 <p class="kv-status kv-small-strong">If something else is wrong, a super admin puts it right in People and access. You can't from this page.</p>
                 <p class="kv-status kv-label">{until}</p>
             </section>

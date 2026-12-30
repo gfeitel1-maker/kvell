@@ -31,12 +31,12 @@
         <div lwc:if={assignmentEditor} class="kv-side"><slot></slot></div>
         <div lwc:else class="kv-side">
             <!-- TEACH-58 (D153): while a new school year is prepared, the screen says so, and how to go back to today. -->
-            <div lwc:if={view.newYear} class="kv-card kv-surface kv-side-actions" data-panel="new-year">
+            <div lwc:if={view.newYear} class="kv-card kv-surface kv-side-actions" data-surface="PageSurface" data-panel="new-year">
                 <p class="new-year" role="note" data-new-year>{view.newYear}</p>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="back-to-today" onclick={backToToday}>Stop preparing the new year</button>
             </div>
             <!-- SHOW-151 (D155): with nothing chosen, what is fixed here, only when there is any; each part only when it holds someone. -->
-            <section lwc:if={view.summary} class="kv-card kv-surface kv-side-card kv-side-needs" data-panel="summary" aria-labelledby="teachers-summary-title">
+            <section lwc:if={view.summary} class="kv-card kv-surface kv-side-card kv-side-needs" data-surface="RecordList" data-panel="summary" aria-labelledby="teachers-summary-title">
                 <div class="kv-list-head"><h2 id="teachers-summary-title" class="kv-title">Needs you</h2></div>
                 <template for:each={view.summary.parts} for:item="part">
                     <h3 key={part.key} class="kv-part">{part.title}</h3>

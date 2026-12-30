@@ -52,8 +52,8 @@ afterEach(() => {
 describe('This week, the short start place (D207, D214)', () => {
     test('SHOW-630 SHOW-110 D236 D237 pictures and numbers in order, the days and first openings before the plan and counts, no rows, no item\'s actions and no pop-up as it opens', () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')], requests: [{ id: 'q1', teacherId: 't-ben', status: 'new', startDate: TUESDAY }] }));
-        expect([...el.shadowRoot.querySelectorAll('[data-panel]')].map(c => c.dataset.panel)).toEqual(['pair', 'week', 'rooms', 'plan', 'tiles']);
-        expect([...el.shadowRoot.querySelector('[data-panel="pair"]').children].map((c) => c.dataset.panel)).toEqual(['week', 'rooms']);
+        expect([...el.shadowRoot.querySelectorAll('[data-panel]')].map(c => c.dataset.panel)).toEqual(['pair', 'plan', 'week', 'rooms', 'tiles']);
+        expect([...el.shadowRoot.querySelector('[data-panel="pair"]').children].map((c) => c.dataset.panel)).toEqual(['plan', 'week', 'rooms']);
         // No rows of items (the requests are in Requests' pop-up), no item's actions, no pop-up as it opens.
         expect([el.shadowRoot.querySelectorAll('[data-group], [data-action="assign"], .kv-row').length, panel(el, 'person'), panel(el, 'sheet'), panel(el, 'requests')]).toEqual([0, null, null, null]);
         expect(el.shadowRoot.querySelector('[data-panel="coming-up"], [data-panel="glance"], [data-panel="chosen"]')).toBeNull();
@@ -121,13 +121,14 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(card.querySelector('.find-cover').textContent.trim()).toBe('Find cover');
     });
 
-    test('SHOW-631 covered groups cannot hide an unfilled duty', () => {
+    test('SHOW-631 covered groups cannot hide an assignment that needs review', () => {
         const el = mount('c-kvell-home', KvellHome, { assignmentWeek: {
             data: smallCenter(), today: MONDAY, blocked: false, plan: { all: '', summary: '' },
-            days: [{ name: 'Mon', date: MONDAY, chosen: true, missing: [], absent: [], reviewDuties: true, line: 'Review duties' }]
+            days: [{ name: 'Mon', date: MONDAY, chosen: true, missing: [], absent: [], checks: ['Ari Lane · Sprouts'], line: '1 to check' }]
         } });
-        expect(days(el)[0].querySelector('.day-summary').textContent).toBe('Review duties');
-        expect(panel(el, 'rooms').textContent).toContain('Review duties in Coverage.');
+        expect(days(el)[0].querySelector('.day-summary').textContent).toBe('1 to check');
+        expect(el.shadowRoot.querySelector('.kv-daily-review').textContent).toMatch(/Ari Lane · Sprouts.*Check availability/);
+        expect(el.shadowRoot.textContent).not.toMatch(/\bdut(?:y|ies)\b/i);
     });
 
     test('SHOW-631 overnight assignments show clock time and preserve the opening day when choosing relief', () => {
@@ -488,10 +489,10 @@ describe('This week, the short start place (D207, D214)', () => {
         tile(mailing, 'messages').click();
         await flushTask();
         const email = panel(mailing, 'sheet').querySelector('[data-key="send-all"]');
-        expect([email.textContent, email.disabled, email.className]).toEqual(['Email 1 message', false, 'kv-button kv-button_small kv-focus']);
+        expect([email.textContent, email.disabled, email.className]).toEqual(['Email', false, 'kv-button kv-button_small kv-focus']);
         // SHOW-644's one exception: the solid button over This week is To send's, in its pop-up's head.
         const solid = [...mailing.shadowRoot.querySelectorAll('button, a')].filter((b) => /\bkv-button\b/.test(b.className) && !/kv-button_secondary/.test(b.className));
-        expect(solid.map((b) => b.dataset.key)).toEqual(['send-all']);
+        expect(solid.map((b) => b.dataset.key)).toEqual([undefined, 'send-all']);
         email.click();
         await flushTask();
         const toSend = panel(mailing, 'sheet').querySelector('c-kvell-to-send');
@@ -637,9 +638,10 @@ describe('This week, the short start place (D207, D214)', () => {
         const el = render(smallCenter());
         expect(el.shadowRoot.querySelector('[data-action="record-absence"]')).toBeNull();
         const solid = [...el.shadowRoot.querySelectorAll('button, a')].filter((b) => /\bkv-button\b/.test(b.className) && !/kv-button_secondary/.test(b.className));
-        expect(solid).toEqual([]);
+        expect(solid.map(b=>b.textContent)).toEqual(['Share plan']);
+        await openSharing(el);
         const row = panel(el, 'plan');
-        expect([row.querySelector('.kv-choice-label').textContent, [...row.querySelectorAll('.plan-buttons > *')].map((b) => b.textContent)]).toEqual(["Today's plan", ['Print', 'Email', 'Text']]);
+        expect([row.querySelector('.kv-choice-label').textContent, [...row.querySelectorAll('.plan-buttons > *')].map((b) => b.textContent)]).toEqual(["Today's plan", ['Email', 'Text']]);
         await choose(el, TUESDAY);
         const { planText } = require('c/kvellPrintDay');
         expect([row.querySelector('.kv-choice-label').textContent, decodeURIComponent(row.querySelector('[data-action="email"]').getAttribute('href')).split('&')[0]]).toEqual(['Plan for Tue, Dec 8', `mailto:?subject=${planText(el.data, TUESDAY, 'all').subject}`]);
@@ -703,12 +705,13 @@ describe('This week, the short start place (D207, D214)', () => {
         expect(panel(bare, 'rooms').querySelector('p').textContent).toBe('No rooms open today');
     });
 
-    test('SHOW-2 This week reads in the center\'s words', () => {
+    test('SHOW-2 This week reads in the center\'s words', async () => {
         const words = { absent: 'away', rooms: 'classes', room: 'class', under: 'short', teachers: 'educators', teacher: 'educator' };
         const el = render(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }));
         expect(panel(el, 'rooms').querySelector('.moment b').textContent).toBe('1 needed in 1 class');
         expect(days(el)[0].title).toContain('1 short, 1 away');
         expect([tile(el, 'coverage').querySelector('.what').textContent, tile(el, 'timeOff').querySelector('.what').textContent, panel(el, 'rooms').querySelector('h2').textContent]).toEqual(['classes short this week', 'away this week', 'Classes short today']);
+        await openSharing(el);
         const plan = panel(el, 'plan');
         expect([plan.querySelector('[id^="plan-hint"]').textContent, plan.querySelector('input[value="all"]').nextElementSibling.textContent]).toEqual(['One page per class.', 'All classes']);
         expect(el.shadowRoot.textContent).not.toMatch(/\b(Room|rooms?|under|teachers?)\b/);
@@ -719,10 +722,11 @@ describe('The chosen day\'s plan: print, email or text', () => {
     test('SETUP-94 SETUP-95 today\'s plan: Print, Email and Text side by side, one hint for the plan chosen; Email and Text links carry it encoded', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE' })],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '06:00', end: '10:00' }] }));
+        await openSharing(el);
         const plan = panel(el, 'plan');
-        const actions = [...plan.querySelectorAll('.plan-buttons > *')];
-        expect(actions.map((a) => [a.tagName, a.dataset.action, a.textContent, a.className, a.getAttribute('aria-describedby').startsWith('plan-hint')])).toEqual([
-            ['BUTTON', 'print', 'Print', 'kv-button kv-button_secondary kv-button_small kv-focus', true],
+        const actions = [...plan.querySelectorAll('[data-action]')];
+        expect(actions.map((a) => [a.tagName, a.dataset.action, a.textContent, a.className, a.getAttribute('aria-describedby')?.startsWith('plan-hint') ?? false])).toEqual([
+            ['BUTTON', 'print', 'Print plan', 'kv-button kv-button_secondary kv-button_small kv-focus', false],
             ['A', 'email', 'Email', 'kv-button kv-button_secondary kv-button_small kv-focus', true],
             ['A', 'text', 'Text', 'kv-button kv-button_secondary kv-button_small kv-focus', true]
         ]);
@@ -756,6 +760,7 @@ describe('The chosen day\'s plan: print, email or text', () => {
         data.rooms = Array.from({ length: 30 }, (_, i) => ({ id: `r-${i}`, name: `Room ${i + 1}`, displayOrder: i, active: true, childCount: 4, ageGroupIds: ['tod'] }));
         data.usualBlocks = data.rooms.map((r, i) => ({ id: `b-${i}`, teacherId: data.teachers[i % data.teachers.length].id, kind: 'room', roomId: r.id, weekday: 1, start: '07:00', end: '18:00' }));
         const el = render(data);
+        await openSharing(el);
         const plan = panel(el, 'plan');
         const { planText } = require('c/kvellPrintDay');
         const full = planText(data, MONDAY, 'all');
@@ -795,7 +800,8 @@ describe('The chosen day\'s plan: print, email or text', () => {
 
     test('SETUP-94 SHOW-28 on a day not loaded the choices, Print, Email and Text are there but can\'t be used, never faded; a closed week offers none of them', async () => {
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
-        const actions = [...panel(notLoaded, 'plan').querySelectorAll('.plan-buttons > *')];
+        await openSharing(notLoaded);
+        const actions = [...panel(notLoaded, 'plan').querySelectorAll('[data-action]')];
         expect(actions.map((a) => [a.tagName, a.dataset.action, a.disabled, a.className])).toEqual([
             ['BUTTON', 'print', true, 'kv-button kv-button_secondary kv-button_small kv-focus'],
             ['BUTTON', 'email', true, 'kv-button kv-button_secondary kv-button_small kv-focus'],
@@ -811,7 +817,7 @@ describe('The chosen day\'s plan: print, email or text', () => {
         const closed = render(shut);
         closed.barAction('next');
         await flush();
-        expect([panel(closed, 'plan').querySelectorAll('[data-action]').length, panel(closed, 'plan').querySelector('.kv-choice-label').textContent, panel(closed, 'plan').querySelector('[data-note="nothing-to-print"]').textContent]).toEqual([0, 'Plan for the week', 'No plan this week.']);
+        expect([panel(closed, 'plan').querySelectorAll('button,a').length, panel(closed, 'plan').querySelector('[data-note="nothing-to-print"]').textContent]).toEqual([0, 'No plan this week.']);
     });
 
     test('SETUP-9 SETUP-76 Print draws the plan chosen (All rooms first), hidden on screen, then opens the browser\'s print; Today\'s own parts are hidden on paper', async () => {
@@ -819,6 +825,7 @@ describe('The chosen day\'s plan: print, email or text', () => {
         window.print = print;
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE-REASON' })] }));
         expect(el.shadowRoot.querySelector('c-kvell-print-plan')).toBeNull();
+        await openSharing(el);
         const plan = panel(el, 'plan');
         const fieldset = plan.querySelector('fieldset');
         expect([fieldset.querySelector('legend').textContent, fieldset.querySelector('legend').className]).toEqual(['Which plan', 'sr']);
@@ -856,6 +863,7 @@ describe('The chosen day\'s plan: print, email or text', () => {
         expect([note.textContent, note.getAttribute('role'), saturday.shadowRoot.querySelector('[data-action="next-open-day"]'), saturday.shadowRoot.querySelector('.kv-notice')]).toEqual(['Not open today · showing Mon, Dec 14', 'status', null, null]);
         // The next week, Monday chosen: its rooms short, counts and plan.
         expect([weekShown(saturday), days(saturday)[0].getAttribute('aria-current'), panel(saturday, 'rooms').querySelector('h2').textContent, rooms(saturday).length, tile(saturday, 'requests').querySelector('.kv-figure').textContent]).toEqual(['Dec 14 to 20, 2026', 'true', 'Rooms short on Mon, Dec 14', 0, '1']);
+        await openSharing(saturday);
         expect(panel(saturday, 'plan').querySelector('.kv-choice-label').textContent).toBe('Plan for Mon, Dec 14');
         const opened = heard(saturday, 'openday');
         tile(saturday, 'coverage').click();
@@ -878,3 +886,13 @@ describe('The chosen day\'s plan: print, email or text', () => {
         expect([panel(el, 'week').querySelector('[data-note="week"]').textContent, panel(el, 'rooms'), el.shadowRoot.querySelectorAll('button.day').length]).toEqual(['Not open Dec 14 to 20, 2026.', null, 0]);
     });
 });
+
+async function openSharing(el) {
+    const nav = panel(el, 'plan');
+    const button = nav.querySelector('[aria-expanded]');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(nav.querySelector('[data-action="email"]')).toBeNull();
+    button.click();
+    await flush();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+}

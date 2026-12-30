@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import KvellHistory from 'c/kvellHistory';
+import KvellHistory, { historyDates } from 'c/kvellHistory';
 import { flush, clearPage } from 'kvell-test/testSupport';
 
 const MONDAY = '2026-12-07';
@@ -182,4 +182,45 @@ describe('R16 HIST-13 History\'s limits', () => {
         el.today = '2026-12-08';
         expect(asked).toHaveBeenCalledTimes(2);
     });
+});
+
+test('History under a department date bar filters once and follows the chosen day', async () => {
+    const { el, asked } = render();
+    el.historyDay = MONDAY;
+    answer(el, { entries: [] });
+    await flush();
+    expect(qa(el, 'h2, .kv-title-count, [data-nav], [role="radio"]')).toHaveLength(0);
+    expect(qa(el, '.kv-empty').map(p => p.textContent)).toEqual(['No changes on this day.']);
+    const filter = q(el, 'select[aria-label="Show changes"]');
+    expect(filter.options[0].textContent).toBe('All changes');
+    filter.value = 'Absences';
+    filter.dispatchEvent(new Event('change'));
+    expect(asked.mock.calls.at(-1)[0].detail).toEqual({ day: MONDAY, area: 'Absences' });
+    answer(el, { area: 'Absences', entries: [ENTRIES[1]] });
+    await flush();
+    expect(q(el, '.kv-row-what').textContent).toContain('Recorded an absence');
+    el.historyDay = '2026-12-06';
+    await flush();
+    expect(asked.mock.calls.at(-1)[0].detail).toEqual({ day: '2026-12-06', area: 'Absences' });
+    expect(q(el, '.kv-row-what')).toBeNull();
+    expect(filter.value).toBe('Absences');
+    answer(el, { day: '2026-12-06', area: 'Absences', entries: [] });
+    await flush();
+    q(el, '[data-action="show-all"]').click();
+    await flush();
+    expect(filter.value).toBe('all');
+});
+
+test('the department date bar steps across years and stops at today', () => {
+    const today = '2027-01-01';
+    const prior = historyDates(today, today, 'previous');
+    expect(prior.day).toBe('2026-12-31');
+    expect(prior.label).toBe('Thu, Dec 31, 2026');
+    expect(prior.away).toBe(true);
+    expect(prior.nextDisabled).toBe(false);
+    const current = historyDates(prior.day, today, 'next');
+    expect(current.day).toBe(today);
+    expect(current.nextDisabled).toBe(true);
+    expect(historyDates(today, today, 'next')).toEqual(current);
+    expect(historyDates('2026-10-01', today, 'today')).toEqual(current);
 });

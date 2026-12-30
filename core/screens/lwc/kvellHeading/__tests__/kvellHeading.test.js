@@ -54,13 +54,13 @@ describe('SHOW-630 SHOW-740 the heading card (Today\'s) and the top bar: the scr
     test('D193 as Coverage\'s bar: the title with its views, the date in the middle, the search at the end, the day not said again', () => {
         const el = render({ heading: 'Coverage', day: 'Mon, Dec 7, 2026', bar: true });
         expect([$(el, 'section').className, $(el, '.day'), Boolean($(el, '.head-row slot[name="start"]')), Boolean($(el, '.middle slot:not([name])')), Boolean($(el, '.end c-kvell-search'))])
-            .toEqual(['heading heading_bar kv-card kv-surface', null, true, true, true]);
+            .toEqual(['heading heading_bar kv-frame-bar', null, true, true, true]);
         expect(render({ heading: 'Rooms' }).shadowRoot.querySelector('.middle')).toBeNull();
     });
 
     test('SHOW-760 D261 single-row, the title and what follows it keep one line, never wrapping under it; only a bar takes it', () => {
         const el = render({ heading: 'Setup', bar: true, singleRow: true });
-        expect($(el, 'section').className).toBe('heading heading_bar heading_single-row kv-card kv-surface');
+        expect($(el, 'section').className).toBe('heading heading_bar heading_single-row kv-frame-bar');
         expect(render({ heading: 'Setup', singleRow: true }).shadowRoot.querySelector('section').className).toBe('heading kv-card kv-surface');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHeading.css'), 'utf8');
         expect(css).toMatch(/\.heading_single-row \.head-row \{\s*flex-wrap: nowrap;\s*\}/);

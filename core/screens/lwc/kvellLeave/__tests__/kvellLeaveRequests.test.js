@@ -15,12 +15,12 @@ afterEach(() => {
 describe('LEAVE-7 the requests list', () => {
     test('new requests by default, undated first then by first day, each with who, when, where from and reason', () => {
         const el = render();
-        expect(rows(el).map((r) => [r.dataset.id, text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), text(r.querySelector('.kv-tag'))])).toEqual([
-            ['rq-5', 'No teacher matched', ['No dates yet', 'Pasted'], 'No reason yet'],
-            ['rq-1', 'Ana Example', ['Wed, Dec 9, 1:00 PM to 5:00 PM', 'Pasted'], 'Sick'],
-            ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23', 'From a file'], 'Planned leave']
+        expect(rows(el).map((r) => [r.dataset.id, text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), r.querySelector('.kv-tag')?.textContent])).toEqual([
+            ['rq-5', 'No teacher matched', ['No dates yet'], undefined],
+            ['rq-1', 'Ana Example', ['Wed, Dec 9, 1:00 PM to 5:00 PM'], 'Sick'],
+            ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23'], 'Planned leave']
         ]);
-        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New3', 'New, 3 requests']);
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['New · 3', 'New, 3 requests']);
         // "Out until Thursday": a last day with the first not given says so.
         el.data = { ...center(), requests: [{ id: 'rq-u', teacherId: 't-ana', source: 'paste', reason: 'Sick', status: 'new', text: 'Out until Thursday', startDate: null, endDate: '2026-12-10' }] };
         return flush().then(() => {
@@ -52,10 +52,18 @@ describe('LEAVE-7 the requests list', () => {
         expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No requests set aside.');
     });
 
-    test('LEAVE-77 a line above the list says how many requests the tab shows', async () => {
+    test('LEAVE-77 New carries its total and filtered lists retain their own count', async () => {
         const el = render();
         const count = () => text($(el, '[data-note="count"]'));
-        expect(count()).toBe('3 new requests');
+        expect($(el, '[data-queue="tabs"] [aria-selected="true"]').getAttribute('aria-label')).toBe('New, 3 requests');
+        expect($(el, '[data-note="count"]')).toBeNull();
+        expect($(el, '[data-queue="list"] h2')).toBeNull();
+        el.query = 'Ana Example';
+        await flush();
+        expect(count()).toBe('1 new request');
+        el.query = '';
+        await flush();
+        expect($(el, '[data-note="count"]')).toBeNull();
         await click(el, '[role="tab"][data-tab="setAside"]');
         expect(count()).toBe('1 request set aside');
         await click(el, '[role="tab"][data-tab="done"]');
@@ -68,7 +76,7 @@ describe('LEAVE-7 the requests list', () => {
         // The shared tabs (kv-tabs, kv-tab): the chosen one is shown by aria-selected, never kv-selected (D68).
         expect($(el, '[role="tablist"]').className).toBe('kv-tabs');
         expect(tabs()).toEqual([
-            ['new', 'New3', 'true', '0', 'kv-tab kv-focus'],
+            ['new', 'New · 3', 'true', '0', 'kv-tab kv-focus'],
             ['setAside', 'Set aside', 'false', '-1', 'kv-tab kv-focus'],
             ['done', 'Done', 'false', '-1', 'kv-tab kv-focus'],
             ['absences', 'Absences', 'false', '-1', 'kv-tab kv-focus']
@@ -119,19 +127,20 @@ describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', ()
     test('a request is the shared list row, with the shared empty state, and no local copy of their rules', async () => {
         const el = render();
         expect(rows(el).map((r) => r.className)).toEqual(['kv-row kv-focus', 'kv-row kv-focus', 'kv-row kv-focus']);
-        expect(rows(el).map((r) => [r.querySelector('.kv-row-what b') !== null, r.querySelector('.kv-tag') !== null])).toEqual([[true, true], [true, true], [true, true]]);
+        expect(rows(el).map((r) => [r.querySelector('.kv-row-what b') !== null, r.querySelector('.kv-tag') !== null])).toEqual([[true, false], [true, true], [true, true]]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
         expect(css.match(/^\.(row|what|tag|empty|small|range|status)(?![\w-])/gm)).toBeNull();
     });
 
-    test('U8 LEAVE-75 each list has the house head: its name, and its one outlined action on the right; how many it shows is said once, in the line over the list', async () => {
+    test('U8 LEAVE-75 the tabs label requests once and absence records keep their own heading', async () => {
         const el = render();
         const head = () => $(el, '.list .kv-list-head');
-        // D218: the list head holds its name only; Add request is in the top bar.
-        expect([text(head().querySelector('h2')), head().querySelector('button'), $(el, '[data-action="add"]').textContent]).toEqual(['Requests', null, 'Add request']);
-        expect($$(el, '[data-note="count"]').map(text)).toEqual(['3 new requests']);
+        // D218: Add request stays in the top bar.
+        expect(head()).toBeNull();
+        expect(text($(el, '[data-action="add"]'))).toBe('Add request');
+        expect($$(el, '[data-note="count"]')).toHaveLength(0);
         await click(el, '[role="tab"][data-tab="setAside"]');
-        expect([text(head().querySelector('h2')), text($(el, '[data-note="count"]'))]).toEqual(['Requests', '1 request set aside']);
+        expect(text($(el, '[data-note="count"]'))).toBe('1 request set aside');
         expect($(el, '.list').textContent).not.toMatch(/Requests ·/);
         await showAbsenceList(el);
         expect([text(head().querySelector('h2')), head().querySelector('button')]).toEqual(['Absence records · 3', null]);
@@ -570,6 +579,18 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         await choose(sick, 'rq-mail');
         expect([$(sick, 'select[data-field="reason"]').value, text($(sick, '[data-note="unchecked"]'))]).toEqual(['Sick', '?From the message. Please check.']);
         // Nothing close among the center's reasons: left empty for the admin.
-        expect(text($(mail('From: ana@center.test\n\nDentist on Dec 9'), '.kv-row .kv-tag'))).toBe('No reason yet');
+        expect($(mail('From: ana@center.test\n\nDentist on Dec 9'), '.kv-row .kv-tag')).toBeNull();
     });
+});
+
+test('Only the requested person and full day can supply the placement beside a request', async () => {
+    const el = render();
+    const date = '2026-12-09';
+    const request = { id: 'rq', teacherId: 't-ana', startDate: date, endDate: date, status: 'new', checked: true };
+    const placement = { person: 't-ana', date, place: 'Maples' };
+    for (const [edit, match] of [[{}, true], [{ teacherId: 't-ben' }, false], [{ startDate: MONDAY }, false], [{ endDate: '2026-12-10' }, false], [{ start: '09:00', end: '10:00' }, false]]) {
+        el.data = { ...center(), requests: [{ ...request, ...edit }], requestPlacements: { rq: placement } };
+        await flush();
+        expect(text(rows(el)[0]).includes('Maples')).toBe(match);
+    }
 });

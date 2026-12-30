@@ -2,12 +2,12 @@
     <div class="calendar kv-enter" lwc:if={hasData}>
         <!-- D251 (SHOW-211): the week across the full width, one column a day, a line for the whole week above them;
              each day is one button opening it on Coverage's Day view. Words and numbers only: no stripes, no marks. -->
-        <div lwc:if={isWeek} class="kv-card kv-surface group week-card" data-card="week" role="group" aria-label={weekName}>
+        <div lwc:if={isWeek} class="kv-card kv-surface group week-card" data-surface="ObjectCard" data-card="week" role="group" aria-label={weekName}>
             <p class="week-summary kv-small-strong" data-week-summary>{weekSummary}</p>
             <!-- One Tab stop for the week, as for the month; the arrow keys move between its days (U18). -->
             <div class="week" style={weekStyle} onkeydown={moveInWeek}>
                 <template for:each={weekDays} for:item="day">
-                    <button key={day.key} class={day.className} aria-label={day.label} title={day.label} tabindex={day.tabIndex} disabled={day.disabled} data-date={day.date} onclick={openDay}>
+                    <button key={day.key} data-surface="ObjectCard" class={day.className} aria-label={day.label} title={day.label} tabindex={day.tabIndex} disabled={day.disabled} data-date={day.date} onclick={openDay}>
                         <span class="day-head" aria-hidden="true"><span class={day.nameClass}>{day.head}</span><span class="day-line">{day.lineShown}</span></span>
                         <span lwc:if={day.rooms.length} class="day-rooms" aria-hidden="true">
                             <template for:each={day.rooms} for:item="room"><span key={room.key} class="day-room">{room.text}</span></template>
@@ -20,7 +20,7 @@
                 </template>
             </div>
         </div>
-        <div lwc:else class="kv-card kv-surface group" data-card="month" role="group" aria-label={monthName}>
+        <div lwc:else class="kv-card kv-surface group" data-surface="ObjectCard" data-card="month" role="group" aria-label={monthName}>
             <!-- One Tab stop for the month; arrow keys move between its days (U18). -->
             <div class="month" onkeydown={moveInMonth}>
                 <template for:each={view.month.weekdays} for:item="weekday">

@@ -1,6 +1,6 @@
 <template>
     <!-- To send's right-hand panel card while writing a message (MSG-48): the same panel head as a message's, one main button. -->
-    <section lwc:if={hasData} class="kv-card kv-surface kv-panel-card write" data-panel="write" aria-label={title} onkeydown={key}>
+    <section lwc:if={hasData} class="kv-card kv-surface kv-panel-card write" data-surface="ObjectCard" data-panel="write" aria-label={title} onkeydown={key}>
         <div class="kv-panel-head">
             <div class="kv-panel-heading">
                 <h2 class="kv-panel-title kv-focus" tabindex="-1" data-write-title>{title}</h2>

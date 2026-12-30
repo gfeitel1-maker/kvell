@@ -5,7 +5,15 @@
         The day is chosen as on Coverage: Previous day, Today, Next day (U10, SHOW-95).
     -->
     <div class="screen kv-enter">
-        <section class="kv-card kv-surface list kv-records" aria-labelledby="history-title">
+        <section data-surface="RecordList" class={body.className} aria-labelledby={body.labelledBy} aria-label={body.label}>
+            <div lwc:if={inFrame} class="history-filter kv-screen-only">
+                <select class="kv-select" data-history-area aria-label="Show changes" onchange={selectArea}>
+                    <template for:each={chips} for:item="c">
+                        <option key={c.key} value={c.key} selected={c.selected}>{c.label}</option>
+                    </template>
+                </select>
+            </div>
+            <template lwc:else>
             <div class="kv-list-head">
                 <!-- "Monday, December 7 · 3 changes", read as "Monday, December 7, 3 changes" (U10). -->
                 <h2 id="history-title" class="kv-title" aria-label={headingLabel}>{dayLabel}<span lwc:if={countLabel} class="kv-title-count"> · {countLabel}</span></h2>
@@ -24,12 +32,13 @@
                     </template>
                 </div>
             </div>
+            </template>
             <!-- PRINT-1 (D248): on paper, the area chosen above, as one plain line. -->
             <p class="kv-label print-filter" data-print-filter>{printFilter}</p>
             <p lwc:if={isLoading} class="kv-empty" role="status">Loading…</p>
             <p lwc:elseif={error} class="kv-empty kv-warning" role="alert">{error}</p>
             <template lwc:elseif={hasRows}>
-                <ol class="rows kv-plain-list" aria-labelledby="history-title">
+                <ol class="rows kv-plain-list" aria-labelledby={body.labelledBy} aria-label={body.label}>
                     <template for:each={rows} for:item="row">
                         <li key={row.id} class="kv-row kv-row_still" data-id={row.id}>
                             <span class="when kv-small-muted"><span class="time">{row.time}</span><span class="who">{row.who}</span></span>

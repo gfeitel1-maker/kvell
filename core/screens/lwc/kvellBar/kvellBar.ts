@@ -16,7 +16,7 @@
 
 /** an action; `hint`, words said after its name (its aria-describedby), as a line beside a button would be */
 export type BarAction = { key: string, label: string, main?: boolean, disabled?: boolean, name?: string, hint?: string };
-export type BarDates = { label: string, previous: string, next: string, group: string, today: string, away: boolean };
+export type BarDates = { label: string, previous: string, next: string, group: string, today: string, away: boolean, previousDisabled?: boolean, nextDisabled?: boolean };
 /** a pick list; `value` the choice it shows, one of its choices' values */
 export type BarPick = { key: string, label: string, value: string, choices: { value: string, label: string }[] };
 export type Bar = { kind?: string, dates?: BarDates | null, actions?: BarAction[], picks?: BarPick[] };
@@ -79,3 +79,20 @@ export function fitBar(section: HTMLElement): string {
     if (section.scrollWidth > section.clientWidth + 1) section.setAttribute('data-name-wraps', '');
     return fit;
 }
+
+export type PageTitle = 'daily' | 'section' | 'directory';
+
+export function pageTitle(key: string): PageTitle {
+    if (key === 'teachers') return 'directory';
+    return ['home', 'leave', 'tosend'].includes(key) ? 'daily' : 'section';
+}
+
+export type FrameBar =
+    | { kind: 'board' | 'plain'; dates: null }
+    | { kind: 'week' | 'period'; dates: BarDates };
+
+export function frameBar(key: string, dates?: BarDates | null): FrameBar {
+    if (!dates) return { kind: key === 'day' || key === 'rooms' ? 'board' : 'plain', dates: null };
+    return { kind: pageTitle(key) === 'daily' ? 'week' : 'period', dates };
+}
+export type QueueSurface = 'tabs' | 'list';

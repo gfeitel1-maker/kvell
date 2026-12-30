@@ -396,6 +396,7 @@ export interface TakenFrom {
 
 /** A center's records, as the rules take them. A data set is never changed in place: a change makes a new one. */
 export interface Records {
+    requestPlacements?: Readonly<Record<Id, { person: Id; date: string; place: string }>>;
     center?: Center;
     ageGroups?: AgeGroup[];
     rooms?: Room[];

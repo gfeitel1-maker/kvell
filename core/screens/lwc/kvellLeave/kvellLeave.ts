@@ -26,7 +26,7 @@ import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, ids
 import { clearField } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
-import { tellBar, focusBar } from 'c/kvellBar';
+import { tellBar, focusBar, type QueueSurface } from 'c/kvellBar';
 import { ERROR_GROUPS, REQUEST_ORDER, RECORD_ORDER, errorsOf, teacherName, activeTeachers, requestTeachers, centerReasons, tabView, panelClass, firstErrorSelector } from './leaveShared';
 import {
     UNCHECKED,
@@ -142,6 +142,9 @@ export type RecordErrors = Readonly<{ teacherId?: string, date?: string, times?:
  * with `date`).
  */
 export default class KvellLeave extends LightningElement {
+    readonly queueTabs: QueueSurface = 'tabs';
+    readonly queueList: QueueSurface = 'list';
+
     _data: Records | undefined;
     _today: DateText | undefined;
     section = 'requests';
@@ -895,11 +898,25 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestRows() {
-        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, chosenId: this.chosenId, adding: this.adding, query: this.query, personId: this.personId });
+        const rows = requestRows(this.requestCtx, { statusFilter: this.statusFilter, chosenId: this.chosenId, adding: this.adding, query: this.query, personId: this.personId });
+        const placements = this._data?.requestPlacements;
+        if (!placements || this.statusFilter !== 'new') return rows;
+        const requests = new Map(this.requests.map(r => [r.id, r]));
+        return rows.map(row => {
+            const p = placements[row.id];
+            const r = requests.get(row.id);
+            return p && r && r.teacherId === p.person && r.startDate === p.date && r.endDate === p.date && !r.start && !r.end
+                ? { ...row, when: row.when + ' · ' + p.place } : row;
+        });
     }
 
     get hasRequestRows() {
         return this.requestRows.length > 0;
+    }
+
+    // New already shows its total. Keep the count for a narrower result or a list without that tab.
+    get showRequestCount() {
+        return this.inPopup || this.statusFilter !== 'new' || this.requestRows.length !== this.requests.filter(isNew).length;
     }
 
     get requestsCount() {

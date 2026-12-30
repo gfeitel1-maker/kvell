@@ -1,6 +1,6 @@
 <template>
-    <p lwc:if={error} class="error kv-card kv-surface kv-warning" role="alert">{error}</p>
-    <p lwc:if={waitingForRules} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
+    <p lwc:if={error} class="error kv-card kv-surface kv-warning" data-surface="PageSurface" role="alert">{error}</p>
+    <p lwc:if={waitingForRules} class="loading kv-card kv-surface kv-notice" data-surface="PageSurface" role="status">Loading…</p>
     <p lwc:if={canTryAgain} class="again">
         <button class="kv-button kv-focus" onclick={tryAgain}>Try again</button>
     </p>

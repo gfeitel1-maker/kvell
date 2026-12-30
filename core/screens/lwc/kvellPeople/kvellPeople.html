@@ -15,10 +15,10 @@
             <p lwc:if={showsError} class="kv-status kv-warning kv-focus" role="alert" tabindex="-1" data-error>{error}</p>
             <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="read" onclick={read}>Try again</button>
         </div>
-        <p lwc:elseif={isLoading} class="kv-card kv-surface kv-empty" role="status">Loading…</p>
+        <p lwc:elseif={isLoading} class="kv-card kv-surface kv-empty" data-surface="PageSurface" role="status">Loading…</p>
 
         <!-- What whoever runs the account did there, by nobody's yes here: said until a super admin has seen it. -->
-        <section lwc:if={toSee} class="kv-card kv-surface card" aria-labelledby="to-see-title" data-to-see>
+        <section lwc:if={toSee} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="to-see-title" data-to-see>
             <div class="kv-list-head">
                 <h2 id="to-see-title" class="kv-title">{fromAccount}</h2>
             </div>
@@ -46,7 +46,7 @@
         </section>
 
         <!-- What the center's move left to do there (docs/engineering/access-move.md): said until it is done. -->
-        <section lwc:if={unfinished} class="kv-card kv-surface card" aria-labelledby="unfinished-title" data-unfinished>
+        <section lwc:if={unfinished} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="unfinished-title" data-unfinished>
             <div class="kv-list-head">
                 <h2 id="unfinished-title" class="kv-title">{unfinished.title}</h2>
             </div>
@@ -72,7 +72,7 @@
             <!-- One request, whole, before anyone says yes to it. -->
             <template lwc:if={decision}>
                 <button class="kv-link kv-link_back kv-focus" data-action="back" aria-disabled={busy} onclick={back}>People and access</button>
-                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="decision-title">
+                <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="decision-title">
                     <h2 id="decision-title" class="kv-title kv-focus" tabindex="-1" data-title>{decision.title}</h2>
                     <dl class="kv-lines facts">
                         <template for:each={decision.facts} for:item="f">
@@ -96,7 +96,7 @@
             <!-- Removing someone, ending one thing of theirs, stepping down, or taking out the name of someone removed: what it does and leaves, before it is done. -->
             <template lwc:elseif={take}>
                 <button class="kv-link kv-link_back kv-focus" data-action="back" aria-disabled={busy} onclick={back}>People and access</button>
-                <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="take-title">
+                <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="take-title">
                     <h2 id="take-title" class="kv-title kv-focus" tabindex="-1" data-title>{take.title}</h2>
                     <p class="kv-part">Kvell does this at once:</p>
                     <ul class="steps">
@@ -119,7 +119,7 @@
             </template>
 
             <template lwc:else>
-                <section lwc:if={removed} class="kv-card kv-surface kv-panel-card card" aria-labelledby="removed-title">
+                <section lwc:if={removed} class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="removed-title">
                     <h2 id="removed-title" class="kv-title kv-focus" tabindex="-1" data-title>{removed.title}</h2>
                     <p class="kv-status">If they have a job here, they still have it. Their department ends it.</p>
                     <template lwc:if={removed.hasLeft}>
@@ -138,7 +138,7 @@
                 </section>
 
                 <!-- Requests first: what a super admin comes here for. -->
-                <section lwc:if={showWaiting} class="kv-card kv-surface card" aria-labelledby="waiting-title">
+                <section lwc:if={showWaiting} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="waiting-title">
                     <div class="kv-list-head">
                         <h2 id="waiting-title" class="kv-title kv-focus" tabindex="-1" data-title>Waiting for a yes</h2>
                         <span lwc:if={waiting.length} class="kv-tag" aria-label={waitingCount}>{waiting.length}</span>
@@ -156,7 +156,7 @@
                     <p lwc:else class="kv-empty">Nothing is waiting.</p>
                 </section>
 
-                <section lwc:if={showTree} class="kv-card kv-surface card" aria-labelledby="tree-title">
+                <section lwc:if={showTree} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="tree-title">
                     <div class="kv-list-head">
                         <h2 id="tree-title" class="kv-title kv-focus" tabindex="-1" data-title>{treeTitle}</h2>
                     </div>
@@ -189,7 +189,7 @@
 
                 <!-- For someone in charge: everyone each of their departments opens to, and only the way, never what is above. -->
                 <template for:each={openers} for:item="o">
-                    <section key={o.id} class="kv-card kv-surface card" aria-labelledby={o.titleId} data-openers={o.id}>
+                    <section key={o.id} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby={o.titleId} data-openers={o.id}>
                         <div class="kv-list-head">
                             <h2 id={o.titleId} class="kv-title kv-focus" tabindex="-1" data-title>{o.title}</h2>
                         </div>
@@ -201,7 +201,7 @@
                     </section>
                 </template>
 
-                <section lwc:if={canAsk} class="kv-card kv-surface kv-panel-card card" aria-labelledby="ask-title">
+                <section lwc:if={canAsk} class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="ask-title">
                     <h2 id="ask-title" class="kv-title">Ask for someone to get in</h2>
                     <template for:each={askForms} for:item="form">
                         <c-kvell-people-ask key={form.key} data-ask="place" places={places} choices={choices} already={already} today={today} ask-label={askLabel} sending={sending} problem={placeProblem} answers={kept.place} onask={ask}></c-kvell-people-ask>
@@ -209,7 +209,7 @@
                 </section>
 
                 <template lwc:if={isAll}>
-                    <section class="kv-card kv-surface card" aria-labelledby="letins-title">
+                    <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="letins-title">
                         <div class="kv-list-head">
                             <h2 id="letins-title" class="kv-title">Let in by hand</h2>
                         </div>
@@ -223,7 +223,7 @@
                         <p lwc:else class="kv-empty">Nobody is let in by hand.</p>
                     </section>
 
-                    <section class="kv-card kv-surface card" aria-labelledby="supers-title">
+                    <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="supers-title">
                         <div class="kv-list-head">
                             <h2 id="supers-title" class="kv-title">Super admins</h2>
                             <button lwc:if={showAddSuper} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="add-super" onclick={openSuper}>Ask to add one</button>
@@ -242,7 +242,7 @@
                     </section>
 
                     <!-- What one super admin decided alone, to look over: Kvell can't tell that two sign-ins are one person. -->
-                    <section lwc:if={hasAlone} class="kv-card kv-surface card" aria-labelledby="alone-title">
+                    <section lwc:if={hasAlone} class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="alone-title">
                         <div class="kv-list-head">
                             <h2 id="alone-title" class="kv-title">Made a super admin by one person alone</h2>
                         </div>
@@ -255,7 +255,7 @@
                         <p lwc:if={aloneOlder} class="kv-panel-card kv-label">{aloneOlder}</p>
                     </section>
 
-                    <section class="kv-card kv-surface card" aria-labelledby="everyone-title">
+                    <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="everyone-title">
                         <div class="kv-list-head">
                             <h2 id="everyone-title" class="kv-title">Everyone who signs in</h2>
                         </div>
@@ -295,14 +295,14 @@
                     </section>
 
                     <!-- A job's record is its department's; only a super admin may erase one there without opening it. -->
-                    <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="erase-title">
+                    <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="erase-title">
                         <h2 id="erase-title" class="kv-title">Erase a person's details</h2>
                         <template for:each={eraseForms} for:item="form">
                             <c-kvell-people-erase key={form.key} data-erase found={found} finding={finding} problem={findProblem} today={today} saved={eraseSaved} departments={departments} sending={sending} onfind={find} onerase={erase}></c-kvell-people-erase>
                         </template>
                     </section>
 
-                    <section class="kv-card kv-surface kv-panel-card card" aria-labelledby="outside-title">
+                    <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" aria-labelledby="outside-title">
                         <h2 id="outside-title" class="kv-title">Outside Kvell's walls</h2>
                         <template for:each={outside} for:item="line">
                             <p key={line} class="kv-status">{line}</p>
@@ -315,7 +315,7 @@
                         </template>
                     </section>
 
-                    <section class="kv-card kv-surface card" aria-labelledby="record-title">
+                    <section class="kv-card kv-surface card" data-surface="ObjectCard" aria-labelledby="record-title">
                         <div class="kv-list-head">
                             <h2 id="record-title" class="kv-title kv-focus" tabindex="-1" data-record-title>Access record</h2>
                         </div>

@@ -3,7 +3,7 @@
          chosen on the usual-rooms board (ROOMS-712, D225). Their name and role, then Week, Schedule, Contact and Role, each
          the same open-and-close section (D224). -->
     <template lwc:if={view.editor}>
-        <section class="kv-card kv-surface kv-panel-card card" data-panel="details" aria-label={view.editor.title} onkeydown={panelKey}>
+        <section class="kv-card kv-surface kv-panel-card card" data-surface="ObjectCard" data-panel="details" aria-label={view.editor.title} onkeydown={panelKey}>
             <div class="kv-panel-head">
                 <div class="kv-panel-heading">
                     <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>

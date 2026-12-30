@@ -72,7 +72,7 @@ export default class KvellHeading extends LightningElement {
 
     get sectionClass() {
         if (!this.bar) return 'heading kv-card kv-surface';
-        return this.singleRow ? 'heading heading_bar heading_single-row kv-card kv-surface' : 'heading heading_bar kv-card kv-surface';
+        return this.singleRow ? 'heading heading_bar heading_single-row kv-frame-bar' : 'heading heading_bar kv-frame-bar';
     }
 
     get showDay() {

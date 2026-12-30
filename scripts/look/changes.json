@@ -1846,5 +1846,815 @@
         "to": "overflow: hidden",
         "decision": "D302",
         "why": "Share the existing record card layout for Time off Calendar and History"
+    },
+    {
+        "what": "order",
+        "to": "c11902643e03870a",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-week] .menu-caption",
+        "to": null,
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-week] .menu-button, .toolbar[data-week] .step",
+        "to": null,
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-week] .date-nav",
+        "to": null,
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-week] .date-shown",
+        "to": null,
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-week] .title",
+        "to": null,
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-frame] .menu-button, .kv-frame-date .step",
+        "to": "padding: 0; justify-content: center; width: var(--kv-target-touch); border: 0; background: transparent",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-frame] .date-nav",
+        "to": "margin-left: auto; gap: 0; flex-wrap: nowrap; width: auto; max-width: 100%",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .kv-frame-date .date-shown",
+        "to": "padding-inline: 0; white-space: normal; text-align: center; font-size: var(--kv-text-sm); min-width: 0",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .toolbar[data-frame] .title",
+        "to": "flex: 0 0 auto",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .heading.heading_bar.kv-frame-bar",
+        "to": "border-bottom: 1px solid var(--kv-line); padding-inline: 0; background: transparent",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .date-nav.kv-frame-date",
+        "to": "gap: 0",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .kv-panel-card:has(> .kv-staff-summary)",
+        "to": "display: block; border: 0; box-shadow: none; background: transparent; padding: 0",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .kv-staff-meta, .kv-title.kv-staff-unit",
+        "to": "font-size: var(--kv-text-sm); color: var(--kv-muted); margin: 0; padding: var(--kv-space-3) 0 var(--kv-space-2)",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .kv-staff-row",
+        "to": "box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 28%) minmax(0, 1fr) auto; align-items: center; gap: var(--kv-space-2); min-height: var(--kv-target-touch); padding: var(--kv-space-2) 0; border-top: 1px solid var(--kv-line); overflow-wrap: anywhere",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .kv-staff-label",
+        "to": "font-size: var(--kv-text-md); font-weight: var(--kv-weight-strong); color: var(--kv-ink)",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .kv-staff-value",
+        "to": "font-size: var(--kv-text-sm); color: var(--kv-muted)",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule summary.kv-staff-row",
+        "to": "cursor: pointer; list-style: none",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule summary.kv-staff-row::after",
+        "to": "content: '\\203A'; color: var(--kv-muted)",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule details[open] > summary.kv-staff-row::after",
+        "to": "transform: rotate(90deg)",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .kv-staff-days",
+        "to": "padding-inline-start: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .history-body",
+        "to": "display: grid; gap: var(--kv-space-4)",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "rule .history-filter",
+        "to": "display: flex",
+        "decision": "D364",
+        "why": "Shared navigation and staffing summary rows"
+    },
+    {
+        "what": "order",
+        "to": "a8787f779abaf4de",
+        "decision": "D364",
+        "why": "Shared action spacing and queue surfaces"
+    },
+    {
+        "what": "rule .kv-actions.kv-queue-actions",
+        "to": "margin-block: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Shared action spacing and queue surfaces"
+    },
+    {
+        "what": "rule .kv-card[data-queue]",
+        "to": "background: transparent; box-shadow: none; border: 0; padding: 0",
+        "decision": "D364",
+        "why": "Shared action spacing and queue surfaces"
+    },
+    {
+        "what": "rule [data-queue=\"tabs\"] .kv-tabs",
+        "to": "padding: 0; background: transparent; border-bottom: 1px solid var(--kv-line); border-radius: 0",
+        "decision": "D364",
+        "why": "Shared action spacing and queue surfaces"
+    },
+    {
+        "what": "rule [data-queue=\"tabs\"] .kv-tab",
+        "to": "background: transparent; box-shadow: none; border-radius: 0",
+        "decision": "D364",
+        "why": "Shared action spacing and queue surfaces"
+    },
+    {
+        "what": "rule [data-queue=\"tabs\"] .kv-tab[aria-selected=\"true\"]",
+        "to": "color: var(--kv-blue); box-shadow: inset 0 calc(-1 * var(--kv-space-1)) var(--kv-blue)",
+        "decision": "D364",
+        "why": "Shared action spacing and queue surfaces"
+    },
+    {
+        "what": "order",
+        "to": "5b6cee27ad4ad736",
+        "decision": "D364",
+        "why": "Keep titles and dates together on phones"
+    },
+    {
+        "what": "rule .toolbar[data-frame] .kv-frame-date",
+        "to": "flex: 0 1 auto; min-width: 0",
+        "decision": "D364",
+        "why": "Keep titles and dates together on phones"
+    },
+    {
+        "what": "rule .toolbar[data-frame]:has(.kv-frame-date)",
+        "to": "column-gap: var(--kv-space-1)",
+        "decision": "D364",
+        "why": "Keep titles and dates together on phones"
+    },
+    {
+        "what": "rule [data-queue=\"tabs\"] .kv-tab[aria-selected=\"true\"]",
+        "to": "color: var(--kv-blue); background: var(--kv-blue-tint); box-shadow: var(--kv-ring-chosen)",
+        "decision": "D364",
+        "why": "Reuse shared selected queue state"
+    },
+    {
+        "what": "order",
+        "to": "a5e5778f07a73211",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule .kv-panel-card:has(> .kv-staff-summary)",
+        "to": null,
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule .kv-card[data-queue]",
+        "to": null,
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule [data-queue=\"tabs\"] .kv-tabs",
+        "to": "margin-block-start: var(--kv-space-3); padding: 0; background: transparent; border-bottom: 1px solid var(--kv-line); border-radius: 0",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule .kv-panel-card[data-surface=\"RecordList\"]",
+        "to": "display: block; border: 0; box-shadow: none; background: transparent; padding: 0",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule [data-surface=\"RecordList\"].kv-card, [data-surface=\"PageSurface\"].kv-card",
+        "to": "border-radius: 0; background: transparent; box-shadow: none; border: 0; padding: 0",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule @media screen { .kv-card[data-surface=\"ObjectCard\"]",
+        "to": "box-shadow: var(--kv-shadow-lift)",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule @media screen { .kv-card[data-surface=\"OverlaySurface\"]",
+        "to": "box-shadow: var(--kv-shadow-overlay)",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule @media screen { .kv-card[data-surface=\"RecordList\"] > .kv-list-head",
+        "to": "padding-inline: 0",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "rule @media screen { nav[data-surface=\"PageSurface\"] .kv-queue-actions",
+        "to": "margin-block: 0 var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Use the approved four surface types across departments, with flat lists and actions in navigation"
+    },
+    {
+        "what": "order",
+        "to": "458077d1bdde0f36",
+        "decision": "D364",
+        "why": "Keep the shared selected and focused rings above the resting object shadow"
+    },
+    {
+        "what": "rule @media screen { .kv-card[data-surface=\"ObjectCard\"]",
+        "to": null,
+        "decision": "D364",
+        "why": "Keep the shared selected and focused rings above the resting object shadow"
+    },
+    {
+        "what": "rule @media screen { :where(.kv-card[data-surface=\"ObjectCard\"])",
+        "to": "box-shadow: var(--kv-shadow-lift)",
+        "decision": "D364",
+        "why": "Keep the shared selected and focused rings above the resting object shadow"
+    },
+    {
+        "what": "order",
+        "to": "865acb318f016edd",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule .kv-deck-head h2",
+        "to": null,
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-deck-head h2",
+        "to": null,
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule .toolbar[data-frame]:has(.kv-frame-date)",
+        "to": null,
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { nav[data-surface=\"PageSurface\"] .kv-queue-actions",
+        "to": "margin-block: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule .kv-deck-head h2, .toolbar:is([data-title=\"daily\"],[data-title=\"section\"]) .title, :host(:is([data-title=\"daily\"],[data-title=\"section\"])) .heading_bar h1",
+        "to": "color: var(--kv-blue); font-size: calc(2 * var(--kv-text-display)); letter-spacing: -0.04em; line-height: var(--kv-leading-tight); margin: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-deck-head h2, .toolbar:is([data-title=\"daily\"],[data-title=\"section\"]) .title, :host(:is([data-title=\"daily\"],[data-title=\"section\"])) .heading_bar h1",
+        "to": "font-size: calc(1.4 * var(--kv-text-display))",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule .toolbar[data-frame]",
+        "to": "column-gap: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media (max-width: 359px) { .toolbar[data-frame]:has(.kv-frame-date)",
+        "to": "column-gap: var(--kv-space-1)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .week-actions:has(.day-work:not(:has(> *)))",
+        "to": "grid-template-columns: minmax(0, 1fr); display: block",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .day-work:not(:has(> *))",
+        "to": "display: none",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-page-actions",
+        "to": "display: grid; align-items: center; gap: var(--kv-space-2); margin-block-end: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-page-actions:has(c-kvell-board-tools)",
+        "to": "margin-block-start: var(--kv-space-4)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-page-actions + .page",
+        "to": "padding-block-start: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-plan-options > summary",
+        "to": "display: flex; align-items: center; box-sizing: border-box; width: fit-content; cursor: pointer; list-style: none",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-plan-options > summary::after",
+        "to": "content: \"\"; display: inline-block; width: var(--kv-space-3); height: var(--kv-space-3); background: currentColor; mask: var(--kv-icon-forward) center / contain no-repeat; transform: rotate(90deg); margin-inline-start: var(--kv-space-2)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-plan-options[open] > summary::after",
+        "to": "transform: rotate(-90deg)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-plan-options .plan-row",
+        "to": "padding-block: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year[data-surface=\"ObjectCard\"]",
+        "to": "padding: var(--kv-space-4); background: var(--kv-white)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .kv-list-head",
+        "to": "padding: 0 0 var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .months",
+        "to": "padding: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .month:only-child",
+        "to": "grid-column: 1 / -1",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .month:only-child .month-grid",
+        "to": "gap: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .month:only-child .letter",
+        "to": "font-size: var(--kv-text-sm); font-weight: var(--kv-weight-strong); padding-block: var(--kv-space-2)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .month:only-child .slot",
+        "to": "padding-block: var(--kv-space-1)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .month:only-child .day",
+        "to": "font-size: var(--kv-text-md); min-height: var(--kv-target-touch); max-width: var(--kv-target-touch); border-radius: var(--kv-radius-small)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-card.year .month:only-child .day.kv-today-number",
+        "to": "background: var(--kv-blue-tint)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { :host([data-queue-screen=\"true\"]) .kv-frame-bar .head-row",
+        "to": "min-height: var(--kv-target-touch)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .toolbar[data-title=\"daily\"], .toolbar[data-title=\"section\"][data-frame=\"period\"]",
+        "to": "display: grid; grid-template-columns: var(--kv-target-touch) auto minmax(0, 1fr); align-items: center; column-gap: var(--kv-space-2)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .toolbar:is([data-title=\"daily\"],[data-title=\"section\"]) .title",
+        "to": "font-size: var(--kv-text-display); white-space: nowrap",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { @media (max-width: 374px) { .toolbar:is([data-title=\"daily\"],[data-title=\"section\"]) .title",
+        "to": "font-size: var(--kv-text-lg)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-page-actions .kv-queue-actions",
+        "to": "display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, var(--kv-field-wide)); gap: var(--kv-space-2); margin: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-page-actions .kv-queue-actions > button",
+        "to": "box-sizing: border-box; min-height: var(--kv-target-touch); padding: var(--kv-space-2); font-size: var(--kv-text-md); font-weight: var(--kv-weight-strong); line-height: var(--kv-leading-tight); border-radius: var(--kv-radius-small); background: var(--kv-white); color: var(--kv-blue)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-page-actions .kv-queue-actions > button:first-of-type",
+        "to": "background: var(--kv-blue); color: var(--kv-white)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-page-actions .kv-queue-actions > button:disabled",
+        "to": "color: var(--kv-muted); background: var(--kv-white)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { .kv-page-actions .kv-queue-actions",
+        "to": "width: 100%",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media (max-width: 900px) { @media (max-width: 374px) { .kv-page-actions .kv-queue-actions > button",
+        "to": "font-size: var(--kv-text-sm); padding-inline: var(--kv-space-1)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block",
+        "to": "box-sizing: border-box; margin-top: var(--kv-space-4); border: 1px solid var(--kv-line); border-radius: var(--kv-radius); background: var(--kv-white); box-shadow: var(--kv-shadow-lift); padding: 0 var(--kv-space-4); gap: 0; min-width: 0; align-content: start",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block [data-queue=\"tabs\"] .kv-tabs",
+        "to": "margin: 0; gap: var(--kv-space-2); border-bottom: 1px solid var(--kv-line); box-sizing: border-box; width: 100%; display: flex; flex-wrap: nowrap; padding: 0; overflow-x: auto; gap: var(--kv-space-1)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block [data-queue=\"tabs\"] .kv-tab",
+        "to": "flex: 1 0 auto; box-sizing: border-box; min-height: calc(var(--kv-target-touch) + var(--kv-space-2)); padding: var(--kv-space-2) var(--kv-space-1); border-bottom: var(--kv-space-1) solid transparent; justify-content: center; min-width: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block [data-queue=\"tabs\"] .kv-tab[aria-selected=\"true\"]",
+        "to": "background: transparent; box-shadow: none; border-color: var(--kv-blue)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block .kv-row",
+        "to": "padding: var(--kv-space-4) 0; gap: var(--kv-space-2); align-items: center",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block .kv-row-what b, .kv-daily-name",
+        "to": "font-size: var(--kv-text-lg); color: var(--kv-ink); font-weight: var(--kv-weight-strong)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block .kv-row-what span, .kv-daily-name span",
+        "to": "display: block; font-size: var(--kv-text-md); font-weight: var(--kv-weight-regular); color: var(--kv-muted); margin-top: var(--kv-space-1)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block .kv-row:has(.kv-row-what)::after, .kv-daily-review::after",
+        "to": "content: \"\"; background: var(--kv-blue); width: var(--kv-space-4); height: var(--kv-space-4); mask: var(--kv-icon-forward) center / contain no-repeat",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home:has(.kv-daily-block)",
+        "to": "gap: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .tiles.kv-daily-block",
+        "to": "display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: var(--kv-space-2) var(--kv-space-4); gap: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-block .tile",
+        "to": "display: flex; flex-direction: column; align-items: flex-start; padding: var(--kv-space-3) 0; border: none; border-radius: 0; gap: var(--kv-space-1); background: transparent",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-block .tile:nth-of-type(even)",
+        "to": "padding-left: var(--kv-space-4); border-left: 1px solid var(--kv-line)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-block .tile:nth-of-type(n+3)",
+        "to": "border-top: 1px solid var(--kv-line)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-block .tile .what",
+        "to": "display: none",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-block .tile > :first-child",
+        "to": "font-size: calc(1.4 * var(--kv-text-display)); line-height: var(--kv-leading-tight); letter-spacing: -0.04em",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-block .tile .go",
+        "to": "font-size: var(--kv-text-md)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-review, .kv-daily-line",
+        "to": "display: flex; width: 100%; min-height: var(--kv-target-touch); justify-content: space-between; align-items: center; gap: var(--kv-space-2); padding: var(--kv-space-3) 0; color: var(--kv-ink); font: inherit; background: transparent; border: none; text-align: left",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-review",
+        "to": "cursor: pointer; padding-bottom: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-review > span:last-of-type",
+        "to": "color: var(--kv-blue); margin-left: auto",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { [id=\"content\"]:has([id=\"find-staff\"]), [id=\"content\"]:has(.kv-staff-summary)",
+        "to": "row-gap: var(--kv-space-5)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { [id=\"content\"] .kv-panel-card[data-surface=\"RecordList\"] > .kv-title",
+        "to": "font-size: var(--kv-text-lg); margin: 0; padding-bottom: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { [id=\"content\"] .kv-fold:has(.kv-daily-name) .kv-fold-head, [id=\"content\"] .kv-fold:has([id=\"find-staff\"]) > summary",
+        "to": "padding: var(--kv-space-3) 0; min-height: var(--kv-target-touch); gap: var(--kv-space-2); align-items: center; border-top: 1px solid var(--kv-line)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { [id=\"content\"] .kv-fold-head:has(.kv-daily-name) > span",
+        "to": "margin-left: auto; color: var(--kv-blue)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-line",
+        "to": "border-bottom: 1px solid var(--kv-line-faint)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { [id=\"content\"] .kv-staff-value",
+        "to": "font-size: var(--kv-text-md)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { [id=\"content\"] .kv-staff-summary + .kv-actions",
+        "to": "margin-top: var(--kv-space-4)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block:is(.leave-main,.send-main), .kv-daily-block .send-lists",
+        "to": "grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block .kv-row:first-child",
+        "to": "border-top: none",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block [data-queue=\"list\"]",
+        "to": "border: none",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block .kv-row-what",
+        "to": "flex: 1; min-width: 0; overflow-wrap: anywhere",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks",
+        "to": "display: grid; align-content: start; gap: var(--kv-space-4); min-width: 0; margin-top: var(--kv-space-5)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks:has(> .kv-daily-review)",
+        "to": "gap: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks > .kv-title",
+        "to": "font-size: var(--kv-text-lg); margin: 0; padding-bottom: var(--kv-space-3)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks > .kv-daily-review",
+        "to": "border-top: 1px solid var(--kv-line)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { [id=\"content\"]:has(.kv-daily-checks)",
+        "to": "row-gap: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-fold",
+        "to": "padding: 0; border: none",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-fold > .kv-fold-head",
+        "to": "display: flex; box-sizing: border-box; width: 100%; border-radius: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-fold > .kv-fold-head::after",
+        "to": "color: var(--kv-blue)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-fold > .kv-fold-head > span",
+        "to": "margin-left: auto",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-fold:has([id=\"find-staff\"]) > summary > b",
+        "to": "font-size: var(--kv-text-lg)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .week-actions",
+        "to": "display: block",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-checks",
+        "to": "margin-top: var(--kv-space-4)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-checks + .week-actions .kv-daily-block",
+        "to": "margin-top: var(--kv-space-5)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-review",
+        "to": "padding-bottom: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .home .kv-daily-checks + .week-actions .later",
+        "to": "margin-top: var(--kv-space-5)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media (min-width: 901px) { .home .tiles.kv-daily-block",
+        "to": "grid-template-columns: repeat(4,minmax(0,1fr))",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media (min-width: 901px) { .home .kv-daily-block .tile:nth-of-type(n+2)",
+        "to": "border-top: 0; border-left: 1px solid var(--kv-line); padding-left: var(--kv-space-4)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-block .views-card[data-queue=\"tabs\"]",
+        "to": "min-width: 0; padding: 0; width: 100%; box-sizing: border-box; border: 0",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-fold-head::after, .kv-daily-review::after",
+        "to": "content: \"\"; width: var(--kv-space-4); height: var(--kv-space-4); background: var(--kv-blue); mask: var(--kv-icon-forward) center / contain no-repeat",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks details[open] > .kv-fold-head::after",
+        "to": "transform: rotate(90deg)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-actions > .kv-button, .kv-daily-line .kv-button",
+        "to": "min-height: var(--kv-target-touch); padding: var(--kv-space-2) var(--kv-space-3); font-size: var(--kv-text-md)",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
+    },
+    {
+        "what": "rule @media screen { .kv-daily-checks .kv-staff-summary + .kv-actions",
+        "to": "display: grid; grid-template-columns: 1fr 1fr",
+        "decision": "D364",
+        "why": "Approved shared headings, full-width daily cards, separate coverage date and plan actions across departments"
     }
 ]

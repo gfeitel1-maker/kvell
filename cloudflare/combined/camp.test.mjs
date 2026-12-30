@@ -1,3 +1,5 @@
+import { JSDOM } from 'jsdom';
+import { staffSummary } from './staffSummary.ts';
 import { actionGrantTests } from './action-grants.test.mjs';
 import './inboundStaffing.test.mjs';
 import { publish } from './build.mjs';
@@ -1288,4 +1290,36 @@ test('restored references cannot acquire a new time off decision',async()=>{
     assert.deepEqual(decided.requests[0],prior);
     assert.notEqual(latest.id,prior.replacesId);
     assert.notEqual(latest.id,recorded.requestId);
+});
+
+test('daily rows pair assignments with names and keep imported text literal', () => {
+    const view = JSDOM.fragment(staffSummary({
+        kind:'day', metadata:['Camp & Club','Wed 30'], rows:[
+            {label:'A <B>', names:['Sam <Lee>', 'Jo (shared) 09:00–12:00']},
+            {label:'Pines', names:[]}
+        ]
+    }));
+    assert.equal(view.querySelector('p').textContent, 'Camp & Club · Wed 30');
+    assert.deepEqual([...view.querySelectorAll('.kv-staff-row')].map(row =>
+        [...row.children].map(cell=>cell.textContent)), [
+        ['A <B>', 'Sam <Lee>, Jo (shared) 09:00–12:00'],
+        ['Pines', 'No assignment']
+    ]);
+    assert.equal(view.querySelector('details'), null);
+});
+
+test('weekly groups disclose daily assignments behind staff counts', () => {
+    const view = JSDOM.fragment(staffSummary({
+        kind:'week', metadata:['Camp','Dec 28–Jan 1'], units:[{
+            label:'East <Unit>', groups:[
+                {label:'Oaks', count:2, days:[{label:'Mon 28', names:['Joe','Pat']}]},
+                {label:'Pines', count:0, days:[{label:'Mon 28', names:[]}]}
+            ]
+        }]
+    }));
+    assert.equal(view.querySelector('h3').textContent, 'East <Unit>');
+    assert.deepEqual([...view.querySelectorAll('details > summary')].map(row =>
+        [...row.children].map(cell=>cell.textContent)), [['Oaks','2 staff'],['Pines','0 staff']]);
+    assert.deepEqual([...view.querySelectorAll('details div.kv-staff-row')].map(row =>
+        [...row.children].map(cell=>cell.textContent)), [['Mon 28','Joe, Pat'],['Mon 28','No assignment']]);
 });

@@ -162,8 +162,12 @@ test('Season calendar exposes only scheduled dates, including the January bounda
     await mount(year);
     expect(q(year,'.year-title').textContent).toBe('Winter session');
     const buttons=all(year,'button[data-date]');
-    expect(buttons.map(b=>b.dataset.date)).toEqual(dates);
-    buttons[1].click();
+    expect(buttons.map(b=>b.dataset.date)).toEqual(dates.slice(0,1));
+    year.stepMonth('next');
+    await flush();
+    const january=all(year,'button[data-date]');
+    expect(january.map(b=>b.dataset.date)).toEqual(dates.slice(1));
+    january[0].click();
     expect(opens).toEqual([{date:dates[1]}]);
     expect(q(year,'[data-action="add-program"]')).toBeNull();
 });
@@ -272,4 +276,31 @@ test('D356 department Staff search and Coverage share the active department acce
     el.directory = { ...el.directory, departments: [{ ...camp, pages: ['day'] }] };
     await flush();
     expect(el.coverageRoster).toBeUndefined();
+});
+
+test.each(['leave', 'tosend'])('SHOW-641 %s chooses a department day from This week without opening the home panels', async screen => {
+    const el = createElement('c-kvell-app', { is: App });
+    const queueWeek = { today: MONDAY, days: [
+        { date: MONDAY, name: 'Mon', line: 'All posts covered', missing: [], chosen: true },
+        { date: tuesday, name: 'Tue', line: '1 below target', missing: ['1'], chosen: false }
+    ] };
+    el.department = { ...department, key: screen, queueWeek };
+    const actions = listen(el, 'departmentaction');
+    await mount(el);
+    const strip = q(el, 'c-kvell-home');
+    expect(strip).toBeTruthy();
+    expect(q(strip, '[data-panel="rooms"], .week-actions')).toBeNull();
+    const buttons = all(strip, '[aria-label="Days"] button');
+    expect(buttons.map(b => [b.tabIndex, b.textContent.trim()])).toEqual([
+        [0, 'Mon7CoveredAll posts covered'], [-1, 'Tue81 short1 below target']
+    ]);
+    key(buttons[0], 'ArrowRight');
+    await flush();
+    expect(buttons[1].tabIndex).toBe(0);
+    expect(actions).toEqual([]);
+    buttons[1].click();
+    expect(actions).toEqual([{ key: 'queue-day', id: tuesday }]);
+    el.department = { ...department, key: 'teachers' };
+    await flush();
+    expect(q(el, 'c-kvell-home')).toBeNull();
 });

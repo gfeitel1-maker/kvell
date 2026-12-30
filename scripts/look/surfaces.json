@@ -1,0 +1,196 @@
+{
+  "kvellApp": [
+    "PageSurface",
+    "PageSurface",
+    "PageSurface",
+    "PageSurface",
+    "PageSurface",
+    "PageSurface",
+    "PageSurface",
+    "PageSurface",
+    "ObjectCard"
+  ],
+  "kvellAppDynamic": 1,
+  "kvellCalendar": [
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellCalendarDynamic": 1,
+  "kvellCalendarFileDrop": [
+    "ObjectCard"
+  ],
+  "kvellCalendarFileDropDynamic": 1,
+  "kvellDailyView": [
+    "PageSurface",
+    "PageSurface",
+    "RecordList"
+  ],
+  "kvellDailyViewDynamic": 1,
+  "kvellEarlyBreaks": [
+    "OverlaySurface"
+  ],
+  "kvellFirstSetup": [
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellFirstSetupDynamic": 1,
+  "kvellHeading": [
+    "PageSurface"
+  ],
+  "kvellHeadingDynamic": 1,
+  "kvellHistory": [
+    "RecordList"
+  ],
+  "kvellHistoryDynamic": 1,
+  "kvellHome": [
+    "PageSurface",
+    "RecordList",
+    "PageSurface",
+    "ObjectCard",
+    "OverlaySurface",
+    "OverlaySurface"
+  ],
+  "kvellHomeDynamic": 2,
+  "kvellLeave": [
+    "ObjectCard",
+    "RecordList",
+    "PageSurface",
+    "PageSurface",
+    "RecordList",
+    "RecordList",
+    "PageSurface",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellMeetings": [
+    "RecordList"
+  ],
+  "kvellMessageWording": [
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellMove": [
+    "PageSurface",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellOnePerson": [
+    "ObjectCard"
+  ],
+  "kvellOverview": [
+    "ObjectCard"
+  ],
+  "kvellPayrollHours": [
+    "RecordList"
+  ],
+  "kvellPeople": [
+    "PageSurface",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellRoomPopup": [
+    "OverlaySurface"
+  ],
+  "kvellRoomPopupDynamic": 1,
+  "kvellRoomWeek": [
+    "PageSurface",
+    "PageSurface",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellRooms": [
+    "RecordList",
+    "RecordList",
+    "RecordList",
+    "ObjectCard"
+  ],
+  "kvellSalesforceApp": [
+    "PageSurface",
+    "PageSurface"
+  ],
+  "kvellSchoolYear": [
+    "ObjectCard",
+    "RecordList",
+    "RecordList",
+    "PageSurface",
+    "RecordList",
+    "RecordList",
+    "ObjectCard"
+  ],
+  "kvellSearch": [
+    "ObjectCard"
+  ],
+  "kvellSetup": [
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellSetupDynamic": 1,
+  "kvellShiftSwitch": [
+    "OverlaySurface"
+  ],
+  "kvellTeacherCard": [
+    "ObjectCard"
+  ],
+  "kvellTeacherWeek": [
+    "PageSurface",
+    "ObjectCard",
+    "ObjectCard",
+    "ObjectCard"
+  ],
+  "kvellTeachers": [
+    "PageSurface",
+    "RecordList"
+  ],
+  "kvellTimeOffForm": [
+    "ObjectCard"
+  ],
+  "kvellToSend": [
+    "ObjectCard",
+    "RecordList",
+    "RecordList",
+    "RecordList",
+    "ObjectCard"
+  ],
+  "kvellUsualRooms": [
+    "PageSurface"
+  ],
+  "kvellWriteMessage": [
+    "ObjectCard"
+  ]
+}

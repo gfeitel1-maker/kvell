@@ -443,7 +443,7 @@ describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is wh
         const sent = saves(el);
         const row = $(el, '.kv-row[data-id="rq-mail"]');
         expect(text(row.querySelector('b'))).toBe('Ana Example');
-        expect([...row.querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Tue, Dec 8, 1:00 PM to 5:00 PM', 'Forwarded by email']);
+        expect([...row.querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Tue, Dec 8, 1:00 PM to 5:00 PM']);
         expect(text(row.querySelector('.kv-tag'))).toBe('Sick');
         await choose(el, 'rq-mail');
         const form = panel(el, 'request');

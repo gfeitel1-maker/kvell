@@ -101,7 +101,7 @@ describe('the frame on a phone', () => {
         await flush();
         expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 599.98px)');
         const menu = q(el, '.menu-button');
-        expect([menu.textContent.trim(), menu.getAttribute('aria-haspopup'), menu.getAttribute('aria-expanded'), q(el, '.side').getAttribute('role')]).toEqual(['Menu', 'dialog', 'false', null]);
+        expect([menu.getAttribute('aria-label'), menu.getAttribute('aria-haspopup'), menu.getAttribute('aria-expanded'), q(el, '.side').getAttribute('role')]).toEqual(['Menu', 'dialog', 'false', null]);
         expect([q(el, '[data-search="menu"]'), q(el, '.main').inert, q(el, 'c-kvell-home').phone]).toEqual([null, false, true]);
         menu.click();
         await flush();
