@@ -3,7 +3,7 @@
   "private": true,
   "description": "Kvell on the center's own Cloudflare account: several admins sharing one Kvell.",
   "devDependencies": {
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "ws": "8.23.4"
