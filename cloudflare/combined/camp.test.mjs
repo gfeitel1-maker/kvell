@@ -1245,3 +1245,14 @@ test('Every department has an architecture review and a regression check', async
     assert.throws(()=>check([...ids,'unreviewed'],reviews),/Improve Codebase Architecture/);
     assert.throws(()=>check(ids,{...reviews,camp:['shared','',reviews.camp[2]]}));
 });
+
+test('a new time off request after a sparse restore can be decided without changing its neighbor',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const restored={...pending,id:'request2',text:'Prior request'};
+    const added=planLeave([request({...pending,id:'',text:'New request'})],{...leaveState,requests:[restored]});
+    const latest=added.requests[1];
+    const decided=planLeave([request({...latest,status:'notApproved'})],{...leaveState,...added});
+    assert.deepEqual(decided.requests[0],restored);
+    assert.equal(decided.requests[1].status,'notApproved');
+    assert.notEqual(latest.id,restored.id);
+});
