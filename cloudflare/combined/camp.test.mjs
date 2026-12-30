@@ -1403,3 +1403,4 @@ test('Coverage crosses months at the nearest open date without wrapping the seas
     assert.equal(seasonDates[adjacent(4,'rooms',1)],'2027-01-05');
     assert.equal(adjacent(39,'month',1),-1);
 });
+import './organization.test.mjs';

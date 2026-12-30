@@ -1,3 +1,4 @@
+import {editOrganization,offerAdministration} from './organizationEditor.ts';
 import { shortDateYear } from '../../core/screens/lwc/kvellDateTime/kvellDateTime.ts';
 import { staffSummary } from './staffSummary.ts';
 import { publicSchedule } from './scheduleView.ts';
@@ -13,6 +14,10 @@ async function access(id:string){
 }
 
 async function open(){
+    if(document.querySelector('[data-organization]')){
+        if(location.search==='?organization')return editOrganization();
+        void offerAdministration();
+    }
     const entry=document.querySelector<HTMLScriptElement>('script[data-editor]');
     if(!entry){
         const menu=document.querySelector('nav')!;
