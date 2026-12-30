@@ -1,5 +1,6 @@
 import { publish } from './build.mjs';
 import { selection } from './editions.ts';
+import { recoveryTests } from './recovery.test.mjs';
 import './calendar.test.mjs';
 import './readiness.test.mjs';
 // Run with node --test cloudflare/combined/camp.test.mjs from the repository root.
@@ -39,6 +40,7 @@ function compile() {
     }
 }
 const module = compile();
+recoveryTests(module);
 function camp() {
     const { change, camp_read: read } = new WebAssembly.Instance(module).exports;
     assert.equal(change(1), 0);
