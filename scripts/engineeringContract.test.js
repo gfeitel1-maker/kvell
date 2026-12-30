@@ -31,3 +31,12 @@ test.each(['padding: 19px', 'gap: 13px', 'font-family: Georgia', 'font-size: 17p
 test('Responsive layout can use the shared styles without redeclaring their look', () => {
     expect(handStyling('screen.css', "@import 'c/kvellStyles'; @media (max-width: 500px) { .row { display: grid } }")).toEqual([]);
 });
+
+test('push and hosted verification retain their behavior gates', () => {
+    expect(JSON.parse(read('package.json')).scripts.prelint).toContain('node scripts/engineering/department-check.mjs');
+    expect(read('scripts/accessDoor.test.js')).toContain("test('ACCESS-57 ACCESS-71 ");
+    expect(read('cloudflare/combined/verify.mjs')).toContain('Facilities midnight focus');
+    const ci=read('.github/workflows/ci.yml');
+    expect(ci.match(/node \.cursor\/skills\/verify-kvell\/drive\.mjs all/g)).toHaveLength(1);
+    expect(ci).toMatch(/if: matrix\.part == 1\s+run: node \.cursor\/skills\/verify-kvell\/drive\.mjs all/);
+});

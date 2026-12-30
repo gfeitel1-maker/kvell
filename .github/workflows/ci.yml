@@ -257,6 +257,19 @@ jobs:
       - name: Verify placement across all combined departments in pinned Chrome
         if: matrix.part == 1
         run: node cloudflare/combined/build.mjs "$RUNNER_TEMP/placement-preview"
+      - name: Drive the independent Facilities edition
+        if: matrix.part == 1
+        run: node .cursor/skills/verify-kvell/drive.mjs all "$RUNNER_TEMP"
+      - name: Preserve failed independent browser evidence
+        if: failure() && matrix.part == 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: facilities-evidence
+          path: |
+            ${{ runner.temp }}/all-*/trace.jsonl
+            ${{ runner.temp }}/all-*/*.png
+          retention-days: 7
+          if-no-files-found: ignore
       - run: npm run -s preview:build
       - name: Compare the screens with the approved pictures
         run: npm run -s screens -- --part ${{ matrix.part }}/2

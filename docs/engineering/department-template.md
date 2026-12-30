@@ -84,3 +84,10 @@ selection, cancellation, a second writer and a retry. For each failure:
 Run npm run lint for the host and review checks, npm run types for negative type
 cases, npm test for screen behavior, then the combined browser build from OWNER.md.
 Keep guidance in project documentation. Code comments explain product behavior.
+
+Pre-push lint checks for a successful Node test from the registered file and
+title prefix. Include the test through camp.test.mjs. Skipped and pending
+tests provide no evidence. Screens part 1 separately drives standalone
+Facilities in Chrome and compares observed states in order with the feature
+index. Update the index, procedure and driver together when behavior changes.
+Keep independent review evidence private and tied to the final commit.

@@ -2,8 +2,8 @@
   "eclc": [
     "School Door checks room access",
     "Room qualification and ratio rules",
-    "scripts/accessDoor.test.js",
-    "ACCESS-57 ACCESS-71"
+    "cloudflare/combined/action-grants.test.mjs",
+    "ACT-7 ACCESS-54 ECLC delegates cover one"
   ],
   "camp": [
     "Placement commands and scoped host grants",
@@ -20,8 +20,8 @@
   "security": [
     "Shared post grants",
     "Clearance remains mandatory",
-    "cloudflare/combined/action-grants.test.mjs",
-    "ACT-7 delegated post assignment"
+    "cloudflare/combined/camp.test.mjs",
+    "Security clearance is independent"
   ],
   "fitness": [
     "Shared post calendar",
@@ -32,8 +32,8 @@
   "facilities": [
     "Shared post editor and asset retention",
     "Split overnight work at midnight and retain the exact opening",
-    "cloudflare/combined/verify.mjs",
-    "Facilities midnight focus"
+    "cloudflare/combined/camp.test.mjs",
+    "Facilities permits a qualified overnight shift"
   ],
   "maintenance-lab": [
     "Local profile builder",
