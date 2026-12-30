@@ -2,6 +2,7 @@
 // scoped to that installation. No provider tokens or tenant selectors in the UI.
 import { applySchoolCover, assignmentFor, matchesDepartment, placePost, type ActionGrant } from './action-grants.ts';
 export type { GroupGrant, PostGrant, SchoolGrant } from './action-grants.ts';
+import { campPlacement } from './department.ts';
 import { seasonFrom } from './calendar.ts';
 import { clock } from '../../core/screens/lwc/kvellDateTime/kvellDateTime.ts';
 import { wallTime } from './staffPlan.ts';
@@ -76,7 +77,7 @@ async function placeAssignment(id:string,grant:ActionGrant,body:unknown) {
     const slot=seasonFrom(Date.parse(state.first)).findIndex(day=>day.toISOString().slice(0,10)===date);
     if (slot<0 || !state.staff[person] || !state.groups[target-1]) return response(400);
     const staff=state.staff[person];
-    if ((id==='camp' && staff.role!=='Counselor') || staff.activity || staff.headOf!==undefined) return response(403);
+    if ((id==='camp' && !campPlacement(staff.role).relief) || staff.activity || staff.headOf!==undefined) return response(403);
     const engine=trackEngine(grant.seed(),state.commands);
     const previous=engine.camp_read(9,person,slot)>>>0;
     if (request.kind==='assign-post') {

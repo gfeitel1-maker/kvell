@@ -16,6 +16,11 @@ export type AssignmentProfile = Readonly<{
     restrictions?: {post:number; jobs:number[]}[];
 }>;
 
+export function campPlacement(role: string | undefined) {
+    const relief = role === 'Counselor';
+    return { relief, otherRole: !relief && role !== 'Counselor in training' };
+}
+
 export const campProfile: AssignmentProfile = {
     name: 'Willow Day Camp',
     words: { center: 'Camp', teacher: 'staff member', teachers: 'staff', room: 'group', rooms: 'groups', ageGroup: 'unit', ageGroups: 'units' },
