@@ -1245,3 +1245,30 @@ test('Every department has an architecture review and a regression check', async
     assert.throws(()=>check([...ids,'unreviewed'],reviews),/Improve Codebase Architecture/);
     assert.throws(()=>check(ids,{...reviews,camp:['shared','',reviews.camp[2]]}));
 });
+
+test('a new time off request after a sparse restore can be decided without changing its neighbor',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const restored={...pending,id:'request2',text:'Prior request'};
+    const added=planLeave([request({...pending,id:'',text:'New request'})],{...leaveState,requests:[restored]});
+    const latest=added.requests[1];
+    const decided=planLeave([request({...latest,status:'notApproved'})],{...leaveState,...added});
+    assert.deepEqual(decided.requests[0],restored);
+    assert.equal(decided.requests[1].status,'notApproved');
+    assert.notEqual(latest.id,restored.id);
+});
+
+test('restored references cannot acquire a new time off decision',async()=>{
+    const {planLeave}=await import('./seasonalLeave.ts');
+    const prior={...pending,id:'request2',replacesId:'request3'};
+    const recorded={id:'a',teacherId:'1',date:dates[0],requestId:'request4'};
+    const state={...leaveState,requests:[prior],absences:[recorded]};
+    const added=planLeave([request({...pending,id:'',text:'New request'})],state);
+    const latest=added.requests[1];
+    const approved={...latest,status:'accepted',startDate:dates[1],endDate:dates[1]};
+    const decided=planLeave([request(approved),{type:'saveRecord',kind:'absence',
+        record:{teacherId:'1',date:dates[1],requestId:latest.id}}],{...state,...added});
+    assert.deepEqual(decided.absences[0],recorded);
+    assert.deepEqual(decided.requests[0],prior);
+    assert.notEqual(latest.id,prior.replacesId);
+    assert.notEqual(latest.id,recorded.requestId);
+});
