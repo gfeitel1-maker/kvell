@@ -1499,6 +1499,7 @@ test('new installed staffing starts with no fixture jobs or groups and keeps a p
         assert.throws(()=>readState({...state,version:1},department));
         assert.throws(()=>readState({...state,weeks:0},department));
         assert.throws(()=>readState({...state,weeks:9},department));
+        assert.throws(()=>readState({...state,first:'9999-12-31'},department));
         const partial={...state,units:['North']};
         assert.deepEqual(readState(partial,department),partial);
     }

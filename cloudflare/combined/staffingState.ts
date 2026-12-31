@@ -3,7 +3,7 @@
 import type { Absence, LeaveRequest, Message } from 'kvell/types';
 import type { Assignment } from './assignmentMessages.ts';
 import { validateFitness, type Fitness } from './fitness.ts';
-import { validClock } from './calendar.ts';
+import { seasonFrom, validClock } from './calendar.ts';
 import { breakPolicy, clockSpan } from './staffPlan.ts';
 
 export type Staff = { name:string; role:string; activity?:string; rotation?:number; headOf?:number };
@@ -43,6 +43,8 @@ export function readState(value:unknown, department:string):StaffingState {
     const clean=s.version===2;
     if(clean)check(typeof s.weeks==='number' && index(s.weeks-1,8));
     else check(s.weeks===undefined && new Date(s.first).getUTCDay()===(department==='front-desk'?2:1));
+    check(new Date(s.first).getUTCFullYear()>=100);
+    seasonFrom(Date.parse(s.first),s.weeks);
     check(text(s.camp) && validClock(s.start) && text(s.end) && /^[0-4]\d:[0-5]\d$/.test(s.end) &&
         breakPolicy(s.breaks,s.start,s.end));
     check(Array.isArray(s.units) && (clean || s.units.length) && s.units.every(text));

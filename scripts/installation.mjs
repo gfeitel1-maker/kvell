@@ -40,8 +40,8 @@ function plan(record) {
             const {first,weeks}=season;
             if (typeof first!=='string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(first) ||
                 !Number.isInteger(weeks) || !Number.isFinite(Date.parse(first)) ||
-                new Date(first).toISOString().slice(0,10)!==first ||
-                seasonFrom(Date.parse(first),weeks).at(-1).getUTCFullYear()>9999) throw Error('Invalid season');
+                new Date(first).toISOString().slice(0,10)!==first) throw Error('Invalid season');
+            seasonFrom(Date.parse(first),weeks);
         }
     }
     return record;

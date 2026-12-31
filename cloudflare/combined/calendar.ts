@@ -24,8 +24,10 @@ const dayOf = (index: number) => index % width;
 
 export function seasonFrom(firstUTC: number, weeks = 8) {
     if (!Number.isInteger(weeks) || weeks < 1 || weeks > 8) throw new Error('Invalid assignment season');
-    return Array.from({length:weeks}, (_, w) => w).flatMap(w =>
+    const dates = Array.from({length:weeks}, (_, w) => w).flatMap(w =>
         offsets.map(day => new Date(firstUTC + (w * 7 + day) * 86400000)));
+    if (dates[dates.length-1].getUTCFullYear() > 9999) throw new Error('Invalid assignment season');
+    return dates;
 }
 
 export function departmentCalendar(weekdays: Weekdays, local = new Date(),
@@ -43,7 +45,6 @@ export function departmentCalendar(weekdays: Weekdays, local = new Date(),
             throw new Error('Invalid assignment season');
     }
     const dates = seasonFrom(firstUTC, weeks);
-    if (dates[dates.length-1].getUTCFullYear() > 9999) throw new Error('Invalid assignment season');
     const seasonWeeks = Array.from({length:weeks}, (_, w) => w);
     const seasonDates = dates.map(date => date.toISOString().slice(0, 10));
     const weekDates = (w: number) => seasonDates.slice(slot(w), slot(w + 1));
