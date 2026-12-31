@@ -9,7 +9,7 @@ import erase from '../../core/build/eraseTypes.cjs';
 import { rollup } from 'rollup';
 import school, { combinedPreview } from '../trial/rollup.config.mjs';
 import replace from '@rollup/plugin-replace';
-import { departments, locations } from './room.ts';
+import { departments, locations, qualified, people } from './room.ts';
 import { localProfile } from './department.ts';
 import assert from 'node:assert/strict';
 
@@ -153,7 +153,11 @@ async function build(destination, edition, previous, installed = false, rooms = 
         const room = departments.indexOf(editions.get(edition));
         assert(room >= 0 && !installed);
         assert.deepEqual(profile.example.groups.slice(0,locations[room].length).map(g=>g.name),locations[room]);
-        assert(profile.restrictions.every(({post})=>post>locations[room].length));
+        for(const {post} of profile.restrictions){
+            if(post>locations[room].length)continue;
+            assert(edition==='security' && locations[room][post-1]==='Visitor gate');
+            assert.deepEqual(people.filter((_,i)=>qualified(room,i,post-1)),['Jess Lake']);
+        }
         Object.assign(profile, {room, shared:true});
     }
     const out = resolve(destination);

@@ -1,6 +1,6 @@
 import { seasonFrom } from './calendar.ts';
-import { clockSpan, unbooked } from './staffPlan.ts';
-import { qualified, openDay, schoolRooms, departments, locations, people, times } from './room.ts';
+import { clockSpan, unbooked, wallTime } from './staffPlan.ts';
+import { project, timeIndices, qualified, openDay, schoolRooms, departments, locations, people, times } from './room.ts';
 import type { Command, VisibleSchedule } from './room.ts';
 
 import type { Records } from 'kvell/types';
@@ -32,44 +32,57 @@ const shifts=(department?:number):Reservation[]=>currentRoom?.rows.filter((r):r 
 export function poolDay(department:number|undefined,date:string,start:string,end:string){
     const day=dates().indexOf(date);
     if(department===undefined||!allowed(department)||!openDay(department,day))return {staff:[],partial:[]};
-    const rows=currentRoom!.rows.filter(r=>r.day===day&&times[r.start]<end&&start<times[r.end]);
+    const rows=currentRoom!.rows.flatMap(row=>{
+        const span=project(row,day,end>'24:00');
+        return span && span.start<end && start<span.end ? [{row,...span}] : [];
+    });
     const staff=floats.flatMap((teacher,person)=>{
         if(!qualified(department,person))return [];
-        const r=rows.find(row=>row.person===person);
-        if(!r)return [{...teacher,group:0}];
-        return 'department' in r&&r.department===department&&times[r.start]<=start&&times[r.end]>=end?
+        const hit=rows.find(r=>r.row.person===person);
+        if(!hit)return [{...teacher,group:0}];
+        const r=hit.row;
+        return 'department' in r&&r.department===department&&hit.start<=start&&hit.end>=end?
             [{...teacher,group:r.place+1}]:[];
     });
-    const partial=rows.flatMap(r=>'department' in r&&r.department===department&&(times[r.start]>start||times[r.end]<end)?
-        [{person:r.person,name:people[r.person],group:r.place,start:times[r.start],end:times[r.end],window:clockSpan(times[r.start],times[r.end])}]:[]);
+    const partial=rows.flatMap(({row:r,start:from,end:until})=>
+        'department' in r&&r.department===department&&(from>start||until<end)?
+            [{person:r.person,name:people[r.person],group:r.place,start:from,end:until,window:clockSpan(from,until)}]:[]);
     return {staff,partial};
 }
 export const campFloats=(date:string,start:string,end:string)=>poolDay(0,date,start,end).staff;
+function bookingHours(row:Pick<Shift,'day'|'start'|'end'>){
+    const span=project(row,row.day,true)!;
+    return clockSpan(span.start,span.end);
+}
 export function bookings(department:number|undefined){
     if(department===undefined||!allowed(department))return [];
     const calendar=dates();
     return shifts(department).map(r=>({date:calendar[r.day],name:people[r.person]+' (shared)',
-        group:r.place,hours:clockSpan(times[r.start],times[r.end])}));
+        group:r.place,hours:bookingHours(r)}));
 }
 export function poolWeek(department:number|undefined,monday:string,week:string[],groups:{name:string}[],start:string,end:string){
     if(department===undefined||!ready(currentRoom)||currentRoom.department!==-1)return {windows:[],shifts:[]};
     const calendar=dates(),all=shifts();
     const windows=week.filter(date=>calendar.includes(date)).map(date=>({date,staff:people.flatMap((name,person)=>qualified(department,person)?[{
-        name,windows:unbooked(start,end,all.filter(b=>calendar[b.day]===date&&b.person===person)
-            .map(b=>({start:times[b.start],end:times[b.end]}))),
+        name,windows:unbooked(start,end,all.flatMap(b=>{
+            const span=b.person===person&&project(b,calendar.indexOf(date),end>'24:00');
+            return span?[span]:[];
+        })),
     }]:[])}));
     // Include the other departments' Monday and Saturday in the owner view.
     const next=new Date(Date.parse(monday)+7*86400000).toISOString().slice(0,10);
     const rows=all.filter(r=>calendar[r.day]>=monday&&calendar[r.day]<next)
         .sort((a,b)=>calendar[a.day].localeCompare(calendar[b.day])||a.person-b.person||times[a.start].localeCompare(times[b.start]))
-        .map(r=>({date:calendar[r.day],name:people[r.person],hours:clockSpan(times[r.start],times[r.end]),
+        .map(r=>({date:calendar[r.day],name:people[r.person],hours:bookingHours(r),
             department:departments[r.department],place:r.department===department?groups[r.place].name:locations[r.department][r.place]}));
     return {windows,shifts:rows};
 }
 export async function placeFloat(department:number,person:number,date:string,start:string,end:string,group:number){
     const day=dates().indexOf(date);
+    if(group&&!qualified(department,person,group-1))return false;
     const candidate=poolDay(department,date,start,end).staff.find(t=>floatIndex(t.id)===person);
     if(!currentRoom||!candidate||group>locations[department].length)return false;
+    end=wallTime(end);
     if(candidate.group&&!group){
         const row=shifts(department).find(r=>r.person===person&&r.day===day&&times[r.start]===start&&times[r.end]===end);
         return row?send({revision:currentRoom.revision,release:row.id}):false;
@@ -83,8 +96,13 @@ export function projectSchool(data:Records):Records{
     const teachers=floats.map(t=>({...t,firstDay:days[0],inactiveFrom:new Date(Date.parse(days[39])+86400000).toISOString().slice(0,10)}));
     const blocks=teachers.flatMap(t=>[1,2,3,4,5].map(weekday=>({teacherId:t.id,id:t.id+'-'+weekday,weekday,kind:'onShift' as const,start:'07:30',end:'17:30'})));
     const covers=shifts(1).map(r=>({teacherId:floatIds[r.person],id:'shared-cover-'+r.id,date:days[r.day],roomId:schoolRooms[r.place],start:times[r.start],end:times[r.end]}));
-    const unavailable=currentRoom!.rows.flatMap(r=>'department' in r&&r.department===1?[]:[{
-        teacherId:floatIds[r.person],date:days[r.day],start:times[r.start],end:times[r.end]}]);
+    const unavailable=currentRoom!.rows.flatMap(r=>'department' in r&&r.department===1?[]:
+        days.slice(0,40).flatMap((date,day)=>{
+            const span=project(r,day);
+            if(!span||span.end<='07:30'||span.start>='17:30')return [];
+            return [{teacherId:floatIds[r.person],date,start:span.start<'07:30'?'07:30':span.start,
+                end:span.end>'17:30'?'17:30':span.end}];
+        }));
     return {...data,teachers:[...(data.teachers??[]),...teachers],usualBlocks:[...(data.usualBlocks??[]),...blocks],
         covers:[...(data.covers??[]),...covers],notHere:[...(data.notHere??[]),...unavailable]};
 }
@@ -151,15 +169,29 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
     const person=picker('person',people);
     const start=picker('start',times);
     const end=picker('end',times);
-    for(const field of [start,end])field.replaceChildren(...Array.from(field.options).sort((a,b)=>a.text.localeCompare(b.text)));
+    const timing=document.getElementById('booking-timing')!;
+    function showTiming(){
+        timing.textContent=departments[+team.value]==='Security'&&times[+start.value]>times[+end.value]?'Ends next day.':'';
+    }
+    start.onchange=end.onchange=showTiming;
     start.value='0';
     end.value='8';
     let labels:string[]=[],listed=-1;
     const place=()=>{
         const id=+team.value;
         if(listed!==id){
-            picker('place',locations[id]);
-            person.replaceChildren(...people.flatMap((name,i)=>qualified(id,i)?[new Option(name,String(i))]:[]));
+            const post=picker('place',locations[id]);
+            post.value='0';
+            const eligible=()=>person.replaceChildren(...people.flatMap((name,i)=>qualified(id,i,+post.value)?[new Option(name,String(i))]:[]));
+            post.onchange=eligible;
+            eligible();
+            const indices=timeIndices(id);
+            for(const field of [start,end]){
+                const selected=field.value;
+                field.replaceChildren(...indices.map(i=>new Option(times[i],String(i))));
+                field.value=indices.includes(+selected)?selected:field===start?'0':'8';
+            }
+            showTiming();
             listed=id;
         }
         const day=form.elements.namedItem('day') as HTMLSelectElement;
@@ -190,11 +222,11 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
             const line=document.createElement('div');
             line.className='kv-row row';
             if(!('department' in row)){
-                line.textContent=[people[row.person],labels[row.day],'Not available '+clockSpan(times[row.start],times[row.end])].join(' · ');
+                line.textContent=[people[row.person],labels[row.day],'Not available '+bookingHours(row)].join(' · ');
                 list.append(line);
                 continue;
             }
-            line.textContent=[people[row.person],labels[row.day],clockSpan(times[row.start],times[row.end]),
+            line.textContent=[people[row.person],labels[row.day],bookingHours(row),
                 departments[row.department],locations[row.department][row.place]].join(' · ');
             const release=document.createElement('button');
             release.className='kv-button kv-button_secondary';
@@ -285,7 +317,7 @@ export function sharedStaffing(monday:()=>string, department:()=>number,changed:
     form.onsubmit=e=>{
         e.preventDefault();
         if(!ready(currentRoom))return;
-        if(times[+end.value]<=times[+start.value]){status.textContent='Choose an end after the start.';return;}
+        if(start.value===end.value||(departments[+team.value]!=='Security'&&times[+end.value]<times[+start.value])){status.textContent='Choose an end after the start.';return;}
         const value=(name:string)=>Number(new FormData(form).get(name));
         void request({command:{revision:currentRoom.revision,book:{person:+person.value,day:value('day'),start:+start.value,
             end:+end.value,department:+team.value,place:value('place')}}});

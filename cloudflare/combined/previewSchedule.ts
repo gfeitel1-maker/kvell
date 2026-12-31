@@ -1,6 +1,6 @@
 import type {Access,Organization} from './organization.ts';
 import {canReadSchedule,canAssign} from './supervision.ts';
-import {qualified,departments,locations,openDay,people,times,type Schedule,type Command} from './room.ts';
+import {qualified,project,timeIndices,departments,locations,openDay,people,times,type Schedule,type Command} from './room.ts';
 import {clockSpan} from './staffPlan.ts';
 
 type View=Schedule & {scope:Access[]};
@@ -113,7 +113,9 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
                 for(const row of rows){
                     const line=document.createElement('div');
                     line.className='kv-actions';
-                    line.textContent=[locations[i][row.place],people[row.person],clockSpan(times[row.start],times[row.end])].join(' · ');
+                    const span=project(row,slot,true);
+                    if(!span)throw new Error("Refresh the schedule.");
+                    line.textContent=[locations[i][row.place],people[row.person],clockSpan(span.start,span.end)].join(' · ');
                     if(level==='edit')line.append(button('Release',()=>refresh({revision,release:row.id})));
                     section.append(line);
                 }
@@ -121,12 +123,11 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
             if(!canAssign(level))continue;
             const fields=document.createElement('div');
             fields.className='kv-fields';
-            function select(label:string,items:string[],initial=0,allowed?:(index:number)=>boolean){
+            function select(label:string,items:string[],indices=items.map((_,index)=>index),initial=indices[0]){
                 const input=document.createElement('select');
                 input.className='kv-select';
                 input.setAttribute('aria-label',label);
-                for(const [index,name] of items.entries())if(!allowed||allowed(index))input.add(new Option(name,String(index)));
-                if(items===times)input.replaceChildren(...Array.from(input.options).sort((a,b)=>a.text.localeCompare(b.text)));
+                for(const index of indices)input.add(new Option(items[index],String(index)));
                 input.value=String(initial);
                 const field=document.createElement('label');
                 field.className='kv-field';
@@ -134,11 +135,31 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
                 fields.append(field);
                 return input;
             }
-            const eligible=(index:number)=>qualified(i,index);
-            const who=select('Person',people,people.findIndex((_,index)=>eligible(index)),eligible),place=select('Location',locations[i]);
-            const start=select('Start',times),end=select('End',times,4);
+            const security=departments[i]==='Security';
+            const eligible=(place:number)=>people.map((_,index)=>index).filter(index=>qualified(i,index,place));
+            const who=select('Person',people,eligible(0)),place=select('Location',locations[i]);
+            if(security){
+                fields.prepend(place.parentElement!);
+                place.onchange=()=>{
+                    who.replaceChildren(...eligible(+place.value).map(index=>new Option(people[index],String(index))));
+                };
+            }
+            const indices=timeIndices(i);
+            const start=select('Start',times,indices,0),end=select('End',times,indices,4);
+            if(security){
+                const timing=document.createElement('p');
+                timing.className='kv-small-muted';
+                timing.setAttribute('role','status');
+                start.onchange=end.onchange=()=>{
+                    timing.textContent=times[+start.value]>times[+end.value]?'Ends next day.':'';
+                };
+                fields.append(timing);
+            }
             section.append(fields,button('Assign',async()=>{
-                if(times[+start.value]>=times[+end.value]){status.textContent='Choose an end after the start.';return;}
+                if(start.value===end.value||(!security&&times[+start.value]>times[+end.value])){
+                    status.textContent=security?'Choose different start and end times.':'Choose an end after the start.';
+                    return;
+                }
                 await refresh({revision,book:{day:slot,department:i,person:+who.value,place:+place.value,start:+start.value,end:+end.value}});
             }));
         }
