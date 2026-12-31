@@ -27,23 +27,37 @@ function read(name) {
 const version = read('.nvmrc')?.toString().trim();
 if (version && version !== process.versions.node) problem('.nvmrc', 'use Node ' + version);
 const guide = read('OWNER.md')?.toString() ?? '';
-// OWNER.md uses local inline links. A fragment must never hide a missing file.
 const links = new Set();
-for (const match of guide.matchAll(/\]\(([^)]*)\)/g)) {
-    const [name] = match[1].split('#');
-    if (!name && match[1].startsWith('#')) continue;
-    if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(name) || name.split('/').some((part) => part === '..' || part === '.')) {
-        problem('OWNER.md', 'expected a relative path inside the delivery');
-    } else {
+function inspect(source, text) {
+    for (const match of text.matchAll(/\]\(([^)]*)\)/g)) {
+        const [path, anchor] = match[1].split('#');
+        const name = !path ? source : source === 'OWNER.md' ? path :
+            path === '../OWNER.md' ? path.slice(3) : 'skills/' + path;
+        if (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(name) || name.split('/').some(part => part === '..' || part === '.')) {
+            problem(source, 'expected a relative path inside the delivery');
+            continue;
+        }
         links.add(name);
+        if (anchor) {
+            const body = read(name)?.toString() ?? '';
+            const sections = [...body.matchAll(/^#+ (.+)$/gm)].map(m => m[1].trim().toLowerCase().replaceAll(' ', '-'));
+            if (!sections.includes(anchor)) problem(name, 'missing section ' + anchor);
+        }
     }
 }
-for (const route of ['cloudflare/skills/put-kvell-on-cloudflare/SKILL.md',
+inspect('OWNER.md', guide);
+const map = read('skills/README.md')?.toString().split(/^## Read a skill\s*$/m)[0] ?? '';
+for (const section of ['set-up','choose-independent-departments','organization-and-permissions','maintain','recover']) {
+    if (!map.includes('](../OWNER.md#' + section + ')')) problem('skills/README.md','missing task ' + section);
+}
+inspect('skills/README.md', map);
+for (const route of ['skills/use/README.md','skills/deliver/set-up-security/SKILL.md','skills/deliver/build-to-order/SKILL.md',
+    'cloudflare/skills/put-kvell-on-cloudflare/SKILL.md',
     'windows/skills/build-windows-program/SKILL.md', 'salesforce/skills/deploy-to-org/SKILL.md',
     'docs/engineering/department-template.md', 'skills/change/change-kvell/SKILL.md', 'skills/move/move-kvell/SKILL.md']) {
     if (!links.has(route)) problem('OWNER.md', 'missing route to ' + route);
 }
-for (const name of [...links, 'LICENSE.md', 'package.json', 'package-lock.json',
+for (const name of [...links, 'scripts/installation.mjs', 'scripts/installation.test.mjs', 'LICENSE.md', 'package.json', 'package-lock.json',
     'cloudflare/package-lock.json', 'core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock']) read(name);
 for (const name of ['core/screens/staticresources/kvellRules.resource', 'core/door/kvellDoor.wasm']) {
     const binary = read(name);

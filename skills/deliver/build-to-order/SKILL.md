@@ -21,6 +21,11 @@ Build the selected package. Publishing, account changes and optional extras requ
 
 ## Execute
 
+Start with the [owner record](../../../OWNER.md#before-you-start). For independent
+departments follow [setup](../../../OWNER.md#set-up) and verify the requested
+persistence before continuing at step 6. Keep the same checked-source requirement
+in step 3. For a platform edition follow the menu below.
+
 1. **Read the menu with the person.** Open [MENU.md](../../../MENU.md). Section 1: where will the
    center's records be kept? Section 2: which ways in and extras do they want? Write their picks down
    outside this repository.

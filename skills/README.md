@@ -9,6 +9,7 @@ sheet and one task. Follow another link only when its condition applies.
 
 | Request | Start here | Evidence before finishing |
 | --- | --- | --- |
+| Prepare an owner handoff | [Build to order](deliver/build-to-order/SKILL.md) | Rehearse the selected outcome with only shipped files |
 | Set up a new installation | [Set up](../OWNER.md#set-up) and the selected host | Save and reload. Check sign-in and denied access where supported |
 | Pick departments or connect storage | [Independent departments](../OWNER.md#choose-independent-departments) | Confirm the selected build mode and whether edits survive restart |
 | Change who can see or assign | For installed departments use [Organization and permissions](../OWNER.md#organization-and-permissions). For host controls use [security setup](deliver/set-up-security/SKILL.md) | Verify effective access and a denial where supported |

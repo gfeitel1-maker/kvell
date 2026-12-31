@@ -27,7 +27,8 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
         // Independent inventory. Do not use the checker's parser to build the fixture.
         const actions = ['cloudflare/combined/supervision.ts', 'cloudflare/combined/organization.ts', 'cloudflare/combined/organizationEditor.ts', 'cloudflare/combined/installedAccess.ts', 'cloudflare/combined/action-grants.ts', 'cloudflare/combined/recovery.test.mjs', 'cloudflare/combined/recovery.ts',
             'docs/engineering/inbound-staffing.md'];
-        const links = [...actions, cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
+        const routes = ['skills/use/README.md','skills/deliver/set-up-security/SKILL.md','skills/deliver/build-to-order/SKILL.md','scripts/installation.mjs','scripts/installation.test.mjs'];
+        const links = [...routes, ...actions, cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
             'cloudflare/skills/run-kvell-cloud-here/SKILL.md', 'windows/skills/build-windows-program/SKILL.md',
             'salesforce/skills/deploy-to-org/SKILL.md', 'skills/test/screen-check/SKILL.md', 'docs/SECURITY.md',
             'docs/engineering/department-template.md'];
@@ -43,13 +44,20 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
             expect(check()).toMatchObject({ status: 1, stderr: expect.stringContaining(file) });
             copy(file);
         }
-        for (const file of [storage, editions]) {
+        for (const file of [...routes, storage, editions]) {
             fs.unlinkSync(path.join(dir, file));
             expect(check()).toMatchObject({ status: 1, stderr: expect.stringContaining(file) });
             copy(file);
         }
+        const map = path.join(dir, 'skills/README.md');
+        fs.writeFileSync(map, fs.readFileSync(map,'utf8').replace('#maintain)', '#missing-section)'));
+        expect(check().status).toBe(1);
+        copy('skills/README.md');
+        fs.writeFileSync(map, fs.readFileSync(map,'utf8').replace('#recover)', '#maintain)'));
+        expect(check().status).toBe(1);
+        copy('skills/README.md');
         const start = path.join(dir, 'OWNER.md');
-        fs.writeFileSync(start, guide + '\n[Setup](OWNER.md#setup)\n');
+        fs.writeFileSync(start, guide + '\n[Setup](OWNER.md#set-up)\n');
         expect(check().status).toBe(0);
         for (const bad of ['../outside.md#setup', 'missing.md#step', 'https://example.invalid/missing#section']) {
             fs.writeFileSync(start, guide + '\n[Extra guide](' + bad + ')\n');
@@ -111,3 +119,8 @@ test('ACCESS-79 an owner grant is required even for a direct organization link',
     `],{cwd:root,encoding:'utf8'});
     if(run.status!==0)throw Error(run.stderr);
 });
+
+test('the shipped installation record works without a provider', () => {
+    const result = spawnSync(process.execPath,['--test','scripts/installation.test.mjs'],{cwd:root,encoding:'utf8'});
+    if (result.status !== 0) throw Error(result.stdout + result.stderr);
+}, 30000);

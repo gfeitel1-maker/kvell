@@ -352,7 +352,7 @@ async function main(args) {
         const made = makeCopyOrClean(repoOf, out);
         console.log(`Copy made at ${out}: ${made.map(([, to]) => to).join(', ') || 'no screen written in TypeScript'}`);
     } else if (command in DEPLOY_COMMANDS) {
-        const { args: options, anyNode } = readOptions(given);
+        const { args: options, anyNode, org } = readOptions(given);
         // Only a deploy from the repository's folders erases types into a copy: that is what depends on the Node. A deploy of a metadata folder, and reading or ending a job, send nothing of ours.
         const copies = command === 'deploy' && !options.includes('--metadata-dir');
         const problem = copies && !anyNode ? wrongNode() : null;
@@ -370,7 +370,6 @@ async function main(args) {
                 // What is sent: the copy, or the folder named instead of it.
                 const sent = copies ? out : options[options.indexOf('--metadata-dir') + 1];
                 const older = olderFiles(sent);
-                const { org } = readOptions(given);
                 if (older.length && isMovedOver(org, out)) {
                     throw new Error(`The center in ${org} is moved over to People and access, and this version of Kvell doesn't know that (${older.join(', ')}). First and last days would stop, and nobody could change who opens a location. Send a newer Kvell instead. Nothing was sent.`);
                 }
@@ -387,9 +386,8 @@ async function main(args) {
         if (command === 'deploy' && status !== 0 && sfStarted) console.error(`The deploy ended with status ${status}. If it printed no result or job id, it may have been sent: look at the org's deploy list (Setup, Deployment Status) before running it again.`);
         // `sf`'s own closing lines tell people to run `sf project deploy resume/report/cancel`, which this repository refuses: say what works.
         if (command === 'deploy' && status === 0 && options.includes('--async')) {
-            const at = options.findIndex((o) => o === '--target-org' || o === '-o');
-            const org = (at >= 0 && options[at + 1]) || '<org>';
-            console.error(`To follow this deploy, run deploy-copy.mjs report --job-id <id> --target-org ${org} (the same for resume, cancel and quick), not \`sf project deploy report\`.`);
+            const ownerFlag = org === 'kvell' ? '' : ' --other-org';
+            console.error(`To follow this deploy, run deploy-copy.mjs report --job-id <id> --target-org ${org}${ownerFlag} (the same for resume, cancel and quick), not \`sf project deploy report\`.`);
         }
         process.exitCode = status;
     } else {
