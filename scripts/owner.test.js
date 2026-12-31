@@ -124,3 +124,12 @@ test('the shipped installation record works without a provider', () => {
     const result = spawnSync(process.execPath,['--test','scripts/installation.test.mjs'],{cwd:root,encoding:'utf8'});
     if (result.status !== 0) throw Error(result.stdout + result.stderr);
 }, 30000);
+
+test('independent handoff reaches storage and recovery without a builder checkout', () => {
+    const text = fs.readFileSync(path.join(root,'skills/deliver/build-to-order/SKILL.md'),'utf8');
+    const independent = text.split('## Execute')[1].split('1. **Read the menu')[0];
+    for (const route of ['choose-independent-departments','persist-an-independent-installation','recover']) {
+        expect(independent).toContain('](../../../OWNER.md#' + route + ')');
+    }
+    expect(independent).not.toMatch(/step [3-7]|Back up or move|on `main`/i);
+});

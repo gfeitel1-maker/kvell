@@ -21,10 +21,18 @@ Build the selected package. Publishing, account changes and optional extras requ
 
 ## Execute
 
-Start with the [owner record](../../../OWNER.md#before-you-start). For independent
-departments follow [setup](../../../OWNER.md#set-up) and verify the requested
-persistence before continuing at step 6. Keep the same checked-source requirement
-in step 3. For a platform edition follow the menu below.
+Start with the [owner record](../../../OWNER.md#before-you-start) and a checked
+source snapshot. Confirm the receipt and run the local owner preflight.
+
+- **Temporary preview.** Build [selected departments](../../../OWNER.md#choose-independent-departments).
+  Use fictional data. Verify a reload discards the change. Hand back the build selection,
+  source and limits. No durable backup exists. Stop here.
+- **Saved independent installation.** Follow [installed storage](../../../OWNER.md#persist-an-independent-installation).
+  Run the offline drill. On the chosen host verify sign-in, denied access, a saved change
+  after restart and [isolated recovery](../../../OWNER.md#recover) with restricted reopening.
+  Hand over the host backup procedure and matching software revision. Continue at step 8
+  only after the owner can repeat the checks.
+- **Platform edition.** Follow the menu below.
 
 1. **Read the menu with the person.** Open [MENU.md](../../../MENU.md). Section 1: where will the
    center's records be kept? Section 2: which ways in and extras do they want? Write their picks down
@@ -63,7 +71,7 @@ in step 3. For a platform edition follow the menu below.
 
 ## Verify
 
-Run the owner preflight on a clean copy. Have the owner demonstrate sign-in where supported, a saved change and recovery.
+Run the owner preflight on a clean copy. For previews verify reset. For saved editions have the owner demonstrate sign-in where supported, a saved change and recovery.
 
 ## Recover
 
