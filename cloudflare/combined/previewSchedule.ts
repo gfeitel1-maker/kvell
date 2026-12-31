@@ -1,11 +1,11 @@
 import type {Access,Organization} from './organization.ts';
 import {canReadSchedule,canAssign} from './supervision.ts';
-import {departments,locations,openDay,people,times,type Schedule,type Command} from './room.ts';
+import {qualified,departments,locations,openDay,people,times,type Schedule,type Command} from './room.ts';
 import {clockSpan} from './staffPlan.ts';
 
 type View=Schedule & {scope:Access[]};
 const ids:Record<typeof departments[number],string>={
-    Camp:'camp',ECLC:'eclc','Front Desk':'front-desk',Fitness:'fitness',Facilities:'facilities'
+    Camp:'camp',ECLC:'eclc','Front Desk':'front-desk',Fitness:'fitness',Facilities:'facilities',Security:'security'
 };
 async function request<T>(body:object):Promise<T>{
     const result=await fetch('/api/staffing',{method:'POST',body:JSON.stringify(body),credentials:'omit',
@@ -121,11 +121,12 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
             if(!canAssign(level))continue;
             const fields=document.createElement('div');
             fields.className='kv-fields';
-            function select(label:string,items:string[],initial=0){
+            function select(label:string,items:string[],initial=0,allowed?:(index:number)=>boolean){
                 const input=document.createElement('select');
                 input.className='kv-select';
                 input.setAttribute('aria-label',label);
-                for(const name of [...items].sort())input.add(new Option(name,String(items.indexOf(name))));
+                for(const [index,name] of items.entries())if(!allowed||allowed(index))input.add(new Option(name,String(index)));
+                if(items===times)input.replaceChildren(...Array.from(input.options).sort((a,b)=>a.text.localeCompare(b.text)));
                 input.value=String(initial);
                 const field=document.createElement('label');
                 field.className='kv-field';
@@ -133,7 +134,8 @@ export function previewSchedule(data:Organization,person:HTMLSelectElement,form:
                 fields.append(field);
                 return input;
             }
-            const who=select('Person',people),place=select('Location',locations[i]);
+            const eligible=(index:number)=>qualified(i,index);
+            const who=select('Person',people,people.findIndex((_,index)=>eligible(index)),eligible),place=select('Location',locations[i]);
             const start=select('Start',times),end=select('End',times,4);
             section.append(fields,button('Assign',async()=>{
                 if(times[+start.value]>=times[+end.value]){status.textContent='Choose an end after the start.';return;}

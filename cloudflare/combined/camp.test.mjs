@@ -268,7 +268,7 @@ test('Front Desk shares real dates and keeps Saturday separate from weekdays',()
     for(const day of [0,5,35,48])assert.equal(book(state,{...desk,day}),400);
     for(const department of [0,1])assert.equal(book(state,{department,day:40}),400);
     assert.equal(book(state,{...desk,place:2}),400);
-    assert.equal(book(state,{...desk,department:5}),400);
+    assert.equal(book(state,{...desk,department:6}),400);
 });
 test('only bounded synthetic shifts enter storage',()=>{
     for(const patch of [{start:-1},{end:0},{end:10},{department:2},{place:14},{place:10,department:1},
@@ -1418,3 +1418,13 @@ test('Restoring an overnight post does not draft a change for a clock format alo
     assert.match(old.place,/22:00–06:00/);
 });
 import './supervision.test.mjs';
+
+test('Security requires shared entrance clearance independently of scheduling permissions',()=>{
+    const entrance={day:1,department:5,person:1,place:0};
+    const assigned=book(state,entrance);
+    assert.equal(assigned.rows.length,1);
+    for(const patch of [{person:0},{person:2},{place:1},{day:40},{qualified:true}])
+        assert.equal(book(state,{...entrance,...patch}),400);
+    assert.equal(book(assigned,{...entrance,department:0}),409);
+    assert.equal(book(assigned,{...entrance,department:0,start:4,end:5}).rows.length,2);
+});

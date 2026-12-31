@@ -223,7 +223,11 @@ is separate from a role. In the combined preview, join Shared staffing from
 Coverage to borrow a fictional float for desk or floor coverage. Studio A remains
 local. Independent installations never connect to the preview room service.
 
-Security is an independent synthetic example at `/security/`. In Setup, use a later
+In the combined preview at `/security/`, open Coverage and Shared staffing.
+Only Cam Harper has fictional Main entrance clearance in the shared pool.
+Visitor gate stays local. Shared bookings use weekday daytime hours, last until
+room expiry and require assignment access. Standalone editions stay isolated.
+In Setup, use a later
 opening than closing time for overnight coverage (for example 22:00 to 06:00).
 One shift window under 24 hours applies to each service date. The opening date owns
 the shift and time off. Coverage labels the next calendar day after midnight.
