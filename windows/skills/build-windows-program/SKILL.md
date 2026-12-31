@@ -1,11 +1,25 @@
 ---
 name: build-windows-program
-description: Build Kvell.exe, Kvell on one Windows computer with nothing else to install. Use when a center wants Kvell without Salesforce, or after a change to Kvell's screens or windows/ that a Windows copy should have.
+description: Use to package Kvell.exe for one Windows computer and verify the deliverable.
 ---
 
 # Build the Windows program
 
+## When to use
+
+Package the Windows single-computer edition.
+
+## Inputs
+
+Approved source, pinned build tools and a clean output directory.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Create the executable and package artifacts. Leave the owner’s data file untouched.
+
+## Execute
 
 Kvell.exe is Node for Windows with Kvell's server and screens packed inside (Node's "single
 executable application"). It is built on a Mac or Linux computer; nothing here needs Windows except
@@ -35,3 +49,15 @@ step 5.
    at Kvell. Closing that window stops Kvell, after saving. The file is in `%LOCALAPPDATA%\Kvell`.
    Kvell.exe can't check which version of Node it packs: step 2 is what makes sure.
 6. **Give it to the center** as the one file. Never with a `kvell.db` from anywhere else.
+
+## Verify
+
+Launch the package on Windows with fictional data and confirm a saved change survives reopening.
+
+## Recover
+
+Keep the previous executable and compatible data together. Isolate build failures before replacing anything.
+
+## Hand back
+
+Provide artifact location, checksum, tested platform and any unverified Windows behavior.

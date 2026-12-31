@@ -1,14 +1,30 @@
 ---
 name: move-kvell
-description: Back up a center's Kvell, or move it and its data to another Salesforce, backend or host. Use when someone at a center asks for a backup, to keep a copy of their data, to leave where it is kept now, or to have their Kvell run somewhere else.
+description: Use for location exports, backups or host migration. For installed department storage follow OWNER.md recovery first.
 ---
 
 # Back up a center's Kvell, or move it somewhere else
 
+## When to use
+
+Back up a location or move to another host.
+
+## Inputs
+
+Confirmed source and destination, storage mode, owner approval and recovery point.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
 
-For any AI tool with a shell, working for a center on its own copy of Kvell. Say what happens in the
-words of the people planning the day.
+## Allowed changes
+
+Export or rehearse in isolation. Keep the original intact until an approved switch.
+
+## Execute
+
+Identify the storage mode before copying anything. For `--install` departments use
+[installation recovery](../../../OWNER.md#recover) and stop here. A location export
+cannot restore department revisions, grants or shared job links. Continue below
+only for editions with location exports.
 
 **"Moving over to People and access" is something else:** the center stays where it is, and super admins decide who opens what. That is
 `salesforce/skills/move-over` or `cloudflare/skills/move-over-cloudflare`.
@@ -21,7 +37,7 @@ center's own changes (`OUR-CHANGES.md` and the `OURS` statements), and its data 
 person saves it and opens it, in Kvell, on their own computer. Never open, print, copy, upload or
 commit one, or ask for one in the chat. To help with a problem, go by what Kvell says on the screen.
 
-## Back up
+### Back up
 
 In Kvell, **Setup**, **History**, then under **Back up or move**, **Download a Kvell file**. One for each location.
 Opened in the same Kvell only to look, it adds a second location: change nothing in it, then remove it
@@ -30,7 +46,7 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
 A Kvell file never holds who may open the location, so it is no copy of that. In a center moved over to People and access, one opened there is a
 new location, open to whoever opened it and nobody else.
 
-## Move
+### Move
 
 **Where another skill here says `kvell` in a command, use the center's own alias** (`sf org list`).
 
@@ -62,7 +78,7 @@ new location, open to whoever opened it and nobody else.
 8. Keep the old Kvell as it was until the person says they are done with it. Never delete it, or the
    file, yourself.
 
-## Another backend
+### Another backend
 
 Kvell comes with Salesforce, on one computer (`windows/`), and on Cloudflare (`cloudflare/`, so far run for real only on the builders' own account). Nearly all of it doesn't know which:
 The rules (`core/engine`, shipped as `kvellRules.resource`) and the screens have no Salesforce code. The pieces in `core/screens/lwc/` that know
@@ -91,3 +107,15 @@ prove. Keep the data where the center controls it, and say where that is.
 
 Write what you learn about the new place as a part of its own: copy
 [part-template.md](../../../docs/part-template.md) to `<part>/skills/README.md` (MENU.md, "Adding to the menu").
+
+## Verify
+
+Compare restored locations, record counts, assignments and access. Check that the source is unchanged.
+
+## Recover
+
+On mismatch, stop the switch and reconcile newer writes using [recovery](../../../OWNER.md#recover).
+
+## Hand back
+
+Record what moved, what stays behind and which access settings need rebuilding.

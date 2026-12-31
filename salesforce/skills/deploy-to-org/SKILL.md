@@ -1,14 +1,31 @@
 ---
 name: deploy-to-org
-description: Deploy Kvell to a Salesforce org and run its Apex tests. Use when a change needs checking in a real org, or when setting Kvell up in a new org.
+description: Use for Salesforce validation or authorized deployment to an explicitly confirmed org. Distinguish dry run from release.
 ---
 
 # Deploy Kvell to an org
 
+## When to use
+
+Validate or deploy to a named Salesforce org.
+
+## Inputs
+
+Owner-confirmed org ID and alias, revision, deployment scope and separate release decision.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
 
-Plain steps for any agent with a shell and the Salesforce CLI (`sf`). Kvell's own org has the CLI
-alias `kvell`. Always name the org; the CLI's default org may belong to another project.
+## Allowed changes
+
+A validation permits a dry run and status checks. Deployment and permission changes require their own authority.
+
+## Execute
+
+Confirm the owner’s org ID and alias before running Salesforce CLI commands.
+The examples use the builders’ alias `kvell`. For a delivered installation replace it
+in every command with the verified owner alias. Add `--other-org` to each
+`deploy-copy.mjs` invocation for a different alias. Stop on a mismatch.
+A validation request authorizes only the dry run and its reports.
 
 **The screens are written in TypeScript (D294) and are never deployed from the repository's own folders.**
 Salesforce's own TypeScript support does not take Kvell's screens as they are written (it refused `kvellMonth` for
@@ -278,3 +295,15 @@ Things an org refused that local checks missed, now guarded by `salesforce/metad
   refusal, and a first deploy would leave the object in the org without its triggers. Go straight to the dry run. There the test admins
   hold the sets as the org has them, not as the change has them, so `KvellAccessStoreTest.aKvellAdminFindsNeitherObject` proves the
   change's own sets only in the separate Apex run after the real deploy (step 3): look for it there.
+
+## Verify
+
+Match the final job ID, target and test results. After an approved deployment verify the changed workflow.
+
+## Recover
+
+Check Deployment Status before retrying an uncertain job. Reconcile metadata and records before any rollback.
+
+## Hand back
+
+Provide the org alias, revision, job ID, test outcome and whether anything went live.

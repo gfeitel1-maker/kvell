@@ -1,11 +1,25 @@
 ---
 name: put-trial-online
-description: Put Kvell's trial site (the preview with its example centers, the Worker kvell-try) online on the builders' own Cloudflare account, open to anyone with the link, or put a newer one over it. Use after a change to the preview or the screens has merged, or to take the trial site down.
+description: Use for an approved update to the original synthetic trial site. Excludes the combined preview and owner installations.
 ---
 
 # Put the trial site online
 
+## When to use
+
+Publish the original synthetic trial only.
+
+## Inputs
+
+Approved revision, original trial Worker, confirmed builder account and previous version.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Replace only the trial assets. Keep installation data and other previews untouched.
+
+## Execute
 
 For an agent or a builder with a shell and Node, in the kvell folder. What it promises is
 `docs/protocol/cloud.md` (CLOUD-580 to CLOUD-582): the whole app on the example centers, in the
@@ -52,3 +66,15 @@ still needs its own yes (rule 6).
 **Taking it down,** only when the project's owner asks. In `cloudflare/`,
 `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler delete --config trial/wrangler.jsonc` deletes the Worker
 `kvell-try` and nothing else. Anyone with the link then gets nothing.
+
+## Verify
+
+Open the trial in a fresh session and confirm sample data resets on reload.
+
+## Recover
+
+Check the active version before retrying. If the wrong data appears, stop exposure and escalate immediately.
+
+## Hand back
+
+Give the trial URL, active version and observed reset result.

@@ -1,11 +1,25 @@
 ---
 name: check-apex-here
-description: Compile Kvell's Apex on this computer in about ten seconds, with no Salesforce org, to catch compile mistakes. Use after changing Apex or an object's fields, and before a deploy or dry run.
+description: Use for local Apex checks without an org. Live Salesforce validation remains separate.
 ---
 
 # Check the Apex here
 
+## When to use
+
+Check Apex locally before requesting org validation.
+
+## Inputs
+
+Source revision, local compiler and the exclusions below.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Produce local diagnostics only. No org operations.
+
+## Execute
 
 `check.mjs` hands every class and trigger in `salesforce/force-app`, as the folder holds them now, to the Apex
 compiler inside Salesforce's VS Code extension. It reaches no org and changes nothing in the repository. It is an early
@@ -30,7 +44,7 @@ with `HEAD` named): there is nothing to compare, so name an earlier commit that 
    say so where you report the check, and let the dry run decide. A standard object or field reported as
    `Invalid type` or `Field does not exist` can be added to `STANDARD` in `check.mjs`.
 
-## What is left out
+### What is left out
 
 The extension's copy of Salesforce's library is incomplete, so the compiler calls much valid Apex wrong (hundreds of
 lines on Apex that Salesforce compiles). So the script also compiles the Apex as it was where this branch left
@@ -54,7 +68,7 @@ for calls on an inner class (`KvellX.Inner`) and for constructors, a change that
 With a commit named (step 1), the script compares with where
 it and this branch last agreed.
 
-## What it can't catch
+### What it can't catch
 
 - **Some compile errors Salesforce gives.** Known: a `[SELECT …]` passed straight to a method that takes either one
   record or a list (Salesforce calls it ambiguous), and giving a `NullPointerException` a message.
@@ -64,8 +78,20 @@ it and this branch last agreed.
   validation rules, records that don't save.
 - Anything in the metadata that isn't Apex.
 
-## Known false alarms
+### Known false alarms
 
 A describe written another way (`…SObjectType`, `….fields` alone), a method or property of Salesforce's library that
 the compared commit never used, and code moved to another file or a renamed file (its old noise counts as new). On
 seven earlier changes that compiled, one (a large one) drew five such errors, all describes, and six drew none.
+
+## Verify
+
+Confirm the compiler ran on the intended files. Distinguish actual errors from documented tool limits.
+
+## Recover
+
+Resolve missing tooling or isolate a diagnostic. Leave uncompiled paths explicitly unverified.
+
+## Hand back
+
+Report compiler result, excluded files and outstanding org checks.

@@ -1,11 +1,25 @@
 ---
 name: screen-check
-description: The screen check (D164). It takes pictures of each main screen in Kvell's preview at computer, laptop and phone sizes and under a Salesforce-like header, scrolled top, middle and bottom where long, and compares them with the approved pictures kept in the repository; and the words check, which reads every screen on a made-up department's sheet for words that don't ask the sheet. Use to run the check, to read a failure, or to accept new pictures after a change that is meant to look different. GitHub runs it on every pull request (D168).
+description: Use after screen changes to compare rendered views with approved references and investigate differences.
 ---
 
 # The screen check
 
+## When to use
+
+Compare rendered screens against approved references.
+
+## Inputs
+
+Pinned browser, reference set, revision and relevant screen states.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Generate comparisons. Replace references only with explicit design approval.
+
+## Execute
 
 Tests can pass while a screen looks wrong. A list can slide under a pinned box, or columns can fall out of
 line. This check catches that kind of change. Every picture must match its approved one, or a person looks.
@@ -77,7 +91,7 @@ The approved pictures are in `approved/`. They are made on GitHub's Linux machin
 Chrome for Testing at the version in `approved/chrome-version.txt`, with its scroll bars hidden. Text is
 drawn in that machine's own fonts, so a picture taken on a Mac or Windows never matches them. A run's own pictures go to `.screen-check/` at the top of the repository, which git ignores.
 
-## 1. Run it
+### 1. Run it
 
 **Before a visual PR.** Once `screen-preview.yml` is on the default branch, push the candidate branch.
 From a clean checkout of its tip, launch `gh workflow run screen-preview.yml --ref "$(git branch --show-current)"`.
@@ -124,7 +138,7 @@ in Docker or a virtual machine, would match, but is too heavy for a shared compu
 To take only some screens while working, add `-- --only today,rooms`; it takes the screens whose names
 start so.
 
-## 2. Read a failure
+### 2. Read a failure
 
 1. Get the failed run's pictures into an empty folder outside the repository: the run's ID is in its
    address (`…/actions/runs/<id>`), then
@@ -152,7 +166,7 @@ computer's date, D255) at 8:00 AM New York time, reduced motion, no focus, no ca
 picture changes when nothing was changed, that is a fault in the check, not in Kvell. Report it rather
 than accepting it.
 
-### Moving to a newer Chrome
+#### Moving to a newer Chrome
 
 The Chrome on GitHub's Linux machine stays at the version in `approved/chrome-version.txt` until someone moves it,
 since a new version can draw text or edges a pixel differently, so many pictures change at once with
@@ -166,7 +180,7 @@ nothing changed in Kvell. To move it:
 3. If so, accept them all (section 3) in that pull request, naming the new version in it. If one screen
    is laid out differently, that is a real change: report it.
 
-### When GitHub's Linux machine changes
+#### When GitHub's Linux machine changes
 
 The job runs on GitHub's `ubuntu-26.04` machine, named in `ci.yml` rather than `ubuntu-latest`, so a newer
 Ubuntu never arrives by itself and fails every open pull request at once. GitHub still updates that
@@ -182,7 +196,7 @@ own, then steps 3 below. To tell:
    everywhere (letters, edges). If so, accept them all (section 3) in a pull request of their own with
    nothing else changed, naming the image version in it. If one screen is laid out differently, report it.
 
-## 3. Accept new pictures
+### 3. Accept new pictures
 
 The new approved pictures come from GitHub's matching preview or failed screen run, never from your own computer, so they match what
 GitHub's Linux machine draws. Only when every listed change is meant:
@@ -201,7 +215,7 @@ Never accept pictures just to make the check pass.
 Take them from GitHub's run: `npm run screens:accept` takes pictures on the computer it runs on, and
 GitHub's check fails on those.
 
-### A copy kept off GitHub
+#### A copy kept off GitHub
 
 A center's copy kept somewhere other than GitHub has no run to take pictures from, and GitHub's pictures
 won't match its own computer's. Pick one, and write the choice in the copy's `OUR-CHANGES.md`:
@@ -212,7 +226,7 @@ won't match its own computer's. Pick one, and write the choice in the copy's `OU
 - **Its own GitHub repository:** push the copy there; `.github/workflows/ci.yml` runs as it does here,
   and this section's steps hold.
 
-## 4. Add a screen
+### 4. Add a screen
 
 1. Add a line to `SCREENS` in `screens.mjs`:
    - its `name`;
@@ -227,7 +241,7 @@ won't match its own computer's. Pick one, and write the choice in the copy's `OU
    `pages` only if it must print to that many Letter pages (with `spare` for the room left at the foot), `text` for
    words that must show on paper. Push, and accept its `print-letter-` picture the same way.
 
-## 5. The words check (a strange sheet)
+### 5. The words check (a strange sheet)
 
 A screen can read right for early childhood and still not ask the department's sheet for its words. This check
 finds that (KIND-15). It builds its own copy of the preview over a made-up department whose every word is
@@ -253,3 +267,15 @@ never in any part's build.
 
 Door answers, connector answers and messages Kvell words are held to the same by Jest
 (`scripts/strangeAnswers.test.js`).
+
+## Verify
+
+Inspect differences at the required widths and confirm the words and layout checks ran.
+
+## Recover
+
+Distinguish rendering environment drift from a product regression. Rerun the failing case before accepting a change.
+
+## Hand back
+
+Link the differences and report which references, if any, were approved for replacement.

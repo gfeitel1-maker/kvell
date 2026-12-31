@@ -1,11 +1,25 @@
 ---
 name: add-protocol-statement
-description: Add or change a statement in Kvell's protocol (what happens, who is allowed where, what actions can be taken) together with the test that proves it. Use whenever Kvell's behaviour is added or changed.
+description: Use when adding or revising a behavior contract. Connect its identifier, implementation and executable checks.
 ---
 
 # Add a protocol statement
 
+## When to use
+
+Define a new behavior or revise an existing rule.
+
+## Inputs
+
+User decision, relevant protocol section, existing identifiers and an observable example.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Edit the applicable contract and checks. Keep implementation changes within the approved scope.
+
+## Execute
 
 Plain steps for any agent. The protocol is explained in `docs/protocol/README.md`.
 
@@ -59,3 +73,15 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
 **Coordinators of parallel work:** every brief that may add protocol statements, fix rounds
 included, names its own reserved range of numbers. Twice a round of parallel fixers without ranges
 picked the same number (SHOW-28, SHOW-93); a merge then has to renumber and fix the tests.
+
+## Verify
+
+Find the statement by ID and demonstrate a passing example and a counterexample the check rejects.
+
+## Recover
+
+Resolve duplicate or conflicting statements with the owner before treating the rule as settled.
+
+## Hand back
+
+Link the statement, executable check and any unimplemented behavior.

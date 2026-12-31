@@ -1,11 +1,25 @@
 ---
 name: run-kvell-cloud-here
-description: Run Kvell on Cloudflare on this Mac, with Cloudflare's local tool and a made-up center, to see a change working before it goes to a center's account. Use when building or checking cloudflare/; nothing is sent to Cloudflare.
+description: Use to rehearse the Cloudflare app locally on macOS with synthetic data.
 ---
 
 # Run Kvell on Cloudflare, on this computer
 
+## When to use
+
+Rehearse the Cloudflare app locally on macOS.
+
+## Inputs
+
+Pinned runtime, local Cloudflare dependencies, an unused port and synthetic data.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Use only the isolated local store and processes started for this rehearsal.
+
+## Execute
 
 For an agent or a builder with a shell and Node, in the kvell folder. What it promises is
 `docs/protocol/cloud.md`. Cloudflare's local tool runs the same Worker and Durable Object as
@@ -43,3 +57,15 @@ Cloudflare would, on this computer only; no account is needed and nothing leaves
    a time: change `KVELL_LOCAL_PERSON` and start it again with the same folder to be someone else, so that several have come. Then put its settings
    (`KVELL_MOVE`, later `KVELL_NEW_SUPER_ADMIN`) in `.dev.vars`, a line each, where the skill sends them to Cloudflare. The Worker's log is what the local tool prints.
 10. **Clean up.** Stop it and delete the folder, and `cloudflare/.dev.vars`.
+
+## Verify
+
+Open the local app, save a fictional change and check it after reload.
+
+## Recover
+
+Stop your local process. Preserve failed state separately before rebuilding a disposable store.
+
+## Hand back
+
+Report the local URL, fixture and reload result. Identify any remaining process.

@@ -1,11 +1,25 @@
 ---
 name: verify-kvell
-description: Drive Kvell's local Facilities web preview in Chrome after changes to week navigation, coverage eligibility, Undo or technician records.
+description: Use after Facilities preview changes to check week navigation, eligibility, Undo and technician records in local Chrome.
 ---
 
 # Verify Kvell
 
-## Launch
+## When to use
+
+Check a Facilities change in the local Chrome preview.
+
+## Inputs
+
+Isolated build, pinned tools, Chrome and a private evidence directory.
+
+## Allowed changes
+
+Write only temporary preview data and local evidence.
+
+## Execute
+
+### Launch
 
 Start at the repository root in an isolated checkout. Use the exact Node version in
 `.nvmrc`, installed root and Cloudflare dependencies, the pinned Rust toolchain
@@ -26,7 +40,7 @@ December 7, 2026 in New York using the screen check clock. `READY Facilities`
 means the browser rendered the expected five dates in the correct edition.
 The command tears itself down. Use separate checkouts for concurrent builds.
 
-## Doctor
+### Doctor
 
 Run the launch command again whenever the app looks wrong. Doctor reads the
 fresh UI without editing staffing. It checks Node, the navigated server URL,
@@ -34,7 +48,7 @@ Facilities identity, week length and first date. Require `PASS doctor` and a
 zero exit. Inspect the recorded checkout changes before attributing results
 to a revision. No existing browser or deployed site is used.
 
-## Drive
+### Drive
 
 ```sh
 node .cursor/skills/verify-kvell/drive.mjs all ../verify-proof
@@ -48,7 +62,7 @@ their restoration. Each journey also runs independently from the seeded home.
 This desktop smoke test does not establish mobile, hosted, shared-room,
 persisted installation, Salesforce or Windows behavior.
 
-## Evidence
+### Evidence
 
 Keep the printed run folder. Save the invocation, stdout, stderr and exit code
 in the private change record. Review `trace.jsonl` for revision, local changes,
@@ -59,7 +73,7 @@ its own GET-only site. Check for the JS and WASM reads, no external calls,
 and no writes. No delivery or provider APIs are exercised. For saved changes
 in a separate authorized installation require a fresh read after reopening.
 
-## Cleanup
+### Cleanup
 
 On normal exit or a failed assertion the driver closes only the browser and
 server it created and removes that run's scratch directory. Confirm
@@ -68,8 +82,20 @@ A nonzero exit or missing artifacts means incomplete proof. If interrupted,
 inspect the printed directory and exact profile ownership before cleanup.
 Never kill by process name or remove the proof folder.
 
-## Helpers
+### Helpers
 
 `drive.mjs` is the sole executable. The commands above run doctor and the
 complete mapped set. Rerun the affected feature after corrections and update
 its entry when navigation or seed requirements change.
+
+## Verify
+
+Compare week navigation, eligible coverage, Undo and technician records against the expected results below.
+
+## Recover
+
+Capture the failed step before cleanup. Fix missing prerequisites and repeat from a fresh fixture.
+
+## Hand back
+
+List the revision, viewport, failed journey and evidence location.

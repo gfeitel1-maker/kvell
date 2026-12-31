@@ -1,11 +1,25 @@
 ---
 name: move-over
-description: Move a center on Salesforce over to People and access, where super admins decide who opens which location, once and for good; and name a super admin again, or put the access records back, when they are lost. Use when a center with Kvell in Salesforce asks to move over, when a move stopped half way, or when no super admin can sign in any more.
+description: Use when migrating existing Salesforce locations to People and access on the same host.
 ---
 
 # Move a center on Salesforce over to People and access
 
+## When to use
+
+Migrate Salesforce locations to People and access.
+
+## Inputs
+
+Confirmed org, location membership, current sharing settings and recovery administrator.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Apply the agreed access migration within that org only.
+
+## Execute
 
 For any person or agent, working with whoever runs the center's Salesforce account. Before the move a location
 is open to every Kvell admin, to its owner, to people chosen, and to whoever holds the permission set
@@ -17,7 +31,7 @@ Salesforce org so far were check-only runs, which save nothing; the page and wha
 made-up center has to be moved for real first, in the org the Kvell project's owner says ("For the owner" in the design), by these steps.
 What is marked *(not seen yet)* is from Salesforce's own pages, and that rehearsal has to show it.
 
-## Before anything
+### Before anything
 
 **Two yeses, both in words, before step 4:** the center's, from someone who may decide it; and, until one real center has been
 moved, the Kvell project owner's too, for the rehearsal as well. Without both, stop here.
@@ -42,7 +56,7 @@ the line for them, signs in as them, answers for them or presses the yes.
 | **The account runner:** someone with both **Modify All Data** and **Manage Users**, as a System Administrator has | The whole move. It is for one person, and nobody else is shown it. They need Kvell Admin too, to open Kvell. Best an account that stays: Kvell's hourly check runs as whoever pressed the yes, and stops if that account is turned off *(not seen yet)* |
 | **The coming super admins,** each with Kvell Admin and an active account | To run access afterwards. Two are better than one: each can check the other |
 
-## Move it
+### Move it
 
 1. **Check what is there.** The org must have a Kvell that knows the move. That it has a class `KvellMove` doesn't show it: the versions
    just before have one that refuses. Whoever deployed it knows the commit: it is new enough if
@@ -100,7 +114,7 @@ the line for them, signs in as them, answers for them or presses the yes.
       `sf data query --target-org kvell --query "SELECT Title, FolderName, RunningUser.Name FROM Dashboard"`.
       For reports, open **Reports** and look at who is subscribed to those that show Kvell's records. Then press **I have looked**.
 
-## Check it
+### Check it
 
 1. The account runner reloads the page ("Check again" is there only while something is left): Kvell has nothing left to put right, and for each location as many open it as were to ("14 were to open it. 14 do.").
 2. A super admin opens **People and access**, in the list of screens. With one location and one admin it isn't in that list: it is in **Setup**, **Your Center**,
@@ -117,7 +131,7 @@ the line for them, signs in as them, answers for them or presses the yes.
    only to whoever adds it; that someone removed needs Kvell Admin given again before they can be let back in; "When every super admin is lost" below; and
    the warning about older versions. Report what was checked and what wasn't.
 
-## When it says no
+### When it says no
 
 | What is seen | Why, and what to do |
 |---|---|
@@ -138,7 +152,7 @@ runner's "Go on", or any super admin's "Put this right" in People and access, do
 **Something wrong after the move** is a super admin's to put right in People and access: let someone in who was left out, end what
 someone shouldn't open. The account runner can't, from their page.
 
-## When every super admin is lost
+### When every super admin is lost
 
 Only when none of them can sign in. Kvell checks it, and names who still can. The locations go on working meanwhile.
 
@@ -156,3 +170,15 @@ Only when none of them can sign in. Kvell checks it, and names who still can. Th
 **When the access records themselves are lost or can't be read,** everyone is refused everything. The account runner runs
 `KvellWayBack.putBack('riley@example.com');`, with the username of someone who could be named. It puts back Kvell's own copy, and does nothing while the records can be read.
 If the log says "The copy was behind", everyone in it came back as removed, and each is asked for again. If it says there is no copy, stop: whoever builds Kvell has to help.
+
+## Verify
+
+Test super admin access, an allowed location and a denied location after signing in again.
+
+## Recover
+
+Pause on unexpected access. Reconcile existing shares and follow the lockout steps before retrying.
+
+## Hand back
+
+Record migration stage, observed access boundaries and unresolved assignments.

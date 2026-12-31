@@ -1,11 +1,25 @@
 ---
 name: set-up-security
-description: Set up a center's Kvell security settings, one confirmed change at a time - the teacher form's private link, each location's own Kvell email address, and who oversees every location - on Salesforce or Cloudflare, then check them and replace them later. Use after Kvell is deployed for a center (deploy-to-org or put-kvell-on-cloudflare), when a center turns the form or forwarded mail on, or when a link, an address or an overseer has to be replaced.
+description: Use to review a center’s security settings and apply approved controls. Leave access and policy decisions to the owner.
 ---
 
 # Set up Kvell's security settings for a center
 
+## When to use
+
+Review and configure access and security controls.
+
+## Inputs
+
+Host, installation owner, current access, required roles and recovery contact.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Inspect first. Apply only approved controls and leave human decisions and sign-in to the owner.
+
+## Execute
 
 **Credit:** the requirement texts (the V entries) in [by-hand-requirements.json](by-hand-requirements.json) are copied,
 with credit, from [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS) (the OWASP Foundation). The API entries hold no
@@ -21,7 +35,7 @@ form key on Cloudflare). This skill strings together the steps already written i
 [put-kvell-on-cloudflare](../../../cloudflare/skills/put-kvell-on-cloudflare/SKILL.md) (steps 6, 7
 and "The teacher form"); where they say more, they win.
 
-## How to read the steps
+### How to read the steps
 
 - **[agent]** the agent runs it, with a shell and the `sf` or `wrangler` command line.
 - **[person]** only a person can do it: a sign-in, a Setup screen with no command, or choosing who
@@ -33,7 +47,7 @@ and "The teacher form"); where they say more, they win.
 - Putting a public form online, and who may oversee, are the center's decisions (and, for the
   builders' own org, the project's owner's too). The agent never decides them.
 
-## Rules for this skill
+### Rules for this skill
 
 1. **No secret is written down.** A form key, a full Kvell email address or a token never goes in a
    file, a commit, a chat message, a ticket, or a URL that the agent's own log keeps. A key the
@@ -52,7 +66,7 @@ and "The teacher form"); where they say more, they win.
 5. **Kvell's own records change through Kvell.** A location's Kvell email address is typed in Kvell's
    Setup (so its history keeps it), never written with `sf data update`.
 
-## 1. Read the state first [agent]
+### 1. Read the state first [agent]
 
 Nothing changes in this section. Report what it found, in a short list, before step 2.
 
@@ -83,7 +97,7 @@ account):
    is (it is no longer read: section 4, step 7). The overseers' emails
    can't be read back from Cloudflare: ask the center's person who they set.
 
-## 2. Who oversees [person decides, agent sets]
+### 2. Who oversees [person decides, agent sets]
 
 **Skip this section, and check 4 of the checks, in a center moved over to People and access:** super admins decide there, in Kvell, and this permission
 opens nothing in Kvell. On Salesforce never give it there, to the account Kvell's email runs as either: it shows its holder every location in Salesforce's own pages, and
@@ -102,7 +116,7 @@ lets them change it there. Ask the center whether it was moved over. Moving one 
    `printf '%s' '<emails, separated by commas>' | CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret put KVELL_OVERSEERS`.
    The list isn't a secret, but it is kept only in Cloudflare, never in a file.
 
-## 3. Each location's own email address (Salesforce only)
+### 3. Each location's own email address (Salesforce only)
 
 Only for locations that use Kvell's email address: the same address takes requests admins forward
 and, where the location takes them, teachers' own mail (LEAVE-82). The service `Kvell_Requests` arrives with the
@@ -133,7 +147,7 @@ deploy; its addresses don't.
    location's admins only.
 5. **[agent] Check, a read:** step 1.3's query lists the location.
 
-## 4. The teacher form's private link
+### 4. The teacher form's private link
 
 Only when the center asks for the form, and only after the steps in deploy-to-org step 7 (1 to 3,
 the site and its guest) or put-kvell-on-cloudflare (steps 6 and 7) are done.
@@ -192,7 +206,7 @@ nothing is set in Cloudflare's settings for it:
    KVELL_FORM_KEY on account <id>; no form link changes", wait for the yes, then in `cloudflare/`:
    `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret delete KVELL_FORM_KEY`.
 
-## 5. Check it
+### 5. Check it
 
 Report each check as passed, failed, or not run (and why). A check not run is never a pass.
 
@@ -224,7 +238,7 @@ Report each check as passed, failed, or not run (and why). A check not run is ne
    pull request that accepted it). No scanner is part of this repository; without one, skip this
    check and say it was skipped and why.
 
-## 6. Replacing them later
+### 6. Replacing them later
 
 Replace a setting when it reached someone it shouldn't (a link shared beyond staff, a log or a shared
 computer that showed it, someone who left). Each is asked first, as above.
@@ -243,7 +257,7 @@ computer that showed it, someone who left). Each is asked first, as above.
   the person the full new list before the yes. On Salesforce, removing someone is the person's step
   in section 2.
 
-## 7. Run the hand checklist [agent reads, person looks]
+### 7. Run the hand checklist [agent reads, person looks]
 
 Some requirements live only in the center's own settings and habits. [checklist.md](checklist.md)
 lists them, one line per setting or habit, for the platforms the center uses (Salesforce, Cloudflare,
@@ -266,3 +280,15 @@ first as a separate change.
    why), then the fails first, each with the section of this skill or the setting that would fix it.
    The report holds no key, full Kvell email address or token, and goes to the person, not into
    this repository.
+
+## Verify
+
+Confirm intended access and denial independently. Verify a recovery administrator can still enter.
+
+## Recover
+
+Pause on accidental exposure or lockout. Use the host recovery procedure with the owner before changing further controls.
+
+## Hand back
+
+Provide a private list of verified controls, gaps and responsible people. Omit credentials.

@@ -1,11 +1,25 @@
 ---
 name: visual-design
-description: Kvell's visual design rules, with steps to follow and a checklist. Use when designing, building or reviewing any Kvell screen, panel, component or style change, when someone says a screen "feels flat" or "looks off", and before changing kvellStyles.css.
+description: Use before designing or reviewing a Kvell screen, its content hierarchy, controls or interaction states.
 ---
 
 # Designing and reviewing a Kvell screen
 
+## When to use
+
+Design or critique a screen and its interaction states.
+
+## Inputs
+
+User task, approved visual references and supported viewport sizes.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Keep critique read-only. Implement only the approved design scope.
+
+## Execute
 
 Kvell is a work tool. An early childhood admin team keeps it open all day to see which rooms are covered and to fix the ones that aren't. Every visual choice serves one question: can the admin see what needs them and act on it without hunting? Familiar beats clever. The grid is the crown jewel (D71) and the place to make one deliberate move. Everything else stays calm and consistent.
 
@@ -24,7 +38,7 @@ Settled decisions come before this skill. Read `wiki/decisions.md` first. The ru
 
 If this skill and a decision disagree, the decision wins: fix this file in the same change.
 
-## Steps
+### Steps
 
 1. **Name the job.** Write one sentence: who uses this screen, what they decide on it, and what they do next. If you can't, stop and read the spec (`wiki/product/spec.md`).
 2. **Lay out the shell before the details.** The order is fixed:
@@ -57,7 +71,7 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
    - Did a rule here produce a bad result?
    Add the first kind to the checklist, or better, to `scripts/styles.test.js`. Fix the second kind in this file. Note both in the change description. When a mistake happens twice, it becomes a check.
 
-## Principles
+### Principles
 
 - **Calm by default, loud only where something is wrong.** A covered room should be quiet. A room that is short should be the most visible thing on the screen. If everything is emphasised, nothing is.
 - **Hierarchy comes from weight, tone and spacing, not size alone.**
@@ -73,11 +87,11 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
 - **Use the same pattern for the same kind of thing on every screen** (D68). If something works differently on two screens, one of them is wrong.
 - **Nothing relies on colour alone.** Every coverage mark has colour, a pattern or outline, and words (visible count, hover text and screen-reader text).
 
-## Tokens (all in kvellStyles.css)
+### Tokens (all in kvellStyles.css)
 
 This table names only tokens that exist; the full catalogue with every use is `skills/design/styling-conventions/SKILL.md`, and `scripts/styles.test.js` fails a token used but not defined. To add one, add it to `:host` in kvellStyles.css with a comment naming the decision it serves, then to both skills.
 
-### Spacing (4px base)
+#### Spacing (4px base)
 | Token | Size |
 |---|---|
 | `--kv-space-1` | 4px |
@@ -94,12 +108,12 @@ Use them like this:
 - Between the page header and the content: 24px.
 - Above a new section heading: 24px, more than below it.
 
-### Row heights
+#### Row heights
 - Rows are 40px by default and 32px in compact mode.
 - Header rows match the rows they head.
 - Never mix row heights in one list.
 
-### Type
+#### Type
 Use one sans family, the system stack already in `--kv-font`, which is Segoe UI on the centers' Windows machines. The scale steps up by about 1.2:
 
 | Token | Size | Used for |
@@ -115,14 +129,14 @@ Use one sans family, the system stack already in `--kv-font`, which is Segoe UI 
 - Never go below 0.75rem.
 - No all-caps labels, and no letter-spacing tricks.
 
-### Radii
+#### Radii
 - `--kv-radius` (12px) for cards and panels (D46).
 - `--kv-radius-small` (8px) for buttons, inputs and chips.
 - `--kv-radius-mark` (4px) for grid stretches and small marks.
 - Fully round (999px) only for count badges and the Today pill.
 - Nested shapes use a smaller radius than the shape around them.
 
-### Elevation
+#### Elevation
 | Level | Look | Used for |
 |---|---|---|
 | 0, sunken | `--kv-well`, no shadow | the grid's background, the panel area, a segmented control's track |
@@ -135,7 +149,7 @@ Use one sans family, the system stack already in `--kv-font`, which is Segoe UI 
 - Never raise something just to group it. Use spacing or a border instead.
 - Hover uses either a tint or a lift, never both.
 
-### Colour roles
+#### Colour roles
 Every colour comes from the grey, the white or the blue.
 
 | Role | Token | Value |
@@ -158,7 +172,7 @@ Blue tints, mixed from the one blue (never a fourth colour):
 
 The one restrained accent for problems is deep blue plus the diagonal pattern plus an icon. D59 and D62 rule out a fourth colour.
 
-### Motion
+#### Motion
 | Token | Duration | Used for |
 |---|---|---|
 | `--kv-motion` | 160ms | hover, press, colour and routine state changes |
@@ -171,7 +185,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
 - Things the admin does dozens of times an hour, like hovering stretches or moving through rows, change colour only and never move.
 - Under reduced motion, drop movement but keep colour and opacity changes.
 
-## Kvell's logo (D173)
+### Kvell's logo (D173)
 
 Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", drawn as paths (no font), in
 `--kv-blue` and `--kv-ink`, on a clear background.
@@ -197,7 +211,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
 - **Not done yet:** `Kvell.exe`'s own icon (the program file and its black window) is still Node's: setting
   it needs a tool that edits a Windows program's resources, which isn't on the builders' computers.
 
-## Components
+### Components
 
 - **Button (D45):**
   - Main: solid blue with white text. Secondary: white with a blue outline.
@@ -232,7 +246,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
   - There is a current-time line on today.
   - No teacher names on the day's board, and no legend.
 
-## Where details open: the one rule
+### Where details open: the one rule
 
 **Choosing a thing opens its details in the right-hand panel. A quick question about one line is asked on that line. Going somewhere else is a link.**
 
@@ -248,7 +262,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
 - **Narrow windows:** below 1180px the panel becomes an overlay drawer from the right (overlay elevation). It never drops below a long list.
 - **Setup's sections are tabs in its top bar** (`kv-tabs`, D226). Choosing a thing to change in a section, such as a message's wording, opens it in the side panel.
 
-## States (every interactive thing)
+### States (every interactive thing)
 
 - **Default.**
 - **Hover:** a tint, or a lift for cards and buttons.
@@ -269,7 +283,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
   - text 30% longer (a center's renamed words, D48)
   - 200% zoom
 
-## Writing
+### Writing
 
 - Use Kvell's words (D48): room, age group, ratio, nap, teacher, cover, under. Use the same word for the same thing on every screen. No synonyms.
 - Buttons are a verb plus an object. Never OK, Submit or Yes. A destructive button names the thing and what happens to it.
@@ -279,7 +293,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
 - No absence reasons on the grid or in Assign cover (D25).
 - Kvell never suggests who should cover (D23).
 
-## Anti-patterns (reject on sight)
+### Anti-patterns (reject on sight)
 
 - **Settled-rule violations:**
   - an accent bar on one edge of anything (D73)
@@ -316,7 +330,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
   - click areas under 24px
   - more than one main button per card
 
-## Review checklist (answer each with evidence: a screenshot or a test)
+### Review checklist (answer each with evidence: a screenshot or a test)
 
 1. Is every settled rule above respected? Name each decision checked.
 2. Does the squint test hold, with exactly one loudest element, and is it the right one?
@@ -334,7 +348,7 @@ Kvell's own logo, never a center's brand: the blue "k" mark beside "kvell", draw
 
 Report what was checked, what failed and what was not checked. A check that didn't run is reported as not checked, never as a pass.
 
-## Sources (read, adapted in Kvell's own words; nothing copied or installed)
+### Sources (read, adapted in Kvell's own words; nothing copied or installed)
 
 - **Impeccable**, Paul Bakaus. https://github.com/pbakaus/impeccable and https://impeccable.style/slop. Apache License 2.0. Used for:
   - the Operate mode (familiarity, a signature move)
@@ -354,3 +368,15 @@ Report what was checked, what failed and what was not checked. A check that didn
 - **Cloudscape split view**, https://cloudscape.design (© AWS); **PatternFly primary-detail and drawer**, https://www.patternfly.org (copyright only); **Carbon data table**, https://carbondesignsystem.com (copyright only). Used for the side-panel rule, push rather than overlay, and row heights.
 - **GOV.UK Design System**, error summary and error message. https://design-system.service.gov.uk. Open Government Licence v3.0. Used for error wording and the error summary.
 - **FullCalendar**, https://fullcalendar.io/docs (resource views marked Premium), and **Schedule-X**, https://github.com/schedule-x/schedule-x (MIT). Used for the now line, business-hours shading, and stronger hour lines.
+
+## Verify
+
+Drive the key task by touch and keyboard. Inspect empty, loading, error and success states at both widths.
+
+## Recover
+
+If the design obscures the next action, isolate the failing state and compare with the last accepted design.
+
+## Hand back
+
+Show the compared views, observed friction and design choices still open.

@@ -1,6 +1,7 @@
 # Your copy of Kvell
 
-Give this page to the person or AI helping you. Start with **Set up**, **Maintain** or **Recover**.
+Give this page to the person or AI helping you. [Choose a task](skills/README.md#choose-the-next-action)
+or go directly to [Set up](#set-up), [Maintain](#maintain) or [Recover](#recover).
 After handover your organization runs, secures and changes this copy. It can diverge.
 No update service, builder account, private wiki or particular AI is required.
 
@@ -250,6 +251,16 @@ The example reuses eight weeks of fictional Camp records. Installed permissions 
 mapping require a separate host review.
 
 ## Maintain
+
+| When | Check | If it fails |
+| --- | --- | --- |
+| At each handoff | Compare the running build, enabled departments and responsible administrator with the private record | Reconcile differences before changing the installation |
+| When staff or responsibilities change | Review pending assignments and verify access and denial where supported | Restrict access and review future work with the owner |
+| Before an update | Review local changes, dependencies, migrations and the last successful restore | Rehearse on an isolated copy before rollout |
+| After an update or restart | Read a saved schedule, verify access and check an affected workflow | Pause affected writes and follow [Recover](#recover) if state is uncertain |
+| On the owner’s maintenance schedule | Check dependency advisories, backup freshness and recovery contacts. Rehearse a restore | Record gaps and agree on a repair and retest date |
+
+Use the owner’s approved maintenance schedule. This guide starts no automatic updates.
 
 Start with [change a center's copy](skills/change/change-kvell/SKILL.md) and the [behavior contract](docs/protocol/README.md).
 Check settings before editing. Protect local work and compare the running version with the record.

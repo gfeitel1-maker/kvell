@@ -1,11 +1,25 @@
 ---
 name: private-locations
-description: Make the locations in a Salesforce org that already has Kvell private (ACCESS-42), once, without locking anybody out. Use for the first deploy that makes Kvell_Center__c Private, or when a deploy's tests fail saying Salesforce doesn't keep locations private yet.
+description: Use when restricting Salesforce location visibility to authorized people and checking denied access.
 ---
 
 # Make locations private in an org that already has Kvell
 
+## When to use
+
+Restrict Salesforce location visibility.
+
+## Inputs
+
+Verified org, existing locations, approved membership and an authorized recovery user.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Change the specified sharing model, permissions and location shares only.
+
+## Execute
 
 **An org with no Kvell needs none of this**, a center's live ("production") one included: its locations
 are private from the start and Kvell shares the first as it is made, so `deploy-to-org` steps 1 to 5 are all.
@@ -83,3 +97,15 @@ step 3's script ran before that had finished, and its share was still there afte
 all 155 tests, and the separate run 165 of 165. Not checked yet: a production org; installing Kvell as an
 unmanaged package; a person opening the screens; and that the script may run in step 3 as anyone but a
 Salesforce administrator.
+
+## Verify
+
+Verify allowed and denied reads using separate accounts. Compare the resulting shares against approved membership.
+
+## Recover
+
+If visibility is wrong, pause rollout and reconcile the affected grants with the owner before proceeding.
+
+## Hand back
+
+Report the sharing model, tested roles and remaining access risks.

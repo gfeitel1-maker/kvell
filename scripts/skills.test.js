@@ -186,3 +186,38 @@ test('every path to a skill, anywhere in Kvell, leads somewhere', () => {
     }
     expect(lost).toEqual([]);
 });
+
+test.each([...all, '.cursor/skills/verify-kvell'])('%s gives an assistant a complete task from trigger through handoff', (skill) => {
+    const text = read(skill, 'SKILL.md');
+    const sections = ['When to use', 'Inputs', 'Allowed changes', 'Execute', 'Verify', 'Recover', 'Hand back'];
+    const body = text.replace(/^```[^\n]*\n[\s\S]*?^```\s*$/gm, '');
+    expect(headings(body)).toEqual(sections);
+    const steps = body.split(/^## .+$/m).slice(1).map((part) => part.trim());
+    for (const step of steps) {
+        expect(step).toMatch(/[a-z]{3}/i);
+        expect(step).not.toMatch(/^(?:todo|tbd|n\/a)\b/i);
+    }
+    expect(new Set(steps).size).toBe(sections.length);
+});
+
+test('the owner task map routes each job to the correct procedure and existing heading', () => {
+    const routes = [
+        ['Set up a new installation', '../OWNER.md#set-up'],
+        ['Pick departments or connect storage', '../OWNER.md#choose-independent-departments'],
+        ['Change who can see or assign', '../OWNER.md#organization-and-permissions', 'deliver/set-up-security/SKILL.md'],
+        ['Run today’s schedule', 'use/README.md'],
+        ['Customize, upgrade or maintain', '../OWNER.md#maintain'],
+        ['Restore, move or reopen', '../OWNER.md#recover']
+    ];
+    const map = read('skills', 'README.md').split('\n');
+    for (const [task, ...links] of routes) {
+        const rows = map.filter(line => line.startsWith('| ' + task + ' |'));
+        expect(rows).toHaveLength(1);
+        expect(Array.from(rows[0].matchAll(/\]\(([^)]+)\)/g), match => match[1])).toEqual(links);
+        for (const link of links) {
+            const [file, anchor] = link.split('#');
+            const procedure = read('skills', file);
+            if (anchor) expect(headings(procedure).map(h => h.toLowerCase().replaceAll(' ', '-'))).toContain(anchor);
+        }
+    }
+});

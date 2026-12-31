@@ -1,20 +1,37 @@
 ---
 name: operate-kvell
-description: Operate Kvell (a teacher coverage planner) as its admin through Kvell's connector, by MCP or the command line. Use when someone asks an assistant to read a day's coverage, a teacher's or room's week, time off requests or messages to send, or to record an absence, assign or remove a cover, accept or set aside a request, or send messages.
+description: Use for authorized Salesforce connector requests to read coverage, staff weeks, time off, messages or history, or record absences, assign cover, decide requests and send approved messages.
 ---
 
 # Operate Kvell through its connector
 
+## When to use
+
+Run a Salesforce scheduling task for a signed-in admin.
+
+## Inputs
+
+Confirmed org, authorized role, selected location and date, and the person’s requested action.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
 
-You act as the signed-in admin, with exactly their access, through the Salesforce CLI's own login
-(alias `kvell` unless the person names another; set `KVELL_ORG` to change it). You never hold a
-token. Kvell's protocol for this is `docs/protocol/api.md`.
+## Allowed changes
 
-The connector reaches Kvell in Salesforce only. Kvell on one computer (Kvell.exe) and Kvell on Cloudflare have no
-connector yet: say so, and that the person does it on Kvell's own screens there.
+Use only the requested connector action. The person chooses cover and confirms protected changes.
 
-## Connect
+## Execute
+
+Confirm the installation and the signed-in admin’s scope. The connector supports
+Salesforce only. For other hosts use the authorized app screens. For an installed
+department’s permissions use [the owner guide](../../../OWNER.md#organization-and-permissions).
+
+Before any connector call, verify the owner’s org alias against the installation
+record. Set `KVELL_ORG` explicitly in the CLI process or MCP server environment.
+Restart an existing server after changing its target. If unset, the connector falls
+back to `kvell`. Stop if the target cannot be verified. The owner signs in and keeps
+the token private. See [the protocol](../../../docs/protocol/api.md).
+
+### Connect
 
 - **MCP:** add the server `node <Kvell's folder>/salesforce/connect/kvell-mcp.mjs` (stdio). Its instructions
   carry the golden rules below.
@@ -22,9 +39,9 @@ connector yet: say so, and that the person does it on Kvell's own screens there.
   `npm run -s kvell -- help` lists every tool. Same names and inputs as MCP (`first_day` is
   `--first-day`).
 - If Salesforce can't be reached, the answer says how the person signs in again
-  (`sf org login web --alias kvell`). The person signs in themselves; never type a password.
+  (`sf org login web --alias <confirmed-alias>`). The person signs in themselves; never type a password.
 
-## The tools
+### The tools
 
 Reads: `read_day`, `read_teacher_week`, `read_room_week`, `read_cover_options`, `read_time_off`,
 `read_messages_to_send`, `read_history`. Changes: `record_absence`, `assign_cover`,
@@ -34,7 +51,7 @@ says what its answer is and is not; read it before you rely on an answer.
 Names are the center's exactly ("Ana Example", "Infants 3"). Dates are `2026-12-08`, `today` or
 `tomorrow`, on the center's clock. Times are `09:30`, on five-minute marks.
 
-## Never do these silently
+### Never do these silently
 
 1. **Show problems; never resolve them out of sight.** A room short, a refusal, a cover that fills
    nothing: tell the person in Kvell's words. A refusal is theirs to decide on, not a puzzle to
@@ -69,14 +86,26 @@ Names are the center's exactly ("Ana Example", "Infants 3"). Dates are `2026-12-
     name as Kvell has it; without it the answer lists them and nothing is done. Ask the person
     which. Each location's teachers are its own, even two of the same name.
 
-## What the connector won't do
+### What the connector won't do
 
 Undo, remove an absence, put someone in an absent teacher's place for the day (This week does it),
 change rooms, teachers, usual schedules or settings, set a message's text, "Don't send", or accept
 a request that changes an earlier one. Say so, and point the person to
 Kvell's own screen for it.
 
-## Testing it
+### Testing it
 
 Never run a change against a real center to try the connector. Its tests stand Salesforce in:
 `npx sfdx-lwc-jest -- --maxWorkers=1 connect`. A read (`read_day`) is safe to try.
+
+## Verify
+
+Read the affected day, request or message state again. Confirm the intended change occurred once.
+
+## Recover
+
+After a timeout check saved state first. Pass refusals through and never repeat an uncertain send.
+
+## Hand back
+
+Summarize the outcome, unresolved coverage and any decision still needed without disclosing private absence details.

@@ -1,11 +1,25 @@
 ---
 name: type-a-screen
-description: The types Kvell's screens share and the rules the checker holds them to, plus same-code.mjs, which shows what Salesforce is sent is the same code as before. Use when a screen needs a shared type, or to show a change moves no code.
+description: Use when defining or reviewing shared screen types and contracts.
 ---
 
 # Types for the screens, and the same-code check
 
+## When to use
+
+Define or tighten shared screen types.
+
+## Inputs
+
+Screen callers, data contracts and a working baseline.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Change type declarations and their uses while preserving runtime behavior.
+
+## Execute
 
 Screens are written in TypeScript ([write-a-screen-in-typescript](../write-a-screen-in-typescript/SKILL.md)); this skill keeps what is
 shared between them and the check that compares code.
@@ -25,3 +39,15 @@ shared between them and the check that compares code.
    Without `--copy` it compares the files the branch changes in the deploy folders with the base's, and ends "Comments only." when only
    comments changed. Either is written on the pull request, and neither replaces the Salesforce dry run, which every pull request that
    changes what Salesforce deploys needs (`CLAUDE.md`).
+
+## Verify
+
+Run the strict type checker and verify existing callers still accept valid inputs and reject invalid ones.
+
+## Recover
+
+Trace each mismatch to the producer or consumer. Keep the existing contract until the disagreement is resolved.
+
+## Hand back
+
+List the types, affected screens and remaining mismatches.

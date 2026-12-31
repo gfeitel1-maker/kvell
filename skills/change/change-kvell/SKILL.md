@@ -1,20 +1,34 @@
 ---
 name: change-kvell
-description: Understand a center's own copy of Kvell and change it safely. Use when someone at a center asks how their Kvell works, what they have changed in it, for a change of their own, or for a newer version of Kvell that keeps their changes. A backup, or a move to another place, is move-kvell's.
+description: Use when maintaining, upgrading or customizing a delivered copy. Preserve local changes and verify recovery before rollout.
 ---
 
 # Understand and change a center's own Kvell
 
+## When to use
+
+Maintain an independently owned installation.
+
+## Inputs
+
+Owner record, running version, local history, desired outcome and recovery point.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Work on an isolated copy. Keep the owner’s local changes and release authority intact.
+
+## Execute
 
 For any AI tool with a shell, working for a center on its own copy of Kvell. The person may not be
 a programmer: say what a change means for the people planning the day, and leave the code out of it
 unless they ask.
 
-To use Kvell rather than change it (read the day, assign a cover), use `skills/use/operate-kvell`; to
-back it up or move it, `skills/move/move-kvell`.
+Try an existing setting first. For schedule work use [daily operations](../../use/README.md).
+For a move or restore start with [recovery](../../../OWNER.md#recover).
 
-## 1. Find out what you have
+### 1. Find out what you have
 
 1. Open [the owner guide](../../../OWNER.md) in the delivered source and check the installation record.
    Confirm the running host and the intended target. If the source has no history, keep a verified
@@ -39,7 +53,7 @@ back it up or move it, `skills/move/move-kvell`.
    `node salesforce/skills/deploy-to-org/deploy-copy.mjs make <folder C>` and `git diff --no-index <folder B>/core/screens/lwc/<name>/<name>.js <folder C>/core/screens/lwc/<name>/<name>.js`
    must show nothing (the `.ts`, erased, is what Salesforce has).
 
-## 2. Understand it
+### 2. Understand it
 
 Read in this order, as far as the question needs. Answer from these and the code, never from a guess.
 
@@ -80,12 +94,12 @@ How it fits together, in five lines:
 Files that mention a `wiki` folder mean notes kept by Kvell's builders. They don't come with the code;
 skip that step.
 
-## 3. See whether it needs a change at all
+### 3. See whether it needs a change at all
 
 Much is already a setting: hours, ratios, rooms, the center's words, absence reasons, messages'
 wording, locations, all in Kvell's Setup. If a setting does it, say where it is and stop.
 
-## 4. Make the change
+### 4. Make the change
 
 Work this way throughout, whoever makes the change. A practice named in brackets is also a skill some
 AI tools have: if yours has it, use it for that part; if not, the line itself is the practice.
@@ -159,9 +173,13 @@ AI tools have: if yours has it, use it for that part; if not, the line itself is
    the statements (`OURS-3`) and the main files. Commit it with the change.
 10. Carry it to every part it belongs in: [update-every-part](../update-every-part/SKILL.md).
 
-## 5. Put it where the center runs Kvell
+### 5. Put it where the center runs Kvell
 
 First confirm the exact target, an independent backup and explicit owner approval for this release.
+For an `--install` edition use the owner’s host and [storage contract](../../../OWNER.md#persist-an-independent-installation).
+Rehearse the upgrade and [rollback](../../../OWNER.md#recover) against isolated storage.
+Verify a saved change after restart and check denied access before switching.
+The platform steps below apply to the corresponding packaged editions.
 
 - **One computer:** build Kvell.exe again (`windows/skills/build-windows-program`) and give the
   center the new one; their file stays where it is.
@@ -181,7 +199,7 @@ First confirm the exact target, an independent backup and explicit owner approva
 5. To take it back: `git revert <its commit>`, then deploy again. A new field is left where it is;
    removing one removes what people typed in it.
 
-## 6. Take a newer Kvell, keeping their changes
+### 6. Take a newer Kvell, keeping their changes
 
 Only if the owner requests an available external version. Routine maintenance does not require one.
 
@@ -197,3 +215,15 @@ Only if the owner requests an available external version. Routine maintenance do
    keep up. Say so in `OUR-CHANGES.md`.
 5. Check and deploy as above. Every `OURS` test must still pass: that is what says their changes
    came through.
+
+## Verify
+
+Repeat the requested task and a neighboring workflow. Verify saved state after restart and compare access.
+
+## Recover
+
+On drift or data uncertainty, pause writes and follow [recovery](../../../OWNER.md#recover) before switching versions.
+
+## Hand back
+
+Update the private change record with the revision, behavior, checks, rollback point and outstanding decisions.

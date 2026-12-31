@@ -1,11 +1,25 @@
 ---
 name: run-kvell-here
-description: Start Kvell on one computer from its source, with a made-up center, to see a change working or try a morning without Salesforce. Use when building or checking Kvell on one computer (windows/); a center uses Kvell.exe instead (build-windows-program).
+description: Use to run and test the single-computer edition from source with a local data file.
 ---
 
 # Run Kvell on this computer, from its source
 
+## When to use
+
+Run the single-computer edition from source.
+
+## Inputs
+
+Pinned Node, dependencies, a free local port and isolated synthetic storage.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Start a local instance and change only disposable test records.
+
+## Execute
 
 For an agent or a builder with a shell and Node, in the kvell folder. What it promises is
 `docs/protocol/desktop.md`.
@@ -35,3 +49,15 @@ For an agent or a builder with a shell and Node, in the kvell folder. What it pr
 
 Its automatic tests: `npm run -s windows:build`, then `node --no-warnings --test windows/server.test.mjs` (the file and the server; unbuilt, Kvell says to build first)
 and `npx sfdx-lwc-jest -- --maxWorkers=2 core/door` (each call the screens make).
+
+## Verify
+
+Open the local address and verify a synthetic edit after restarting with the same test storage.
+
+## Recover
+
+Check the port and selected file before restarting. Stop only the process you launched.
+
+## Hand back
+
+Return the launch command, test storage location, restart result and cleanup status.
