@@ -51,22 +51,23 @@ import { previewForm, keyIn, FORM_BY, FORM_NAME } from './previewForm';
 
 // Only the two reviewed synthetic identities can be selected in a combined public build.
 // Only an explicit installation supplies this adapter. A URL can never select another saved center.
-const storage = import.meta.kvellInstalled === true ? await globalThis.kvellOpenStorage('eclc') : null;
-const example = storage ? 'demo' : new URLSearchParams(window.location.search).get('center');
+const installed = import.meta.kvellInstalled === true;
+const storage = installed ? await globalThis.kvellOpenStorage('eclc') : null;
+const example = installed ? null : new URLSearchParams(window.location.search).get('center');
 const accessAs = !TRIAL || (COMBINED && example === 'access') ? accessPerson(example) : null;
 const moving = TRIAL ? null : moveKey(new URLSearchParams(window.location.search).get('center'));
 const joinedAs = !TRIAL || (COMBINED && example === 'joined-both') ? joinedPerson(example) : null;
 const ME = accessAs ?? joinedAs ?? (moving ? 'dana' : 'preview-you');
 const JORDAN = 'preview-jordan';
-const PEOPLE = { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
+const PEOPLE = installed ? { [ME]: 'You' } : { [ME]: 'You', [JORDAN]: 'Jordan', 'preview-casey': 'Casey Example' };
 const several = example === LOCATIONS_KEY;
-const key = centerKey(example);
+const key = installed ? null : centerKey(example);
 // D255: today is the computer's own date, as a center's Kvell takes its own. Outside the trial, ?today=2026-12-07 fixes
 // it instead, so the tests and the screen check see the same day on every run. The example centers' made-up records are
 // placed from the day shown: today, or on a closed day the next open one, where the frame goes ("Not open today").
 const TODAY = todayAsked() ?? localToday();
 const SHOWN = shownDay(TODAY);
-if (!storage) showPicker(key);
+if (!installed) showPicker(key);
 const started = performance.now();
 // The rules are made ready before anything is built or shown, as the frame in Salesforce waits for them
 // with its first read of the records (kvellRules): the preview's center asks them as it is set up.
@@ -86,9 +87,9 @@ try {
 const NOW = TODAY === localToday() ? Date.now() : Date.parse(`${TODAY}T17:00:00Z`);
 const kept = accessAs ? accessCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : joinedAs ? joinedCenter(SHOWN, NOW, new URLSearchParams(window.location.search).get('center')) : !TRIAL && moving ? moveCenter(moving, SHOWN, NOW) : null;
 const places = kept ? kept.data : several ? exampleLocations(SHOWN) : null;
-const data = places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
+const data = installed ? toCenterData({}) : places ? places[0].data : !TRIAL && new URLSearchParams(window.location.search).get('center') === 'thirty-rooms' ? thirtyRoomFixture(SHOWN) : exampleCenter(key, SHOWN);
 const alone = !TRIAL && new URLSearchParams(location.search).get('screen') === 'year';
-const earlier = storage ? [] : earlierToday(data); // newest first: made before the page opened
+const earlier = installed ? [] : earlierToday(data); // newest first: made before the page opened
 let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
 if (alone) {
     // A few special days already on the calendar, so the year shows its marks (invented).

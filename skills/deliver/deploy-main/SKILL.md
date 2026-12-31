@@ -1,18 +1,32 @@
 ---
 name: deploy-main
-description: Merge a pull request into Kvell's main, then put main's head live on the builders' own places (the Salesforce org, Kvell on Cloudflare and the trial site) and report what is running. Use after a pull request's checks and review are done, and whenever main has changed and the builders' own places should run it. A center's own Kvell is build-to-order's.
+description: Use for an approved builder release of main to the named builder targets. Excludes owner installations and the combined preview.
 ---
 
 # Merge, then put main live
 
+## When to use
+
+Release main to explicitly authorized builder targets.
+
+## Inputs
+
+Reviewed commit, required checks, named destinations and prior versions.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Merge or publish only the stages and targets authorized for this run. Exclude the combined preview.
+
+## Execute
 
 For the builders' own places only: the Salesforce org with CLI alias `kvell`, Kvell on Cloudflare
 (the Worker `kvell`) and the trial site (the Worker `kvell-try`), both on the builders' own Cloudflare
 account. A center's own org, account or computer is [build-to-order](../build-to-order/SKILL.md)'s (there, its alias replaces `kvell` and every `deploy-copy.mjs` command gets `--other-org`: it refuses any alias but `kvell` without it).
 Run from the kvell folder, one heavy job at a time on a shared computer.
 
-## 1. Merge
+### 1. Merge
 
 1. **Every check has passed on the pull request's latest commit.** `gh pr view <number> --json
    headRefOid,mergeable` gives the head; `gh pr checks <number>` must show every check passed for it.
@@ -32,7 +46,7 @@ Run from the kvell folder, one heavy job at a time on a shared computer.
    `gh run list --branch main --limit 3`, then `gh run watch <id> --interval 60 --exit-status`, which
    reads it once a minute and ends when it does. Put nothing live until it has passed. Note main's head (`git fetch origin && git rev-parse origin/main`).
 
-## 2. Salesforce: the `kvell` org
+### 2. Salesforce: the `kvell` org
 
 Compare main's head with the commit last put on the org (the last report of this skill), not only
 with this merge: `git diff --name-only <last deployed commit> origin/main -- salesforce/force-app
@@ -55,7 +69,7 @@ checkout of main's head:
 5. **Open the real screens** after a change to the doorway to the rules or the frame (deploy-to-org,
    step 6). Otherwise say they weren't opened.
 
-## 3. Kvell on Cloudflare: the builders' own app
+### 3. Kvell on Cloudflare: the builders' own app
 
 1. `(cd cloudflare && npm install)` once, then `npm run cloudflare:build`; in `cloudflare/`,
    `npx wrangler deploy --dry-run` ends without an error.
@@ -73,7 +87,7 @@ checkout of main's head:
 
 A deploy keeps the security settings (form keys, email addresses, overseers) as they were; to set or replace them, [set-up-security](../set-up-security/SKILL.md).
 
-## 4. The trial site
+### 4. The trial site
 
 1. `npm run trial:build`, then `node --no-warnings --test cloudflare/trial/trial.test.mjs`: all passing.
 2. In `cloudflare/`, `npx wrangler deploy --config trial/wrangler.jsonc --dry-run`, then, on the same
@@ -83,10 +97,22 @@ A deploy keeps the security settings (form keys, email addresses, overseers) as 
    `connect-src 'self'`. Open it: the title says only "Kvell (preview)" (D228), and it opens on the demo
    center. [put-trial-online](../../../cloudflare/skills/put-trial-online/SKILL.md), step 7, has the fuller check.
 
-## 5. Report
+### 5. Report
 
 Say, in one message: the pull request and the merge commit; main's head that was put live (the
 next run compares against it); for
 Salesforce, the deploy job id with its components and tests, and the separate Apex run's id and count
 (or "not affected"); the Cloudflare app's and the trial's version ids; the `302` and `200` checks; and
 what wasn't checked (for example, nobody signed in to the Cloudflare app, or the screens weren't opened).
+
+## Verify
+
+Compare each approved target with the merged revision and exercise its smoke checks.
+
+## Recover
+
+On a partial release, inspect actual versions and job IDs before retrying. Hold any target with uncertain state.
+
+## Hand back
+
+Give one result per approved target including version, checks and rollback status.

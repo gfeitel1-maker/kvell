@@ -151,6 +151,7 @@ try {
     console.log('READY Facilities');
     for (const action of [week,coverage,technicians]) if(journey==='all'||journey===action.name) await action();
     assert.deepEqual(problems,[]);
+    if (journey==='all') await (await import('../../../scripts/verify-blank.mjs')).verifyBlank(scratch);
 } catch (error) {
     record({error:error.message,problems});
     if (chrome) await capture('failure').catch(()=>{});

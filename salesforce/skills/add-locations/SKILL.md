@@ -1,11 +1,25 @@
 ---
 name: add-locations
-description: Move a Salesforce org that already has Kvell records to separate locations (D119), once. Use before the first deploy that includes the Center__c master-detail fields, when a deploy says "Cannot add master-detail relationship due to existing data rows".
+description: Use when converting an existing Salesforce installation to separate locations while preserving records.
 ---
 
 # Add locations to an org that already has Kvell records
 
+## When to use
+
+Separate existing Salesforce records into locations.
+
+## Inputs
+
+Verified org, owner-approved mapping, export and current schema state.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Change only the specified location relationships and migration metadata.
+
+## Execute
 
 Salesforce won't add a master-detail field to an object that already has records, but it will turn a
 lookup into one once every record has it filled. So: add the nine fields as lookups, fill them in,
@@ -82,3 +96,15 @@ What to expect after:
 Run once, on the kvell org, and it worked: the real deploy turned the nine lookups into master-detail and
 set the sharing in one go, with nothing to do by hand. 148 records were filled in, and one record in the
 recycle bin without a location didn't get in the way.
+
+## Verify
+
+Compare record counts by location and check that every intended record has the correct parent.
+
+## Recover
+
+If totals diverge, stop writes. Identify the last completed migration stage before resuming.
+
+## Hand back
+
+Record reconciled counts, outstanding relationships and the next authorized stage.

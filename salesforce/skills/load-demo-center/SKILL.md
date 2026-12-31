@@ -1,11 +1,25 @@
 ---
 name: load-demo-center
-description: Load one of Kvell's made-up example centers (the demo center, a 10-room school, by default, or the split-shift, large, messy, two-week-cycle or empty one) into a Salesforce org, so the Kvell tab has something to show. Use on an empty org after deploying Kvell.
+description: Use to seed a verified Salesforce demo target with fictional center data. The loader requires the kvell alias.
 ---
 
 # Load an example center into an org
 
+## When to use
+
+Seed an authorized Salesforce demo org.
+
+## Inputs
+
+Verified synthetic org behind the fixed alias, chosen fixture and prior load state.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Create fictional demo records only in the verified target.
+
+## Execute
 
 Plain steps for any agent with a shell, Node and the Salesforce CLI (`sf`). The org is the one with
 CLI alias `kvell`; Kvell must already be deployed there, and the logged-in user given Kvell Admin
@@ -47,3 +61,15 @@ How it works: `core/preview/demoRecords.js` turns a center into records for `sf 
 `scripts/demoRecords.test.js` and `scripts/exampleCenters.test.js` prove the records, read back,
 plan every day of the week the same as the center itself (DATA-21). The loader has not yet been run
 against an org with the 10-room demo (D274); before it, only with the 30-room demo it replaced.
+
+## Verify
+
+Read the selected center and compare its room and staffing counts with the fixture.
+
+## Recover
+
+On partial load, inspect existing demo records before retrying. Do not duplicate or delete records to clear an error.
+
+## Hand back
+
+Report fixture key, resulting counts and any incomplete load.

@@ -1,11 +1,25 @@
 ---
 name: write-a-screen-in-typescript
-description: Write or change one of Kvell's screens (a Lightning web component under core/screens/lwc, or Salesforce's own kvellPart) in TypeScript, the only source a screen has, and show Salesforce is sent the same code. Use for every new screen and every change to one.
+description: Use when implementing a screen in TypeScript or converting an existing screen. Check generated output and behavior.
 ---
 
 # Write a screen in TypeScript
 
+## When to use
+
+Implement or convert a TypeScript screen.
+
+## Inputs
+
+Screen contract, current screen, build path and expected behavior.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Edit source and tests. Keep generated files in the build output.
+
+## Execute
 
 Every screen is a `.ts` file and its only source (D294, Greg: "Convert them all"; what the move cost and how it was proved is in
 `docs/engineering/tickets.md`, T30 to T32). There is no `.js` of a screen: one in any `lwc` folder (outside `__tests__`), even beside a
@@ -39,3 +53,15 @@ hooks. The checker (`npm run -s types`) reads the `.ts` itself.
    ([deploy-to-org](../../../salesforce/skills/deploy-to-org/SKILL.md), step 2), which every pull request that changes what Salesforce deploys needs (`CLAUDE.md`).
 9. **Carry it to every part** ([update-every-part](../update-every-part/SKILL.md)), opening the real screens. Report part by part: "changed
    and checked", "not affected", or "not carried yet, written in its sheet". A check not run is never called a pass.
+
+## Verify
+
+Check strict types and rendered behavior. For a conversion compare the emitted runtime code.
+
+## Recover
+
+If conversion changes behavior, separate that change and restore equivalence before continuing.
+
+## Hand back
+
+Report the screen, changed contract and build and browser evidence.

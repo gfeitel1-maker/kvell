@@ -560,3 +560,20 @@ test('DATA-74 a version that does not know one person may have several jobs is r
         assert.deepEqual(newer.queries, [], 'and nothing is asked for it');
     });
 });
+
+test('owner validation prints a report command for the same org', () => {
+    scratch((dir) => {
+        const bin = join(dir, 'bin');
+        put(dir, 'bin/sf', '#!/bin/sh\necho "$@"\n');
+        chmodSync(join(bin, 'sf'), 0o755);
+        put(dir, 'md/package.xml', '<Package/>');
+        const run = tool(['deploy', '--other-org', '-u=maple', '--metadata-dir', join(dir,'md'), '--dry-run', '--async'], {bin});
+        assert.equal(run.status, 0, run.stderr);
+        assert.match(run.stdout,/project deploy start .*--dry-run --async/);
+        const hint = run.stderr.match(/deploy-copy\.mjs (report .*?) \(the same/);
+        assert.ok(hint, run.stderr);
+        const report = tool(hint[1].replace('<id>', '0Af000000000001').split(' '), {bin});
+        assert.equal(report.status, 0, report.stderr);
+        assert.equal(report.stdout.trim(), 'project deploy report --job-id 0Af000000000001 --target-org maple');
+    });
+});

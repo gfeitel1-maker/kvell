@@ -1,11 +1,25 @@
 ---
 name: move-over-cloudflare
-description: Move a center on Cloudflare over to People and access, where super admins decide who opens which location, once and for good; and name a super admin again when all of them are lost. Use when a center with Kvell on Cloudflare asks to move over, when a move was left half way, or when no super admin can open Kvell any more.
+description: Use when migrating existing Cloudflare locations to People and access on the same host.
 ---
 
 # Move a center on Cloudflare over to People and access
 
+## When to use
+
+Switch existing Cloudflare locations to People and access.
+
+## Inputs
+
+Confirmed account, Worker, current access list, recovery contact and backup.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Migrate only approved locations and grants. Keep sign-in policy changes separate.
+
+## Execute
 
 For any person or agent with a shell and Node, in the kvell folder, working with whoever runs the center's
 Cloudflare account. Before the move a location is open to every admin, to its owner, to people chosen, and to
@@ -14,7 +28,7 @@ Kvell's screen People and access. The design is `docs/engineering/access-move.md
 `docs/protocol/access.md` (ACCESS-54 to ACCESS-77). **No real center has been moved.** The move has been
 rehearsed on a Mac with made-up centers; what that showed, and what it couldn't, is in the design, "What the rehearsal showed".
 
-## Before anything
+### Before anything
 
 **Two yeses, both in words, before step 3:** the center's, from someone who may decide it; and, until one real
 center has been moved, the Kvell project owner's too. Without both, stop here.
@@ -40,7 +54,7 @@ one of them, never answers for them, and never presses the yes.
 | **The account runner:** whoever runs the center's Cloudflare account. Cloudflare Access must let their email in to Kvell: with an **Email domain** rule, an address of theirs at that domain. Letting in one single address isn't written down yet, so without such an address, stop here | The whole move. It is for one person, and nobody else is shown it |
 | **At least one coming super admin,** who can sign in | To open Kvell once while the move is open (step 6). It may be the account runner. Two super admins are better: each can check the other |
 
-## Move it
+### Move it
 
 1. **Check what is there.** In `cloudflare/`, sign the local tool in as
    [put-kvell-on-cloudflare](../put-kvell-on-cloudflare/SKILL.md) step 3 says, and note the account's ID, `<id>` below.
@@ -98,7 +112,7 @@ one of them, never answers for them, and never presses the yes.
 
    Then `npx wrangler logout`.
 
-## Check it
+### Check it
 
 1. The account runner reloads the page: "Nothing is left to do.", and for each location as many open it as were to
    ("4 were to open it. 4 do.").
@@ -113,7 +127,7 @@ one of them, never answers for them, and never presses the yes.
    admin; that a location added later opens only to whoever adds it; "When every super admin is lost" below; and the
    warning about older versions. Report what was checked and what wasn't.
 
-## When it says no
+### When it says no
 
 | What is seen | Why, and what to do |
 |---|---|
@@ -135,7 +149,7 @@ moved center on Cloudflare. To give it up, delete `KVELL_MOVE`: the page closes,
 **Something wrong after the move** is a super admin's to put right in People and access: let someone in who
 was left out, end what someone shouldn't open. The account runner can't, from their page.
 
-## When every super admin is lost
+### When every super admin is lost
 
 Only when none of them can open Kvell any more. The locations go on working meanwhile. If even one can, they
 ask for another super admin in People and access instead.
@@ -163,3 +177,15 @@ ask for another super admin in People and access instead.
 5. After the 14 days, and before 30 are over, the new one signs in, and is a super admin. They open no location by it.
 6. They open People and access, remove each lost super admin, and ask for what is needed. Then sign the local tool in, delete the setting, and sign it out:
    `CLOUDFLARE_ACCOUNT_ID=<id> npx wrangler secret delete KVELL_NEW_SUPER_ADMIN`.
+
+## Verify
+
+Check one allowed and one excluded location in fresh sessions. Verify a super admin can still enter.
+
+## Recover
+
+If access fails, stop migration. Use the lockout procedure below before retrying a completed step.
+
+## Hand back
+
+Record migrated locations, access tests and unresolved lockouts privately.

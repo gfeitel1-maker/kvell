@@ -1,11 +1,25 @@
 ---
 name: put-kvell-on-cloudflare
-description: Put Kvell on a center's own Cloudflare account, with Cloudflare Access signing its admins in, on the free plan. Use when a center picks Cloudflare from the menu, or to put a newer Kvell on an account that already has it.
+description: Use to install Kvell on the owner’s Cloudflare account with sign-in and storage. Confirm the target before publication.
 ---
 
 # Put Kvell on a center's Cloudflare account
 
+## When to use
+
+Install or update the owner’s Cloudflare app.
+
+## Inputs
+
+Confirmed account, Worker, storage, private access policy and approved build.
+
 First read [the rules for every skill](../../../skills/README.md#rules-for-every-section), [every part's](../../../MENU.md#rules-for-every-part) and [this part's sheet](../README.md).
+
+## Allowed changes
+
+Apply the named deployment only. Public forms and additional integrations need separate approval.
+
+## Execute
 
 For an agent or a builder with a shell and Node, in the kvell folder, working with someone from the
 center who can sign in to its Cloudflare account. What it promises is `docs/protocol/cloud.md`
@@ -84,7 +98,7 @@ Access works; that is the center's to decide (above).
     screen), who oversees (step 7), how to back up (Setup, History, "Back up or move"), and what
     [this part's sheet](../README.md) says doesn't work here yet.
 
-## The teacher form (only when the center asks for it)
+### The teacher form (only when the center asks for it)
 
 A public page where teachers ask for time off without signing in (CLOUD-550, FORM). Kvell answers
 anyone only at a location's two form addresses, `/form/<its key>` and `/form/<its key>/send`, and at
@@ -154,3 +168,15 @@ For the form key and overseers step by step, with a check after: [set-up-securit
 **Taking it back.** The center deletes the Worker `kvell` in its dashboard, which deletes what it
 keeps too: download a Kvell file first. Turning Access off is on step 6's screen. Never put back Cloudflare's own copy (it keeps 30 days)
 from before a center was moved over to People and access: the old rules would come back, and everyone removed since with them.
+
+## Verify
+
+Test owner sign-in, denial for an unauthorized visitor and persistence after reload on a test location.
+
+## Recover
+
+If a check fails, restrict access and reconcile storage before restoring a compatible previous build.
+
+## Hand back
+
+Record Worker, version, access checks, storage owner and recovery route without secrets.

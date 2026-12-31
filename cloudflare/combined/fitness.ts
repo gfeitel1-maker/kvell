@@ -5,7 +5,7 @@ type Block = { start:string; end:string; days:number[] };
 type Team = { name:string; role:string }[];
 type Session = Block & { label:string };
 type Training = Block & { person:number };
-export type Fitness = { sessions:Session[]; training:Training[] };
+export type Fitness = { assignment?:{post:number; instructor:number}; sessions:Session[]; training:Training[] };
 
 const limit = 32;
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -38,7 +38,12 @@ export function validateFitness(value:unknown, open:string, close:string, staff:
         }
         return result;
     }
+    const assignment=settings.assignment;
+    if(assignment!==undefined && (!Number.isInteger(assignment?.post) || assignment.post<1 ||
+        !Number.isInteger(assignment.instructor) || staff[assignment.instructor]?.role!=='Instructor'))
+        throw new Error('Choose a class post and instructor.');
     return {
+        ...(assignment ? {assignment} : {}),
         sessions:Array.from(sessions, session => {
             const label = session?.label;
             if (typeof label !== 'string' || !label.trim() || label.length > 75 || /[\r\n]/.test(label))
@@ -56,7 +61,7 @@ export function validateFitness(value:unknown, open:string, close:string, staff:
 }
 
 const suffix = (i:number) => i ? String(i) : '';
-function rows(value:Fitness, staff:Team, key:keyof Fitness):string {
+function rows(value:Fitness, staff:Team, key:'sessions'|'training', labels:readonly string[]):string {
     const isClass = key === 'sessions';
     const name = isClass ? 'class' : 'training block';
     const prefix = isClass ? 'session' : 'away';
@@ -71,16 +76,21 @@ function rows(value:Fitness, staff:Team, key:keyof Fitness):string {
             field(title + ' start', prefix + 'Start' + id, item.start, 'time') +
             field(title + ' end', prefix + 'End' + id, item.end, 'time') +
             '<div class="kv-actions" role="group" aria-label="' + title + ' days">' +
-            weekdays.map((day,j) => '<label class="kv-check"><input class="kv-input" type="checkbox" name="' + prefix +
+            labels.map((day,j) => '<label class="kv-check"><input class="kv-input" type="checkbox" name="' + prefix +
                 'Day' + id + '" value="' + j + '"' + (item.days.includes(j) ? ' checked' : '') + '>' + day + '</label>').join('') + '</div>' +
             action + ' data-remove="' + i + '">Remove ' + name + '</button></div>';
     }).join('') + action + (value[key].length >= limit ? ' disabled' : '') + '>Add ' + name + '</button>';
 }
 
-export function fitnessForm(value:Fitness, staff:Team):string {
+type Choices = {posts:string[]; days:string[]};
+export function fitnessForm(value:Fitness, staff:Team, choices?:Choices):string {
+    const fields=choices ? select('Class post','classPost',['Choose a post',...choices.posts],value.assignment?.post ?? 0) +
+        select('Instructor','classTeacher',['Choose an instructor',...staff.map(p=>p.name)],
+            (value.assignment?.instructor ?? -1)+1,i=>!i || staff[i-1].role==='Instructor') : '';
+    const labels=choices?.days ?? weekdays;
     return form('fitness',
         '<p class="kv-small-muted">These times repeat weekly. Clear all days to turn off a class or training block.</p>' +
-        rows(value,staff,'sessions') + rows(value,staff,'training'), 'Save Fitness schedule');
+        fields + rows(value,staff,'sessions',labels) + rows(value,staff,'training',labels), 'Save Fitness schedule');
 }
 
 export function readFitness(data:FormData):Fitness {
@@ -93,12 +103,13 @@ export function readFitness(data:FormData):Fitness {
         for(let i=0; data.has(prefix + 'Start' + suffix(i)); i++) yield suffix(i);
     }
     return {
+        ...(data.has('classPost') ? {assignment:{post:number(data.get('classPost')), instructor:number(data.get('classTeacher'))-1}} : {}),
         sessions:Array.from(ids('session'), id=>({label:String(data.get('classLabel'+id) ?? ''), ...block('session',id)})),
         training:Array.from(ids('away'), id=>({person:number(data.get('trainer'+id)), ...block('away',id)})),
     };
 }
 
-export function editFitness(button:HTMLButtonElement, staff:Team):void {
+export function editFitness(button:HTMLButtonElement, staff:Team, choices?:Choices):void {
     const form = button.form;
     const {fitness:key, remove} = button.dataset;
     if (!form || (key !== 'sessions' && key !== 'training')) return;
@@ -109,6 +120,6 @@ export function editFitness(button:HTMLButtonElement, staff:Team):void {
     const focus = remove !== undefined ? 'button[data-fitness="' + key + '"]:not([data-remove])' :
         '[name="' + (key === 'sessions' ? 'classLabel' : 'trainer') + suffix(draft[key].length-1) + '"]';
     const parent = form.parentElement;
-    form.outerHTML = fitnessForm(draft,staff);
+    form.outerHTML = fitnessForm(draft,staff,choices);
     parent?.querySelector<HTMLElement>(focus)?.focus();
 }

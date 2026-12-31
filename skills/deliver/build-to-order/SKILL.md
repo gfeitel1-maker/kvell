@@ -1,11 +1,38 @@
 ---
 name: build-to-order
-description: Build the Kvell a center picked from the menu (where its records are kept, and the ways in and extras that place offers) and hand it over. Use when someone asks to build, package or deliver Kvell for a center, or asks what a center can choose.
+description: Use when packaging and handing off a new center installation. Confirm the menu, host, enabled features and acceptance checks.
 ---
 
 # Build a center's Kvell to order
 
+## When to use
+
+Prepare a center’s selected installation for handover.
+
+## Inputs
+
+Owner choices, approved source, host, target and acceptance contact.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Build the selected package. Publishing, account changes and optional extras require explicit scope.
+
+## Execute
+
+Start with the [owner record](../../../OWNER.md#before-you-start) and a checked
+source snapshot. Confirm the receipt and run the local owner preflight.
+
+- **Temporary preview.** Build [selected departments](../../../OWNER.md#choose-independent-departments).
+  Use fictional data. Verify a reload discards the change. Hand back the build selection,
+  source and limits. No durable backup exists. Stop here.
+- **Saved independent installation.** Follow [installed storage](../../../OWNER.md#persist-an-independent-installation).
+  Run the offline drill. On the chosen host verify sign-in, denied access, a saved change
+  after restart and [isolated recovery](../../../OWNER.md#recover) with restricted reopening.
+  Hand over the host backup procedure and matching software revision. Continue at step 8
+  only after the owner can repeat the checks.
+- **Platform edition.** Follow the menu below.
 
 1. **Read the menu with the person.** Open [MENU.md](../../../MENU.md). Section 1: where will the
    center's records be kept? Section 2: which ways in and extras do they want? Write their picks down
@@ -41,3 +68,15 @@ First read [the rules for every skill](../../README.md#rules-for-every-section) 
    pinned Node. Have a second maintainer demonstrate setup, a reversible local change and recovery
    using the owner's own access. Record untested steps and limitations. Confirm responsibility
    transfer with the owner. Future maintenance belongs to them.
+
+## Verify
+
+Run the owner preflight on a clean copy. For previews verify reset. For saved editions have the owner demonstrate sign-in where supported, a saved change and recovery.
+
+## Recover
+
+Hold handover if a dependency is missing or the copy relies on builder access. Rebuild from the verified source.
+
+## Hand back
+
+Provide the package checksum, owner record, recovery instructions and acceptance gaps.

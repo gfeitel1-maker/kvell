@@ -93,7 +93,7 @@ export function placePost(engine:Engine,state:StaffingState,slot:number,action:P
     if (engine.camp_read(9,person,slot)!==0) return 409;
     if (posts.session && !state.fitness) return 409;
     const away=state.fitness ? state.fitness.training.filter(block=>block.days.includes(slot%5))
-        .map(block=>({...block,label:'Training'})) : [posts.away];
+        .map(block=>({...block,label:'Training'})) : state.version===2 ? [] : [posts.away];
     if (postPresence(person,action,...away).note) return 409;
     return engine.desk_shift(person,slot,target,minutes(start),minutes(end),minutes(state.start),minutes(state.end))===0 ? 0 : 409;
 }

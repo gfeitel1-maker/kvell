@@ -1,11 +1,25 @@
 ---
 name: type-connecting-code
-description: Write or move the code that connects Kvell's parts (core/door, cloudflare, windows, the connector) in TypeScript, as a pure translation with no change in behaviour, and prove it. Use for any new file there, and for each file moved from JavaScript.
+description: Use when typing the code between screens, the engine and host adapters.
 ---
 
 # Type the connecting code
 
+## When to use
+
+Add types at a host or engine boundary.
+
+## Inputs
+
+Adapter source, callers and comparable before and after builds.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Change erasable types and the corresponding build inputs only.
+
+## Execute
 
 The code that runs in production outside the screens (`core/door`, `cloudflare`, `windows`,
 `salesforce/connect`) is TypeScript: one set of code, with a build step that only erases the types
@@ -47,3 +61,15 @@ every other `.js` it allows, and fails on a new one.
    touches only the rest needs no Salesforce dry run (`git diff --name-only origin/main | grep -E
    '^(salesforce/force-app|core/screens|core/door/cases)/' | grep -v __tests__` is empty).
 7. **Carry it to every part** ([update-every-part](../update-every-part/SKILL.md)).
+
+## Verify
+
+Run the same-code comparison below and the affected adapter tests.
+
+## Recover
+
+If output differs, isolate the first runtime difference and separate any behavior change from the typing work.
+
+## Hand back
+
+Report compared artifacts, adapter coverage and unresolved differences.

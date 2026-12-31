@@ -1,11 +1,25 @@
 ---
 name: morning-test
-description: The real-morning test (D94). A timed, counted walkthrough of a 6:40 AM sick call in Kvell's preview (record the absence, cover every short room, send the messages, print the plan) on every example center, and a facilitator guide for running the same morning with a real admin. Use to measure how much work a sick call costs, to check a change made the morning shorter, or to prepare a session with an admin.
+description: Use to measure a simulated morning absence through coverage, messages and print, or prepare a facilitated admin walkthrough.
 ---
 
 # The real-morning test
 
+## When to use
+
+Measure the work of handling a morning absence.
+
+## Inputs
+
+Synthetic center, scenario, browser and baseline counts.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Use disposable preview state. Keep real messages and staff data out of the rehearsal.
+
+## Execute
 
 The question it answers: when a teacher calls in sick at 6:40 AM on a weekday, how much work does
 Kvell make the admin do before the day is safe, and where does the admin get stuck? It has two parts:
@@ -18,7 +32,7 @@ Kvell make the admin do before the day is safe, and where does the admin get stu
 Only invented data is ever used: the preview's example centers (`core/preview/centers/`, D95). Nothing is
 saved anywhere; the preview forgets every change on reload.
 
-## Run the automated morning
+### Run the automated morning
 
 1. Build the preview: `npm run -s preview:build`.
 2. Serve it, from the repository root: `python3 -m http.server 5310 --directory core/preview --bind 127.0.0.1`
@@ -38,7 +52,7 @@ saved anywhere; the preview forgets every change on reload.
 
 A run takes about 30 seconds per center. It uses one headless Chrome and the preview server.
 
-## What it does, step by step
+### What it does, step by step
 
 For each center it opens `?center=<key>` fresh and:
 
@@ -72,7 +86,7 @@ At the end it checks with the coverage rules that no room is short. A center tha
 covered says `NOT FINISHED`. A click that saves nothing stops the run with the reason, so a fault in
 the test is never counted as the app's.
 
-## What it reports
+### What it reports
 
 Per center, on screen and in `results-<route>-<width>.json`:
 
@@ -88,7 +102,7 @@ Per center, on screen and in `results-<route>-<width>.json`:
   emailed);
 - a numbered screenshot per step in `<outDir>/<center>/`.
 
-## Reading the results
+### Reading the results
 
 - Compare the same center, size and route before and after a change: fewer clicks, fewer options
   read and fewer GAP lines are the goal.
@@ -96,7 +110,19 @@ Per center, on screen and in `results-<route>-<width>.json`:
   measures a real morning.
 - The preview's now line shows the real clock, not 6:40 AM; the scenario's time is in the story only.
 
-## The session with a real admin
+### The session with a real admin
 
 `facilitator-guide.md` in this folder is the script for a 30-minute session: setup, consent, the
 scenario to read aloud, what to watch, the questions afterwards and the sheet to fill in.
+
+## Verify
+
+Confirm the intended absence, coverage, message and print outcomes before comparing counts.
+
+## Recover
+
+Capture the first blocked action. Restart with the same fixture and label interrupted runs separately.
+
+## Hand back
+
+Report completed tasks, actions, elapsed time and points of confusion per fixture.

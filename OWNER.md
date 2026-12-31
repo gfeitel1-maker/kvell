@@ -1,6 +1,7 @@
 # Your copy of Kvell
 
-Give this page to the person or AI helping you. Start with **Set up**, **Maintain** or **Recover**.
+Give this page to the person or AI helping you. [Choose a task](skills/README.md#choose-the-next-action)
+or go directly to [Set up](#set-up), [Maintain](#maintain) or [Recover](#recover).
 After handover your organization runs, secures and changes this copy. It can diverge.
 No update service, builder account, private wiki or particular AI is required.
 
@@ -16,7 +17,24 @@ Use the Node version in .nvmrc and run `node scripts/check-owner.mjs` from the s
 This reads local files only. It checks guide links, selected build inputs and both WASM binaries.
 A pass cannot prove source integrity, a working deployment, authorized access or recoverability.
 
-Keep this short record privately. Fill it in at handover and after each change.
+Keep one private installation record outside the repository and public assets. Start from
+the example below. Use opaque labels only. Never include credentials, people or data.
+Run `node scripts/installation.mjs < ../installation.json` with the pinned Node.
+The result checks the plan for independent department builds. It cannot authorize
+access or prove a save. Compare it with the actual host and stop on a mismatch.
+
+```json
+{"version":1,"target":"local-rehearsal","host":"local","mode":"installed","storage":"authenticated",
+ "departments":["camp"],"capabilities":["editor","schedule"],
+ "history":[{"revision":"example","action":"setup","evidence":"pending"}]}
+```
+
+Capabilities list one or more requested views (`editor` or `schedule`). Only the host grants access.
+For a disposable demo pair `preview` with `temporary`. For saved edits pair
+`installed` with `authenticated`. Replace example labels. Append a history entry
+for each setup, verify, change, restore, upgrade or extend action with the source
+revision and a private evidence reference. Pending evidence cannot establish readiness.
+Keep the following details in the referenced private evidence.
 
 | Record | Owner fills in |
 | --- | --- |
@@ -27,6 +45,11 @@ Keep this short record privately. Fill it in at handover and after each change.
 | Evidence | Checks passed, gaps, reviewer, release approval and last known good version |
 
 ## Set up
+
+First decide what must survive a restart. For an independent department build
+go to [durable storage](#persist-an-independent-installation) or use
+[temporary departments](#choose-independent-departments) for a demo.
+For a platform edition use the corresponding guide below.
 
 Choose a supported combination from the [menu](MENU.md). Use only the instructions for your host.
 Keep the shared source tree intact even when only one platform is deployed.
@@ -91,11 +114,42 @@ any of `eclc`, `camp`, `front-desk`, `security`, `fitness` and `facilities`. Kee
 at its own HTTPS origin and route the paths below to your authenticated backend.
 A static host alone cannot save. The combined site and `--only` examples stay ephemeral.
 
-Start with fictional data. This is a trusted owner workspace with example jobs and
-one fixed school. Every writer can replace a whole department. The role switch
-demonstrates workflows and grants no server authority. Keep this build private.
+For a new site build from the validated private record after installing the
+[build prerequisites](#maintain). From the project root run
+`node cloudflare/combined/build.mjs ../new-site --record < ../installation.json`.
+Only department selection, mode and opening calendars enter the build. Set mode to
+`installed` with authenticated storage. Use `preview` only for disposable examples.
+
+An installed department starts empty. ECLC opens the setup wizard for its own
+rooms, school dates and open days. For other departments add a unit or area,
+then a group or post and staff. Choose clearance requirements when creating a
+post. Grant clearance before placing anyone there. In Fitness choose the class
+post and an eligible instructor when creating the first recurring class.
+
+To set initial dates add a top-level field such as
+`"seasons":{"camp":{"first":"2027-06-02","weeks":3}}` for enabled staffing
+departments. This example opens Wednesday through Sunday. Each week has five
+consecutive operating days. Select one to eight weeks. Without a specified
+season the department uses its usual opening day and eight weeks starting in
+the current or next open week. A saved calendar takes precedence on reload.
+Rehearse with synthetic data on a separate origin and private database.
+
+Each writer can replace an entire department. Switching roles on screen never
+grants server authority. Keep this build private.
 For staff self-service, add server-enforced per-action permissions and validation
 before granting anyone access. No installation credentials belong in the bundle.
+
+Without a custom calendar, for Camp alone run `node cloudflare/combined/build.mjs ../my-site --install camp`
+from the source root after following the [build prerequisites](#maintain). Use a fresh output
+directory. Without authenticated storage stop at "built". No provider is assumed.
+
+**Rehearse locally.** Run `node --test scripts/installation.test.mjs` for the
+offline record and process restart drill from a disposable copy.
+ With the pinned Node, installed npm dependencies and Rust
+wasm32-unknown-unknown target, run `node --test cloudflare/combined/camp.test.mjs`.
+It runs the temporary HTTP and SQLite drills with synthetic sessions, including
+denial, competing edits, lost response and restore. A passing drill cannot certify
+your host. Repeat the saved edit after a host restart using a fresh session.
 
 **Host contract.** For each enabled department use `/api/kvell/v1/departments/{id}`.
 Authenticate every request. Derive installation scope from the authenticated
@@ -121,7 +175,9 @@ buffering and no caching. A host can implement these methods in any language.
   ```
 
   A schedule GET requires X-Kvell-View set to schedule. The viewer never opens the editor.
-  Verify with one session that can edit one department, view another and cannot open a third.
+  For Camp alone test separate editor, schedule viewer and denied sessions on Camp.
+  Verify a disabled department refuses access. For a multi-department test fixture,
+  verify with one session that can edit one department, view another and cannot open a third.
   Revoke access and reload each direct link. Confirm no write and no department document
   reaches the viewer. Return null for denied departments and keep action grants separate.
 - GET returns HTTP 200 with `{"revision":0,"value":null}` only for a genuinely
@@ -131,25 +187,27 @@ buffering and no caching. A host can implement these methods in any language.
   Validate it and atomically save only if the current revision is one lower.
   The initial insert must also be conditional. Return HTTP 200 with the committed
   revision after durable success, or 409 for a stale writer. Do not retry blindly.
-  The client blocks editing on a failed or uncertain write. Reload and check history
-  before reapplying the last change.
+  After a lost reply stop writes. Have an authorized reader reopen History
+  and the affected date. History does not show the storage revision. Reconcile
+  the operation, person and placement with an authorized host read and commit evidence. A later revision alone proves nothing.
+  If committed, do not repeat. If confirmed absent, refresh and recheck permission
+  before resubmitting. If uncertain, keep writes paused and ask the owner.
 
 [storage.ts](cloudflare/combined/storage.ts) provides a Fetch handler, a
 `DepartmentStore` interface and a SQLite example. Bind the request to your host's
-own authorization and storage. For example, inside an authenticated request handler
-
-```ts
-return departmentRequest(request, async (id, write) => {
-    if (!session.isOwner || !installation.enabled.has(id)) return null;
-    if (installation.readOnly) return null;
-    return sqliteDepartment(installation.privateDatabase, id);
-});
-```
+own authorization and storage. For SQLite use the
+[restricted recovery gate](#enforce-restricted-recovery-on-a-single-sqlite-host)
+from the first start. For a new empty installation begin at step 2 with a fresh
+control database. A reviewer must verify the empty inventory before owner reopening.
+Other hosts must enforce equivalent restrictions.
 
 Pass a separate database per installation, outside web assets. Alternatively
 provide `load()` and transactional `commit(expected, value)` through your own
-database. Preserve all JSON fields. Staffing documents tie accepted commands to
-a fixed eight-week calendar and the matching engine seed. School documents use
+database. Preserve all JSON fields. Version 2 staffing saves replay from an empty roster.
+Version 1 saves retain their original example baseline and dates. A version 1
+host cannot read version 2. Upgrade the host first. Never discard or relabel a
+saved roster to start over. For another season preserve the previous site and
+database and initialize a separate installation. School documents use
 the existing record history. Back up the exact software revision with the data.
 Test restore in isolation before upgrades. Never silently shift expired dates.
 There is no automatic season rollover or command-history compaction.
@@ -183,9 +241,9 @@ Row validation and identity confirmation are separate from scheduling permission
 **Acceptance check.** Start two sessions, edit Setup in the first and wait for
 Saved. A conflicting save in the other must prompt a reload. Restart the backend
 and reopen both sessions. Confirm the first change, history and unchanged other
-departments. Repeat with refused access, unavailable storage and an invalid saved
-document. Each must block editing. Check an overnight split after restart and
-confirm owner mode did not return. Use a fresh test installation and discard only
+departments where enabled. Repeat with refused access, unavailable storage and an invalid saved
+document. Each must block editing. Where overnight work is enabled, check a split after restart.
+Confirm owner mode did not return. Use a fresh test installation and discard only
 its synthetic records. Run `node --test cloudflare/combined/camp.test.mjs` and
 `npm test -- --runTestsByPath scripts/previewCenter.test.js` before handoff.
 
@@ -251,6 +309,16 @@ mapping require a separate host review.
 
 ## Maintain
 
+| When | Check | If it fails |
+| --- | --- | --- |
+| At each handoff | Compare the running build, enabled departments and responsible administrator with the private record | Reconcile differences before changing the installation |
+| When staff or responsibilities change | Review pending assignments and verify access and denial where supported | Restrict access and review future work with the owner |
+| Before an update | Review local changes, dependencies, migrations and the last successful restore | Rehearse on an isolated copy before rollout |
+| After an update or restart | Read a saved schedule, verify access and check an affected workflow | Pause affected writes and follow [Recover](#recover) if state is uncertain |
+| On the owner’s maintenance schedule | Check dependency advisories, backup freshness and recovery contacts. Rehearse a restore | Record gaps and agree on a repair and retest date |
+
+Use the owner’s approved maintenance schedule. This guide starts no automatic updates.
+
 Start with [change a center's copy](skills/change/change-kvell/SKILL.md) and the [behavior contract](docs/protocol/README.md).
 Check settings before editing. Protect local work and compare the running version with the record.
 If they differ, reconcile first. Keep a private baseline and test each change on a separate copy.
@@ -312,8 +380,7 @@ departments (FILE-1 and DATA-74). Matching record counts alone cannot confirm a 
 ### Enforce restricted recovery on a single SQLite host
 
 For an installed edition, use [recoveryHost](cloudflare/combined/recovery.ts)
-around **every** department request, including delegated actions. The earlier
-bare handler illustrates storage only. A static build cannot enforce closure.
+around **every** department request, including delegated actions. A static build cannot enforce closure.
 The host authenticates each call and derives the run, owner and reviewer
 permissions from trusted server records. Never accept these fields or a release
 identifier from a client. Keep administrative commands on a restricted channel.
@@ -332,14 +399,17 @@ identifier from a client. Keep administrative commands on a restricted channel.
    uses `gate.pending(reviewer)` to resume and `gate.confirm(reviewer, id)` only
    after personally verifying each restored relationship against the protected
    source. For an empty list the reviewer must call `gate.verifyEmpty(reviewer)`
-   after confirming no links should exist. Leave disputed items pending. If the
+   after confirming no links should exist. Record success privately against the run.
+   An empty pending list alone cannot prove verification. After interruption
+   resume only with matching review evidence. If proof was lost, keep access
+   closed and repeat with a fresh run and control database. Leave disputed items pending. If the
    inventory was wrong, retire this run and repeat with a fresh copy.
 4. After all checks above, the owner calls `gate.reopen(owner)`. Store the returned
    release ID in fresh authenticated server sessions only. After restart an owner
    can retrieve it with `gate.active(owner)`. A null result grants no access.
    Never refresh an old session in place. Route requests through
    `gate.serve(request, session.release, authorize)` with the same authorization
-   callback as above. Keep all role, availability and transaction checks.
+   callback that verifies each request and selects its permitted store. Keep all role, availability and transaction checks.
 5. Run `node --test cloudflare/combined/camp.test.mjs` with fictional records.
    Repeat on the chosen host with separate identities. Verify denied reads and
    saves during review, interruption, resumption, stale sessions and a successful

@@ -1,12 +1,36 @@
 # Kvell's skills
 
-**Maintaining a delivered installation?** Start with [the owner guide](../OWNER.md).
+## Choose the next action
 
-Everything an AI tool needs to run, change, move, deliver or look after Kvell, sorted by job. Plain
-Markdown and scripts, so any tool can follow it. **Start here:** find the job, read that section's README
-(its rules), then follow the skill. These skills hold for every version of Kvell; what one version needs
-alone is in its own part's folder (`salesforce/skills/`, `windows/skills/`, `cloudflare/skills/`), all
-listed in [MENU.md](../MENU.md).
+Start with [the owner record](../OWNER.md#before-you-start). Identify the installation,
+host, enabled departments, signed-in role and requested outcome. If the target or authority
+is unclear, inspect only. Read the shared rules below, then the matching section or host
+sheet and one task. Follow another link only when its condition applies.
+
+| Request | Start here | Evidence before finishing |
+| --- | --- | --- |
+| Prepare an owner handoff | [Build to order](deliver/build-to-order/SKILL.md) | Rehearse the selected outcome with only shipped files |
+| Set up a new installation | [Set up](../OWNER.md#set-up) and the selected host | Save and reload. Check sign-in and denied access where supported |
+| Pick departments or connect storage | [Independent departments](../OWNER.md#choose-independent-departments) | Confirm the selected build mode and whether edits survive restart |
+| Change who can see or assign | For installed departments use [Organization and permissions](../OWNER.md#organization-and-permissions). For host controls use [security setup](deliver/set-up-security/SKILL.md) | Verify effective access and a denial where supported |
+| Run today’s schedule | [Daily operations](use/README.md) | Read back the selected date and changed assignment |
+| Customize, upgrade or maintain | [Maintain](../OWNER.md#maintain) | Compare against the owner’s baseline and test the changed workflow |
+| Restore, move or reopen | [Recover](../OWNER.md#recover) | Verify restored data, access and reconciliation on an isolated copy |
+
+A setup request can mean configuring an existing center. Check the installation record
+before creating anything. A failed save calls for a fresh read before retrying. A failed
+restore keeps writes paused. Record the target, result, evidence, remaining risks and
+next owner decision in the installation’s private record. Never infer release approval.
+
+## Read a skill
+
+Use the description to select one skill. Read **When to use**, **Inputs** and
+**Allowed changes** before acting. Check **Verify** and **Recover** before a write.
+Follow the applicable branch of **Execute**. Finish with **Hand back**, including
+anything blocked or unverified. A skill describes capability. The owner authorizes
+the action. Recheck the target whenever a task crosses hosts or accounts.
+
+## Find a procedure
 
 | Section | The job | Skills |
 |---|---|---|
@@ -17,13 +41,10 @@ listed in [MENU.md](../MENU.md).
 | [test](test/README.md) | Trying Kvell the way a center would, and the screen check | `morning-test`, `screen-check` |
 | [deliver](deliver/README.md) | Building the Kvell a center picked from the menu, and putting main live on the builders' own places | `build-to-order`, `deploy-main`, `set-up-security` |
 
-`tools/` holds scripts more than one skill uses. What Kvell does is not here: that is its protocol
-(`docs/protocol/README.md`), which wins wherever a skill disagrees with it.
-
-**The line between them:** *use* changes the center's day. *Change* changes what Kvell does; *design*,
-only how it looks. *Move* changes where Kvell is kept, and nothing it does. *Test* changes nothing.
-*Deliver* builds a center's own Kvell from what is already there, and puts main live on the builders' own places. Anything only one part needs is in
-that part's folder, and the sections point to it.
+Use [the host menu](../MENU.md) for Salesforce, Cloudflare or Windows procedures.
+Shared scripts live in `tools/`. The [protocol](../docs/protocol/README.md) defines product
+behavior and takes precedence over skills. Stop and report a conflict with the running copy before changing it.
+Builder publication and synthetic trial procedures require separate authorization.
 
 ## Rules for every section
 
@@ -54,8 +75,10 @@ selling it needs permission.
    ("What goes here", "Rules", "Skills"), and a row above.
 2. **One folder, one job:** `skills/<section>/<name>/SKILL.md` (for one part,
    `<part>/skills/<name>/SKILL.md`), opening with its `name` (the folder's) and a
-   `description` of what it does and when to use it, then numbered steps. Its scripts live beside it.
-   Right after the title, it links to its section's rules (copy the line from any skill).
+   `description` of what it does and when to use it, then these headings in order
+   `When to use`, `Inputs`, `Allowed changes`, `Execute`, `Verify`, `Recover`, `Hand back`.
+   Use level two for these headings and nest procedure details beneath them. Keep scripts beside the skill.
+   Under Inputs, it links to its section's rules (copy the line from any skill).
 3. **Say a thing once.** A rule for several sections goes above; for one section, in its README; for
    one skill, in that skill. Everywhere else links to it.
 4. **List it** in its section's README and in the table above.

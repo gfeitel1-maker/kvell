@@ -1,11 +1,25 @@
 ---
 name: update-every-part
-description: Carry one change to Kvell across every part (core, Salesforce, one computer, Cloudflare) and prove each still builds and passes. Use after any change to Kvell, before its pull request, and whenever someone asks whether a change reached every version.
+description: Use when a shared behavior change must reach multiple adapters. Trace affected parts and verify parity before delivery.
 ---
 
 # Carry a change across every part
 
+## When to use
+
+Carry one behavior change across supported parts.
+
+## Inputs
+
+Protocol rule, affected hosts, fixtures and previous results.
+
 First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
+## Allowed changes
+
+Modify affected shared code, adapters and tests. Keep publication separate.
+
+## Execute
 
 Kvell is one product in four parts ([MENU.md](../../../MENU.md)). A change made in one place has to
 reach every part it belongs in, or the versions drift apart. Run this from the kvell folder as the
@@ -96,3 +110,15 @@ original development project only.
 7. **Report part by part:** for each of the four, "changed and checked", "not affected", or "not
    carried yet, written in its sheet". Say which checks ran and which didn't. A check not run is never
    called a pass.
+
+## Verify
+
+Replay the same example across affected parts. Record unsupported cases separately from failures.
+
+## Recover
+
+When one part diverges, isolate the shared rule or adapter and rerun the affected comparisons.
+
+## Hand back
+
+Return a per-part result with the rule ID, evidence and remaining gaps.
