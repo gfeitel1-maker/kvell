@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sharedStaffing, checkCampPlan, campFloats, placeFloat, saveSchool} from './shared.ts';
+import {poolDay,poolWeek,projectSchool,sharedStaffing, checkCampPlan, campFloats, placeFloat, saveSchool} from './shared.ts';
 
 import { reserve, times } from './room.ts';
 import worker, { StaffingRoom } from './worker.ts';
@@ -14,7 +14,7 @@ function dialog(t){
     const fields=new Map();
     function field(name){
         if(!fields.has(name))fields.set(name,{
-            value:'',disabled:false,options:[],replaceChildren(...items){this.options=items;},
+            value:'',disabled:false,append(){},options:[],replaceChildren(...items){this.options=items;},
             querySelectorAll:selector=>selector.split(',').map(s=>field(s.slice(1))),
             elements:{namedItem:field},close(){this.closed=true;},showModal(){this.closed=false;},
         });
@@ -23,7 +23,7 @@ function dialog(t){
     let expire;
     const requests=[];
     const globals={
-        document:{getElementById:field,querySelector:s=>field(s.slice(1)),querySelectorAll:selector=>selector==='#invites input'?[...fields.keys()].filter(k=>k.startsWith('invite-')).map(field):[]},
+        document:{createElement:()=>({append(){}}),getElementById:field,querySelector:s=>field(s.slice(1)),querySelectorAll:selector=>selector==='#invites input'?[...fields.keys()].filter(k=>k.startsWith('invite-')).map(field):[]},
         Option:class {constructor(text,value){this.text=text;this.value=value;}},
         window:{setTimeout:callback=>{expire=callback;},clearTimeout:()=>{expire=undefined;}},
     };
@@ -51,11 +51,16 @@ test('expiry during refresh clears the form and ignores the late reply',async t=
     field('department').value='5';
     field('department').onchange();
     assert.deepEqual(field('person').options.map(o=>[o.text,o.value]),[['Cam Harper','1']]);
-    assert.deepEqual(field('place').options.map(o=>o.text),['Main entrance']);
+    assert.deepEqual(field('place').options.map(o=>o.text),['Main entrance','Visitor gate']);
+    field('place').value='1';
+    field('place').onchange();
+    assert.deepEqual(field('person').options.map(o=>[o.text,o.value]),[['Jess Lake','2']]);
+    assert(field('start').options.some(o=>o.text==='22:00'));
     field('department').value='3';
     field('department').onchange();
     assert.deepEqual(field('place').options.map(o=>o.text),['Fitness desk','Gym floor']);
     assert.equal(field('day').options.length,40);
+    assert(!field('start').options.some(o=>o.text==='22:00'));
     const refresh=field('refresh-room').onclick();
     assert.equal(available(),0);
     assert.equal(await checkCampPlan(),false);
@@ -165,14 +170,15 @@ test('unverified plans block bookings from both boards until the room refreshes'
 
 test('every shared boundary allows adjacency and refuses overlap or a stale retry',()=>{
     const state={monday,revision:1,expires:100,rows:[{...shift,day:1,start:1,end:3,id:1}]};
-    assert.equal(times.length,133);
+    assert.equal(times.length,288);
     for(const department of [0,1,2,3,4]){
         for(const [start,from] of times.entries())for(const [end,to] of times.entries()){
             if(from>=to)continue;
             const book={...shift,department,day:1,place:0,start,end};
             assert.equal(reserve(state,{revision:0,book},1),409);
             const next=reserve(state,{revision:1,book},1);
-            if(from<'11:00' && to>'09:00')assert.equal(next,409);
+            if(from<'07:00'||to>'18:00')assert.equal(next,400);
+            else if(from<'11:00' && to>'09:00')assert.equal(next,409);
             else assert.equal(next.rows.length,2);
         }
     }
@@ -428,4 +434,30 @@ test('unexpected Wrangler receipt blocks all post-deploy reads', async t => {
     io.wrangler = (...args) => command(...args).replace(target.origin, 'https://other.example.workers.dev');
     await assert.rejects(release(target,io), /Unconfirmed deployment/);
     assert.equal(reads.length,0);
+});
+
+test('overnight busy time follows calendar dates and hides the destination',async t=>{
+    const {field,reply,schedule}=dialog(t);
+    const create=field('room-create').onclick();
+    const gate={day:0,start:times.indexOf('22:00'),end:times.indexOf('09:00'),person:2};
+    reply({...schedule,rows:[gate,{...gate,day:4}]});
+    await create;
+    const free=(team,date,start)=>poolDay(team,date,start,'10:00').staff.some(p=>p.personName==='Jess Lake');
+    assert(!free(0,'2027-01-05','08:00'));
+    assert(free(0,'2027-01-05','09:00'));
+    assert(!free(2,'2027-01-09','08:00'));
+    assert(free(2,'2027-01-09','09:00'));
+    assert(free(0,'2027-01-11','08:00'));
+    const school=projectSchool({}).notHere.find(r=>r.date==='2027-01-05');
+    assert.equal(school.end,'09:00');
+    assert(!('department' in school));
+    const refresh=field('refresh-room').onclick();
+    reply({...schedule,rows:[{...gate,department:5,place:1,id:1}]});
+    await refresh;
+    const full=poolDay(5,monday,'22:00','33:00');
+    assert.equal(full.staff.find(p=>p.personName==='Jess Lake').group,2);
+    const weekly=poolWeek(0,monday,['2027-01-05'],[],'08:00','10:00');
+    assert.match(weekly.windows[0].staff[2].windows[0],/9:00/);
+    assert.match(weekly.shifts[0].hours,/next day/);
+    field("room-leave").onclick();
 });

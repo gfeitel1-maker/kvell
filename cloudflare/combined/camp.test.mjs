@@ -1428,3 +1428,54 @@ test('Security requires shared entrance clearance independently of scheduling pe
     assert.equal(book(assigned,{...entrance,department:0}),409);
     assert.equal(book(assigned,{...entrance,department:0,start:4,end:5}).rows.length,2);
 });
+
+test('shared Visitor gate needs its own clearance and preserves daytime department boundaries',async()=>{
+    const {times,qualified,timeIndices,overnightQualified}=await import('./room.ts');
+    const gate={day:1,department:5,person:2,place:1};
+    assert.equal(book(state,gate).rows.length,1);
+    for(const patch of [{person:0},{person:1},{place:0},{place:2},{overnight:true}])
+        assert.equal(book(state,{...gate,...patch}),400);
+    assert.deepEqual([0,1,2].map(p=>[qualified(5,p),qualified(5,p,0),qualified(5,p,1),overnightQualified(p)]),
+        [[false,false,false,false],[true,true,false,true],[true,false,true,true]]);
+    assert.equal(times[132],'18:00');
+    assert.equal(times[10],'07:00');
+    assert.equal(times.length,288);
+    assert.equal(new Set(times).size,288);
+    assert.deepEqual(timeIndices(5).map(i=>times[i]),Array.from({length:288},(_,i)=>new Date(i*300000).toISOString().slice(11,16)));
+    for(const department of [0,1,2,3,4]){
+        const other={...gate,department,place:0,start:10,end:132};
+        assert.equal(book(state,other).rows.length,1);
+        assert.equal(timeIndices(department).length,133);
+        for(const patch of [{start:times.indexOf('06:55')},{end:times.indexOf('18:05')},{start:4,end:0}])
+            assert.equal(book(state,{...other,...patch}),400);
+    }
+});
+
+test('shared night watch blocks both dates in either order, releases atomically and never spills into Monday',async()=>{
+    const {times,project}=await import('./room.ts');
+    const hours=(start,end)=>({start:times.indexOf(start),end:times.indexOf(end)});
+    for(const [person,place] of [[1,0],[2,1]]){
+        const night={person,place,department:5,day:4,...hours('23:55','08:05')};
+        const desk={person,place:0,department:2,day:40,...hours('08:00','09:00')};
+        const saved=book(state,night);
+        assert.equal(saved.rows.length,1);
+        assert.equal(book(state,{...night,end:night.start}),400);
+        assert.equal(book(state,{...night,person:0}),400);
+        assert.equal(book(saved,desk),409);
+        assert.equal(book(book(state,desk),night),409);
+        assert.equal(book(saved,{...desk,start:night.end}).rows.length,2);
+        assert.equal(book(saved,{...night,day:5,...hours('07:00','09:00')}).rows.length,2);
+        assert.equal(book(saved,{...night,...hours('23:50','00:00')}),409);
+        assert.equal(reserve(saved,{release:1,revision:0},124),409);
+        assert.deepEqual(saved.rows,[{...night,id:1}]);
+        assert.equal(book(reserve(saved,{release:1,revision:1},125),desk).rows.length,1);
+        assert.deepEqual(project(night,4),{start:'23:55',end:'24:00'});
+        assert.deepEqual(project(night,4,true),{start:'23:55',end:'32:05'});
+        assert.deepEqual(project(night,40),{start:'00:00',end:'08:05'});
+        assert.deepEqual(project(desk,4,true),{start:'32:00',end:'33:00'});
+        assert.equal(project(night,5),undefined);
+        assert.equal(project({...night,end:times.indexOf('00:00')},40),undefined);
+        assert.equal(book(book(state,{...night,day:0}),{...desk,day:1}),409);
+        assert.equal(book(book(state,{...night,day:39}),{...desk,day:47}),409);
+    }
+});

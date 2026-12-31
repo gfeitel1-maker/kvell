@@ -224,9 +224,10 @@ Coverage to borrow a fictional float for desk or floor coverage. Studio A remain
 local. Independent installations never connect to the preview room service.
 
 In the combined preview at `/security/`, open Coverage and Shared staffing.
-Only Cam Harper has fictional Main entrance clearance in the shared pool.
-Visitor gate stays local. Shared bookings use weekday daytime hours, last until
-room expiry and require assignment access. Standalone editions stay isolated.
+In the fictional shared pool, Cam Harper is cleared for Main entrance and
+Jess Lake for Visitor gate. Both have overnight clearance. Choose the starting
+weekday. An earlier end time means the next day. Shared bookings require
+assignment access and expire with the room. Standalone editions stay isolated.
 In Setup, use a later
 opening than closing time for overnight coverage (for example 22:00 to 06:00).
 One shift window under 24 hours applies to each service date. The opening date owns
