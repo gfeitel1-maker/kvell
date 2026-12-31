@@ -114,13 +114,32 @@ any of `eclc`, `camp`, `front-desk`, `security`, `fitness` and `facilities`. Kee
 at its own HTTPS origin and route the paths below to your authenticated backend.
 A static host alone cannot save. The combined site and `--only` examples stay ephemeral.
 
-Start with fictional data. This is a trusted owner workspace with example jobs and
-one fixed school. Every writer can replace a whole department. The role switch
-demonstrates workflows and grants no server authority. Keep this build private.
+For a new site build from the validated private record after installing the
+[build prerequisites](#maintain). From the project root run
+`node cloudflare/combined/build.mjs ../new-site --record < ../installation.json`.
+Only department selection, mode and opening calendars enter the build. Set mode to
+`installed` with authenticated storage. Use `preview` only for disposable examples.
+
+An installed department starts empty. ECLC opens the setup wizard for its own
+rooms, school dates and open days. For other departments add a unit or area,
+then a group or post and staff. Choose clearance requirements when creating a
+post. Grant clearance before placing anyone there. In Fitness choose the class
+post and an eligible instructor when creating the first recurring class.
+
+To set initial dates add a top-level field such as
+`"seasons":{"camp":{"first":"2027-06-02","weeks":3}}` for enabled staffing
+departments. This example opens Wednesday through Sunday. Each week has five
+consecutive operating days. Select one to eight weeks. Without a specified
+season the department uses its usual opening day and eight weeks starting in
+the current or next open week. A saved calendar takes precedence on reload.
+Rehearse with synthetic data on a separate origin and private database.
+
+Each writer can replace an entire department. Switching roles on screen never
+grants server authority. Keep this build private.
 For staff self-service, add server-enforced per-action permissions and validation
 before granting anyone access. No installation credentials belong in the bundle.
 
-For Camp alone run `node cloudflare/combined/build.mjs ../my-site --install camp`
+Without a custom calendar, for Camp alone run `node cloudflare/combined/build.mjs ../my-site --install camp`
 from the source root after following the [build prerequisites](#maintain). Use a fresh output
 directory. Without authenticated storage stop at "built". No provider is assumed.
 
@@ -184,8 +203,11 @@ Other hosts must enforce equivalent restrictions.
 
 Pass a separate database per installation, outside web assets. Alternatively
 provide `load()` and transactional `commit(expected, value)` through your own
-database. Preserve all JSON fields. Staffing documents tie accepted commands to
-a fixed eight-week calendar and the matching engine seed. School documents use
+database. Preserve all JSON fields. Version 2 staffing saves replay from an empty roster.
+Version 1 saves retain their original example baseline and dates. A version 1
+host cannot read version 2. Upgrade the host first. Never discard or relabel a
+saved roster to start over. For another season preserve the previous site and
+database and initialize a separate installation. School documents use
 the existing record history. Back up the exact software revision with the data.
 Test restore in isolation before upgrades. Never silently shift expired dates.
 There is no automatic season rollover or command-history compaction.

@@ -982,6 +982,12 @@ test('owner storage works across providers and preserves the first simultaneous 
         units:['North'], groups:[{name:'Acorns',unit:0}], staff:[{name:'Lee',role:'Counselor'}],
         commands:[], log:[], requests:[], absenceDetails:[], approvals:[], dutyLog:[], messages:[], conversations:[]
     }};
+    const blank={...first.value,version:2,department:'fitness',weeks:2,staff:[],groups:[],units:[]};
+    assert.equal((await call('fitness',{revision:1,value:blank})).status,200);
+    for(const edit of [{weeks:3},{first:'2027-01-04'}]){
+        assert.equal((await call('fitness',{revision:2,value:{...blank,...edit}})).status,409);
+    }
+    assert.deepEqual((await (await call('fitness')).json()).value,blank);
     const denied = async () => null;
     assert.equal((await call('camp', null, denied)).status,403);
     assert.equal((await call('camp', first, denied)).status,403);
@@ -992,6 +998,10 @@ test('owner storage works across providers and preserves the first simultaneous 
     for (const id of ['security','front-desk','camp','facilities']) {
         assert.deepEqual(await (await call(id)).json(),{revision:0,value:null});
         const doc = {...first,value:{...first.value,department:id}};
+        if(id==='front-desk'){
+            assert.equal((await call(id,doc)).status,400);
+            doc.value.first='2026-12-29';
+        }
         const results = await Promise.all([call(id,doc),call(id,doc)]);
         assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
     }
@@ -1478,4 +1488,24 @@ test('shared night watch blocks both dates in either order, releases atomically 
         assert.equal(book(book(state,{...night,day:0}),{...desk,day:1}),409);
         assert.equal(book(book(state,{...night,day:39}),{...desk,day:47}),409);
     }
+});
+
+test('new installed staffing starts with no fixture jobs or groups and keeps a partial setup',async()=>{
+    const {readState}=await import('./staffingState.ts');
+    for(const department of editions.keys()){
+        const state={version:2,department,first:'2027-06-02',weeks:3,camp:'Center',start:'08:30',end:'16:30',breaks:0,
+            commands:[],units:[],groups:[],staff:[],log:[],requests:[],messages:[],conversations:[],dutyLog:[],absenceDetails:[],approvals:[]};
+        assert.deepEqual(readState(state,department),state);
+        assert.throws(()=>readState({...state,version:1},department));
+        assert.throws(()=>readState({...state,weeks:0},department));
+        assert.throws(()=>readState({...state,weeks:9},department));
+        const partial={...state,units:['North']};
+        assert.deepEqual(readState(partial,department),partial);
+    }
+});
+test('an owner-created restricted post never inherits a fixture clearance',()=>{
+    const {change,camp_read:read}=new WebAssembly.Instance(module).exports;
+    assert.equal(change(1,0,1,0),0);
+    assert.equal(change(21,0,0,7),0);
+    assert.equal(read(35,0,1),0);
 });

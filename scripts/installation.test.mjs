@@ -54,6 +54,11 @@ if (process.argv[2] === 'drill') {
         const result = run(record);
         assert.equal(result.status,0,result.stderr);
         assert.match(result.stdout,/--install camp\b/);
+        assert.match(run({...record,seasons:{camp:{first:'2027-06-02',weeks:3}}}).stdout,/--record/);
+        for(const s of [{camp:{first:'2027-02-30',weeks:2}},{camp:{first:'2027-01-01',weeks:0}},
+            {security:{first:'2027-01-01',weeks:2}},{camp:{first:'2027-01-01',weeks:9}}]){
+            assert.equal(run({...record,seasons:s}).status,1);
+        }
         const preview = run({...record,mode:'preview',storage:'temporary'});
         assert.equal(preview.status,0);
         assert.match(preview.stdout,/--only camp\b/);

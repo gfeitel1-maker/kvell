@@ -3,7 +3,7 @@ import {expand,row,field,form,select,esc} from './controls.ts';
 import { editFitness, fitnessForm, validateFitness, readFitness, type Fitness } from './fitness.ts';
 import { openStorage } from './storage.ts';
 import { readState, restoreThreads, trackEngine, type Staff, type Entry, type Conversation, type Command, type StaffingState } from './staffingState.ts';
-import { departmentCalendar, validClock } from './calendar.ts';
+import { departmentCalendar, weekdaysFrom, validClock } from './calendar.ts';
 import { futureWork } from './futureWork.ts';
 import { deskEditor } from './deskEditor.ts';
 import { clockSpan, shiftClock, gridPeople, gridSpans, gridWindows, wallTime, postPresence, coverageIntervals, staffPlan, breakPolicy } from './staffPlan.ts';
@@ -45,6 +45,11 @@ export const profile = edition ? import.meta.kvellProfile : combinedProfile();
 const department = document.documentElement.dataset['edition']!;
 const storage = import.meta.kvellInstalled ? await openStorage(department) : null;
 const saved = storage && storage.value!==null ? readState(storage.value,department) : null;
+const clean=Boolean(storage && saved?.version!==1);
+const configured=clean && !saved ? document.documentElement.dataset : undefined;
+const firstDate=saved?.first ?? configured?.['first'];
+const weeksCount=saved?.weeks ?? Number(configured?.['weeks'] ?? 8);
+if(clean && firstDate)profile.weekdays=weekdaysFrom(new Date(firstDate+'T00:00Z').getUTCDay() || 7);
 const commands:Command[] = saved?.commands ?? [];
 const { posts, minimum, ideal, canImport } = profile;
 export const campWords = profile.words;
@@ -76,14 +81,19 @@ function act(op: number, i = 0, v = 0, d = 0) {
 }
 const off = 4294967295;
 const { seasonWeeks, offsets, adjacent, slot, weekOf, dayOf, firstDay, seasonDates, weekDates,
-    labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays,saved ? new Date(saved.first+'T12:00:00') : undefined);
+    labelDay, weekDays, lastSlot, weekRange, weekdayName } = departmentCalendar(profile.weekdays,undefined,{first:firstDate,weeks:weeksCount});
 // Stored assignments use fixed slots. Never move them onto another week on reload.
-const initial = saved ? currentOpenDay() : firstDay;
+const initial = firstDate ? currentOpenDay() : firstDay;
 const activeSlot = initial < 0 ? seasonDates.length - 1 : initial;
 let week = weekOf(activeSlot);
 let days = weekDays(week);
-const { roles, units, groups, jobs: seedJobs } = profile.example;
-let camp = profile.name,
+const {roles}=profile.example;
+const units=clean ? [] as string[] : profile.example.units;
+const groups=clean ? [] as typeof profile.example.groups : profile.example.groups;
+const seedJobs=clean ? [] : profile.example.jobs;
+const restricted=clean && ['security','facilities'].includes(department);
+if(clean)profile.restrictions=[];
+let camp = clean ? campWords.center : profile.name,
     start = '08:30',
     end = '16:30',
     breaks = 0;
@@ -93,8 +103,8 @@ function record(area:string,label:string,by=get(3)?'Owner':'Director'){
     log.unshift({day:localToday(),id:'event-'+log.length,area,label,at:Date.now(),by});
 }
 const absenceDetails=new Map(saved?.absenceDetails);
-const requests: LeaveRequest[] = saved?.requests ?? [{ id: 'request1', teacherId: '4', startDate: seasonDates[3], endDate: seasonDates[3], status: 'new', checked: true, source: 'manual', text: 'Please may I take '+weekdayName(3)+' off?' }];
-const messages: Message[] = saved?.messages ?? (posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
+const requests: LeaveRequest[] = saved?.requests ?? (clean ? [] : [{ id: 'request1', teacherId: '4', startDate: seasonDates[3], endDate: seasonDates[3], status: 'new', checked: true, source: 'manual', text: 'Please may I take '+weekdayName(3)+' off?' }]);
+const messages: Message[] = saved?.messages ?? (clean || posts ? [] : [{ id: 'message1', teacherId: '2', status: 'draft', kind: 'new', channel: 'email',
     subject: campWords.center+' check-in', body: 'Please check in with your unit head.', kvellText: 'Please check in with your unit head.', before: '[]', edited: false, changedSinceEdit: false }]);
 let recorded=0;
 const describePlacement=placementHistory();
@@ -133,15 +143,17 @@ for (const [index, { person, home, weeks }] of seedJobs.entries()) {
     act(17, index, weeks);
     if (person.activity || person.headOf !== undefined) act(23, index, 1);
 }
-const session = posts?.session;
+const session = clean ? undefined : posts?.session;
 const everyDay = [...offsets];
-let fitness: Fitness | undefined = session && posts ? saved?.fitness ?? {
+const classChoices=()=>clean ? {posts:groups.map(g=>g.name),days:offsets.map(weekdayName)} : undefined;
+let fitness: Fitness | undefined = clean && posts?.session ? saved?.fitness ?? {sessions:[],training:[]} : session && posts ? saved?.fitness ?? {
     sessions:[{label:session.label,start:session.start,end:session.end,days:everyDay}],
     training:[{person:posts.away.person,start:posts.away.start,end:posts.away.end,
         days:saved && (saved.staff[posts.away.person]?.role!=='Trainer' || saved.start>posts.away.start || saved.end<posts.away.end)
             ? [] : everyDay}],
 } : undefined;
-const instructor = session ? seedJobs.findIndex(job=>job.home===session.post) : -1;
+const classPost=()=>fitness?.assignment?.post ?? session?.post;
+const exampleInstructor = session ? seedJobs.findIndex(job=>job.home===session.post) : -1;
 // Compile once per schedule edit. Every post, shift and week reads the same windows.
 function scheduleFor(value?:Fitness) {
     return offsets.map(day=>{
@@ -149,7 +161,7 @@ function scheduleFor(value?:Fitness) {
         return {
             sessions:(value?.sessions ?? []).filter(onDay).sort((a,b)=>a.start.localeCompare(b.start))
                 .map(t=>({...t,need:session?.need ?? 1})),
-            training:value ? value.training.filter(onDay).map(t=>({...t,label:'Training'})) : posts ? [posts.away] : [],
+            training:value ? value.training.filter(onDay).map(t=>({...t,label:'Training'})) : posts && !clean ? [posts.away] : [],
         };
     });
 }
@@ -160,11 +172,11 @@ const sessions=(d:number)=>scheduleByDay[dayOf(d)].sessions;
 if (session) {
     // Replay always starts from the original fixture, including after schedule edits.
     for (const d of seasonDates.keys()) {
-        if (engine.desk_shift(instructor,d,session.post,toMinutes(session.start),toMinutes(session.end),toMinutes(start),toMinutes(end)))
+        if (engine.desk_shift(exampleInstructor,d,session.post,toMinutes(session.start),toMinutes(session.end),toMinutes(start),toMinutes(end)))
             throw new Error('Check the instructor and session hours.');
     }
 }
-if (!posts) act(3, 1, off, 1);
+if (!clean && !posts) act(3, 1, off, 1);
 remember(true); // Seed absence, not a director action.
 // These are the local rehearsal's original counterparts. The WASM job
 // indexes are append-only. Later jobs never acquire a counterpart by name.
@@ -304,7 +316,7 @@ function weeklyCount(g:number){
 }
 function requirement(g:number){
     return get(32,g) ? {base:get(32,g),at:serviceTime(toTime(get(33,g))),peak:get(34,g)} :
-        {base:minimum,at:serviceTime(posts!.peak.start),peak:posts!.peak.need};
+        {base:minimum,at:serviceTime(posts!.peak.start),peak:clean?minimum:posts!.peak.need};
 }
 function readPost(g:number,d:number){
     return staff.flatMap(({name},i)=>availableOn(i,d) && !busy(i,d) ?
@@ -315,7 +327,7 @@ function calculateCoverage(g:number,d:number){
     const full=reliefNames(g,d),partial=partialFor(g,d);
     const relief=full.concat(partial.map(s=>s.name+' (shared) '+s.window));
     const local=posts ? postStaff(g,d).flatMap(p=>p.spans) : [];
-    if (session?.post===g) {
+    if (classPost()===g) {
         const windows=sessions(d).map(t=>coverageIntervals(t.start,t.end,0,t.need,local));
         return {staffing:windows.flatMap(w=>w.staffing),under:windows.flatMap(w=>w.under),
             lowest:windows.length?Math.min(...windows.map(w=>w.lowest)):0,relief};
@@ -366,7 +378,7 @@ function dutyRow(i:number,d:number){
 function deskSpares(d:number,g:number){
     const spare=postStaff(0,d).filter(p=>covering(p.id,d)<0);
     // A cleared substitute may cover more than one class without covering the gap between.
-    return session?.post===g ? spare.concat(postStaff(g,d).filter(p=>p.index===0)) : spare;
+    return classPost()===g ? spare.concat(postStaff(g,d).filter(p=>p.index===0)) : spare;
 }
 // A fold owns its fields until the next render, even if closed and reopened.
 const pendingShifts=new Map<string,()=>string>();
@@ -385,7 +397,7 @@ function relief() {
             const note=segments(i,d).map(s=>s.note).filter(Boolean).join(', ');
             return note?row(person(i),note):'';
         }).join('');
-        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),sessions:session?.post===k+1 ? sessions(d) : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
+        const model=groups.map(({name},k)=>({id:k+1,name,...requirement(k+1),sessions:classPost()===k+1 ? sessions(d) : undefined,people:postStaff(k+1,d),gaps:intervals(k+1,d).under}));
         const clearances=renderList(profile.restrictions,({post})=>row(esc(groups[post-1].name)+' · Clearance required',
             staff.flatMap((_,id)=>eligible(id,post)?[person(id)]:[]).join(', ') || 'No qualified staff'));
         return card('Post coverage',clearances+notes+
@@ -626,7 +638,7 @@ function submitStaff(editor: HTMLFormElement, data: FormData) {
 }
 let selected = -1;
 const approvals=new Map(saved?.approvals.map(([id,days])=>[id,new Map(days)]));
-const exampleEmail=(i:number)=>'staff'+i+'@example.invalid';
+const exampleEmail=(i:number)=>clean?'':'staff'+i+'@example.invalid';
 function personal(i:number){
     const shifts=seasonWeeks.map(w=>{
         const list=renderList(offsets,k => {
@@ -663,7 +675,7 @@ function personal(i:number){
     return '<div data-personal>'+expand('Staff preview','Week '+(week+1),
         '<p>'+esc(staff[i].name)+' · '+clockSpan(start,end)+' · '+currentBreak()+'</p>'+shifts+decisions+
         (notices?'<h3 class="kv-title">Messages</h3>'+notices:'')+
-        '<p>Full days only · Use '+exampleEmail(i)+' · '+(storage?'Requests are saved in this installation.':'Fictional data stays in this tab.')+'</p><div data-request-form></div>')+'</div>';
+        '<p>Full days only · '+(clean?'':'Use '+exampleEmail(i)+' · ')+(storage?'Requests are saved in this installation.':'Fictional data stays in this tab.')+'</p><div data-request-form></div>')+'</div>';
 }
 function people() {
     const editing = selected >= 0 && selected < staff.length;
@@ -680,7 +692,9 @@ function structure() {
     const noun = unit ? campWords.ageGroup : campWords.room;
     const title = name ? esc(name) : 'New ' + noun;
     const fields = field(cap(noun), 'name', name) + (unit ? '' :
-        select(cap(campWords.ageGroup), 'unit', units, groups[index]?.unit ?? editingGroup.unit));
+        select(cap(campWords.ageGroup), 'unit', units, groups[index]?.unit ?? editingGroup.unit))+
+        (clean && posts && !unit && !name ? '<label class="kv-check"><input class="kv-input" type="checkbox" name="restricted"'+
+            (restricted?' checked':'')+'>Require clearance</label>' : '');
     return sharedPanel(card(title, form(kind + ':' + index, fields, name ? 'Save' : 'Add ' + noun) + btn('Close', 'closegroup')));
 }
 function intake() {
@@ -770,7 +784,7 @@ function owner() {
     if (get(2)) return card(center+' is disabled', btn('Enable '+center,'enable'));
     return (jobLinks() +
         profile.restrictions.map(({post})=>card(esc(groups[post-1].name)+' · Qualifications',
-            '<p>Example clearances only. Remove assignments and the home post before revoking clearance.</p>'+
+            '<p>'+ (clean?'':'Example clearances only. ')+'Remove assignments and the home post before revoking clearance.</p>'+
             staff.map((_,id)=>{
                 const cleared=eligible(id,post);
                 return row(person(id),btn(cleared?'Revoke clearance':'Grant clearance','clearance:'+id+':'+post+':'+Number(!cleared)));
@@ -796,7 +810,7 @@ function view() {
     if (page === 'rooms') return structure();
     if (page === 'import') return sharedPanel(intake());
     if (page === 'setup') return sharedPanel('<div slot="team" class="kv-form">'+
-        (fitness ? expand('Classes and trainer availability','Classes '+fitness.sessions.length+' · Training blocks '+fitness.training.length,fitnessForm(fitness,staff)) : '')+'<div class="kv-actions">'+
+        (fitness ? expand('Classes and trainer availability','Classes '+fitness.sessions.length+' · Training blocks '+fitness.training.length,fitnessForm(fitness,staff,classChoices())) : '')+'<div class="kv-actions">'+
         tab(cap(campWords.rooms),'go:rooms',false)+tab(cap(campWords.teachers),'go:teachers',false)+'</div></div>');
     if (page === 'leave') return sharedPanel()+'<section class="kv-daily-checks">'+relief()+'<article class="kv-panel-card" data-surface="RecordList">'+expand('Full-day time off','',
         '<label class="kv-label"><span class="sr">Find staff</span><input type="search" placeholder="Find staff" class="kv-input" id="find-staff"></label>'+renderList(staff,leaveRow))+'</article></section>';
@@ -1216,7 +1230,7 @@ function saveDesk(parts:string[],val:(key:string)=>string){
     if(!posts || !post || !['leave','day'].includes(page))throw new Error(err[1]);
     const time=(key:string)=>validClock(val(key))?serviceTime(val(key)):'';
     if(op==='need'){
-        if (session?.post===g) throw new Error('This post follows its session hours.');
+        if (classPost()===g) throw new Error('This post follows its session hours.');
         const base=Number(val('base')),peak=Number(val('peak')),at=time('at');
         if(![base,peak].every(n=>Number.isInteger(n)&&n>=1&&n<=99))
             throw new Error('Enter 1 to 99 staff for each part of the day.');
@@ -1284,8 +1298,18 @@ function saveDesk(parts:string[],val:(key:string)=>string){
 // Validate the whole series before touching a dated shift. Preserve callouts,
 // split shifts and director changes.
 function updateClasses(next:Fitness) {
-    if (!session) throw new Error(err[1]);
-    const post=session.post, today=localToday(), open=toMinutes(start), close=toMinutes(end);
+    const instructor=next.assignment?.instructor ?? exampleInstructor;
+    const post=next.assignment?.post ?? session?.post ?? 0;
+    if(clean && fitness?.assignment && fitness.sessions.some(s=>s.days.length) &&
+        (post!==classPost() || instructor!==fitness.assignment.instructor))
+        throw new Error('Clear the current class days before changing the post or instructor.');
+    if(!post || !groups[post-1]){
+        if(next.sessions.length)throw new Error('Choose a class post and instructor.');
+        scheduleByDay=scheduleFor(next);
+        fitness=next;
+        return;
+    }
+    const today=localToday(), open=toMinutes(start), close=toMinutes(end);
     const upcoming=scheduleFor(next);
     const changes=seasonDates.flatMap((date,d)=>{
         if(date<today)return [];
@@ -1297,7 +1321,7 @@ function updateClasses(next:Fitness) {
         if(!availableOn(instructor,d) || busy(instructor,d) || covering(instructor,d)>=0 || !eligible(instructor,post) ||
             placed(instructor,d)===off || !matches(shifts) || shifts.some(s=>s.group!==post) ||
             staff.some((_,i)=>i!==instructor && segments(i,d).some(s=>s.group===post)))
-            throw new Error('Review the instructor and Studio A assignments on '+labelDay(d)+' before changing the series.');
+            throw new Error('Review the instructor and '+groups[post-1].name+' assignments on '+labelDay(d)+' before changing the series.');
         return [{d,planned,count:was.length}];
     });
     for(const {d,planned,count} of changes){
@@ -1502,7 +1526,9 @@ function action(a: string, f = new FormData()) {
                 return finish('Time off canceled. '+assignment(i,d)+'.');
             case 'fitness': {
                 if (!fitness || page!=='setup') throw new Error(err[1]);
-                const next=validateFitness(readFitness(f),start,end,staff);
+                const draft=readFitness(f);
+                if(!draft.sessions.length)delete draft.assignment;
+                const next=validateFitness(draft,start,end,staff);
                 updateClasses(next);
                 return finish('Fitness schedule updated. Review Coverage.','Setup',next.sessions.map(t=>t.label).join(', '));
             }
@@ -1510,6 +1536,7 @@ function action(a: string, f = new FormData()) {
                 const role=roles[Number(val('role'))], g=Number(val('group')), mask=Number(val('mask'));
                 if(!role || !Number.isInteger(g) || g<0 || g>groups.length) throw new Error(err[1]);
                 if(!mask)throw new Error('Choose at least one working week.');
+                if (fitness?.assignment?.instructor===i && role!=='Instructor') throw new Error('Change the class instructor first.');
                 if (fitness?.training.some(t=>t.person===i && t.days.length) && role!=='Trainer') throw new Error('Choose another trainer in Setup before changing this role.');
                 const next:Staff={name,role};
                 if(role==='Specialist' && val('activity')) next.activity=val('activity');
@@ -1548,7 +1575,11 @@ function action(a: string, f = new FormData()) {
                         throw new Error('Choose a unique '+noun+' name.');
                     const index=Number(val('unit'));
                     if(!Number.isInteger(index)||!units[index])throw new Error(err[1]);
-                    if(i===groups.length)act(1);
+                    if(i===groups.length){
+                        const requiresClearance=clean && Boolean(posts) && f.has('restricted');
+                        act(1,0,Number(requiresClearance));
+                        if(requiresClearance)profile.restrictions.push({post:i+1,jobs:[]});
+                    }
                     groups[i]={name,unit:index};
                 }
                 editingGroup=null;
@@ -1556,7 +1587,7 @@ function action(a: string, f = new FormData()) {
             }
             case 'example':
             case 'paste':
-                pasted = op==='example' ? 'Alex Reed\tUnit head\t'+groups[0].name+'\nSam Lee\tCounselor' : String(f.get('rows') ?? '');
+                pasted = op==='example' ? 'Alex Reed\tUnit head\t'+ (groups[0]?.name ?? '')+'\nSam Lee\tCounselor' : String(f.get('rows') ?? '');
                 batch = [];
                 batch = staffRows(pasted,{room:campWords.room,roles,groups:picks()});
                 return finish();
@@ -1604,7 +1635,7 @@ el('workspace').addEventListener('submit', (e) => {
 el('camp-app').addEventListener('click', (e) => {
     const button=(e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if(!button || !button.closest('#workspace, [data-open-places]'))return;
-    if(button.hasAttribute('data-fitness') && fitness && page==='setup')return editFitness(button,staff);
+    if(button.hasAttribute('data-fitness') && fitness && page==='setup')return editFitness(button,staff,classChoices());
     const key=button.dataset['editShift'];
     if(key!==undefined){
         const label=[...el('workspace').querySelectorAll<HTMLElement>('[data-shift-label]')].find(node=>node.dataset['shiftLabel']===key);
@@ -1657,7 +1688,7 @@ let baseline:string|undefined;
 function checkpoint() {
     if(!storage)return;
     const state:StaffingState={
-        version:1, department, fitness, first:seasonDates[0], commands, camp, start, end, breaks,
+        version:clean?2:1, weeks:clean?weeksCount:undefined, department, fitness, first:seasonDates[0], commands, camp, start, end, breaks,
         units, groups, staff, log, requests, messages, absenceDetails:[...absenceDetails], dutyLog:[...dutyLog],
         approvals:[...approvals].map(([id,days])=>[id,[...days]]),
         conversations:[...conversations.values()].map(({notice,...thread})=>({...thread,notice:notice?.id})),
@@ -1685,6 +1716,8 @@ if(storage){
         units.splice(0,units.length,...saved.units);
         groups.splice(0,groups.length,...saved.groups);
         staff.splice(0,staff.length,...saved.staff);
+        if(clean)profile.restrictions=commands.filter(c=>c[0]==='change' && c[1]===1)
+            .flatMap((c,i)=>c[3]===1 ? [{post:i+1,jobs:[]}] : []);
         remember(true);
     }
 }

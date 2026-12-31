@@ -331,7 +331,7 @@ startWorkspace(
                 historyView = view;
                 view.historyDay = currentDate;
             }
-            view.assignmentPeriod = season.title + (profile.weekdays[0] === 2 ? ' · Tuesday through Saturday' : ' · Monday through Friday') +
+            view.assignmentPeriod = season.title + ' · ' + [0,4].map(i => new Date(Date.UTC(2024,0,profile.weekdays[i])).toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'})).join(' through ') +
                 (profile.overnight ? ' · An earlier closing time ends the next day. Shifts and time off follow the opening date.' : '');
             view.breakIndex = breaks;
             view.addEventListener('assignmentsettings', async ({ detail }) => {

@@ -125,12 +125,13 @@ function installation(enabled) {
     return replace({preventAssignment:true, 'import.meta.kvellInstalled': String(enabled)});
 }
 
-function installedPage(page,id) {
+function installedPage(page,id,season) {
+    if (season) page=page.replace('<html ', '<html data-first="'+season.first+'" data-weeks="'+season.weeks+'" ');
     page = page.replace(/<script type="module"([^>]*) src="([^"]+)"><\/script>/,
         '<script type="application/json"$1 data-department="'+id+'" data-editor="$2"></script><script type="module" src="./access.js"></script>');
     assert(page.includes('data-editor='));
     return page.replaceAll('Kvell (preview)', 'Kvell')
-        .replace('Fictional data only · Reload to reset', 'Sample staffing data')
+        .replace('Fictional data only · Reload to reset', '')
         .replace('</header>', '<span class="kv-status" role="status" id="installation-status">Opening saved data…</span></header>');
 }
 
@@ -233,7 +234,7 @@ async function build(destination, edition, previous, installed = false, rooms = 
     }
 }
 
-async function independent(destination, ids, installed) {
+async function independent(destination, ids, installed, seasons={}) {
     const selected = installed ? installedSelection(ids) : selection(ids);
     const root = resolve(destination);
 
@@ -261,7 +262,7 @@ async function independent(destination, ids, installed) {
                 .replace('href="/favicon.ico"', 'href="./favicon.ico"')
                 .replace('<h1>Kvell (preview)</h1>', '<h1><a href="../">Departments</a> · ' + label + '</h1>');
             const content = multi ? html : installed ? source.replace('</header>',admin+'</header>') : source;
-            write(page, installed ? installedPage(content,id) : content);
+            write(page, installed ? installedPage(content,id,seasons[id]) : content);
         }
     }
     if (multi) {
@@ -282,7 +283,12 @@ if (import.meta.main) {
     const [destination, mode, ...args] = process.argv.slice(2);
     if (!destination) throw new Error('Supply a fresh output directory');
     run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], { stdio: 'inherit' });
-    if (mode === '--only' || mode === '--install') await independent(destination, args, mode === '--install');
+    if (mode === '--record') {
+        assert.equal(args.length,0,'Pipe a verified installation record through standard input');
+        const {installationRecord}=await import('../../scripts/installation.mjs');
+        const plan=installationRecord(read(0,'utf8'));
+        await independent(destination,plan.departments,plan.mode==='installed',plan.seasons);
+    } else if (mode === '--only' || mode === '--install') await independent(destination, args, mode === '--install');
     else if (mode === '--previous') {
         assert(args.length === 1 && args[0], 'Supply one previous combined build');
         await build(destination, undefined, args[0]);

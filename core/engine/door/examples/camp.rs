@@ -563,7 +563,10 @@ impl Camp {
             1 => {
                 self.open()?;
                 self.reviewed = false;
-                self.posts.push(Post::default());
+                self.posts.push(Post {
+                    cleared: (value == 1).then(Vec::new),
+                    ..Post::default()
+                });
             }
             2 => {
                 self.open()?;

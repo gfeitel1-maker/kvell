@@ -74,7 +74,7 @@ async function placeAssignment(id:string,grant:ActionGrant,body:unknown) {
     if (!valid(current)) return response(500);
     // Replay in isolation. Even a failed commit must leave a live store untouched.
     const state=readState(structuredClone(current.value),id);
-    const slot=seasonFrom(Date.parse(state.first)).findIndex(day=>day.toISOString().slice(0,10)===date);
+    const slot=seasonFrom(Date.parse(state.first),state.weeks).findIndex(day=>day.toISOString().slice(0,10)===date);
     if (slot<0 || !state.staff[person] || !state.groups[target-1]) return response(400);
     const staff=state.staff[person];
     if ((id==='camp' && !campPlacement(staff.role).relief) || staff.activity || staff.headOf!==undefined) return response(403);
@@ -146,6 +146,13 @@ export async function departmentRequest(request:Request,
         if (store.kind!==undefined) return await placeAssignment(id,store,doc);
         if (!doc || typeof doc!=='object' || !('revision' in doc) || typeof doc.revision!=='number' ||
             !('value' in doc) || !valid({revision:doc.revision,value:doc.value}) || !compatible(id,doc.value)) return response(400);
+        if(id!=='eclc' && doc.revision>1){
+            const previous=await store.load();
+            if(!previous || previous.revision!==doc.revision-1)return response(409);
+            const prior=readState(previous.value,id);
+            const next=readState(doc.value,id);
+            if(prior.version!==next.version || prior.first!==next.first || prior.weeks!==next.weeks)return response(409);
+        }
         if (!await store.commit(doc.revision - 1, doc.value)) return response(409);
         return response(200, {revision:doc.revision});
     } catch { return response(503); }

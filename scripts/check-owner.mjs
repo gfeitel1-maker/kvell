@@ -57,7 +57,7 @@ for (const route of ['skills/use/README.md','skills/deliver/set-up-security/SKIL
     'docs/engineering/department-template.md', 'skills/change/change-kvell/SKILL.md', 'skills/move/move-kvell/SKILL.md']) {
     if (!links.has(route)) problem('OWNER.md', 'missing route to ' + route);
 }
-for (const name of [...links, 'scripts/installation.mjs', 'scripts/installation.test.mjs', 'LICENSE.md', 'package.json', 'package-lock.json',
+for (const name of [...links, 'cloudflare/combined/calendar.ts', 'scripts/installation.mjs', 'scripts/installation.test.mjs', 'LICENSE.md', 'package.json', 'package-lock.json',
     'cloudflare/package-lock.json', 'core/engine/rust-toolchain.toml', 'core/engine/Cargo.lock']) read(name);
 for (const name of ['core/screens/staticresources/kvellRules.resource', 'core/door/kvellDoor.wasm']) {
     const binary = read(name);

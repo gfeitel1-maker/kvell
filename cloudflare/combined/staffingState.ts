@@ -15,7 +15,7 @@ type Operation = keyof typeof arity;
 export type Command = [Operation,...number[]];
 export type StaffingState = {
     fitness?: Fitness;
-    version:1; department:string; first:string; commands:Command[];
+    version:1|2; weeks?:number; department:string; first:string; commands:Command[];
     camp:string; start:string; end:string; breaks:number;
     units:string[]; groups:{name:string;unit:number}[]; staff:Staff[]; log:Entry[];
     requests:LeaveRequest[]; messages:Message[]; conversations:Thread[];
@@ -39,17 +39,22 @@ function pairs(items:[string,unknown][]) {
 
 export function readState(value:unknown, department:string):StaffingState {
     const s=value as StaffingState;
-    check(s?.version===1 && s.department===department && date(s.first) && Array.isArray(s.commands));
+    check((s?.version===1 || s?.version===2) && s.department===department && date(s.first) && Array.isArray(s.commands));
+    const clean=s.version===2;
+    if(clean)check(typeof s.weeks==='number' && index(s.weeks-1,8));
+    else check(s.weeks===undefined && new Date(s.first).getUTCDay()===(department==='front-desk'?2:1));
     check(text(s.camp) && validClock(s.start) && text(s.end) && /^[0-4]\d:[0-5]\d$/.test(s.end) &&
         breakPolicy(s.breaks,s.start,s.end));
-    check(Array.isArray(s.units) && s.units.length && s.units.every(text));
+    check(Array.isArray(s.units) && (clean || s.units.length) && s.units.every(text));
     const unit=(n:number)=>index(n,s.units.length);
-    check(Array.isArray(s.groups) && s.groups.length && s.groups.every(g=>text(g.name)&&unit(g.unit)));
-    check(Array.isArray(s.staff) && s.staff.length && s.staff.every(p=>text(p.name)&&text(p.role)&&
+    check(Array.isArray(s.groups) && (clean || s.groups.length) && s.groups.every(g=>text(g.name)&&unit(g.unit)));
+    check(Array.isArray(s.staff) && (clean || s.staff.length) && s.staff.every(p=>text(p.name)&&text(p.role)&&
         (p.activity===undefined||text(p.activity)) && (p.headOf===undefined||unit(p.headOf))));
     if (s.fitness !== undefined) {
         check(department==='fitness');
         s.fitness=validateFitness(s.fitness, s.start, s.end, s.staff);
+        if(clean && s.fitness.sessions.length)check(s.fitness.assignment && s.fitness.assignment.post<=s.groups.length);
+        if(!clean)check(!s.fitness.assignment);
     }
     rows(s.log);
     check(s.log.every(e=>date(e.day)&&[e.area,e.label,e.by].every(text)&&Number.isSafeInteger(e.at)));
@@ -64,15 +69,25 @@ export function readState(value:unknown, department:string):StaffingState {
         pairs(days);
         check(s.requests.some(r=>r.id===id) && days.every(([day,key])=>date(day)&&text(key)));
     }
+    const slots=(s.weeks ?? 8)*5;
     pairs(s.absenceDetails);
     for(const [key,a] of s.absenceDetails){
         const [i,d]=key.split('-').map(Number);
-        check(key===i+'-'+d && index(i,s.staff.length) && index(d,40) && text(a.id) && (a.reason==null||typeof a.reason==='string'));
+        check(key===i+'-'+d && index(i,s.staff.length) && index(d,slots) && text(a.id) && (a.reason==null||typeof a.reason==='string'));
     }
     pairs(s.dutyLog);
     for(const [key,m] of s.dutyLog)check(key===m.holder+':'+m.d && index(m.holder,s.staff.length) &&
-        index(m.sub,s.staff.length) && index(m.d,40) && text(m.label));
+        index(m.sub,s.staff.length) && index(m.d,slots) && text(m.label));
     s.commands.forEach(validateCommand);
+    if(clean){
+        let jobs=0, groups=0;
+        for(const [key,op,i] of s.commands){
+            if(key!=='change')continue;
+            if(op===1)groups++;
+            if(op===2 || ((op===21 || op===22) && i===jobs))jobs++;
+        }
+        check(groups===s.groups.length && jobs===s.staff.length);
+    }
     check(Array.isArray(s.conversations));
     return s;
 }

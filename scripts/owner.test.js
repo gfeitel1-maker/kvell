@@ -27,7 +27,7 @@ test('An owner can check a clean copy and identify missing or broken delivery fi
         // Independent inventory. Do not use the checker's parser to build the fixture.
         const actions = ['cloudflare/combined/supervision.ts', 'cloudflare/combined/organization.ts', 'cloudflare/combined/organizationEditor.ts', 'cloudflare/combined/installedAccess.ts', 'cloudflare/combined/action-grants.ts', 'cloudflare/combined/recovery.test.mjs', 'cloudflare/combined/recovery.ts',
             'docs/engineering/inbound-staffing.md'];
-        const routes = ['skills/use/README.md','skills/deliver/set-up-security/SKILL.md','skills/deliver/build-to-order/SKILL.md','scripts/installation.mjs','scripts/installation.test.mjs'];
+        const routes = ['skills/use/README.md','skills/deliver/set-up-security/SKILL.md','skills/deliver/build-to-order/SKILL.md','cloudflare/combined/calendar.ts','scripts/installation.mjs','scripts/installation.test.mjs'];
         const links = [...routes, ...actions, cloud, change, recovery, storage, editions, 'skills/README.md', 'MENU.md', 'docs/protocol/README.md',
             'cloudflare/skills/run-kvell-cloud-here/SKILL.md', 'windows/skills/build-windows-program/SKILL.md',
             'salesforce/skills/deploy-to-org/SKILL.md', 'skills/test/screen-check/SKILL.md', 'docs/SECURITY.md',

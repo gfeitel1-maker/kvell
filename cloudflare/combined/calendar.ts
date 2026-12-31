@@ -1,34 +1,50 @@
-// The assignment engine addresses eight weeks of five open days by slot.
-const standard = [1, 2, 3, 4, 5] as const;
-const shifted = [2, 3, 4, 5, 6] as const;
-export type Weekdays = typeof standard | typeof shifted;
+// The engine has room for up to eight five-day weeks. Weekdays use ISO 1–7.
+export type Weekdays = readonly [number, number, number, number, number];
 
+export function weekdaysFrom(start: number): Weekdays {
+    if (!Number.isInteger(start) || start < 1 || start > 7) throw new Error('Invalid assignment weekdays');
+    const day = (offset:number) => (start - 1 + offset) % 7 + 1;
+    return Object.freeze([start, day(1), day(2), day(3), day(4)] as const);
+}
+
+const standard = weekdaysFrom(1);
 export function openWeekdays(input: Weekdays = standard): Weekdays {
-    for (const pattern of [standard, shifted]) {
-        if (Array.isArray(input) && input.length === pattern.length &&
-            pattern.every((value, i) => input[i] === value)) return Object.freeze(pattern);
+    if (Array.isArray(input) && input.length === standard.length) {
+        const pattern = weekdaysFrom(input[0]);
+        if (pattern.every((value, i) => input[i] === value)) return pattern;
     }
     throw new Error('Invalid assignment weekdays');
 }
 
 const width = standard.length;
-const seasonWeeks = Array.from({ length: 8 }, (_, w) => w);
 const offsets = standard.map((_, i) => i);
 const slot = (week: number, day = 0) => week * width + day;
 export const weekOf = (index: number) => Math.floor(index / width);
 const dayOf = (index: number) => index % width;
 
-export function seasonFrom(firstUTC: number) {
-    return seasonWeeks.flatMap(w => offsets.map(day => new Date(firstUTC + (w * 7 + day) * 86400000)));
+export function seasonFrom(firstUTC: number, weeks = 8) {
+    if (!Number.isInteger(weeks) || weeks < 1 || weeks > 8) throw new Error('Invalid assignment season');
+    return Array.from({length:weeks}, (_, w) => w).flatMap(w =>
+        offsets.map(day => new Date(firstUTC + (w * 7 + day) * 86400000)));
 }
 
-export function departmentCalendar(weekdays: Weekdays, local = new Date()) {
-    // Start on the local week's first open date, advancing on closed days.
-    // UTC arithmetic keeps the dates stable across daylight-saving changes.
-    const elapsed = (local.getDay() - weekdays[0] + 7) % 7;
-    const firstDay = elapsed < width ? elapsed : 0;
+export function departmentCalendar(weekdays: Weekdays, local = new Date(),
+    {first, weeks = 8}: {first?:string; weeks?:number} = {}) {
+    const [opening] = openWeekdays(weekdays);
+    const elapsed = (local.getDay() - opening + 7) % 7;
+    const firstDay = first === undefined && elapsed < width ? elapsed : 0;
     const start = local.getDate() - elapsed + (elapsed < width ? 0 : 7);
-    const dates = seasonFrom(Date.UTC(local.getFullYear(), local.getMonth(), start));
+    let firstUTC = Date.UTC(local.getFullYear(), local.getMonth(), start);
+    if (first !== undefined) {
+        if (typeof first !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(first)) throw new Error('Invalid assignment season');
+        firstUTC = Date.parse(first);
+        const date = new Date(firstUTC);
+        if (date.getUTCFullYear() < 100 || date.getUTCDay() !== opening % 7 || date.toISOString().slice(0,10) !== first)
+            throw new Error('Invalid assignment season');
+    }
+    const dates = seasonFrom(firstUTC, weeks);
+    if (dates[dates.length-1].getUTCFullYear() > 9999) throw new Error('Invalid assignment season');
+    const seasonWeeks = Array.from({length:weeks}, (_, w) => w);
     const seasonDates = dates.map(date => date.toISOString().slice(0, 10));
     const weekDates = (w: number) => seasonDates.slice(slot(w), slot(w + 1));
     const format = (index:number, options:Intl.DateTimeFormatOptions) =>

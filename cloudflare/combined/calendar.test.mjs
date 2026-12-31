@@ -315,3 +315,37 @@ test('A gap offers the adjacent cleared shift at that post, without changing it'
     for(const result of [render(shift,false),render(shift,true,false),render({...shift,start:'25:00'})])
         assert.doesNotMatch(result.html,/data-edit-shift/);
 });
+
+test('a saved season keeps its dates, week numbers and labels across a Sunday and a year boundary', () => {
+    const options = {first:'2026-12-31', weeks:2};
+    for (const local of [new Date(2026, 1, 1), new Date(2028, 5, 1)]) {
+        const season = departmentCalendar([4,5,6,7,1], local, options);
+        assert.deepEqual(season.seasonWeeks, [0,1]);
+        assert.deepEqual(season.weekDates(0), ['2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04']);
+        assert.equal(season.weekdayName(3), 'Sunday');
+        assert.equal(season.seasonDates[season.lastSlot(1)], '2027-01-11');
+        assert.equal(season.seasonDates.length, 10);
+    }
+});
+
+test('all seven start days support one through eight five-day weeks', () => {
+    for (let start = 1; start <= 7; start++) {
+        const weekdays = Array.from({length:5}, (_, d) => (start - 1 + d) % 7 + 1);
+        const profile = assignmentProfile({...campProfile, weekdays});
+        for (let weeks = 1; weeks <= 8; weeks++) {
+            const season = departmentCalendar(profile.weekdays, new Date(2026, 2, start + 1), {weeks});
+            assert.equal(season.seasonDates.length, weeks * 5);
+            assert.equal(season.seasonDates[0], '2026-03-0' + (start + 1));
+            season.seasonDates.forEach((date,i) => assert.equal(new Date(date).getUTCDay() || 7, weekdays[i%5]));
+        }
+    }
+});
+
+test('an invalid or misaligned season fails instead of moving saved dates', () => {
+    const calendar = options => departmentCalendar([1,2,3,4,5], undefined, options);
+    for (const first of [null, '', '2026-12-29','2026-02-30','2026-12-28T00:00:00Z','9999-12-27','0001-01-01'])
+        assert.throws(() => calendar({first}), /Invalid assignment season/);
+    for (const weeks of [null, 0, 1.5, 9, '4'])
+        assert.throws(() => calendar({weeks}), /Invalid assignment season/);
+    assert.equal(calendar({first:'2026-12-28', weeks:1}).seasonDates[4], '2027-01-01');
+});
