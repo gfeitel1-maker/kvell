@@ -58,7 +58,7 @@ if (process.argv[2] === 'drill') {
         assert.equal(preview.status,0);
         assert.match(preview.stdout,/--only camp\b/);
         for (const edit of [{storage:'temporary'},{departments:[]},{departments:['camp','camp']},
-            {departments:['missing']},{version:2},{token:'private-marker'},{history:[]},
+            {departments:['missing']},{version:2},{capabilities:[]},{capabilities:['editor','editor']},{token:'private-marker'},{history:[]},
             {mode:'preview'},{target:'../other'},{history:[{revision:'invalid'}]}]) {
             const bad=run({...record,...edit});
             assert.equal(bad.status,1);

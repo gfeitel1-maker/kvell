@@ -25,11 +25,11 @@ access or prove a save. Compare it with the actual host and stop on a mismatch.
 
 ```json
 {"version":1,"target":"local-rehearsal","host":"local","mode":"installed","storage":"authenticated",
- "departments":["camp"],"capabilities":["schedule"],
+ "departments":["camp"],"capabilities":["editor","schedule"],
  "history":[{"revision":"example","action":"setup","evidence":"pending"}]}
 ```
 
-Capabilities list requested views (`editor` or `schedule`). Only the host grants access.
+Capabilities list one or more requested views (`editor` or `schedule`). Only the host grants access.
 For a disposable demo pair `preview` with `temporary`. For saved edits pair
 `installed` with `authenticated`. Replace example labels. Append a history entry
 for each setup, verify, change, restore, upgrade or extend action with the source

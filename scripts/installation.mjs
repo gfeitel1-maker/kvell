@@ -22,7 +22,7 @@ function plan(record) {
     }
     if (!Array.isArray(departments)) throw Error('List departments');
     (saved ? installedSelection : selection)(departments);
-    if (!Array.isArray(capabilities) || !capabilities.every(item => ['editor','schedule'].includes(item)) || new Set(capabilities).size !== capabilities.length) {
+    if (!Array.isArray(capabilities) || !capabilities.length || !capabilities.every(item => ['editor','schedule'].includes(item)) || new Set(capabilities).size !== capabilities.length) {
         throw Error('Use distinct editor or schedule views');
     }
     if (!Array.isArray(history) || !history.length) throw Error('Missing maintenance history');
