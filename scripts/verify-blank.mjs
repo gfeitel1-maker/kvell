@@ -50,6 +50,7 @@ export async function verifyBlank(scratch) {
             }catch(error){errors.push(error);await send('Fetch.failRequest',{requestId,errorReason:'Failed'});}
         });
         await send('Fetch.enable');
+        await send('Emulation.setTimezoneOverride',{timezoneId:'UTC'});
         for(const id of departments){
             const store=sqliteDepartment(db,id);
             const url=origin+'/'+id+'/?center=demo';
@@ -64,7 +65,10 @@ export async function verifyBlank(scratch) {
             await wait(inputs+'.length>='+ (school?3:1));
             await js("const fields="+inputs+";"+JSON.stringify(school?['New School','8:30 AM','4:30 PM']:['New Center'])+
                 ".forEach((v,i)=>{const f=fields[i];f.focus();f.value=v;for(const type of ['input','change'])f.dispatchEvent(new Event(type,{bubbles:true}));f.blur()})");
-            if(school)await js(button('Save')+'.click()');
+            if(school){
+                await js("const zone=deep(document,'select[data-field=timeZone]')[0];zone.value='America/New_York';zone.dispatchEvent(new Event('change',{bubbles:true}))");
+                await js(button('Save')+'.click()');
+            }
             await wait("document.getElementById('installation-status')?.textContent==='Saved'");
             const {value}=await store.load();
             if(school){
